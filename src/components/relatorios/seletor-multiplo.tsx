@@ -11,6 +11,10 @@ interface SeletorMultiploProps {
   onChange: (selecionados: string[]) => void;
   /** Rótulo usado no placeholder ("Cliente", "Vendedor"...). */
   rotulo: string;
+  /** Texto do estado "todos" (padrão: `Todos os ${rotulo}s`). */
+  todosRotulo?: string;
+  /** Plural usado na contagem (padrão: `${rotulo}s`). */
+  pluralRotulo?: string;
   /** Quantidade máxima de opções visíveis no painel antes do scroll. */
   limiteVisivel?: number;
 }
@@ -25,6 +29,8 @@ export function SeletorMultiplo({
   selecionados,
   onChange,
   rotulo,
+  todosRotulo,
+  pluralRotulo,
   limiteVisivel = 12,
 }: SeletorMultiploProps) {
   const [aberto, setAberto] = useState(false);
@@ -56,11 +62,12 @@ export function SeletorMultiplo({
   }, [valores, busca]);
 
   const todosSelecionados = selecionados.length === 0;
+  const plural = pluralRotulo ?? `${rotulo.toLowerCase()}s`;
   const rotuloSelecao = todosSelecionados
-    ? `Todos os ${rotulo.toLowerCase()}s`
+    ? todosRotulo ?? `Todos os ${plural}`
     : selecionados.length === 1
       ? selecionados[0]
-      : `${selecionados.length} ${rotulo.toLowerCase()}s selecionados`;
+      : `${selecionados.length} ${plural} selecionados`;
 
   function alternarValor(valor: string) {
     if (todosSelecionados) {

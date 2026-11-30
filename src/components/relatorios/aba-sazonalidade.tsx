@@ -1,19 +1,36 @@
 import type { Periodo } from "@/lib/periodo";
+import { Button } from "@/components/ui/button";
+import { SeletorMultiplo } from "./seletor-multiplo";
 import { ReportTable } from "./report-table";
 import { useState } from "react";
-import { CalendarDays, CalendarRange, ChartLine } from "lucide-react";
 import {
   formatarMoeda,
   formatarNumero,
   formatarPercentual,
 } from "@/lib/formatters";
 import { DataBarPercent } from "./data-bar-percent";
-import { ReportViewSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { FiltroRelatorio } from "./filtro-relatorio";
 
-type VisaoSazonalidade = "evolucao" | "dia-semana" | "quinzena";
-type GranularidadeEvolucao = "diario" | "mensal";
+type AgrupamentoSazonalidade = "dia" | "dia-semana" | "quinzena" | "mes";
+
+const NOMES_DIAS = [
+  "Segunda-feira",
+  "Terça-feira",
+  "Quarta-feira",
+  "Quinta-feira",
+  "Sexta-feira",
+  "Sábado",
+  "Domingo",
+];
+
+/** AAAA-MM → "mmm/aa" (ex.: 2026-11 → nov/26). */
+function formatarMes(mes: string): string {
+  const [ano, numeroMes] = mes.split("-");
+  const nomes = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const indice = Number(numeroMes) - 1;
+  return `${nomes[indice] ?? mes}/${ano.slice(2)}`;
+}
 type MetricaSazonalidade = "faturamento" | "lucro";
 
 interface ItemSazonalidadeBase {
@@ -35,6 +52,7 @@ interface AbaSazonalidadeProps {
   periodo: Periodo;
   relatorioSazonalidade: {
     porDiaSemana: Array<ItemSazonalidadeBase & { dia: string }>;
+    porMesDiaSemana?: Array<ItemSazonalidadeBase & { dia: string; mes: string }>;
     porQuinzena: Array<ItemSazonalidadeBase & { quinzena: string }>;
   };
   relatorioEvolucao: {
@@ -272,74 +290,118 @@ export function AbaSazonalidade({
   relatorioEvolucao,
   periodo,
 }: AbaSazonalidadeProps) {
-  const [visao, setVisao] = useState<VisaoSazonalidade>("evolucao");
-  const [granularidade, setGranularidade] = useState<GranularidadeEvolucao>("diario");
+  const [agrupamento, setAgrupamento] = useState<AgrupamentoSazonalidade>("dia");
+  const [diasSemana, setDiasSemana] = useState<string[]>([]);
+  const [detalharMes, setDetalharMes] = useState(false);
   const [metrica, setMetrica] = useState<MetricaSazonalidade>("faturamento");
-  const porDiaSemana = relatorioSazonalidade.porDiaSemana.map(
-    ({ dia, ...item }) => ({ ...item, rotulo: dia }),
-  );
-  const porQuinzena = relatorioSazonalidade.porQuinzena.map(
-    ({ quinzena, ...item }) => ({ ...item, rotulo: quinzena }),
-  );
-  const exibeDiaSemana = visao === "dia-semana";
-  const exibeEvolucao = visao === "evolucao";
-  const exibeMensal = exibeEvolucao && granularidade === "mensal";
+
+  const filtraDia = (rotuloDia: string) =>
+    diasSemana.length === 0 || diasSemana.includes(rotuloDia);
+
+  const porDiaSemana = relatorioSazonalidade.porDiaSemana
+    .filter((item) => filtraDia(item.dia))
+    .map(({ dia, ...item }) => ({ ...item, rotulo: dia }));
+
+  const porQuinzena = relatorioSazonalidade.porQuinzena.map(({ quinzena, ...item }) => ({
+    ...item,
+    rotulo: quinzena,
+  }));
+
+  const evolucaoDiaria = relatorioEvolucao.diario.filter((item) => {
+    if (diasSemana.length === 0) return true;
+    const data = new Date(`${item.periodo}T00:00:00Z`);
+    // getUTCDay(): 0 = domingo. NOMES_DIAS começa em segunda.
+    return filtraDia(NOMES_DIAS[(data.getUTCDay() + 6) % 7]);
+  });
+
+  const porMesDiaSemana = (relatorioSazonalidade.porMesDiaSemana ?? [])
+    .filter((item) => filtraDia(item.dia))
+    .map(({ mes, dia, ...item }) => ({ ...item, rotulo: `${formatarMes(mes)} · ${dia}` }));
+
+  const usaDiasSemana = agrupamento === "dia" || agrupamento === "dia-semana";
 
   return (
     <ReportVisaoProvider>
-    <div className="space-y-4">
-      <ReportBarraVisao
-        controlesDireita={
-          <>
-        {exibeEvolucao ? (
+      <div className="space-y-4">
+        <ReportBarraVisao
+          controlesDireita={
+            <>
+              {usaDiasSemana ? (
+                <div className="w-56">
+                  <SeletorMultiplo
+                    valores={NOMES_DIAS}
+                    selecionados={diasSemana}
+                    onChange={setDiasSemana}
+                    rotulo="Dias da semana"
+                    todosRotulo="Todos os dias"
+                    pluralRotulo="dias"
+                    limiteVisivel={7}
+                  />
+                </div>
+              ) : null}
+              {agrupamento === "dia-semana" ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={detalharMes ? "secondary" : "outline"}
+                  className="h-9 text-xs"
+                  aria-pressed={detalharMes}
+                  onClick={() => setDetalharMes((atual) => !atual)}
+                >
+                  Por mês
+                </Button>
+              ) : null}
+              <FiltroRelatorio
+                rotulo="Métrica do gráfico"
+                largura="w-36"
+                valor={metrica}
+                opcoes={[
+                  { valor: "faturamento", rotulo: "Faturamento" },
+                  { valor: "lucro", rotulo: "Lucro bruto" },
+                ]}
+                onChange={(valor) => setMetrica(valor as MetricaSazonalidade)}
+              />
+            </>
+          }
+        >
           <FiltroRelatorio
-            rotulo="Granularidade"
-            largura="w-32"
-            valor={granularidade}
+            rotulo="Agrupar por"
+            largura="w-40"
+            valor={agrupamento}
             opcoes={[
-              { valor: "diario", rotulo: "Diária" },
-              { valor: "mensal", rotulo: "Mensal" },
+              { valor: "dia", rotulo: "Dia" },
+              { valor: "dia-semana", rotulo: "Dia da semana" },
+              { valor: "quinzena", rotulo: "Quinzena" },
+              { valor: "mes", rotulo: "Mês" },
             ]}
-            onChange={(valor) => setGranularidade(valor as GranularidadeEvolucao)}
+            onChange={(valor) => setAgrupamento(valor as AgrupamentoSazonalidade)}
           />
+        </ReportBarraVisao>
+
+        {agrupamento === "dia" ? (
+          <TabelaEvolucao itens={evolucaoDiaria} rotulo="Emissão" mensal={false} />
         ) : null}
-        <FiltroRelatorio
-          rotulo="Métrica do gráfico"
-          largura="w-36"
-          valor={metrica}
-          opcoes={[
-            { valor: "faturamento", rotulo: "Faturamento" },
-            { valor: "lucro", rotulo: "Lucro bruto" },
-          ]}
-          onChange={(valor) => setMetrica(valor as MetricaSazonalidade)}
-        />
-          </>
-        }
-      >
-        <ReportViewSelector
-          view={visao}
-          onViewChange={setVisao}
-          options={[
-            { value: "evolucao", label: "Evolução", icon: ChartLine },
-            { value: "dia-semana", label: "Dia da semana", icon: CalendarDays },
-            { value: "quinzena", label: "Quinzena", icon: CalendarRange },
-          ]}
-        />
-      </ReportBarraVisao>
-      {exibeEvolucao ? (
-        <TabelaEvolucao
-          itens={granularidade === "diario" ? relatorioEvolucao.diario : relatorioEvolucao.mensal}
-          rotulo={granularidade === "diario" ? "Emissão" : "Mês"}
-          mensal={granularidade === "mensal"}
-        />
-      ) : (
-        <TabelaSazonalidade
-          itens={exibeDiaSemana ? porDiaSemana : porQuinzena}
-          rotulo={exibeDiaSemana ? "Dia da semana" : "Quinzena"}
-          normalizarOcorrencia={exibeDiaSemana}
-        />
-      )}
-    </div>
+
+        {agrupamento === "mes" ? (
+          <TabelaEvolucao itens={relatorioEvolucao.mensal} rotulo="Mês" mensal />
+        ) : null}
+
+        {agrupamento === "dia-semana" ? (
+          detalharMes ? (
+            <TabelaSazonalidade itens={porMesDiaSemana} rotulo="Mês · dia" normalizarOcorrencia />
+          ) : (
+            <TabelaSazonalidade
+              itens={porDiaSemana}
+              rotulo="Dia da semana"
+              normalizarOcorrencia
+            />
+          )
+        ) : null}
+
+        {agrupamento === "quinzena" ? (
+          <TabelaSazonalidade itens={porQuinzena} rotulo="Quinzena" />
+        ) : null}
+      </div>
     </ReportVisaoProvider>
   );
 }

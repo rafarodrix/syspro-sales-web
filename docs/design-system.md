@@ -236,6 +236,11 @@ Ajustes finos de filtro: atalhos viram select no modo compacto (placeholder "Per
 
 ---
 
+
+**Sazonalidade em uma visão só.** A aba deixou de ter três visões e passou a ter um agrupamento único: `Agrupar por` (Dia · Dia da semana · Quinzena · Mês) + `Dias da semana` (múltipla escolha, padrão todos) + `Por mês` quando o agrupamento é dia da semana. `analiseSazonalidade()` devolve também `porMesDiaSemana` (mês × dia da semana) para viabilizar esse recorte.
+
+---
+
 ## 4. Auditoria atual (UX01)
 
 Medido em 2026-11-26 sobre `src/` (215 arquivos TS/TSX, 82 componentes):

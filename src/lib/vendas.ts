@@ -231,6 +231,8 @@ export interface ItemDiaSemanaAnalise extends IndicadoresRentabilidade {
 
 export interface RelatorioSazonalidade {
   porDiaSemana: ItemDiaSemanaAnalise[];
+  /** Mesmo indicador de dia da semana, porém separado por mês (AAAA-MM). */
+  porMesDiaSemana: (ItemDiaSemanaAnalise & { mes: string })[];
   porQuinzena: (IndicadoresRentabilidade & {
     quinzena: string;
     faturamento: number;
@@ -1273,12 +1275,41 @@ export function analiseSazonalidade(
     });
   }
 
+  const mesDiaMap = new Map<
+    string,
+    {
+      dia: number;
+      mes: string;
+      faturamento: number;
+      notas: Set<string>;
+      ocorrencias: number;
+      rentabilidade: AcumuladorRentabilidade;
+    }
+  >();
+  function acumuladorMesDia(chave: string, dia: number, mes: string) {
+    let item = mesDiaMap.get(chave);
+    if (!item) {
+      item = {
+        dia,
+        mes,
+        faturamento: 0,
+        notas: new Set(),
+        ocorrencias: 0,
+        rentabilidade: novoAcumuladorRentabilidade(),
+      };
+      mesDiaMap.set(chave, item);
+    }
+    return item;
+  }
+
   if (periodo) {
     const cursor = new Date(`${periodo.inicial}T00:00:00Z`);
     const fim = new Date(`${periodo.final}T00:00:00Z`);
     while (cursor <= fim) {
       const item = diasSemanaMap.get(cursor.getUTCDay());
       if (item) item.ocorrencias += 1;
+      const mesChave = `${cursor.getUTCFullYear()}-${String(cursor.getUTCMonth() + 1).padStart(2, "0")}`;
+      acumuladorMesDia(`${mesChave}|${cursor.getUTCDay()}`, cursor.getUTCDay(), mesChave).ocorrencias += 1;
       cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
   }
@@ -1310,6 +1341,12 @@ export function analiseSazonalidade(
         diaData.notas.add(chaveNota);
         acumularRentabilidade(diaData.rentabilidade, venda);
       }
+
+      const mesVenda = `${infoData.ano}-${String(infoData.mes).padStart(2, "0")}`;
+      const md = acumuladorMesDia(`${mesVenda}|${infoData.dayOfWeek}`, infoData.dayOfWeek, mesVenda);
+      md.faturamento += total;
+      md.notas.add(chaveNota);
+      acumularRentabilidade(md.rentabilidade, venda);
 
       if (infoData.dia <= 15) {
         quinzena1.faturamento += total;
@@ -1361,8 +1398,29 @@ export function analiseSazonalidade(
     },
   ];
 
+  const porMesDiaSemana = [...mesDiaMap.values()]
+    .sort((a, b) => a.mes.localeCompare(b.mes) || a.dia - b.dia)
+    .map((d) => {
+      const pedidos = d.notas.size;
+      const ocorrencias = d.ocorrencias || 1;
+      return {
+        mes: d.mes,
+        dia: nomesDias[d.dia],
+        indice: d.dia,
+        faturamento: d.faturamento,
+        pedidos,
+        ticketMedio: pedidos > 0 ? d.faturamento / pedidos : 0,
+        percentual: faturamentoTotal > 0 ? (d.faturamento / faturamentoTotal) * 100 : 0,
+        ocorrencias,
+        faturamentoMedioPorOcorrencia: d.faturamento / ocorrencias,
+        pedidosMediosPorOcorrencia: pedidos / ocorrencias,
+        ...finalizarRentabilidade(d.rentabilidade),
+      };
+    });
+
   return {
     porDiaSemana,
+    porMesDiaSemana,
     porQuinzena,
   };
 }
