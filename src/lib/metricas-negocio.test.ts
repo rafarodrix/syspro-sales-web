@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { VendaProduto } from "@/lib/syspro-api";
 import {
   calcularCoberturaEstoque,
+  calcularMargemItem,
+  valorComercialItem,
   calcularDemandaLiquida,
   calcularDiasInclusivos,
   calcularPercentual,
@@ -22,13 +24,51 @@ const venda = {
 } as VendaProduto;
 
 describe("métricas compartilhadas de negócio", () => {
-  it("separa valor bruto do líquido informado", () => {
+  it("descarta custo quando a unidade do custo não é a da venda", () => {
+    const milho = {
+      produto_qtde: 56950,
+      produto_vlr_item: 2,
+      produto_vlr_total_item: 113900,
+      produto_vlr_total_liquido: 65492.5,
+      produto_vlr_custo_reposicao: 42.5156,
+    } as VendaProduto;
+    const margem = calcularMargemItem(milho);
+    expect(margem.custoTotal).toBeNull();
+    expect(margem.custoInconsistente).toBe(true);
+  });
+
+  it("mantém o custo quando preço e custo estão na mesma unidade", () => {
+    const normal = {
+      produto_qtde: 2,
+      produto_vlr_item: 100,
+      produto_vlr_total_item: 200,
+      produto_vlr_total_liquido: 200,
+      produto_vlr_custo_reposicao: 60,
+    } as VendaProduto;
+    const margem = calcularMargemItem(normal);
+    expect(margem.custoTotal).toBe(120);
+    expect(margem.lucro).toBe(80);
+    expect(margem.custoInconsistente).toBeUndefined();
+  });
+
+  it("separa bruto, comercial e líquido informado", () => {
     expect(valorBrutoItem(venda)).toBe(100);
+    expect(valorComercialItem(venda)).toBe(96);
     expect(valorLiquidoItem(venda)).toBe(92);
   });
 
-  it("recompõe o líquido quando a API não o informa", () => {
+  it("usa o comercial quando o líquido não vem", () => {
     expect(valorLiquidoItem({ ...venda, produto_vlr_total_liquido: undefined })).toBe(96);
+  });
+
+  it("cai para preço × quantidade quando o total do item não vem", () => {
+    expect(
+      valorBrutoItem({
+        produto_vlr_total_item: 0,
+        produto_vlr_item: 12.5,
+        produto_qtde: 4,
+      } as VendaProduto),
+    ).toBe(50);
   });
 
   it("calcula percentuais sem divisão inválida", () => {

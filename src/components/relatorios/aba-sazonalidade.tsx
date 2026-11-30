@@ -1,7 +1,7 @@
 import type { Periodo } from "@/lib/periodo";
 import { Button } from "@/components/ui/button";
 import { SeletorMultiplo } from "./seletor-multiplo";
-import { ReportTable } from "./report-table";
+import { ReportTable, type ReportColumn } from "./report-table";
 import { useState } from "react";
 import {
   formatarMoeda,
@@ -37,6 +37,9 @@ interface ItemSazonalidadeBase {
   pedidos: number;
   ticketMedio: number;
   faturamento: number;
+  valorBruto?: number;
+  acrescimos?: number;
+  descontos?: number;
   percentual: number;
   custoReposicao: number;
   lucroBruto: number;
@@ -66,6 +69,164 @@ interface ItemEvolucao extends ItemSazonalidadeBase {
   descontos: number;
 }
 
+const moeda = (valor: number | undefined) => formatarMoeda(valor ?? 0);
+
+/**
+ * Escada financeira padrão (ERP): pedidos → bruto → deduções → líquido →
+ * custo → lucro → margem. A mesma ordem vale para dia, mês, quinzena e dia
+ * da semana, para que a leitura seja sempre a mesma.
+ */
+function colunasFinanceiras<T extends ItemSazonalidadeBase>(): ReportColumn<T>[] {
+  return [
+    {
+      id: "pedidos",
+      className: "px-2",
+      header: <>Pedidos</>,
+      kind: "number",
+      value: (linha) => linha.pedidos,
+      cell: (linha) => <>{formatarNumero(linha.pedidos, 0)}</>,
+    },
+    {
+      id: "ticketMedio",
+      className: "px-2",
+      header: <>Ticket médio</>,
+      kind: "currency",
+      value: (linha) => linha.ticketMedio,
+      cell: (linha) => <>{formatarMoeda(linha.ticketMedio)}</>,
+    },
+    {
+      id: "valorBruto",
+      className: "px-2",
+      header: <span title="Quantidade × preço unitário">Bruto</span>,
+      kind: "currency",
+      value: (linha) => linha.valorBruto ?? 0,
+      cell: (linha) => <>{moeda(linha.valorBruto)}</>,
+    },
+    {
+      id: "descontos",
+      className: "px-2",
+      header: <>Descontos</>,
+      kind: "currency",
+      value: (linha) => linha.descontos ?? 0,
+      cell: (linha) => (
+        <span className="text-muted-foreground">{moeda(linha.descontos)}</span>
+      ),
+    },
+    {
+      id: "acrescimos",
+      className: "px-2",
+      header: <>Acréscimos</>,
+      kind: "currency",
+      value: (linha) => linha.acrescimos ?? 0,
+      cell: (linha) => <>{moeda(linha.acrescimos)}</>,
+    },
+    {
+      id: "comercial",
+      className: "px-2",
+      header: <span title="Bruto − descontos + acréscimos (valor da nota, sem tributos)">Comercial</span>,
+      kind: "currency",
+      value: (linha) =>
+        (linha.valorBruto ?? 0) - (linha.descontos ?? 0) + (linha.acrescimos ?? 0),
+      cell: (linha) => (
+        <>
+          {formatarMoeda(
+            (linha.valorBruto ?? 0) - (linha.descontos ?? 0) + (linha.acrescimos ?? 0),
+          )}
+        </>
+      ),
+    },
+    {
+      id: "faturamento",
+      className: "px-2",
+      header: (
+        <span title="Total líquido informado pelo Syspro (após tributos/retenções)">
+          Líquido
+        </span>
+      ),
+      kind: "currency",
+      value: (linha) => linha.faturamento,
+      cell: (linha) => (
+        <span className="font-medium">{formatarMoeda(linha.faturamento)}</span>
+      ),
+    },
+    {
+      id: "custoReposicao",
+      className: "px-2",
+      header: <span title="Custo de reposição × quantidade">Custo</span>,
+      kind: "currency",
+      value: (linha) => linha.custoReposicao,
+      cell: (linha) => <>{formatarMoeda(linha.custoReposicao)}</>,
+    },
+    {
+      id: "lucroBruto",
+      className: "px-2",
+      header: <>Lucro</>,
+      kind: "currency",
+      value: (linha) => linha.lucroBruto,
+      cell: (linha) => (
+        <span className={linha.lucroBruto < 0 ? "font-medium text-negativo" : ""}>
+          {formatarMoeda(linha.lucroBruto)}
+        </span>
+      ),
+    },
+    {
+      id: "margemBruta",
+      className: "px-2",
+      header: <span title="Lucro sobre o valor líquido dos itens com custo">Margem</span>,
+      kind: "percent",
+      value: (linha) => linha.margemBruta,
+      cell: (linha) => {
+        const cobertura = linha.coberturaCusto;
+        const parcial = cobertura < 95;
+        return (
+          <span
+            className={parcial ? "text-muted-foreground" : undefined}
+            title={
+              parcial
+                ? `Margem calculada sobre ${formatarPercentual(cobertura, 0)} do valor com custo — os demais itens não têm custo confiável`
+                : "Lucro sobre o valor líquido dos itens com custo"
+            }
+          >
+            {formatarPercentual(linha.margemBruta, 1)}
+            {parcial ? <sup className="ml-0.5 text-[9px]">*</sup> : null}
+          </span>
+        );
+      },
+    },
+  ];
+}
+
+function resumoSazonalidade<T extends ItemSazonalidadeBase>(linhas: T[], label: string) {
+  const soma = (campo: (linha: T) => number) =>
+    linhas.reduce((total, linha) => total + campo(linha), 0);
+  const liquido = soma((linha) => linha.faturamento);
+  const comCusto = soma((linha) => linha.faturamentoComCusto);
+  const custo = soma((linha) => linha.custoReposicao);
+  const lucro = comCusto - custo;
+  return {
+    label,
+    itens: [
+      { rotulo: "Pedidos", valor: formatarNumero(soma((linha) => linha.pedidos), 0) },
+      { rotulo: "Bruto", valor: formatarMoeda(soma((linha) => linha.valorBruto ?? 0)) },
+      { rotulo: "Descontos", valor: formatarMoeda(soma((linha) => linha.descontos ?? 0)) },
+      { rotulo: "Acréscimos", valor: formatarMoeda(soma((linha) => linha.acrescimos ?? 0)) },
+      {
+        rotulo: "Comercial",
+        valor: formatarMoeda(
+          soma((linha) => (linha.valorBruto ?? 0) - (linha.descontos ?? 0) + (linha.acrescimos ?? 0)),
+        ),
+      },
+      { rotulo: "Líquido", valor: formatarMoeda(liquido) },
+      { rotulo: "Custo repos.", valor: formatarMoeda(custo) },
+      { rotulo: "Lucro", valor: formatarMoeda(lucro) },
+      {
+        rotulo: "Margem",
+        valor: comCusto > 0 ? formatarPercentual((lucro / comCusto) * 100, 1) : "—",
+      },
+    ],
+  };
+}
+
 function TabelaSazonalidade({
   itens,
   rotulo,
@@ -80,29 +241,40 @@ function TabelaSazonalidade({
       caption={`Sazonalidade por ${rotulo.toLowerCase()}`}
       data={itens}
       rowKey={(item) => item.rotulo}
+      resumo={(linhas) =>
+        resumoSazonalidade(
+          linhas,
+          `${formatarNumero(linhas.length, 0)} ${rotulo.toLowerCase()}`,
+        )
+      }
       columns={[
         {
           id: "rotulo",
           header: <>{rotulo}</>,
           kind: "name",
+          className: "min-w-[180px]",
           value: (item) => item.rotulo,
-          cell: (item) => <>{item.rotulo}</>,
+          cell: (item) => <span className="font-medium">{item.rotulo}</span>,
         },
         ...(normalizarOcorrencia
           ? [
               {
                 id: "ocorrencias",
-                header: <>Ocorrências</>,
+                header: <span title="Quantas vezes esse dia ocorreu no período">Ocorr.</span>,
                 kind: "number" as const,
                 value: (item: ItemSazonalidadeBase & { rotulo: string }) =>
                   item.ocorrencias ?? 0,
                 cell: (item: ItemSazonalidadeBase & { rotulo: string }) => (
-                  <>{formatarNumero(item.ocorrencias ?? 0, 0)}</>
+                  <span className="text-muted-foreground">
+                    {formatarNumero(item.ocorrencias ?? 0, 0)}
+                  </span>
                 ),
               },
               {
-                id: "faturamentoMedio",
-                header: <>Média / ocorrência</>,
+                id: "porOcorrencia",
+                header: (
+                  <span title="Faturamento médio por ocorrência deste dia">Média/ocorr.</span>
+                ),
                 kind: "currency" as const,
                 value: (item: ItemSazonalidadeBase & { rotulo: string }) =>
                   item.faturamentoMedioPorOcorrencia ?? 0,
@@ -110,80 +282,9 @@ function TabelaSazonalidade({
                   <>{formatarMoeda(item.faturamentoMedioPorOcorrencia ?? 0)}</>
                 ),
               },
-              {
-                id: "pedidosMedios",
-                header: <>Pedidos / ocorrência</>,
-                kind: "number" as const,
-                value: (item: ItemSazonalidadeBase & { rotulo: string }) =>
-                  item.pedidosMediosPorOcorrencia ?? 0,
-                exportValue: (item: ItemSazonalidadeBase & { rotulo: string }) =>
-                  formatarNumero(item.pedidosMediosPorOcorrencia ?? 0, 2),
-                cell: (item: ItemSazonalidadeBase & { rotulo: string }) => (
-                  <>{formatarNumero(item.pedidosMediosPorOcorrencia ?? 0, 2)}</>
-                ),
-              },
             ]
-          : [
-              {
-                id: "pedidos",
-                header: <>Pedidos / NF</>,
-                kind: "number" as const,
-                value: (item: ItemSazonalidadeBase & { rotulo: string }) =>
-                  item.pedidos,
-                cell: (item: ItemSazonalidadeBase & { rotulo: string }) => (
-                  <>{formatarNumero(item.pedidos, 0)}</>
-                ),
-              },
-            ]),
-        {
-          id: "ticketMedio",
-          header: <>Ticket médio</>,
-          kind: "currency",
-          value: (item) => item.ticketMedio,
-          cell: (item) => <>{formatarMoeda(item.ticketMedio)}</>,
-        },
-        {
-          id: "faturamento",
-          header: <>Faturamento</>,
-          kind: "currency",
-          value: (item) => item.faturamento,
-          cell: (item) => <>{formatarMoeda(item.faturamento)}</>,
-        },
-        {
-          id: "lucroBruto",
-          header: <>Lucro bruto</>,
-          kind: "currency",
-          value: (item) => item.lucroBruto,
-          cell: (item) => <>{formatarMoeda(item.lucroBruto)}</>,
-        },
-        {
-          id: "margemBruta",
-          header: <>Margem</>,
-          kind: "percent",
-          value: (item) => item.margemBruta,
-          cell: (item) => <>{formatarPercentual(item.margemBruta, 1)}</>,
-        },
-        {
-          id: "coberturaCusto",
-          header: <>Cobertura custo</>,
-          kind: "percent",
-          value: (item) => item.coberturaCusto,
-          cell: (item) => <>{formatarPercentual(item.coberturaCusto, 1)}</>,
-        },
-        {
-          id: "percentual",
-          header: <>Participação</>,
-          kind: "percent",
-          value: (item) => item.percentual,
-          cell: (item) => (
-            <>
-              <DataBarPercent
-                valor={formatarPercentual(item.percentual, 1)}
-                percentual={item.percentual}
-              />
-            </>
-          ),
-        },
+          : []),
+        ...colunasFinanceiras<ItemSazonalidadeBase & { rotulo: string }>(),
       ]}
     />
   );
@@ -203,83 +304,28 @@ function TabelaEvolucao({
       caption={mensal ? "Evolução mensal" : "Evolução diária"}
       data={itens}
       rowKey={(item) => item.periodo}
+      resumo={(linhas) =>
+        resumoSazonalidade(
+          linhas,
+          `${formatarNumero(linhas.length, 0)} ${mensal ? "meses" : "dias"}`,
+        )
+      }
       columns={[
         {
           id: "periodo",
           header: <>{rotulo}</>,
           kind: "name",
+          className: "min-w-[120px]",
           value: (item) => item.periodo,
           cell: (item) => (
-            <>
+            <span className="font-medium">
               {mensal
                 ? `${item.periodo.slice(5, 7)}/${item.periodo.slice(0, 4)}`
                 : item.periodo.split("-").reverse().join("/")}
-            </>
+            </span>
           ),
         },
-        {
-          id: "pedidos",
-          header: <>Pedidos / NF</>,
-          kind: "number",
-          value: (item) => item.pedidos,
-          cell: (item) => <>{formatarNumero(item.pedidos, 0)}</>,
-        },
-        {
-          id: "ticketMedio",
-          header: <>Ticket médio</>,
-          kind: "currency",
-          value: (item) => item.ticketMedio,
-          cell: (item) => <>{formatarMoeda(item.ticketMedio)}</>,
-        },
-        {
-          id: "descontos",
-          header: <>Descontos</>,
-          kind: "currency",
-          value: (item) => item.descontos,
-          cell: (item) => <>{formatarMoeda(item.descontos)}</>,
-        },
-        {
-          id: "faturamento",
-          header: <>Faturamento</>,
-          kind: "currency",
-          value: (item) => item.faturamento,
-          cell: (item) => <>{formatarMoeda(item.faturamento)}</>,
-        },
-        {
-          id: "lucroBruto",
-          header: <>Lucro bruto</>,
-          kind: "currency",
-          value: (item) => item.lucroBruto,
-          cell: (item) => <>{formatarMoeda(item.lucroBruto)}</>,
-        },
-        {
-          id: "margemBruta",
-          header: <>Margem</>,
-          kind: "percent",
-          value: (item) => item.margemBruta,
-          cell: (item) => <>{formatarPercentual(item.margemBruta, 1)}</>,
-        },
-        {
-          id: "coberturaCusto",
-          header: <>Cobertura custo</>,
-          kind: "percent",
-          value: (item) => item.coberturaCusto,
-          cell: (item) => <>{formatarPercentual(item.coberturaCusto, 1)}</>,
-        },
-        {
-          id: "percentual",
-          header: <>Participação</>,
-          kind: "percent",
-          value: (item) => item.percentual,
-          cell: (item) => (
-            <>
-              <DataBarPercent
-                valor={formatarPercentual(item.percentual, 1)}
-                percentual={item.percentual}
-              />
-            </>
-          ),
-        },
+        ...colunasFinanceiras<ItemEvolucao>(),
       ]}
     />
   );

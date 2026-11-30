@@ -25,15 +25,19 @@ export function paraNumero(valor: number | string | null | undefined): number {
 }
 
 export function valorBrutoItem(venda: VendaProduto): number {
-  return paraNumero(venda.produto_vlr_total_item);
+  const total = paraNumero(venda.produto_vlr_total_item);
+  if (total !== 0) return total;
+  return paraNumero(venda.produto_vlr_item) * paraNumero(venda.produto_qtde);
 }
 
-export function valorLiquidoItem(venda: VendaProduto): number {
-  const liquidoInformado = venda.produto_vlr_total_liquido;
-  if (liquidoInformado !== undefined && liquidoInformado !== null && liquidoInformado !== "") {
-    return paraNumero(liquidoInformado);
-  }
-
+/**
+ * Valor comercial do item = bruto − descontos + frete + seguro + outros.
+ *
+ * É a conta que o cliente reconhece na nota. Difere do `total_liquido`
+ * informado pelo Syspro, que é líquido **após tributos/retenções** e por isso
+ * não fecha com essa aritmética (na Casa do Produtor varia de −33% a +60%).
+ */
+export function valorComercialItem(venda: VendaProduto): number {
   return (
     valorBrutoItem(venda)
     - paraNumero(venda.produto_vlr_desconto)
@@ -41,6 +45,13 @@ export function valorLiquidoItem(venda: VendaProduto): number {
     + paraNumero(venda.produto_vlr_seguro)
     + paraNumero(venda.produto_vlr_outros)
   );
+}
+
+/** Valor líquido informado pelo Syspro (após tributos); cai para o comercial. */
+export function valorLiquidoItem(venda: VendaProduto): number {
+  const informado = valorNumericoOpcional(venda.produto_vlr_total_liquido);
+  if (informado !== null) return informado;
+  return valorComercialItem(venda);
 }
 
 export function valorNumericoOpcional(
@@ -62,17 +73,46 @@ export interface MargemItem {
   custoTotal: number | null;
   lucro: number | null;
   margemPercentual: number | null;
+  /**
+   * true quando o custo informado parece estar em outra unidade (custo por
+   * embalagem × quantidade em KG/MT/LT). Nesses casos o custo é descartado
+   * para não inflar custo e inverter a margem.
+   */
+  custoInconsistente?: boolean;
 }
 
-/** Calcula margem somente quando a API informou um custo válido. */
+/**
+ * Custo acima deste múltiplo do preço unitário é tratado como unidade
+ * incompatível: nenhuma venda sadia tem custo 3× o preço, mas uma venda de
+ * 1 kg com custo por saco de 40 kg chega a 40×.
+ */
+const LIMITE_CUSTO_SOBRE_PRECO = 3;
+
+/** Calcula margem somente quando a API informou um custo válido e coerente. */
 export function calcularMargemItem(venda: VendaProduto): MargemItem {
   const receita = valorLiquidoItem(venda);
+  const quantidade = paraNumero(venda.produto_qtde);
   const custoUnitario = valorNumericoOpcional(venda.produto_vlr_custo_reposicao);
   if (custoUnitario === null) {
     return { receita, custoUnitario: null, custoTotal: null, lucro: null, margemPercentual: null };
   }
 
-  const custoTotal = custoUnitario * paraNumero(venda.produto_qtde);
+  const precoUnitario = quantidade > 0 ? valorBrutoItem(venda) / quantidade : 0;
+  if (
+    precoUnitario > 0 &&
+    custoUnitario > precoUnitario * LIMITE_CUSTO_SOBRE_PRECO
+  ) {
+    return {
+      receita,
+      custoUnitario,
+      custoTotal: null,
+      lucro: null,
+      margemPercentual: null,
+      custoInconsistente: true,
+    };
+  }
+
+  const custoTotal = custoUnitario * quantidade;
   const lucro = receita - custoTotal;
   return {
     receita,

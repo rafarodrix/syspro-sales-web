@@ -221,6 +221,9 @@ export interface ItemDiaSemanaAnalise extends IndicadoresRentabilidade {
   dia: string;
   indice: number;
   faturamento: number;
+  valorBruto: number;
+  acrescimos: number;
+  descontos: number;
   pedidos: number;
   ticketMedio: number;
   percentual: number;
@@ -236,6 +239,9 @@ export interface RelatorioSazonalidade {
   porQuinzena: (IndicadoresRentabilidade & {
     quinzena: string;
     faturamento: number;
+    valorBruto: number;
+    acrescimos: number;
+    descontos: number;
     pedidos: number;
     ticketMedio: number;
     percentual: number;
@@ -245,6 +251,10 @@ export interface RelatorioSazonalidade {
 export interface ItemEvolucaoVendas extends IndicadoresRentabilidade {
   periodo: string;
   faturamento: number;
+  /** Soma do valor bruto dos itens (antes de desconto/acréscimo). */
+  valorBruto: number;
+  /** Frete + seguro + outros lançados no item. */
+  acrescimos: number;
   pedidos: number;
   ticketMedio: number;
   descontos: number;
@@ -1261,6 +1271,9 @@ export function analiseSazonalidade(
     number,
     {
       faturamento: number;
+      bruto: number;
+      acrescimos: number;
+      descontos: number;
       notas: Set<string>;
       ocorrencias: number;
       rentabilidade: AcumuladorRentabilidade;
@@ -1269,6 +1282,9 @@ export function analiseSazonalidade(
   for (let i = 0; i < 7; i++) {
     diasSemanaMap.set(i, {
       faturamento: 0,
+      bruto: 0,
+      acrescimos: 0,
+      descontos: 0,
       notas: new Set(),
       ocorrencias: 0,
       rentabilidade: novoAcumuladorRentabilidade(),
@@ -1281,6 +1297,9 @@ export function analiseSazonalidade(
       dia: number;
       mes: string;
       faturamento: number;
+      bruto: number;
+      acrescimos: number;
+      descontos: number;
       notas: Set<string>;
       ocorrencias: number;
       rentabilidade: AcumuladorRentabilidade;
@@ -1293,6 +1312,9 @@ export function analiseSazonalidade(
         dia,
         mes,
         faturamento: 0,
+        bruto: 0,
+        acrescimos: 0,
+        descontos: 0,
         notas: new Set(),
         ocorrencias: 0,
         rentabilidade: novoAcumuladorRentabilidade(),
@@ -1316,11 +1338,17 @@ export function analiseSazonalidade(
 
   const quinzena1 = {
     faturamento: 0,
+    bruto: 0,
+    acrescimos: 0,
+    descontos: 0,
     notas: new Set<string>(),
     rentabilidade: novoAcumuladorRentabilidade(),
   };
   const quinzena2 = {
     faturamento: 0,
+    bruto: 0,
+    acrescimos: 0,
+    descontos: 0,
     notas: new Set<string>(),
     rentabilidade: novoAcumuladorRentabilidade(),
   };
@@ -1329,6 +1357,12 @@ export function analiseSazonalidade(
 
   for (const venda of vendas) {
     const total = valorItem(venda);
+    const brutoItem = valorBrutoItem(venda);
+    const descontoItem = paraNumero(venda.produto_vlr_desconto);
+    const acrescimoItem =
+      paraNumero(venda.produto_vlr_frete) +
+      paraNumero(venda.produto_vlr_seguro) +
+      paraNumero(venda.produto_vlr_outros);
     const chaveNota = chaveDaNota(venda);
     const infoData = extrairDataInfo(venda.nf_dt_emissao);
 
@@ -1338,6 +1372,9 @@ export function analiseSazonalidade(
       const diaData = diasSemanaMap.get(infoData.dayOfWeek);
       if (diaData) {
         diaData.faturamento += total;
+        diaData.bruto += brutoItem;
+        diaData.acrescimos += acrescimoItem;
+        diaData.descontos += descontoItem;
         diaData.notas.add(chaveNota);
         acumularRentabilidade(diaData.rentabilidade, venda);
       }
@@ -1345,15 +1382,23 @@ export function analiseSazonalidade(
       const mesVenda = `${infoData.ano}-${String(infoData.mes).padStart(2, "0")}`;
       const md = acumuladorMesDia(`${mesVenda}|${infoData.dayOfWeek}`, infoData.dayOfWeek, mesVenda);
       md.faturamento += total;
+      md.bruto += brutoItem;
+      md.acrescimos += acrescimoItem;
       md.notas.add(chaveNota);
       acumularRentabilidade(md.rentabilidade, venda);
 
       if (infoData.dia <= 15) {
         quinzena1.faturamento += total;
+        quinzena1.bruto += brutoItem;
+        quinzena1.acrescimos += acrescimoItem;
+        quinzena1.descontos += descontoItem;
         quinzena1.notas.add(chaveNota);
         acumularRentabilidade(quinzena1.rentabilidade, venda);
       } else {
         quinzena2.faturamento += total;
+        quinzena2.bruto += brutoItem;
+        quinzena2.acrescimos += acrescimoItem;
+        quinzena2.descontos += descontoItem;
         quinzena2.notas.add(chaveNota);
         acumularRentabilidade(quinzena2.rentabilidade, venda);
       }
@@ -1368,6 +1413,9 @@ export function analiseSazonalidade(
       dia: nomesDias[indice],
       indice,
       faturamento: d.faturamento,
+      valorBruto: d.bruto,
+      acrescimos: d.acrescimos,
+      descontos: d.descontos,
       pedidos,
       ticketMedio: pedidos > 0 ? d.faturamento / pedidos : 0,
       percentual:
@@ -1383,6 +1431,9 @@ export function analiseSazonalidade(
     {
       quinzena: "1ª Quinzena (Dias 01 a 15)",
       faturamento: quinzena1.faturamento,
+      valorBruto: quinzena1.bruto,
+      acrescimos: quinzena1.acrescimos,
+      descontos: quinzena1.descontos,
       pedidos: quinzena1.notas.size,
       ticketMedio: quinzena1.notas.size > 0 ? quinzena1.faturamento / quinzena1.notas.size : 0,
       percentual: faturamentoTotal > 0 ? (quinzena1.faturamento / faturamentoTotal) * 100 : 0,
@@ -1391,6 +1442,9 @@ export function analiseSazonalidade(
     {
       quinzena: "2ª Quinzena (Dias 16 em diante)",
       faturamento: quinzena2.faturamento,
+      valorBruto: quinzena2.bruto,
+      acrescimos: quinzena2.acrescimos,
+      descontos: quinzena2.descontos,
       pedidos: quinzena2.notas.size,
       ticketMedio: quinzena2.notas.size > 0 ? quinzena2.faturamento / quinzena2.notas.size : 0,
       percentual: faturamentoTotal > 0 ? (quinzena2.faturamento / faturamentoTotal) * 100 : 0,
@@ -1408,6 +1462,9 @@ export function analiseSazonalidade(
         dia: nomesDias[d.dia],
         indice: d.dia,
         faturamento: d.faturamento,
+        valorBruto: d.bruto,
+        acrescimos: d.acrescimos,
+        descontos: d.descontos,
         pedidos,
         ticketMedio: pedidos > 0 ? d.faturamento / pedidos : 0,
         percentual: faturamentoTotal > 0 ? (d.faturamento / faturamentoTotal) * 100 : 0,
@@ -1433,6 +1490,8 @@ export function analiseEvolucaoVendas(
 ): RelatorioEvolucaoVendas {
   type AcumuladorEvolucao = {
     faturamento: number;
+    valorBruto: number;
+    acrescimos: number;
     descontos: number;
     notas: Set<string>;
     rentabilidade: AcumuladorRentabilidade;
@@ -1449,17 +1508,26 @@ export function analiseEvolucaoVendas(
     const chaveMes = `${data.ano}-${String(data.mes).padStart(2, "0")}`;
     const total = valorItem(venda);
     const desconto = paraNumero(venda.produto_vlr_desconto);
+    const bruto = valorBrutoItem(venda);
+    const acrescimo =
+      paraNumero(venda.produto_vlr_frete) +
+      paraNumero(venda.produto_vlr_seguro) +
+      paraNumero(venda.produto_vlr_outros);
     const nota = chaveDaNota(venda);
     faturamentoComData += total;
 
     for (const [chave, mapa] of [[chaveDia, diario], [chaveMes, mensal]] as const) {
       const atual = mapa.get(chave) ?? {
         faturamento: 0,
+        valorBruto: 0,
+        acrescimos: 0,
         descontos: 0,
         notas: new Set<string>(),
         rentabilidade: novoAcumuladorRentabilidade(),
       };
       atual.faturamento += total;
+      atual.valorBruto += bruto;
+      atual.acrescimos += acrescimo;
       atual.descontos += desconto;
       atual.notas.add(nota);
       acumularRentabilidade(atual.rentabilidade, venda);
@@ -1471,6 +1539,8 @@ export function analiseEvolucaoVendas(
     [...mapa.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([periodo, dados]) => ({
       periodo,
       faturamento: dados.faturamento,
+      valorBruto: dados.valorBruto,
+      acrescimos: dados.acrescimos,
       pedidos: dados.notas.size,
       ticketMedio: dados.notas.size > 0 ? dados.faturamento / dados.notas.size : 0,
       descontos: dados.descontos,
@@ -1484,6 +1554,8 @@ export function analiseEvolucaoVendas(
   const itemZerado = (chave: string): ItemEvolucaoVendas => ({
     periodo: chave,
     faturamento: 0,
+    valorBruto: 0,
+    acrescimos: 0,
     pedidos: 0,
     ticketMedio: 0,
     descontos: 0,
