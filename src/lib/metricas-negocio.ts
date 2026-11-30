@@ -1,4 +1,9 @@
 import type { VendaProduto } from "@/lib/syspro-api";
+import {
+  custoDaVenda,
+  fatorDaUnidade,
+  type FatorEmbalagem,
+} from "@/lib/unidades";
 
 export type ClasseCurvaABC = "A" | "B" | "C";
 
@@ -82,14 +87,15 @@ export interface MargemItem {
 }
 
 /**
- * Custo acima deste múltiplo do preço unitário é tratado como unidade
- * incompatível: nenhuma venda sadia tem custo 3× o preço, mas uma venda de
- * 1 kg com custo por saco de 40 kg chega a 40×.
+ * Calcula a margem convertendo o custo para a unidade de venda.
+ *
+ * `fator` pode vir do conjunto (âncora por produto); quando ausente, usa só o
+ * que a própria linha informa (rótulo da unidade ou unidade universal).
  */
-const LIMITE_CUSTO_SOBRE_PRECO = 3;
-
-/** Calcula margem somente quando a API informou um custo válido e coerente. */
-export function calcularMargemItem(venda: VendaProduto): MargemItem {
+export function calcularMargemItem(
+  venda: VendaProduto,
+  fatorExterno?: number | null,
+): MargemItem {
   const receita = valorLiquidoItem(venda);
   const quantidade = paraNumero(venda.produto_qtde);
   const custoUnitario = valorNumericoOpcional(venda.produto_vlr_custo_reposicao);
@@ -97,11 +103,13 @@ export function calcularMargemItem(venda: VendaProduto): MargemItem {
     return { receita, custoUnitario: null, custoTotal: null, lucro: null, margemPercentual: null };
   }
 
-  const precoUnitario = quantidade > 0 ? valorBrutoItem(venda) / quantidade : 0;
-  if (
-    precoUnitario > 0 &&
-    custoUnitario > precoUnitario * LIMITE_CUSTO_SOBRE_PRECO
-  ) {
+  const unidade: FatorEmbalagem =
+    fatorExterno === undefined
+      ? fatorDaUnidade(venda)
+      : { fator: fatorExterno, origem: "ancora", custoEm: "unidade" };
+  const custoTotal = custoDaVenda(venda, unidade.fator, unidade.custoEm);
+
+  if (custoTotal === null) {
     return {
       receita,
       custoUnitario,
@@ -112,7 +120,6 @@ export function calcularMargemItem(venda: VendaProduto): MargemItem {
     };
   }
 
-  const custoTotal = custoUnitario * quantidade;
   const lucro = receita - custoTotal;
   return {
     receita,

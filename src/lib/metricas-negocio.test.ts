@@ -26,6 +26,7 @@ const venda = {
 describe("métricas compartilhadas de negócio", () => {
   it("descarta custo quando a unidade do custo não é a da venda", () => {
     const milho = {
+      produto_un: "KG",
       produto_qtde: 56950,
       produto_vlr_item: 2,
       produto_vlr_total_item: 113900,
@@ -39,6 +40,7 @@ describe("métricas compartilhadas de negócio", () => {
 
   it("mantém o custo quando preço e custo estão na mesma unidade", () => {
     const normal = {
+      produto_un: "UNID",
       produto_qtde: 2,
       produto_vlr_item: 100,
       produto_vlr_total_item: 200,

@@ -79,7 +79,7 @@ export const GUIAS_RELATORIOS: Record<string, GuiaRelatorio> = {
       { termo: "Valor bruto", definicao: "Quantidade × preço unitário do item, antes de desconto e acréscimo." },
       { termo: "Comercial", definicao: "Bruto − descontos + acréscimos (frete, seguro e outros). É o valor que o cliente paga na nota." },
       { termo: "Líquido (Syspro)", definicao: "Total líquido informado pelo Syspro, já após tributos e retenções. Por isso não fecha sempre com bruto − descontos + acréscimos; a diferença é fiscal, não erro de cálculo." },
-      { termo: "Custo de reposição", definicao: "Custo unitário × quantidade vendida. Vem da API na unidade de compra do produto (saco, caixa); quando a venda é fracionada (KG, MT, LT) esse custo é descartado para não inflar o resultado." },
+      { termo: "Custo de reposição", definicao: "Custo unitário × quantidade vendida. O Syspro não envia o fator de embalagem: quando a conta resultaria em custo acima de 3× o valor do item (ex.: produto vendido em KG com custo por saco), o custo é descartado em vez de inflar o resultado." },
       { termo: "Cobertura de custo", definicao: "Parcela do valor que tem custo confiável. Margem marcada com * foi calculada apenas sobre essa parcela; o restante ficou fora por unidade incompatível ou custo não informado." },
       { termo: "Unidade de medida (UN, KG, SC)", definicao: "A API devolve a unidade de venda do item (`produto_un`), não o fator de embalagem. Quantidades de unidades diferentes não devem ser somadas; para custo por KG seria necessário o fator de conversão do produto." },
       { termo: "Evolução diária", definicao: "Consolida faturamento, notas, ticket médio e descontos por data de emissão da NF. Registros sem data válida não entram nesta visão." },

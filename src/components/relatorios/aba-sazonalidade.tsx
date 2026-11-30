@@ -224,7 +224,7 @@ function resumoSazonalidade<T extends ItemSazonalidadeBase>(linhas: T[], label: 
         valor: comCusto > 0 ? formatarPercentual((lucro / comCusto) * 100, 1) : "—",
       },
       {
-        rotulo: "Cobertura",
+        rotulo: "Cobertura de custo",
         valor: liquido > 0 ? formatarPercentual((comCusto / liquido) * 100, 0) : "—",
       },
     ],
