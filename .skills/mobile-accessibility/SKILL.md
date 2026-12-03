@@ -5,6 +5,8 @@ description: Use em mudanças de UI, navegação, filtros, tabelas ou formulári
 
 # Mobile e acessibilidade
 
+Consultar [UX central](../engineering-quality/references/ui.md) para metodologia transversal. Os limites e padrões abaixo são específicos do Reports.
+
 ## Invariantes
 
 - Viewport mínimo de referência: 390×844; valide também desktop.

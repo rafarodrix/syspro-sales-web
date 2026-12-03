@@ -1,0 +1,2 @@
+# Formulário
+Inventariar primitives, schema e formulário mestre. Reutilizar validação de fronteira e validar no servidor; labels, erros associados, foco no erro, envio único, feedback global e rascunho preservado. Cadastro contextual, quando aplicável, reutiliza caso de uso mestre e DTO persistido. Distinguir ausência/null e unidades. Segredos write-only quando aplicável. Testar inválido, conflito, rede, autorização e sucesso; não criar escritor paralelo.

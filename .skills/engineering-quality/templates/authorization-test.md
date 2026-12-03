@@ -1,0 +1,2 @@
+# Teste de autorização
+Identificar controle real e duas entidades sintéticas A/B com escopos distintos. Testar acesso permitido, ausência de sessão, proibido, escopo forjado, revogação, leitura, escrita, agregações, exportação e acesso por ID conforme contrato. Negativa sem efeito. Não mockar o controle testado. Usar banco descartável para constraints, concorrência e rollback; registrar comandos, evidências e lacunas. Nunca usar dados ou credenciais reais.

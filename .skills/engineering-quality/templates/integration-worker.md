@@ -1,0 +1,2 @@
+# Integração e worker
+Confirmar contrato real, capacidade do provedor e necessidade de runtime. Resolver configuração, segredo e autorização no proprietário; timeout, cancelamento, retry limitado, backoff/jitter, Retry-After quando aplicável. Assinatura de webhook quando aplicável; deduplicação persistida, lease quando necessário, checkpoint após persistência confirmada, reconciliação de efeito incerto. Testar replay, concorrência, restart, revogação, 429, timeout e falha permanente. Não criar serviço sem necessidade.

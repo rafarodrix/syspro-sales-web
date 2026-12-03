@@ -1,0 +1,2 @@
+# API e contrato
+Identificar transporte vigente, consumidores, caso de uso e proprietário da persistência. Validar schema de entrada/saída e limites; resolver identidade e autorização no servidor, controller/router fino, erro tipado e DTO. Transação no proprietário; I/O externo fora de locks quando possível. Atualizar exports públicos e consumidores. Testar inválido, não autenticado, proibido, inexistente, conflito e sucesso; não expor entidade de persistência nem criar escrita fictícia.

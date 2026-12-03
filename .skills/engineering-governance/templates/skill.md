@@ -1,0 +1,2 @@
+# Autoria de skill
+Nome corresponde ao diretório; description indica gatilho e exclusão. Definir entrada, saída, fontes, autoridade, regras estáveis, referências sob demanda e verificações reais. Demonstrar lacuna e consumidor antes de criar; preferir melhorar a skill proprietária. Atualizar AGENTS, catálogo e cenários. Executar skills:check e skills:test. Revisar origem, licença, scripts e permissões externas. Não confundir documentação com homologação.
