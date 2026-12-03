@@ -61,3 +61,6 @@ CHANGELOG.md
 STATUS.md
 e2e/.auth/
 tmp/
+/tools/engineering/node_modules/
+/.engineering-sync-lock/
+/.engineering-stage-*/

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "source": "rafarodrix/Engineering-Core",
+  "revision": "02bc15dc42b1a6e206f9fb65ade0f90d89d4e89f",
+  "destination": ".skills",
+  "skills": {
+    "engineering-governance": {
+      "SKILL.md": "ef7a25c73217db5aa0ad7e10bceaf2cc77e4808a4b6cb5d84e3f6700aa9a55b5",
+      "references/decision.md": "ad781f21f82a0d408fd6e8137cdf8ce8a64ce3991dffa21d6e2f1564321537bd"
+    },
+    "engineering-quality": {
+      "SKILL.md": "94bf57d46548390614013c4e76b8fade8ca44b11613dbff5470f181b8ae56c07"
+    }
+  }
+}

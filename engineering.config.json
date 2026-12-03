@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "skills": ".skills",
+  "routes": [
+    "AGENTS.md"
+  ],
+  "catalog": "docs/engineering-catalog.md",
+  "evaluations": ".skills-evaluations.json",
+  "prefixes": [
+    "syspro-",
+    "engineering-"
+  ],
+  "managed": {
+    "source": "rafarodrix/Engineering-Core",
+    "revision": "02bc15dc42b1a6e206f9fb65ade0f90d89d4e89f",
+    "skills": [
+      "engineering-governance",
+      "engineering-quality"
+    ]
+  }
+}

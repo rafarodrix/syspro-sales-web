@@ -1,0 +1,11 @@
+{
+  "name": "reports-engineering-tools",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "devDependencies": {
+    "@engineering-core/toolkit": "github:rafarodrix/Engineering-Core#02bc15dc42b1a6e206f9fb65ade0f90d89d4e89f"
+  }
+}

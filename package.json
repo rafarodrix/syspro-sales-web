@@ -18,7 +18,15 @@
     "check": "npm run lint && npm run typecheck && npm test",
     "db:ensure": "node scripts/ensure-sqlite-file.mjs",
     "db:migrate": "npm run db:ensure && prisma migrate deploy",
-    "roles:normalize": "tsx prisma/normalizar-perfis.ts"
+    "roles:normalize": "tsx prisma/normalizar-perfis.ts",
+    "engineering:install": "npm ci --prefix tools/engineering --ignore-scripts --workspaces=false",
+    "skills:check": "node tools/engineering/node_modules/@engineering-core/toolkit/bin/engineering.mjs check",
+    "skills:report": "node tools/engineering/node_modules/@engineering-core/toolkit/bin/engineering.mjs report",
+    "skills:eval": "node tools/engineering/node_modules/@engineering-core/toolkit/bin/engineering.mjs eval",
+    "skills:sync": "node tools/engineering/node_modules/@engineering-core/toolkit/bin/engineering.mjs sync",
+    "skills:test": "node --test tools/engineering/consumer.test.mjs",
+    "engineering:validate": "npm run skills:check && npm run skills:test",
+    "engineering:validate:full": "npm run engineering:validate && npm run check && npm run test:coverage:critical && npm run build && npm audit --omit=dev --audit-level=high"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.0",
