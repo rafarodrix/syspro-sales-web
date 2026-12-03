@@ -20,3 +20,5 @@ O produto roda localmente em uma instância Next/PM2, perto do Syspro. Otimize p
 Considere PostgreSQL/cache compartilhado quando houver múltiplos processos, escrita concorrente relevante ou necessidade de alta disponibilidade. Considere Nest somente para API independente, filas/workers, vários consumidores ou deploy separado do frontend. Não introduza essas camadas apenas por crescimento de arquivos.
 
 Monitore latência Syspro, divisões adaptativas, cache hit/miss, chamadas compartilhadas, erros por rota e tamanho dos resultados antes de decidir.
+
+Consultar [operação](../engineering-quality/references/operations.md) e [evidências](../engineering-quality/references/evidence.md) para confiabilidade e medição; manter SQLite/PM2 até evidência de necessidade de evolução.

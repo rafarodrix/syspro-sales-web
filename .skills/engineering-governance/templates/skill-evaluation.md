@@ -1,0 +1,2 @@
+# Avaliação comparativa
+Definir tarefa, fixtures e critérios observáveis antes de executar. Comparar com/sem skill mantendo revisão, modelo, versão, ambiente, ferramentas e orçamento iguais. Incluir gatilho positivo, negativo e ambíguo; registrar skills acionadas, resultado, regressões, chamadas, bytes, tokens/custo se observados. Repetir se variável. Sandbox sem dados reais, credenciais, deploy ou efeitos externos. Sem observação real, avaliação pendente. Registrar evidências e limitações no documento proprietário.

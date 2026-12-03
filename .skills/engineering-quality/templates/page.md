@@ -1,0 +1,2 @@
+# Página operacional
+Identificar rota, ator, objetivo, fonte autorizada e componentes existentes. Reutilizar shell, cabeçalho, navegação e ações; uma ação primária coerente. Resolver autorização na fronteira do servidor. Separar leitura e interação conforme arquitetura local; evitar pré-carga sem consumidor. Estados reais de carregamento, vazio, erro e acesso negado. Validar teclado, foco, zoom, mobile, desktop, temas e console; registrar QA efetiva.

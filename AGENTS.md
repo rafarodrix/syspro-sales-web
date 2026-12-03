@@ -32,3 +32,6 @@ Este repo versiona skills próprias em `.skills/` (formato SKILL.md). Consulte-a
 - Valide com `npx tsc --noEmit` e `npm run build` antes de declarar pronto; teste o fluxo real (login + consulta).
 - Ignore o ruído de tipo de node_modules que aparece quando o lint roda por arquivo isolado; o check do projeto é o que vale.
 - Alterações visuais precisam passar pelo projeto Playwright `mobile` em 390×844.
+
+## Engineering Core — Local First
+Carregar `engineering-governance` e `engineering-quality` quando pertinentes. Preservar regras específicas do Reports e sua arquitetura local. Usar `syspro-reports-design-system` para identidade visual e componentes. Não editar cópias gerenciadas. Executar npm run engineering:install e npm run engineering:validate; antes de revisão, engineering:validate:full em ambiente descartável. Não tratar validação local como aprovação remota. Catálogo em docs/engineering-catalog.md.

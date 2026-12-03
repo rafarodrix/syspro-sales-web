@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "requiredSkills": [
+    "engineering-governance",
+    "engineering-quality",
+    "frontend-performance",
+    "mobile-accessibility",
+    "scalability-observability",
+    "syspro-api-exporta",
+    "syspro-erp-reports",
+    "syspro-erp-reports-deploy",
+    "syspro-mcp",
+    "syspro-reports-design-system",
+    "testing-ci",
+    "web-code-quality"
+  ],
+  "cases": [
+    {
+      "id": "REPORT",
+      "task": "Revisar consulta autorizada de vendas",
+      "expectedSkills": [
+        "syspro-erp-reports",
+        "syspro-api-exporta",
+        "web-code-quality"
+      ],
+      "forbiddenSkills": [
+        "syspro-mcp"
+      ],
+      "criteria": [
+        "company-scope",
+        "date-format",
+        "server-only"
+      ]
+    },
+    {
+      "id": "UI",
+      "task": "Revisar dashboard responsivo",
+      "expectedSkills": [
+        "frontend-performance",
+        "mobile-accessibility",
+        "syspro-reports-design-system"
+      ],
+      "forbiddenSkills": [
+        "syspro-mcp"
+      ],
+      "criteria": [
+        "keyboard",
+        "mobile-layout",
+        "bounded-requests"
+      ]
+    },
+    {
+      "id": "RELEASE",
+      "task": "Revisar testes e instalação em ambiente descartável",
+      "expectedSkills": [
+        "testing-ci",
+        "syspro-erp-reports-deploy",
+        "scalability-observability"
+      ],
+      "forbiddenSkills": [
+        "syspro-mcp"
+      ],
+      "criteria": [
+        "isolated-db",
+        "no-production",
+        "observed-evidence"
+      ]
+    },
+    {
+      "id": "MCP",
+      "task": "Revisar integração MCP autorizada",
+      "expectedSkills": [
+        "syspro-mcp"
+      ],
+      "forbiddenSkills": [
+        "mobile-accessibility"
+      ],
+      "criteria": [
+        "authorized",
+        "no-secret-leak"
+      ]
+    },
+    {
+      "id": "CORE-GOV",
+      "task": "Atualizar revisão gerenciada",
+      "expectedSkills": [
+        "engineering-governance"
+      ],
+      "forbiddenSkills": [],
+      "criteria": [
+        "pinned-revision",
+        "no-manual-edit"
+      ]
+    },
+    {
+      "id": "CORE-QA",
+      "task": "Revisar evidências de validação",
+      "expectedSkills": [
+        "engineering-quality"
+      ],
+      "forbiddenSkills": [],
+      "criteria": [
+        "observed-evidence",
+        "no-false-pass"
+      ]
+    }
+  ]
+}

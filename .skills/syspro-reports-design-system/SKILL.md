@@ -52,7 +52,7 @@ Se falta um papel novo (ex.: `PageHeader`), crie **um** componente em `component
 ```bash
 npx tsc --noEmit
 npm test
-bash scripts/deploy-local.sh --no-pull
+npm run build
 ```
 
 Layout mudou? Anexe **antes/depois** e meça: altura até o primeiro dado, colunas visíveis, `scrollWidth ÷ innerWidth` da tabela (meta ≤ 1,0 em 1440 px).
@@ -71,3 +71,5 @@ Layout mudou? Anexe **antes/depois** e meça: altura até o primeiro dado, colun
 Migração progressiva (doc 3.3.2): Fase 1 ✅ (removidos `separator`/`tabs` mortos; `label` virou `<label>` nativo). Fase 2 = dialog, dropdown-menu, select (exige instalar `@base-ui/react`). Fase 3 = button/badge, onde `asChild` → `render` (12 usos em 7 arquivos) — manter `asChild` no wrapper e traduzir internamente.
 
 Regra: **um componente por commit**, nunca dois imports de primitivas no mesmo arquivo, e nenhum componente novo em Radix a partir da Fase 2.
+
+Deploy local é operação separada, apenas com autorização e ambiente adequado. Para padrões gerais, consultar [UX](../engineering-quality/references/ui.md), [página](../engineering-quality/templates/page.md), [formulário](../engineering-quality/templates/form.md) e [tabela](../engineering-quality/templates/data-table.md). O contrato de totais/exportação do Reports prevalece: coleção filtrada completa, sem inventar paginação remota.

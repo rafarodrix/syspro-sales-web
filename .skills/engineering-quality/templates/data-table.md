@@ -1,0 +1,2 @@
+# Tabela e filtros
+Reutilizar tabela, toolbar e contratos existentes. Definir busca, filtros, paginação, limite e ordenação estável com desempate; totais autorizados no servidor, contadores globais distintos da página. Cancelar respostas superadas, preservar filtros, loading/vazio/erro/retry explícitos. Testar zero itens, busca, paginação, troca de escopo, revogação, teclado e mobile. Não criar tabela paralela.

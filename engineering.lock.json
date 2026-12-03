@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "source": "rafarodrix/Engineering-Core",
+  "revision": "57aa15736e3c5119b4e68c905240a106c2b44417",
+  "destination": ".skills",
+  "skills": {
+    "engineering-governance": {
+      "SKILL.md": "9821d441a8ef4c76338b0b19a3a71ab3119b2a19b613c6fc496a64824230b909",
+      "references/architecture.md": "0e09077da1b0f51262781fd7ace1d73982e28a152faf18a74796896364964153",
+      "references/decision.md": "ad781f21f82a0d408fd6e8137cdf8ce8a64ce3991dffa21d6e2f1564321537bd",
+      "templates/skill-evaluation.md": "c53919fb0dac5edd7b63e193306fdd6ef2a47588c5d4aa91188ecfc70fc2efb9",
+      "templates/skill.md": "ae8e9174b6b266fffd57a16d54ef9cbbcbfb2599115bce44534c70bb2ab0b590",
+      "templates/technology-signal.md": "1f72e2142d01d97cf88a846a94bf2009a636c0f32eaf96e3dc00b810866be37b"
+    },
+    "engineering-quality": {
+      "SKILL.md": "459ed37a74544cf4df334d6e92d37839b6ff1b67844b73fa1b5ca037ade3c629",
+      "references/evidence.md": "eab12e0be29dd16289c7432791e640240f54597c5dca73f4ef6b636fa0c2002e",
+      "references/operations.md": "18bbca64457d369ad3d992744a0245dd0f1c61675aedbae006dac26f906c814d",
+      "references/security.md": "d820ff1ff2ae06ea9fa6812f3f367358a6ab526268bba4f39fdec42b0867b85b",
+      "references/ui.md": "ee0e0f842e894c7e7683fc71505f6b904087ce524e3bd407b575340de5f82d51",
+      "templates/api-contract.md": "ccd2454caa0f2275102781502be91ef56dda3aee2687c65901fbf69fac8360af",
+      "templates/authorization-test.md": "ad6960df04f65b0d2628be47e2879c1eb5a229e5884660ce42ee98731c04c2fb",
+      "templates/data-table.md": "64dc257e604ba627827da1d6fc5b77005d695e41f3fd9ac02c0eeaf6259f6a49",
+      "templates/form.md": "98048bd9ba8d1647800d726b5fd65af51e7d6d8863272a510ce8fd6d6962e01c",
+      "templates/integration-worker.md": "15f8ad1dd40147667e84f855da49bbdad4e8616bcac83c57fdeca57df8b56169",
+      "templates/page.md": "af9fca8c60333be4ef4f33724a278a4f01029657c856efd57478771e0b61fb76"
+    }
+  }
+}
