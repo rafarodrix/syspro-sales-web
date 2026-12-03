@@ -13,6 +13,7 @@ import {
 
 describe("cache de consulta", () => {
   beforeEach(() => {
+    definirUsuarioDoCache(null);
     invalidarCache();
   });
 
@@ -70,5 +71,41 @@ describe("cache de consulta", () => {
     definirUsuarioDoCache("usuario-b");
     expect(lerCache("k")).toBeNull();
     expect(tamanhoCache()).toBe(0);
+  });
+});
+
+describe("corridas de consultas", () => {
+  beforeEach(() => { definirUsuarioDoCache(null); invalidarCache(); });
+  it("não repovoa cache de outro usuário nem apaga voo novo", async () => {
+    definirUsuarioDoCache("a");
+    let resolver!: (value: string) => void;
+    const anterior = executarDeduplicado("k", () => new Promise<string>(r => { resolver = r; }));
+    await Promise.resolve();
+    definirUsuarioDoCache("b");
+    let resolverNovo!: (value: string) => void;
+    const novo = executarDeduplicado("k", () => new Promise<string>(r => { resolverNovo = r; }));
+    await Promise.resolve();
+    resolver("a"); await anterior;
+    expect(lerCache("k")).toBeNull();
+    expect(vooAtual("k")).toBe(novo);
+    resolverNovo("b"); await novo;
+    expect(lerCache("k")?.dados).toBe("b");
+  });
+  it("ignora gravação após invalidar consulta em voo", async () => {
+    let resolver!: (value: number) => void;
+    const anterior = executarDeduplicado("k", () => new Promise<number>(r => { resolver = r; }));
+    await Promise.resolve(); invalidarCache("k");
+    await executarDeduplicado("k", async () => 2);
+    resolver(1); await anterior;
+    expect(lerCache("k")?.dados).toBe(2);
+  });
+  it("limpa cache anônimo ao autenticar e distingue delimitadores", () => {
+    gravarCache("k", "anonymous"); definirUsuarioDoCache("a");
+    expect(lerCache("k")).toBeNull();
+    expect(chaveConsulta({a:"x&b=y"})).not.toBe(chaveConsulta({a:"x",b:"y"}));
+  });
+  it("limpa voo quando a função lança sincronamente", async () => {
+    await expect(executarDeduplicado("k", () => { throw Error("sync"); })).rejects.toThrow("sync");
+    expect(vooAtual("k")).toBeUndefined();
   });
 });
