@@ -296,3 +296,11 @@ Medido em 2026-11-26 sobre `src/` (215 arquivos TS/TSX, 82 componentes):
 - Alterou padrão? Atualiza este arquivo **e** a skill antes do commit.
 - `npx tsc --noEmit` + `npm test` + `bash scripts/deploy-local.sh --no-pull` antes de considerar pronto.
 - Comparação antes/depois obrigatória em mudança de layout (print + medida de altura/largura).
+
+## 7. Contrato de qualidade analítica
+
+O AppShell compartilha os menus entre desktop e mobile; não duplicar listas nem regras de visibilidade. O dashboard usa PageHeader e SearchToolbar; manter empresa e período aplicado visíveis. KpiCard é exclusivo de indicadores principais do dashboard, MetricsStrip é a faixa de contexto e ActionMetricCard é ação de decisão. Não duplicar métricas entre esses papéis.
+
+Séries temporais correspondem ao indicador e à granularidade. Omitir série sem dados apropriados; não substituir por outra métrica. Resultados negativos usam eixo com sinal, barras proporcionais e zero real; não inventar extremos por interpolação. Comparações de lucro exigem custos nos dois períodos. Usar tokens também em SVG. Ações usam botões nativos, foco visível e nomes acessíveis.
+
+O CSS global é a referência executável dos valores de tokens; não copiar valores para outros documentos. Consulte [evidências e roteiro de adoção](analytics-quality.md) para auditoria, testes e distribuição do Engineering Core. A implementação em branch não equivale a homologação.
