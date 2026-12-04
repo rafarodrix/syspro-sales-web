@@ -1,4 +1,6 @@
 "use client";
+import dynamic from "next/dynamic";
+import type { Dominio360Snapshot } from "@/lib/visao-360-export";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MetricsStrip, type MetricsStripItem } from "@/components/analytics/metrics-strip";
@@ -9,7 +11,7 @@ import { resumoCompras360, resumoEntregas360, link360 } from "@/lib/visao-360";
 import type { RelatorioCompras } from "@/lib/relatorio-compras";
 import type { PedidoSyspro } from "@/lib/pedidos";
 import { faixasAging, type ResumoTitulos, type TituloNormalizado } from "@/lib/titulos";
-import { Distribuicao360 } from "@/components/analytics/visao-360-charts";
+const Distribuicao360 = dynamic(()=>import("@/components/analytics/visao-360-charts").then(m=>m.Distribuicao360),{ssr:false,loading:()=> <Skeleton className="h-40"/>});
 import { cobertura360, type Barra360 } from "@/lib/visao-360-analytics";
 import { exportarParaCSV } from "@/lib/exportar-csv";
 type Periodo = { inicial:string;final:string };
@@ -23,12 +25,13 @@ async function post<T>(rota:string, body:object, signal:AbortSignal):Promise<T> 
 }
 const n=(v:number)=>formatarNumero(v,0);
 function Painel({dominio,resultado,repetir}:{dominio:Dominio;resultado:Resultado;repetir:()=>void}) {
+ const [mostrarGrafico,setMostrarGrafico]=useState(false);
  return <section className="min-w-0 space-y-2 border-t border-linha pt-3" aria-busy={resultado.estado==="loading"}>
   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="titulo-secao">{dominio.titulo}</h3><Link href={dominio.href} prefetch={false} className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline-offset-4 hover:underline">Ver relatório</Link></div>
-  {resultado.estado==="loading"?<><span role="status" className="sr-only">Consultando {dominio.titulo}</span><Skeleton className="h-20"/></>:resultado.estado==="error"?<div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">Dados indisponíveis nesta consulta.<Button variant="outline" size="sm" onClick={repetir}>Tentar novamente</Button></div>:<><MetricsStrip itens={resultado.itens??[]}/><p className="text-xs text-muted-foreground">{resultado.nota}</p>{resultado.distribuicao&&<Distribuicao360 {...resultado.distribuicao}/>}</>}
+  {resultado.estado==="loading"?<><span role="status" className="sr-only">Consultando {dominio.titulo}</span><Skeleton className="h-20"/></>:resultado.estado==="error"?<div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">Dados indisponíveis nesta consulta.<Button variant="outline" size="sm" onClick={repetir}>Tentar novamente</Button></div>:<><MetricsStrip itens={resultado.itens??[]}/><p className="text-xs text-muted-foreground">{resultado.nota}</p>{resultado.distribuicao&&<><Button size="sm" variant="ghost" aria-expanded={mostrarGrafico} onClick={()=>setMostrarGrafico(v=>!v)}>{mostrarGrafico?"Ocultar distribuição":"Ver distribuição"}</Button>{mostrarGrafico&&<Distribuicao360 {...resultado.distribuicao}/>}</>}</>}
  </section>
 }
-export function Visao360Dominios({empresaId,periodo,acessos,alvoDias}:{empresaId:string;periodo:Periodo;acessos:Acessos360;alvoDias:number}) {
+export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot}:{empresaId:string;periodo:Periodo;acessos:Acessos360;alvoDias:number;onSnapshot:(snapshot:Dominio360Snapshot[])=>void}) {
  const [resultados,setResultados]=useState<Record<string,Resultado>>({});
  const [tentativas,setTentativas]=useState<Record<string,number>>({});
  const individual=Boolean(empresaId)&&empresaId!=="todas"&&!empresaId.includes(",");
@@ -57,7 +60,7 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias}:{empresaId
    {rotulo:"Entregues",valor:n(r.entregues)}
   ],alertas:r.atrasados>0?[`${r.atrasados} entregas em atraso`]:[]};
  }});
- if(acessos.financeiro)for(const categoria of ["receber","pagar"] as const)dominios.push({id:categoria,titulo:categoria==="receber"?"Contas a receber":"Contas a pagar",href:link360("/relatorios",empresaId,periodo,"financeiro"),consulta:async signal=>{
+ if(acessos.financeiro)for(const categoria of ["receber","pagar"] as const)dominios.push({id:categoria,titulo:categoria==="receber"?"Contas a receber":"Contas a pagar",href:link360("/financeiro/"+categoria,empresaId,periodo),consulta:async signal=>{
   const dados=await post<{resumo:ResumoTitulos;itens:TituloNormalizado[];empresaId:string;avisoEmpresa?:boolean}>("/api/financeiro/titulos",{...corpo,categoria,modo:"aberto"},signal);
   if(dados.empresaId!==empresaId||!dados.resumo||!Array.isArray(dados.itens)||dados.avisoEmpresa)throw new Error("Escopo financeiro não confirmado");
   const r=dados.resumo;
@@ -68,12 +71,18 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias}:{empresaId
    {rotulo:"A vencer / sem vencimento",valor:formatarMoeda(r.aVencer)}
   ],alertas:r.vencido>0?[`${categoria==="receber"?"Recebíveis":"Obrigações"} vencidos no recorte: ${formatarMoeda(r.vencido)}`]:[]};
  }});
+ const snapshot:Dominio360Snapshot[]=dominios.map(d=>{
+  const r=resultados[d.id];
+  const estado=individual?(r?.estado??"loading"):"not-applicable";
+  return {id:d.id,titulo:d.titulo,estado,linhas:estado==="ok"?[...(r?.itens??[]).map(i=>[d.titulo,i.rotulo,i.valor,[i.detalhe,r?.nota].filter(Boolean).join(" · ")] as Dominio360Snapshot["linhas"][number]),...(r?.distribuicao?.dados??[]).map(i=>[d.titulo,r?.distribuicao?.titulo+" — "+i.rotulo,r?.distribuicao?.formato==="moeda"?formatarMoeda(i.valor):n(i.valor),r?.nota??""] as Dominio360Snapshot["linhas"][number])]:[],alertas:estado==="ok"?(r?.alertas??[]).map((titulo,i)=>({id:d.id+"-"+i,titulo,detalhe:r?.nota??"",href:d.href,nivel:"atencao",dominio:d.titulo})):[]};
+ });
+ const snapshotJson=JSON.stringify(snapshot);
+ useEffect(()=>{onSnapshot(JSON.parse(snapshotJson) as Dominio360Snapshot[])},[snapshotJson,onSnapshot]);
  // Keyed parent remounts for every applied query, including same-period refresh.
  // Each domain owns its request lifecycle so retry never repeats healthy domains.
  if(!dominios.length)return null;
  if(!individual)return <p className="text-xs text-muted-foreground">Selecione uma empresa individual para consultar estoque, entregas e títulos financeiros.</p>;
  return <section aria-label="Visão integrada" className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="titulo-secao">Visão integrada da empresa</h2><Button size="sm" variant="outline" disabled={dominios.some(d=>!resultados[d.id]||resultados[d.id].estado==="loading")} onClick={()=>exportarParaCSV("visao-360-dominios",["Empresa","Início","Fim","Domínio","Estado","Indicador","Valor exibido","Escopo"],dominios.flatMap(d=>{const r=resultados[d.id];return r?.estado==="ok"?(r.itens??[]).map(i=>[empresaId,periodo.inicial,periodo.final,d.titulo,"Disponível",i.rotulo,i.valor,r.nota]):[[empresaId,periodo.inicial,periodo.final,d.titulo,"Indisponível","","","Consulta sem resultado"]]}))}>Exportar domínios (CSV)</Button></div>
-  {dominios.some(d=>resultados[d.id]?.alertas?.length)?<section aria-label="Pontos de atenção operacionais" className="space-y-1"><h3 className="text-sm font-medium">Pontos de atenção operacionais e financeiros</h3>{dominios.flatMap(d=>(resultados[d.id]?.alertas??[]).map(a=><Link key={d.id+a} href={d.href} prefetch={false} className="block min-h-11 py-2 text-sm text-atencao hover:underline">{a}</Link>))}</section>:null}
   <div className="grid min-w-0 gap-4 xl:grid-cols-2">{dominios.map(d=><ConsultaDominio key={d.id+":"+(tentativas[d.id]??0)} dominio={d} onResultado={r=>setResultados(prev=>({...prev,[d.id]:r}))} resultado={resultados[d.id]} repetir={()=>{setResultados(prev=>({...prev,[d.id]:{estado:"loading"}}));setTentativas(prev=>({...prev,[d.id]:(prev[d.id]??0)+1}));}}/>)}</div>
  </section>
 }

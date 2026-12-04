@@ -61,7 +61,8 @@ async function DashboardData({ ctx }: { ctx: ServerPageContextResult }) {
   }
   return (
       <DashboardView
-        key={ctx.empresaSelecionada ?? "sem-empresa"}
+        key={JSON.stringify([ctx.userId,ctx.empresaSelecionada])}
+        usuarioId360={ctx.userId}
         empresas={ctx.empresas.map((item) => ({
           id: item.id,
           cnpj: item.cnpj,

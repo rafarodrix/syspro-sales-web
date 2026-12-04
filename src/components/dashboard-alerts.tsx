@@ -1,92 +1,16 @@
 "use client";
-
 import Link from "next/link";
 import { BellRing, ChevronDown, CircleAlert, Info } from "lucide-react";
-import type { AlertaGerencial } from "@/lib/alertas-gerenciais";
-import type { Periodo } from "@/lib/periodo";
-import type { ModoComparacao } from "@/lib/periodo-comparacao";
-
-export function DashboardAlerts({
-  alertas,
-  empresaId,
-  periodo,
-  periodoComparacao,
-  modoComparacao,
-}: {
-  alertas: AlertaGerencial[];
-  empresaId: string;
-  periodo: Periodo;
-  periodoComparacao?: Periodo;
-  modoComparacao: ModoComparacao;
-}) {
-  if (!alertas.length) return null;
-
-  const atencoes = alertas.filter((item) => item.nivel === "atencao").length;
-
-  return (
-    <details className="group rounded-lg border border-border/60 bg-card shadow-xs">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3 marker:hidden">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <BellRing className="size-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-bold text-foreground">
-              Alertas gerenciais
-            </div>
-            <div className="truncate text-[11px] text-muted-foreground">
-              {alertas.length} sinal{alertas.length === 1 ? "" : "is"}
-              {atencoes ? ` · ${atencoes} requer${atencoes === 1 ? "" : "em"} atenção` : ""}
-            </div>
-          </div>
-        </div>
-        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-      </summary>
-
-      <div className="divide-y divide-border/60 border-t border-border/60">
-        {alertas.map((alerta) => {
-          const Icon = alerta.nivel === "atencao" ? CircleAlert : Info;
-          const params = new URLSearchParams({
-            aba: alerta.relatorio,
-            empresa: empresaId,
-            periodoInicial: periodo.inicial,
-            periodoFinal: periodo.final,
-            comparacao: modoComparacao,
-            ...(modoComparacao === "personalizado" && periodoComparacao
-              ? {
-                  comparacaoInicial: periodoComparacao.inicial,
-                  comparacaoFinal: periodoComparacao.final,
-                }
-              : {}),
-          });
-          return (
-            <Link
-              key={alerta.id}
-              href={`/relatorios?${params.toString()}`}
-              className="flex items-start gap-2.5 px-3.5 py-3 transition-colors hover:bg-muted/40"
-            >
-              <Icon
-                className={
-                  alerta.nivel === "atencao"
-                    ? "mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
-                    : "mt-0.5 size-4 shrink-0 text-primary"
-                }
-              />
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-foreground">
-                  {alerta.titulo}
-                </div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">
-                  {alerta.detalhe}
-                </div>
-              </div>
-              <span className="shrink-0 text-[11px] font-medium text-primary">
-                Ver análise
-              </span>
-            </Link>
-          );
-        })}
-      </div>
-    </details>
-  );
+import type { Alerta360 } from "@/lib/visao-360-export";
+export function DashboardAlerts({alertas,pendentes=0,indisponiveis=0}:{alertas:Alerta360[];pendentes?:number;indisponiveis?:number}) {
+ const atencoes=alertas.filter(a=>a.nivel==="atencao").length;
+ return <details className="group rounded-lg bg-card border border-linha">
+  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3">
+   <div className="flex min-w-0 items-center gap-3"><BellRing className="size-5 shrink-0 text-primary"/><div><h2 className="text-sm font-semibold">Central de atenção</h2><p className="text-xs text-muted-foreground" role="status">{atencoes} pontos de atenção · {alertas.length-atencoes} informativos{pendentes? ` · ${pendentes} domínios consultando`:""}{indisponiveis?` · ${indisponiveis} indisponíveis`:""}</p></div></div>
+   <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"/>
+  </summary>
+  <div className="divide-y divide-linha border-t border-linha">
+   {alertas.length? [...alertas].sort((a,b)=>Number(b.nivel==="atencao")-Number(a.nivel==="atencao")).map(a=>{const Icon=a.nivel==="atencao"?CircleAlert:Info;return <Link key={a.id} href={a.href} prefetch={false} className="flex min-h-11 items-start gap-2 p-3 hover:bg-muted/40"><Icon className={`size-4 shrink-0 ${a.nivel==="atencao"?"text-atencao":"text-primary"}`}/><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{a.dominio}</p><p className="text-sm font-medium">{a.titulo}</p><p className="text-xs text-muted-foreground">{a.detalhe}</p></div><span className="text-xs text-primary">Ver análise</span></Link>}):<p className="p-3 text-sm text-muted-foreground">Nenhum sinal identificado nos dados disponíveis. Isso não confirma ausência de problemas.</p>}
+  </div>
+ </details>
 }

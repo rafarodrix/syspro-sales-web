@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("exibe o portal de login", async ({ page }) => {
   await page.goto("/login");
 
-  await expect(page).toHaveTitle(/SysproERP Reports/i);
+  await expect(page).toHaveTitle(/Syspro ERP.*Trilink/i);
   await expect(page.getByRole("heading", { name: "Entrar", exact: true })).toBeVisible();
   await expect(page.getByLabel("E-mail")).toBeVisible();
   await expect(page.getByLabel("Senha", { exact: true })).toBeVisible();

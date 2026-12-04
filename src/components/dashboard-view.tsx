@@ -1,9 +1,11 @@
 "use client";
 
-import { Visao360Charts } from "@/components/analytics/visao-360-charts";
+import dynamic from "next/dynamic";
+import { linhasComerciais360, linhasDominios360, type Dominio360Snapshot, type Alerta360 } from "@/lib/visao-360-export";
+const Visao360Charts = dynamic(()=>import("@/components/analytics/visao-360-charts").then(m=>m.Visao360Charts),{ssr:false,loading:()=> <Skeleton className="h-40"/>});
 import { Visao360Dominios, type Acessos360 } from "@/components/visao-360-dominios";
 import { coberturaRentabilidade, razaoObservada } from "@/lib/analytics-contract";
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
   Building2Icon,
@@ -27,7 +29,7 @@ import {
   formatarDataInputParaBR,
 } from "@/lib/vendas";
 import { buscarVendasApi } from "@/lib/vendas-client";
-import { exportarPdfDashboard } from "@/lib/pdf-export";
+import { exportarPdfDashboard, exportarPdfAnalitico } from "@/lib/pdf-export";
 import { GraficoFaturamento, GraficoProdutos } from "@/components/sales-charts";
 import {
   DateRangeFilter,
@@ -79,6 +81,7 @@ interface Props {
   initialError?: string;
   acessos360?: Acessos360;
   alvoDias360?: number;
+  usuarioId360?: string;
   carregarComparacaoInicial?: boolean;
 }
 
@@ -101,6 +104,7 @@ export function DashboardView({
   initialError,
   acessos360 = {compras:false,entregas:false,financeiro:false,relatorios:false},
   alvoDias360 = 30,
+  usuarioId360,
   carregarComparacaoInicial = false,
 }: Props) {
   const empresaId = resolverEmpresaSelecionada(empresaInicial, empresas);
@@ -109,6 +113,16 @@ export function DashboardView({
     initialPeriod ?? periodoMesAtual(),
   );
   const [revisao360,setRevisao360]=useState(0);
+  const [snapshot360,setSnapshot360]=useState<Dominio360Snapshot[]>([]);
+  const receberSnapshot360=useCallback((s:Dominio360Snapshot[])=>setSnapshot360(s),[]);
+  const [avancado,setAvancado]=useState(false);
+  const [exportando360,setExportando360]=useState(false);
+  const [preferencia360,setPreferencia360]=useState<{chave:string;aberto:boolean}|null>(null);
+  const chave360=usuarioId360?"syspro:visao360:v1:"+usuarioId360:null;
+  useEffect(()=>{if(!chave360)return;try{const aberto=localStorage.getItem(chave360)==="advanced";setPreferencia360({chave:chave360,aberto});}catch{setPreferencia360({chave:chave360,aberto:false});}},[chave360]);
+  const avancadoEfetivo=chave360?preferencia360?.chave===chave360&&preferencia360.aberto:avancado;
+  function alternarAvancado(){const aberto=!avancadoEfetivo;setAvancado(aberto);if(chave360){setPreferencia360({chave:chave360,aberto});try{localStorage.setItem(chave360,aberto?"advanced":"summary");}catch{}}}
+
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo>(initialPeriod ?? periodoMesAtual());
   const [comparacaoDisponivel, setComparacaoDisponivel] = useState(initialComparacaoDisponivel);
   const [loading, setLoading] = useState(false);
@@ -285,6 +299,7 @@ export function DashboardView({
     const controller = new AbortController();
     consultaAtiva.current = controller;
     setLoading(true);
+    setSnapshot360([]);
     setComparando(false);
     setComparacaoDisponivel(false);
     setErro(null);
@@ -404,6 +419,17 @@ export function DashboardView({
   }
 
   const empresaAtual = empresas.find((e) => e.id === empresaId);
+  const alertas360:Alerta360[]=[
+    ...(!loading&&!erro&&acessos360.relatorios?alertasGerenciais.map(a=>({id:"comercial-"+a.id,titulo:a.titulo,detalhe:a.detalhe,nivel:a.nivel,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:a.relatorio,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})})):[]),
+    ...snapshot360.flatMap(d=>d.alertas)
+  ];
+  const dominiosEsperados=Number(acessos360.compras)+Number(acessos360.entregas)+2*Number(acessos360.financeiro);
+  const pendentes360=Math.max(0,dominiosEsperados-snapshot360.length)+snapshot360.filter(d=>d.estado==="loading").length;
+  async function exportar360(){
+    if(loading||comparando||pendentes360||exportando360)return;
+    setExportando360(true);
+    try{await exportarPdfAnalitico({titulo:"Visão 360 - Resumo executivo",contexto:{empresaNome:empresaAtual?.razaoSocial??empresaId,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined},colunas:["Domínio","Indicador","Valor","Contexto"],linhas:[...linhasComerciais360(erro?null:resumo),...linhasDominios360(snapshot360),...alertas360.map(a=>[a.dominio,a.titulo,a.nivel==="atencao"?"Atenção":"Informativo",a.detalhe])],orientacao:"landscape",observacoes:"Resumo dos indicadores e distribuições disponíveis. Valores de estoque e títulos restritos ao recorte; não representa balanço patrimonial ou fluxo de caixa. Séries e detalhes completos permanecem nos relatórios."});}catch{toast.error("Não foi possível gerar a Visão 360.");}finally{setExportando360(false);}
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -418,12 +444,12 @@ export function DashboardView({
             {ultimaAtualizacao ? <span>Atualizado às {ultimaAtualizacao}</span> : null}
           </span>
         }
-        acoes={<ExportDropdown
+        acoes={<div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={loading||comparando||pendentes360>0||exportando360} onClick={()=>void exportar360()}>{exportando360?"Gerando...":"PDF executivo"}</Button><ExportDropdown
           onExportarPdf={() => handleExportarPdf("download")}
           onImprimir={() => handleExportarPdf("imprimir")}
           disabled={loading || comparando || !!erro || vendas.length === 0}
           label="Exportar vendas"
-        />}
+        /></div>}
       />
 
       <div className="hidden md:block">
@@ -474,15 +500,7 @@ export function DashboardView({
         />
       ) : null}
 
-      {!loading && !comparando && !erro && acessos360.relatorios && alertasGerenciais.length > 0 ? (
-        <DashboardAlerts
-          alertas={alertasGerenciais}
-          empresaId={empresaId}
-          periodo={periodoConsultado}
-          periodoComparacao={periodoAnterior}
-          modoComparacao={modoConsultado}
-        />
-      ) : null}
+
 
       {/* Linha de KPIs Executivos */}
       {!erro && (loading || vendas.length > 0) && <section
@@ -606,8 +624,9 @@ export function DashboardView({
 
 
 
-      {!loading && !erro && vendas.length > 0 && <Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado}/>}
-      {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado,revisao360])} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360}/>}
+      {!loading && <DashboardAlerts alertas={alertas360} pendentes={pendentes360} indisponiveis={snapshot360.filter(d=>d.estado==="error").length+(erro?1:0)}/>}
+      {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado,revisao360])} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>}
+
       {!loading && !erro && vendas.length > 0 && <>
       <section className="grid min-w-0 gap-4 xl:grid-cols-12">
         {/* Série temporal */}
@@ -864,6 +883,7 @@ export function DashboardView({
       </section>
 
       </>}
+      {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2><p className="text-xs text-muted-foreground">Rentabilidade, contribuição, concentração e sazonalidade</p></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher análises":"Explorar análises"}</Button></div>{avancadoEfetivo&&<Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado}/>}</section>}
     </div>
   );
 }

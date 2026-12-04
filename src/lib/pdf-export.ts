@@ -247,7 +247,7 @@ export async function exportarPdfDashboard({
       4: { cellWidth: 28, halign: "right", font: "courier", fontStyle: "bold" },
       5: { cellWidth: 20, halign: "right", font: "courier" },
     },
-    margin: { left: 14, right: 14 },
+    margin: { left: 14, right: 14, bottom: 16 },
   });
 
   // Tabela: Departamentos e Vendedores
@@ -284,7 +284,7 @@ export async function exportarPdfDashboard({
         1: { cellWidth: 35, halign: "right", font: "courier", fontStyle: "bold" },
         2: { cellWidth: 30, halign: "right", font: "courier" },
       },
-      margin: { left: 14, right: 14 },
+      margin: { left: 14, right: 14, bottom: 16 },
     });
   }
 
@@ -368,7 +368,7 @@ export async function exportarPdfVendas({
       7: { cellWidth: 18, halign: "right", font: "courier" },
       8: { cellWidth: 28, halign: "right", font: "courier", fontStyle: "bold" },
     },
-    margin: { left: 14, right: 14 },
+    margin: { left: 14, right: 14, bottom: 16 },
   });
 
   despacharPdf(
@@ -469,7 +469,7 @@ export async function exportarPdfAnalitico({
       cellPadding: tabelaLarga ? 1.2 : 2,
       textColor: CORES.dark,
     },
-    margin: { left: 14, right: 14 },
+    margin: { left: 14, right: 14, bottom: 16 },
   });
 
   const nomeArquivo = titulo.toLowerCase().replace(/[^a-z0-9]/g, "-");
