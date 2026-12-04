@@ -11,7 +11,6 @@ import {
   UsersRound,
   Package,
   Award,
-  Calendar,
   Layers,
   Percent,
 } from "lucide-react";
@@ -44,6 +43,7 @@ import { FeedbackState } from "@/components/feedback-state";
 import { toast } from "sonner";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -336,51 +336,31 @@ export function DashboardView({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Header Executivo de BI */}
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-            {empresaId === "todas" ? "Dashboard Consolidado" : "Dashboard de Vendas"}
-          </h1>
-          {empresaId === "todas" && (
-            <Badge className="bg-primary/15 text-primary border border-primary/30 text-xs font-bold gap-1 px-2.5 py-0.5">
-              <Building2Icon className="size-3.5" />
-              <span>{empresas.length} empresas</span>
-            </Badge>
-          )}
-          </div>
-          <ExportDropdown
-            onExportarPdf={() => handleExportarPdf("download")}
-            onImprimir={() => handleExportarPdf("imprimir")}
-            disabled={loading || vendas.length === 0}
-            label="Exportar"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground mt-0.5">
-          <span className="flex items-center gap-1 font-semibold text-foreground">
-            <Building2Icon className="size-3.5 text-primary" />
-            {empresaId === "todas" ? "Todas as Empresas do Grupo" : (empresaAtual ? empresaAtual.razaoSocial : "Empresa Selecionada")}
+      <PageHeader
+        titulo={empresaId === "todas" ? "Dashboard consolidado" : "Dashboard de vendas"}
+        meta={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-medium text-foreground">
+              {empresaId === "todas" ? `Todas as empresas (${empresas.length})` : (empresaAtual?.razaoSocial ?? "Empresa selecionada")}
+            </span>
+            <span>{formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}</span>
+            {ultimaAtualizacao ? <span>Atualizado às {ultimaAtualizacao}</span> : null}
           </span>
-          <span className="flex items-center gap-1">
-            <Calendar className="size-3.5" />
-            {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}
-          </span>
-          {ultimaAtualizacao && (
-            <>
-              <span>•</span>
-              <span>Atualizado às {ultimaAtualizacao}</span>
-            </>
-          )}
-        </div>
-      </div>
+        }
+        acoes={<ExportDropdown
+          onExportarPdf={() => handleExportarPdf("download")}
+          onImprimir={() => handleExportarPdf("imprimir")}
+          disabled={loading || vendas.length === 0}
+          label="Exportar"
+        />}
+      />
 
       {/* Filtros executivos: mesmo padrão visual da Central de Relatórios. */}
-      <Card className="no-print shadow-2xs">
+      <Card className="no-print shadow-none">
         <CardContent className="space-y-3 p-3 sm:p-3.5">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
             <section
-              className="min-w-0 flex-1 rounded-md border p-2.5"
+              className="min-w-0 flex-1"
               aria-label="Período"
             >
               <div className="mb-2 text-xs font-semibold">Período</div>
@@ -395,7 +375,7 @@ export function DashboardView({
             </section>
 
             <section
-              className="min-w-0 rounded-md border p-2.5"
+              className="min-w-0"
               aria-label="Comparação"
             >
               <div className="mb-2 text-xs font-semibold">Comparação</div>
@@ -432,7 +412,7 @@ export function DashboardView({
 
           {!comparacaoDisponivel && (
             <p
-              className="text-xs text-amber-700 dark:text-amber-400"
+              className="text-xs text-atencao"
               role="status"
             >
               Comparação indisponível. Os indicadores atuais seguem disponíveis;
