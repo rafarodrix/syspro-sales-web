@@ -8,7 +8,6 @@ import {
   Plus,
   Trash2,
   Edit2,
-  Save,
 } from "lucide-react";
 import { agruparServidores } from "@/lib/servidor-syspro";
 import { executarMutacaoAdministrativa } from "@/lib/admin-request";
@@ -24,13 +23,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -96,36 +88,22 @@ export function ConfiguracaoClient({ empresas }: Props) {
   const [statusFiltro, setStatusFiltro] = useState("todas");
   const testeEmCurso = useRef(false);
 
-  // Cadastro de Nova Empresa
+  const [empresaParaEditar, setEmpresaParaEditar] = useState<EmpresaRow | null>(null);
   const [cnpj, setCnpj] = useState("");
   const [razao, setRazao] = useState("");
   const [codigo, setCodigo] = useState("");
-  const [baseUrl, setBaseUrl] = useState("http://localhost:8080");
+  const [baseUrl, setBaseUrl] = useState("");
   const [useIis, setUseIis] = useState("false");
   const [token, setToken] = useState("");
+  const [removerToken, setRemoverToken] = useState(false);
+  const [ativa, setAtiva] = useState(true);
   const [coberturaCritica, setCoberturaCritica] = useState(7);
   const [coberturaAtencao, setCoberturaAtencao] = useState(15);
   const [coberturaExcesso, setCoberturaExcesso] = useState(90);
   const [coberturaCompra, setCoberturaCompra] = useState(30);
   const [grupoEstoquePadrao, setGrupoEstoquePadrao] = useState("GERAL");
-  const [adicionando, setAdicionando] = useState(false);
-
-  // Edição de Empresa
-  const [empresaParaEditar, setEmpresaParaEditar] = useState<EmpresaRow | null>(null);
-  const [editCnpj, setEditCnpj] = useState("");
-  const [editRazao, setEditRazao] = useState("");
-  const [editCodigo, setEditCodigo] = useState("");
-  const [editBaseUrl, setEditBaseUrl] = useState("");
-  const [editUseIis, setEditUseIis] = useState("false");
-  const [editToken, setEditToken] = useState("");
-  const [removerToken, setRemoverToken] = useState(false);
-  const [editAtiva, setEditAtiva] = useState(true);
-  const [editCoberturaCritica, setEditCoberturaCritica] = useState(7);
-  const [editCoberturaAtencao, setEditCoberturaAtencao] = useState(15);
-  const [editCoberturaExcesso, setEditCoberturaExcesso] = useState(90);
-  const [editCoberturaCompra, setEditCoberturaCompra] = useState(30);
-  const [editGrupoEstoque, setEditGrupoEstoque] = useState("GERAL");
-  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const envio = useRef(false);
 
   // Exclusão
   const [empresaParaExcluir, setEmpresaParaExcluir] = useState<EmpresaRow | null>(null);
@@ -167,122 +145,78 @@ export function ConfiguracaoClient({ empresas }: Props) {
     }
   }
 
-  async function adicionarEmpresa() {
+  function abrirFormulario(empresa: EmpresaRow | null = null) {
+    setEmpresaParaEditar(empresa);
+    setCnpj(formatarCnpj(empresa?.cnpj ?? ""));
+    setRazao(empresa?.razaoSocial ?? "");
+    setCodigo(empresa?.empresaCodigo ?? "");
+    setBaseUrl(empresa?.sysproBaseUrl ?? "");
+    setUseIis(empresa?.sysproUseIis ? "true" : "false");
+    setToken("");
+    setRemoverToken(false);
+    setAtiva(empresa?.ativa ?? true);
+    setCoberturaCritica(empresa?.coberturaCriticaDias ?? 7);
+    setCoberturaAtencao(empresa?.coberturaAtencaoDias ?? 15);
+    setCoberturaExcesso(empresa?.coberturaExcessoDias ?? 90);
+    setCoberturaCompra(empresa?.coberturaCompraDias ?? 30);
+    setGrupoEstoquePadrao(empresa?.grupoEstoquePadrao ?? "GERAL");
+    setCadastroAberto(true);
+  }
+
+  function fecharFormulario() {
+    if (envio.current) return;
+    setCadastroAberto(false);
+    setEmpresaParaEditar(null);
+    setToken("");
+    setRemoverToken(false);
+  }
+
+  async function salvarEmpresa(evento: React.FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (envio.current) return;
     const limpoCnpj = cnpj.replace(/\D/g, "");
-    if (limpoCnpj.length !== 14 || !razao.trim() || !codigo.trim()) {
-      toast.error("Preencha CNPJ válido, Razão Social e Código Syspro");
-      return;
-    }
-    if (!baseUrl.trim()) {
-      toast.error("Informe a URL da API Syspro da empresa");
+    if (limpoCnpj.length !== 14 || !razao.trim() || !codigo.trim() || !baseUrl.trim()) {
+      toast.error("Informe CNPJ, razão social, código Syspro e endereço do servidor.");
       return;
     }
     if (!limitesCoberturaValidos(coberturaCritica, coberturaAtencao, coberturaExcesso, coberturaCompra)) {
       toast.error("Revise os limites: crítico < atenção < excesso, entre 1 e 365 dias.");
       return;
     }
-
-    if (adicionando) return;
-    setAdicionando(true);
-    const res = await executarMutacaoAdministrativa("/api/empresas", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        cnpj: limpoCnpj,
-        razaoSocial: razao.trim(),
-        empresaCodigo: codigo.trim(),
-        sysproBaseUrl: baseUrl.trim(),
-        sysproUseIis: useIis === "true",
-        sysproToken: token.trim(),
-        coberturaCriticaDias: coberturaCritica,
-        coberturaAtencaoDias: coberturaAtencao,
-        coberturaExcessoDias: coberturaExcesso,
-        coberturaCompraDias: coberturaCompra,
-        grupoEstoquePadrao: grupoEstoquePadrao.trim() || "GERAL",
-      }),
-    });
-    setAdicionando(false);
-    if (!res.ok) {
-      toast.error(res.error ?? "Erro ao cadastrar empresa");
-      return;
+    const editando = empresaParaEditar !== null;
+    envio.current = true;
+    setSalvando(true);
+    try {
+      const res = await executarMutacaoAdministrativa("/api/empresas", {
+        method: editando ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(empresaParaEditar ? { id: empresaParaEditar.id, ativa } : {}),
+          cnpj: limpoCnpj,
+          razaoSocial: razao.trim(),
+          empresaCodigo: codigo.trim(),
+          sysproBaseUrl: baseUrl.trim(),
+          sysproUseIis: useIis === "true",
+          ...(removerToken ? {sysproToken: ""} : token.trim() ? {sysproToken: token.trim()} : {}),
+          coberturaCriticaDias: coberturaCritica,
+          coberturaAtencaoDias: coberturaAtencao,
+          coberturaExcessoDias: coberturaExcesso,
+          coberturaCompraDias: coberturaCompra,
+          grupoEstoquePadrao: grupoEstoquePadrao.trim() || "GERAL",
+        }),
+      });
+      if (!res.ok) { toast.error(res.error ?? "Não foi possível salvar a empresa."); return; }
+      setResultadoTestePorEmpresa({});
+      toast.success(editando ? "Empresa atualizada." : "Empresa cadastrada.");
+      setCadastroAberto(false);
+      setEmpresaParaEditar(null);
+      setToken("");
+      setRemoverToken(false);
+      router.refresh();
+    } finally {
+      envio.current = false;
+      setSalvando(false);
     }
-    setResultadoTestePorEmpresa({});
-    toast.success("Empresa cadastrada com sucesso!");
-    setCnpj("");
-    setRazao("");
-    setCodigo("");
-    setBaseUrl("http://localhost:8080");
-    setUseIis("false");
-    setToken("");
-    setGrupoEstoquePadrao("GERAL");
-    setCoberturaCritica(7);
-    setCoberturaAtencao(15);
-    setCoberturaExcesso(90);
-    setCoberturaCompra(30);
-    setCadastroAberto(false);
-    router.refresh();
-  }
-
-  function abrirEdicao(empresa: EmpresaRow) {
-    setEmpresaParaEditar(empresa);
-    setEditCnpj(formatarCnpj(empresa.cnpj));
-    setEditRazao(empresa.razaoSocial);
-    setEditCodigo(empresa.empresaCodigo);
-    setEditBaseUrl(empresa.sysproBaseUrl || "http://localhost:8080");
-    setEditUseIis(empresa.sysproUseIis ? "true" : "false");
-    setEditToken("");
-    setRemoverToken(false);
-    setEditAtiva(empresa.ativa);
-    setEditCoberturaCritica(empresa.coberturaCriticaDias);
-    setEditCoberturaAtencao(empresa.coberturaAtencaoDias);
-    setEditCoberturaExcesso(empresa.coberturaExcessoDias);
-    setEditCoberturaCompra(empresa.coberturaCompraDias);
-    setEditGrupoEstoque(empresa.grupoEstoquePadrao || "GERAL");
-  }
-
-  async function salvarEdicao() {
-    if (!empresaParaEditar) return;
-    const limpoCnpj = editCnpj.replace(/\D/g, "");
-    if (limpoCnpj.length !== 14 || !editRazao.trim() || !editCodigo.trim()) {
-      toast.error("Preencha CNPJ válido, Razão Social e Código Syspro");
-      return;
-    }
-    if (!limitesCoberturaValidos(editCoberturaCritica, editCoberturaAtencao, editCoberturaExcesso, editCoberturaCompra)) {
-      toast.error("Revise os limites: crítico < atenção < excesso, entre 1 e 365 dias.");
-      return;
-    }
-    if (salvandoEdicao) return;
-    setSalvandoEdicao(true);
-    const res = await executarMutacaoAdministrativa("/api/empresas", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: empresaParaEditar.id,
-        cnpj: limpoCnpj,
-        razaoSocial: editRazao.trim(),
-        empresaCodigo: editCodigo.trim(),
-        sysproBaseUrl: editBaseUrl.trim(),
-        sysproUseIis: editUseIis === "true",
-        ...(removerToken ? { sysproToken: "" } : editToken.trim() ? { sysproToken: editToken.trim() } : {}),
-        ativa: editAtiva,
-        coberturaCriticaDias: editCoberturaCritica,
-        coberturaAtencaoDias: editCoberturaAtencao,
-        coberturaExcessoDias: editCoberturaExcesso,
-        coberturaCompraDias: editCoberturaCompra,
-        grupoEstoquePadrao: editGrupoEstoque.trim() || "GERAL",
-      }),
-    });
-    setSalvandoEdicao(false);
-    if (!res.ok) {
-      toast.error(res.error ?? "Erro ao salvar alterações da empresa");
-      return;
-    }
-    setResultadoTestePorEmpresa({});
-    toast.success("Empresa atualizada com sucesso!");
-    setEmpresaParaEditar(null);
-    setEditToken("");
-    setRemoverToken(false);
-    router.refresh();
   }
 
   async function alternarAtiva(empresa: EmpresaRow) {
@@ -321,7 +255,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
     <div className="space-y-6">
       {/* Resumo Corporativo Multi-Empresa */}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button className="min-h-11" onClick={() => setCadastroAberto(true)}><Plus className="size-4" /> Nova empresa</Button>
+        <Button className="min-h-11" onClick={() => abrirFormulario()}><Plus className="size-4" /> Nova empresa</Button>
       </div>
       <MetricsStrip itens={[
         { rotulo: "Servidores cadastrados", valor: String(servidores.length) },
@@ -329,133 +263,43 @@ export function ConfiguracaoClient({ empresas }: Props) {
         { rotulo: "Ativas", valor: String(empresas.filter(e => e.ativa).length) },
         { rotulo: "Inativas", valor: String(empresas.filter(e => !e.ativa).length) },
       ]} />
-      <Drawer aberto={cadastroAberto} onOpenChange={open => { if (!adicionando) { setCadastroAberto(open); if (!open) setToken(""); } }} titulo="Nova empresa" largura="640px" meta="Identificação, integração e estoque">
-        <div className="space-y-4 p-4 sm:p-6">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="cnpjNovo" className="text-xs font-semibold">
-                CNPJ
-              </Label>
-              <Input
-                id="cnpjNovo"
-                value={cnpj}
-                onChange={(e) => setCnpj(formatarCnpj(e.target.value))}
-                placeholder="00.000.000/0000-00"
-                className="text-base sm:text-sm font-mono"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="razaoNova" className="text-xs font-semibold">
-                Razão Social / Nome Fantasia
-              </Label>
-              <Input
-                id="razaoNova"
-                value={razao}
-                onChange={(e) => setRazao(e.target.value)}
-                placeholder="Ex: Matriz Distribuidora"
-                className="text-base sm:text-sm"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="codigoNovo" className="text-xs font-semibold">
-                Cód. Syspro (empresa_codigo)
-              </Label>
-              <Input
-                id="codigoNovo"
-                value={codigo}
-                onChange={(e) => setCodigo(e.target.value)}
-                placeholder="Ex: 1 ou 2"
-                className="text-base sm:text-sm font-mono"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="urlNova" className="text-xs font-semibold">
-                URL da API Syspro
-              </Label>
-              <Input
-                id="urlNova"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder="http://localhost:8080"
-                className="text-base sm:text-sm font-mono"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs font-semibold">Modo IIS</Label>
-              <Select value={useIis} onValueChange={setUseIis}>
-                <SelectTrigger className="text-base sm:text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="false">Sem IIS (/api/exporta)</SelectItem>
-                  <SelectItem value="true">Com IIS (/sysproserverisapi.dll)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="tokenNovo" className="text-xs font-semibold">
-                Token da API Syspro
-              </Label>
-              <Input
-                id="tokenNovo"
-                type="password"
-                autoComplete="new-password"
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                placeholder="Bearer exigido pelo SysproServer (deixe vazio se não usar)"
-                className="text-base sm:text-sm font-mono"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                O token é do servidor Syspro: vale para todas as filiais cadastradas com a mesma URL.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-3 border-t border-linha pt-4">
-            <div className="mb-3">
-              <p className="text-xs font-semibold text-foreground">Parâmetros de cobertura</p>
-              <p className="text-[11px] text-muted-foreground">
-                Limites usados nas análises de estoque e como alvo inicial de compras.
-              </p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 ">
-              <CampoDias id="criticoNovo" rotulo="Crítico abaixo de" valor={coberturaCritica} onChange={setCoberturaCritica} />
-              <CampoDias id="atencaoNovo" rotulo="Atenção abaixo de" valor={coberturaAtencao} onChange={setCoberturaAtencao} />
-              <CampoDias id="excessoNovo" rotulo="Excesso acima de" valor={coberturaExcesso} onChange={setCoberturaExcesso} />
-              <CampoDias id="compraNovo" rotulo="Alvo inicial de compras" valor={coberturaCompra} onChange={setCoberturaCompra} />
-            </div>
-
-            <div className="mt-3 space-y-2">
-              <Label htmlFor="grupoEstoquePadrao" className="text-xs font-semibold">
-                Grupo(s) de estoque
-              </Label>
-              <Input
-                id="grupoEstoquePadrao"
-                value={grupoEstoquePadrao}
-                onChange={(e) => setGrupoEstoquePadrao(e.target.value.toUpperCase())}
-                placeholder="GERAL  ou  GERAL (1);GERAL (2)"
-                className="text-base sm:text-sm font-mono"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Define quais grupos do Kardex entram no saldo. Use só o grupo para somar
-                todos os depósitos dele (<span className="font-mono">GERAL</span>) ou informe
-                o depósito (<span className="font-mono">GERAL (2)</span>). Para mais de um,
-                separe com <span className="font-mono">;</span> — ex.:{" "}
-                <span className="font-mono">GERAL (1);GERAL (2)</span>.
-              </p>
-            </div>
-          </div>
-
-          <Button
-            onClick={adicionarEmpresa}
-            disabled={adicionando}
-            className="min-h-11 w-full gap-1.5"
-          >
-            <Plus className="size-4" />
-            {adicionando ? "Cadastrando..." : "Cadastrar Empresa"}
-          </Button>
-
-        </div>
+      <Drawer aberto={cadastroAberto} onOpenChange={open => { if (!open) fecharFormulario(); }} titulo={empresaParaEditar ? "Editar empresa" : "Nova empresa"} largura="640px" meta="Identificação, integração e estoque">
+        <form onSubmit={salvarEmpresa} aria-busy={salvando} className="space-y-6 p-4 sm:p-6">
+          <fieldset disabled={salvando} className="min-w-0 space-y-6">
+            <section aria-labelledby="empresa-identificacao" className="space-y-3">
+              <h3 id="empresa-identificacao" className="titulo-secao">Identificação</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2"><Label htmlFor="empresa-cnpj">CNPJ</Label><Input id="empresa-cnpj" inputMode="numeric" required value={cnpj} onChange={e => setCnpj(formatarCnpj(e.target.value))} /></div>
+                <div className="space-y-2"><Label htmlFor="empresa-codigo">Código Syspro</Label><Input id="empresa-codigo" required value={codigo} onChange={e => setCodigo(e.target.value)} /></div>
+                <div className="space-y-2 sm:col-span-2"><Label htmlFor="empresa-razao">Razão social</Label><Input id="empresa-razao" required value={razao} onChange={e => setRazao(e.target.value)} /></div>
+              </div>
+              {empresaParaEditar && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={ativa} onChange={e => setAtiva(e.target.checked)} className="size-4 accent-primary" /> Empresa ativa</label>}
+            </section>
+            <section aria-labelledby="empresa-integracao" className="space-y-3 border-t border-linha pt-4">
+              <h3 id="empresa-integracao" className="titulo-secao">Integração Syspro</h3>
+              <div className="space-y-2"><Label htmlFor="empresa-url">URL da API Syspro</Label><Input id="empresa-url" required value={baseUrl} onChange={e => setBaseUrl(e.target.value)} placeholder="https://servidor:porta" autoComplete="off" /></div>
+              <div className="space-y-2"><Label htmlFor="empresa-iis">Modo de conexão</Label><select id="empresa-iis" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base sm:text-sm" value={useIis} onChange={e => setUseIis(e.target.value)}><option value="false">Direto (sem IIS)</option><option value="true">Com IIS</option></select></div>
+              <div className="space-y-2"><Label htmlFor="empresa-token">Token da API Syspro</Label>
+                {empresaParaEditar && <p className="text-xs text-muted-foreground">{empresaParaEditar.tokenConfigurado ? "Credencial configurada. O valor não é exibido." : "Nenhuma credencial configurada."}</p>}
+                <Input id="empresa-token" type="password" autoComplete="new-password" maxLength={200} disabled={salvando || removerToken} value={token} onChange={e => setToken(e.target.value)} placeholder="Novo token (opcional)" />
+                {empresaParaEditar && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={removerToken} onChange={e => {setRemoverToken(e.target.checked);setToken("");}} className="size-4 accent-primary" /> Remover credencial do servidor</label>}
+                <p className="text-xs text-muted-foreground">O campo vazio mantém a credencial da origem atual ou utiliza a do servidor de destino, se houver. A credencial anterior não é transferida. Substituir ou remover afeta as filiais da mesma origem e modo de conexão.</p>
+              </div>
+            </section>
+            <section aria-labelledby="empresa-estoque" className="space-y-3 border-t border-linha pt-4">
+              <h3 id="empresa-estoque" className="titulo-secao">Estoque e cobertura</h3>
+              <p className="text-xs text-muted-foreground">Limites entre 1 e 365 dias, na ordem crítico &lt; atenção &lt; excesso.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <CampoDias id="empresa-critico" rotulo="Crítico abaixo de" valor={coberturaCritica} onChange={setCoberturaCritica} />
+                <CampoDias id="empresa-atencao" rotulo="Atenção abaixo de" valor={coberturaAtencao} onChange={setCoberturaAtencao} />
+                <CampoDias id="empresa-excesso" rotulo="Excesso acima de" valor={coberturaExcesso} onChange={setCoberturaExcesso} />
+                <CampoDias id="empresa-compra" rotulo="Alvo inicial de compras" valor={coberturaCompra} onChange={setCoberturaCompra} />
+              </div>
+              <div className="space-y-2"><Label htmlFor="empresa-grupo">Grupo(s) de estoque</Label><Input id="empresa-grupo" value={grupoEstoquePadrao} onChange={e => setGrupoEstoquePadrao(e.target.value.toUpperCase())} placeholder="GERAL (1);GERAL (2)" /><p className="text-xs text-muted-foreground">GERAL soma os depósitos do grupo. Informe GERAL (2) para um depósito específico. Separe múltiplos grupos por ponto e vírgula.</p></div>
+            </section>
+          </fieldset>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-linha pt-4"><Button type="button" variant="outline" disabled={salvando} onClick={fecharFormulario}>Cancelar</Button><Button type="submit" disabled={salvando}>{salvando ? "Salvando..." : "Salvar empresa"}</Button></div>
+        </form>
       </Drawer>
 
 
@@ -591,7 +435,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                             <Button
                               size="icon"
                               variant="ghost"
-                              onClick={() => abrirEdicao(empresa)}
+                              onClick={() => abrirFormulario(empresa)}
                               className="size-11 sm:size-8 text-muted-foreground hover:text-foreground"
                               title="Editar Configurações da Empresa"
                             >
@@ -637,140 +481,6 @@ export function ConfiguracaoClient({ empresas }: Props) {
           </div>
         </CardContent>
       </Card>
-
-      {/* Dialog de Edição de Empresa & Conexão */}
-      <Dialog open={Boolean(empresaParaEditar)} onOpenChange={(open) => { if (!open && !salvandoEdicao) { setEmpresaParaEditar(null); setEditToken(""); setRemoverToken(false); } }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold">
-              Editar Empresa & Conexão Syspro
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Altere os dados cadastrais e as configurações de conexão desta empresa.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 py-2">
-            <div className="space-y-1">
-              <Label className="text-xs font-semibold">CNPJ</Label>
-              <Input
-                value={editCnpj}
-                onChange={(e) => setEditCnpj(formatarCnpj(e.target.value))}
-                className="text-xs font-mono"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs font-semibold">Razão Social</Label>
-              <Input
-                value={editRazao}
-                onChange={(e) => setEditRazao(e.target.value)}
-                className="text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs font-semibold">Código Syspro (empresa_codigo)</Label>
-              <Input
-                value={editCodigo}
-                onChange={(e) => setEditCodigo(e.target.value)}
-                className="text-xs font-mono"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs font-semibold">URL da API Syspro</Label>
-              <Input
-                value={editBaseUrl}
-                onChange={(e) => setEditBaseUrl(e.target.value)}
-                placeholder="http://localhost:8080"
-                className="text-xs font-mono"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs font-semibold">Modo de Rota (IIS)</Label>
-              <Select value={editUseIis} onValueChange={setEditUseIis}>
-                <SelectTrigger className="text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="false">Sem IIS (/api/exporta/produto/venda)</SelectItem>
-                  <SelectItem value="true">Com IIS (/sysproserverisapi.dll/...)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="editToken" className="text-xs font-semibold">Token da API Syspro</Label>
-              <p className="text-xs text-muted-foreground">{empresaParaEditar?.tokenConfigurado ? "Credencial configurada. O valor armazenado não é exibido." : "Nenhuma credencial configurada."}</p>
-              <Input id="editToken" type="password" autoComplete="new-password" value={editToken} disabled={removerToken}
-                onChange={(e) => setEditToken(e.target.value)} placeholder="Novo token (opcional)" className="text-base sm:text-sm font-mono" />
-              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={removerToken} onChange={(e) => { setRemoverToken(e.target.checked); setEditToken(""); }} className="size-4 accent-primary" /> Remover credencial do servidor</label>
-              <p className="text-xs text-muted-foreground">Deixe o campo vazio para manter a credencial do servidor atual. Ao mudar de servidor, a credencial anterior não será transferida. Substituir ou remover o token afeta todas as filiais do servidor de destino.</p>
-            </div>
-            <div className="space-y-3 border-t border-linha pt-4">
-              <p className="mb-3 text-xs font-semibold text-foreground">Parâmetros de cobertura</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <CampoDias id="criticoEditar" rotulo="Crítico abaixo de" valor={editCoberturaCritica} onChange={setEditCoberturaCritica} />
-                <CampoDias id="atencaoEditar" rotulo="Atenção abaixo de" valor={editCoberturaAtencao} onChange={setEditCoberturaAtencao} />
-                <CampoDias id="excessoEditar" rotulo="Excesso acima de" valor={editCoberturaExcesso} onChange={setEditCoberturaExcesso} />
-                <CampoDias id="compraEditar" rotulo="Alvo inicial de compras" valor={editCoberturaCompra} onChange={setEditCoberturaCompra} />
-              </div>
-
-              <div className="mt-3 space-y-2">
-                <Label htmlFor="grupoEstoqueEditar" className="text-xs font-semibold">
-                  Grupo(s) de estoque
-                </Label>
-                <Input
-                  id="grupoEstoqueEditar"
-                  value={editGrupoEstoque}
-                  onChange={(e) => setEditGrupoEstoque(e.target.value.toUpperCase())}
-                  placeholder="GERAL  ou  GERAL (1);GERAL (2)"
-                  className="text-xs font-mono"
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Vale só para esta empresa. Só o grupo (<span className="font-mono">GERAL</span>) soma
-                  todos os depósitos; com o código (<span className="font-mono">GERAL (2)</span>) usa
-                  apenas aquele depósito. Para mais de um, separe com{" "}
-                  <span className="font-mono">;</span>.
-                </p>
-              </div>
-
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Ordem obrigatória: crítico &lt; atenção &lt; excesso. Valores entre 1 e 365 dias.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 pt-1">
-              <input
-                type="checkbox"
-                id="editAtiva"
-                checked={editAtiva}
-                onChange={(e) => setEditAtiva(e.target.checked)}
-                className="rounded border-border text-primary size-4 cursor-pointer"
-              />
-              <Label htmlFor="editAtiva" className="text-xs font-semibold cursor-pointer">
-                Empresa Ativa
-              </Label>
-            </div>
-          </div>
-
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setEmpresaParaEditar(null)}
-              disabled={salvandoEdicao}
-            >
-              Cancelar
-            </Button>
-            <Button
-              size="sm"
-              onClick={salvarEdicao}
-              disabled={salvandoEdicao}
-              className="gap-1.5"
-            >
-              <Save className="size-3.5" />
-              {salvandoEdicao ? "Salvando..." : "Salvar Alterações"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Modal de Confirmação de Exclusão */}
       <Dialog open={Boolean(empresaParaExcluir)} onOpenChange={(open) => !open && setEmpresaParaExcluir(null)}>
@@ -828,7 +538,7 @@ function CampoDias({
           max={365}
           value={valor}
           onChange={(evento) => onChange(Number(evento.target.value))}
-          className="pr-12 font-mono text-xs"
+          required className="pr-12 num text-base sm:text-sm"
         />
         <span className="pointer-events-none absolute right-3 top-2.5 text-[11px] text-muted-foreground">dias</span>
       </div>
