@@ -167,7 +167,7 @@ export function AppShell({
       <nav aria-label="Geral" className="space-y-1">
         {!compacto && <span className="block px-2.5 text-[length:var(--texto-2xs)] font-semibold uppercase tracking-wide text-muted-foreground">Geral</span>}
         {linksGerais.map(({ href, label, icon: Icone }) => (
-          <Link key={href} href={criarLinkComEmpresa(href)}
+          <Link prefetch={false} key={href} href={criarLinkComEmpresa(href)}
             aria-current={pathname === href ? "page" : undefined}
             aria-label={label}
             title={label}
@@ -195,7 +195,7 @@ export function AppShell({
     return (
       <nav aria-label="Relatórios" className="space-y-1">
         {compacto ? (
-          <Link href={criarLinkComEmpresa(destinoRelatorios)} aria-label="Central de Relatórios" title="Central de Relatórios"
+          <Link prefetch={false} href={criarLinkComEmpresa(destinoRelatorios)} aria-label="Central de Relatórios" title="Central de Relatórios"
             className={classe(pathname.startsWith("/relatorios")) + " justify-center"}>
             <BarChart3 className="size-4" aria-hidden />
           </Link>
@@ -210,7 +210,7 @@ export function AppShell({
               <div key={g.label} className="space-y-0.5">
                 <span className="block px-2.5 pt-2 text-[length:var(--texto-xs)] font-medium text-muted-foreground">{g.label}</span>
                 {g.links.map(({href,label,icon: Icone,ativo}) => (
-                  <Link key={href} href={criarLinkComEmpresa(href)} aria-current={ativo ? "page" : undefined} className={classe(ativo)}>
+                  <Link prefetch={false} key={href} href={criarLinkComEmpresa(href)} aria-current={ativo ? "page" : undefined} className={classe(ativo)}>
                     <Icone className="size-3.5 shrink-0" aria-hidden /> <span>{label}</span>
                   </Link>
                 ))}
@@ -229,7 +229,7 @@ export function AppShell({
       <nav aria-label="Administração" className="space-y-1">
         {!compacto && <span className="block px-2.5 text-[length:var(--texto-2xs)] font-semibold uppercase tracking-wide text-muted-foreground">Administração</span>}
         {linksAdmin.map(({href,label,icone:Icone}) => (
-          <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} aria-label={label} title={label}
+          <Link prefetch={false} key={href} href={href} aria-current={pathname === href ? "page" : undefined} aria-label={label} title={label}
             className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs ${mobile ? "min-h-11" : ""} ${compacto ? "justify-center" : ""} ${pathname === href ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>
             <Icone className="size-4 shrink-0" aria-hidden />{!compacto && <span>{label}</span>}
           </Link>
@@ -250,7 +250,7 @@ export function AppShell({
       >
         {/* Topo da Sidebar: Logo Oficial Trilink com Tag Syspro ERP */}
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-border/60 px-3.5">
-          <Link
+          <Link prefetch={false}
             href={criarLinkComEmpresa(destinoInicial)}
             className={`flex items-center gap-2.5 transition-opacity hover:opacity-90 overflow-hidden ${
               collapsed ? "justify-center w-full" : ""
@@ -440,14 +440,14 @@ export function AppShell({
         </main>
         <nav aria-label="Navegação rápida" className="no-print flex shrink-0 items-stretch justify-around border-t border-linha bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
           {linksGerais.filter(item => ["/dashboard", "/vendas", "/estoque"].includes(item.href)).map(({href,label,icon:Icone}) => (
-            <Link key={href} href={criarLinkComEmpresa(href)} aria-current={pathname === href ? "page" : undefined}
+            <Link prefetch={false} key={href} href={criarLinkComEmpresa(href)} aria-current={pathname === href ? "page" : undefined}
               className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname === href ? "font-semibold text-primary" : "text-muted-foreground"}`}>
               <Icone aria-hidden className="size-5" strokeWidth={pathname === href ? 2.5 : 1.75} />
               {href === "/dashboard" ? "Início" : label}
             </Link>
           ))}
           {podeVerAlgumRelatorio && (
-            <Link href={criarLinkComEmpresa(destinoRelatorios)} aria-current={pathname.startsWith("/relatorios") ? "location" : undefined}
+            <Link prefetch={false} href={criarLinkComEmpresa(destinoRelatorios)} aria-current={pathname.startsWith("/relatorios") ? "location" : undefined}
               className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname.startsWith("/relatorios") ? "font-semibold text-primary" : "text-muted-foreground"}`}>
               <BarChart3 aria-hidden className="size-5" /> Análises
             </Link>
