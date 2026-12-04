@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { ChevronDown, Columns3, Rows3 } from "lucide-react";
 import {
   TableBody,
-  TableFooter,
   TableCell,
   TableHead,
   TableHeader,
@@ -120,7 +119,7 @@ export function ReportTable<T>({
   const report = useReportContext();
   const barra = useBarraRelatorio();
   const [detalhesAbertos, setDetalhesAbertos] = useState<Record<string, boolean>>({});
-  const [linhaDrawer, setLinhaDrawer] = useState<{ chave: string; row: T } | null>(null);
+  const [chaveDrawer, setChaveDrawer] = useState<string | null>(null);
   const [sort, setSort] = useState<{ id: string; descending: boolean } | null>(
     null,
   );
@@ -132,7 +131,8 @@ export function ReportTable<T>({
   const preferenceKey = report
     ? `syspro:report-table:v3:${report.preferenceScope}:${caption ?? label}`
     : null;
-  const columnIdsKey = columns.map((column) => column.id).join("|");
+  const columnIdsKey = JSON.stringify(columns.map((column) => column.id));
+  const identidadePreferencia = JSON.stringify([preferenceKey, columnIdsKey]);
 
   useEffect(() => {
     if (!preferenceKey) return;
@@ -147,30 +147,36 @@ export function ReportTable<T>({
           /** Colunas que o usuário escondeu — novas colunas aparecem por padrão. */
           hiddenColumnIds?: string[];
         } | null;
-        if (saved?.sort && columns.some((column) => column.id === saved.sort?.id)) setSort(saved.sort);
-        if ([10, 25, 50, 100].includes(saved?.size ?? 0)) setSize(saved!.size!);
-        if (saved?.density === "compacta" || saved?.density === "confortavel") setDensity(saved.density);
-        const escondidas = saved?.hiddenColumnIds?.filter((id) =>
+        setSort(saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id) ? saved.sort : null);
+        setSize([15, 25, 50, 100].includes(saved?.size ?? 0) ? saved!.size! : 25);
+        setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
+        setPage(1);
+        const escondidas = Array.isArray(saved?.hiddenColumnIds) ? saved.hiddenColumnIds.filter((id) =>
           columns.some((column) => column.id === id),
-        );
-        setVisibleColumnIds(columns.filter((column) => !escondidas?.includes(column.id)).map((column) => column.id));
+        ) : [];
+        const visiveis = columns.filter(column => !escondidas.includes(column.id)).map(column => column.id);
+        setVisibleColumnIds(visiveis.length ? visiveis : columns.map(column => column.id));
       } catch {
+        setSort(null);
+        setSize(25);
+        setDensity("confortavel");
+        setPage(1);
         setVisibleColumnIds(columns.map((column) => column.id));
       } finally {
         // Só libera a gravação depois de ler a preferência DESTA tabela; senão o
         // efeito de salvar grava a visibilidade antiga (de outra visão) e esconde
         // colunas que a tabela nova acabou de ganhar.
-        setChaveCarregada(preferenceKey);
+        setChaveCarregada(identidadePreferencia);
       }
     });
     return () => { ativo = false; };
   // A identidade das colunas, e não o array recriado pelo React, controla a leitura.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preferenceKey, columnIdsKey]);
+  }, [preferenceKey, identidadePreferencia]);
 
   useEffect(() => {
-    if (!preferenceKey || chaveCarregada !== preferenceKey) return;
-    localStorage.setItem(
+    if (!preferenceKey || chaveCarregada !== identidadePreferencia) return;
+    try { localStorage.setItem(
       preferenceKey,
       JSON.stringify({
         sort,
@@ -180,12 +186,11 @@ export function ReportTable<T>({
           .filter((column) => !visibleColumnIds.includes(column.id))
           .map((column) => column.id),
       }),
-    );
-  }, [chaveCarregada, density, preferenceKey, size, sort, visibleColumnIds]);
+    ); } catch { /* Preferências locais indisponíveis não impedem consulta. */ }
+  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columns]);
 
-  const visibleColumns = visibleColumnIds.length
-    ? columns.filter((column) => visibleColumnIds.includes(column.id))
-    : columns;
+  const selecionadas = columns.filter(column => visibleColumnIds.includes(column.id));
+  const visibleColumns = selecionadas.length ? selecionadas : columns;
   const sorted = useMemo(() => {
     const value = columns.find((column) => column.id === sort?.id)?.value;
     if (!value || !sort) return data;
@@ -205,6 +210,7 @@ export function ReportTable<T>({
   const rows = pagination
     ? sorted.slice((safePage - 1) * size, safePage * size)
     : sorted;
+  const linhaDrawer = chaveDrawer === null ? undefined : rows.find((row,index) => rowKey(row,index) === chaveDrawer);
   function classes(
     column: ReportColumn<T>,
     index: number,
@@ -261,11 +267,11 @@ export function ReportTable<T>({
             )}
           /> : null}
           {report ? <>
-            <details className="relative">
+            <details className="relative w-full sm:w-auto">
               <summary aria-label="Selecionar colunas" className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted">
                 <Columns3 className="size-3.5" /> <span>Colunas</span>
               </summary>
-              <div className="absolute right-0 z-30 mt-1 max-h-[60dvh] w-56 max-w-[calc(100vw-2rem)] overflow-y-auto space-y-1 rounded-md border bg-popover p-2 shadow-md">
+              <div className="relative mt-1 max-h-[60dvh] w-full overflow-y-auto space-y-1 rounded-md border bg-popover p-2 sm:absolute sm:right-0 sm:z-30 sm:w-56 sm:max-w-[calc(100vw-2rem)] sm:shadow-md">
                 {columns.map((column) => {
                   const checked = visibleColumns.some((item) => item.id === column.id);
                   return <label key={column.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs sm:min-h-8 hover:bg-muted">
@@ -273,7 +279,8 @@ export function ReportTable<T>({
                       type="checkbox"
                       checked={checked}
                       onChange={() => setVisibleColumnIds((current) => {
-                        const base = current.length ? current : columns.map((item) => item.id);
+                        const idsValidos = current.filter(id => columns.some(item => item.id === id));
+                        const base = idsValidos.length ? idsValidos : columns.map(item => item.id);
                         if (base.includes(column.id)) return base.length === 1 ? base : base.filter((id) => id !== column.id);
                         return [...base, column.id];
                       })}
@@ -364,7 +371,7 @@ export function ReportTable<T>({
               const chave = rowKey(row, rowIndex);
               const aberta = detalhesAbertos[chave] ?? (modoDetalhe === "aberto");
               const emDrawer = detalheEm === "drawer";
-              const abrir = () => (emDrawer ? setLinhaDrawer({ chave, row }) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !(atual[chave] ?? (modoDetalhe === "aberto")) })));
+              const abrir = () => (emDrawer ? setChaveDrawer(chave) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !(atual[chave] ?? (modoDetalhe === "aberto")) })));
               return (
               <Fragment key={chave}>
               <TableRow
@@ -471,14 +478,14 @@ export function ReportTable<T>({
       ) : null}
       {renderDetalhe && detalheEm === "drawer" ? (
         <Drawer
-          aberto={Boolean(linhaDrawer)}
+          aberto={linhaDrawer !== undefined}
           onOpenChange={(aberto) => {
-            if (!aberto) setLinhaDrawer(null);
+            if (!aberto) setChaveDrawer(null);
           }}
-          titulo={linhaDrawer ? (tituloDetalhe?.(linhaDrawer.row) ?? "Detalhe") : "Detalhe"}
-          meta={linhaDrawer ? metaDetalhe?.(linhaDrawer.row) : null}
+          titulo={linhaDrawer ? (tituloDetalhe?.(linhaDrawer) ?? "Detalhe") : "Detalhe"}
+          meta={linhaDrawer ? metaDetalhe?.(linhaDrawer) : null}
         >
-          <div className="p-3">{linhaDrawer ? renderDetalhe(linhaDrawer.row) : null}</div>
+          <div className="p-3">{linhaDrawer ? renderDetalhe(linhaDrawer) : null}</div>
         </Drawer>
       ) : null}
       {pagination ? (
