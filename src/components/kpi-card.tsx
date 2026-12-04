@@ -52,7 +52,7 @@ export function KpiCard({
   const IconeVariacao = neutro ? Minus : tendenciaPositiva ? ArrowUpRight : ArrowDownRight;
 
   return (
-    <div className={`flex min-w-0 flex-col justify-between ${destaque ? "col-span-2 rounded-xl bg-muted/50 p-4 sm:col-span-1" : "border-t border-linha pt-3"}`}>
+    <div className={`@container flex min-w-0 flex-col justify-between ${destaque ? "col-span-2 rounded-xl bg-muted/50 p-4 sm:col-span-1" : "border-t border-linha pt-3"}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">

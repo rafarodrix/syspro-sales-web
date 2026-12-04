@@ -13,7 +13,7 @@ export function ActionMetricCard({
   onClick?: () => void;
   acaoTitulo?: string;
 }) {
-  const base = "flex min-w-0 flex-col justify-between border-t border-linha pt-3 text-left";
+  const base = "@container flex min-w-0 flex-col justify-between border-t border-linha pt-3 text-left";
   const conteudo = (
     <>
       <span className="break-words text-[length:var(--texto-xs)] font-medium uppercase tracking-wide text-muted-foreground">

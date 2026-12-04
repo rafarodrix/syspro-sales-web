@@ -16,6 +16,8 @@ export interface EmpresaInfo {
   sysproUseIis?: boolean | null;
   sysproToken?: string | null;
   grupoEstoquePadrao?: string | null;
+  /** Cobertura alvo (dias) usada pela visão 360 e pela sugestão de compra. */
+  coberturaCompraDias?: number | null;
 }
 
 interface CacheEntry {

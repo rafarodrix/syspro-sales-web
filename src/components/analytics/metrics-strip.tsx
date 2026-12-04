@@ -14,19 +14,20 @@ export interface MetricsStripItem {
  * Faixa compacta de indicadores de contexto — padrão único do app
  * (análise de compras, relatórios de vendas e visões analíticas).
  *
- * Grade com separadores de 1px (sem borda por célula): mantém as colunas
- * alinhadas em qualquer quantidade de itens e evita o acúmulo de bordas.
+ * Separadores desenhados nas próprias células (borda direita/inferior) em vez
+ * de fundo no contêiner: como a última linha quase nunca fecha a grade, o
+ * fundo do contêiner aparecia como bloco cinza vazio no fim da faixa.
  */
 export function MetricsStrip({ itens }: { itens: MetricsStripItem[] }) {
   return (
-    <div className="grid gap-px overflow-hidden bg-linha [grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr))]">
+    <div className="grid overflow-hidden bg-background [grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr))]">
       {itens.map((item) => (
         <div
           key={item.rotulo}
           title={item.definicao}
-          className={`flex min-w-0 flex-col gap-1 bg-background px-3.5 py-2.5 ${
-            item.definicao ? "cursor-help" : ""
-          }`}
+          className={`-mr-px -mb-px @container flex min-w-0 flex-col gap-1 border-r border-b border-linha px-3.5 py-2.5 ${
+                      item.definicao ? "cursor-help" : ""
+                    }`}
         >
           <span className="break-words text-[length:var(--texto-2xs)] font-medium uppercase tracking-wide text-muted-foreground">
             {item.rotulo}
