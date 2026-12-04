@@ -78,7 +78,8 @@ export interface VendaParaFator {
 function numero(valor: unknown): number {
   if (typeof valor === "number") return Number.isFinite(valor) ? valor : 0;
   if (typeof valor === "string") {
-    const convertido = Number(valor.replace(/\./g, "").replace(",", "."));
+    const texto = valor.trim().replace(/\s/g, "");
+    const convertido = Number(texto.includes(",") ? texto.replace(/\./g, "").replace(",", ".") : texto);
     return Number.isFinite(convertido) ? convertido : 0;
   }
   return 0;
