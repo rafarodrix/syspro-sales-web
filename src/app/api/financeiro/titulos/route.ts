@@ -6,6 +6,7 @@ import { normalizarDataIso } from "@/lib/periodo";
 import { normalizarTitulo, resumirTitulos, type CategoriaTitulo } from "@/lib/titulos";
 
 import { z } from "zod";
+import { filtrarTitulosEmpresa } from "@/lib/visao-360";
 
 const corpoSchema = z.object({
   empresaId: z.string().min(1, "Empresa e obrigatoria."),
@@ -118,17 +119,10 @@ export async function POST(request: NextRequest) {
 
     // Defesa em profundidade: a API de exportação pode devolver registros de outra
     // empresa da mesma base quando o código informado não existe. Nunca exibir.
-    const normalizarCodigo = (valor: string) => String(valor ?? "").trim().replace(/^0+/, "") || "0";
-    const codigoEmpresa = normalizarCodigo(empresa.empresaCodigo);
-    const mesmaEmpresa = (item: unknown) => {
-      const codigo = String((item as Record<string, unknown>)?.empresa_codigo ?? "").trim();
-      return !codigo || normalizarCodigo(codigo) === codigoEmpresa;
-    };
-    let considerados = brutos.filter(mesmaEmpresa);
-    // Fallback: se o filtro descartou tudo, pode ser divergência de cadastro entre
-    // portal e Syspro. Mostrar os dados com aviso é melhor que tela vazia.
-    const baseSemFiltro = considerados.length === 0 && brutos.length > 0;
-    if (baseSemFiltro) considerados = brutos;
+    const considerados = filtrarTitulosEmpresa(brutos, empresa.empresaCodigo);
+    if (brutos.length > 0 && considerados.length === 0) {
+      return NextResponse.json({ error: "Nenhum título pertence à empresa autorizada. Verifique o código da empresa no Syspro." }, { status: 502 });
+    }
 
     const todos = considerados.map((item) => normalizarTitulo(item));
     const itens =
@@ -147,8 +141,8 @@ export async function POST(request: NextRequest) {
         empresaNome: empresa.razaoSocial,
         periodo: { inicial: dtInicial, final: dtFinal },
         consultadoEm: new Date().toISOString(),
-        ignoradosPorEmpresa: baseSemFiltro ? 0 : brutos.length - considerados.length,
-        avisoEmpresa: baseSemFiltro,
+        ignoradosPorEmpresa: brutos.length - considerados.length,
+        avisoEmpresa: brutos.length !== considerados.length,
         itens,
         resumo,
       },

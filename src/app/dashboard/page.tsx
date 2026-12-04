@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { temPermissao } from "@/lib/role-permissions";
 import { obterVendas, SalesIntegrationError } from "@/lib/sales-service";
 import type { ServerPageContextResult } from "@/lib/server-page-context";
 import type { VendaComEmpresa } from "@/lib/syspro-api";
@@ -60,7 +61,8 @@ async function DashboardData({ ctx }: { ctx: ServerPageContextResult }) {
   }
   return (
       <DashboardView
-        key={ctx.empresaSelecionada ?? "sem-empresa"}
+        key={JSON.stringify([ctx.userId,ctx.empresaSelecionada])}
+        usuarioId360={ctx.userId}
         empresas={ctx.empresas.map((item) => ({
           id: item.id,
           cnpj: item.cnpj,
@@ -75,6 +77,8 @@ async function DashboardData({ ctx }: { ctx: ServerPageContextResult }) {
         initialComparacaoDisponivel={false}
         carregarComparacaoInicial={Boolean(ctx.periodoAnterior && !erroInicial)}
         initialError={erroInicial}
+        acessos360={{ compras: temPermissao(ctx.userRole,"compras:visualizar"), entregas: temPermissao(ctx.userRole,"entregas:visualizar"), financeiro: temPermissao(ctx.userRole,"relatorios:visualizar"), relatorios: temPermissao(ctx.userRole,"relatorios:visualizar") }}
+        alvoDias360={ctx.empresas.find(e=>e.id===ctx.empresaSelecionada)?.coberturaCompraDias ?? 30}
       />
   );
 }

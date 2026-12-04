@@ -114,11 +114,13 @@ function CelulaHoraEtapa({ hora, etapa }: { hora: string | null; etapa: Etapa })
 export function EntregasView({
   empresaId,
   empresaNome,
+  periodoInicial360,
 }: {
   empresaId: string;
   empresaNome: string;
+  periodoInicial360?: Periodo;
 }) {
-  const [periodo, setPeriodo] = useState<Periodo>(() => periodoUltimos7Dias());
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoInicial360 ?? periodoUltimos7Dias());
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo | null>(null);
   const [linhas, setLinhas] = useState<LinhaPedido[]>([]);
   const [loading, setLoading] = useState(false);
