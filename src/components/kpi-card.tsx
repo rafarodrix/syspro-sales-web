@@ -59,8 +59,8 @@ export function KpiCard({
           </div>
 
           <div
-            className={`num mt-1.5 break-words leading-tight tracking-tight text-foreground ${
-              destaque ? "text-[26px] font-semibold" : "text-[length:var(--texto-xl)] font-semibold"
+            className={`num mt-1.5 whitespace-nowrap leading-tight tracking-tight text-foreground ${
+              destaque ? "text-[length:clamp(1.05rem,1.2vw,1.625rem)] font-semibold" : "text-[length:var(--texto-xl)] font-semibold"
             }`}
             title={valor}
           >
