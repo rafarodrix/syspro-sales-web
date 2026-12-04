@@ -71,6 +71,8 @@ export function ReportTable<T>({
   stickyFirst = false,
   pagination = true,
   showExport = true,
+  controlesTabela = false,
+  ordenacaoInicial = null,
   exportObservacoes,
   exportExtras,
   acoes,
@@ -91,6 +93,8 @@ export function ReportTable<T>({
   stickyFirst?: boolean;
   pagination?: boolean;
   showExport?: boolean;
+  controlesTabela?: boolean;
+  ordenacaoInicial?: { id: string; descending: boolean } | null;
   exportObservacoes?: string;
   /** Saídas extras no mesmo dropdown de exportação da tabela. */
   exportExtras?: import("@/components/export-dropdown").ExportExtra[];
@@ -121,7 +125,7 @@ export function ReportTable<T>({
   const [detalhesAbertos, setDetalhesAbertos] = useState<Record<string, boolean>>({});
   const [chaveDrawer, setChaveDrawer] = useState<string | null>(null);
   const [sort, setSort] = useState<{ id: string; descending: boolean } | null>(
-    null,
+    ordenacaoInicial,
   );
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(25);
@@ -147,7 +151,7 @@ export function ReportTable<T>({
           /** Colunas que o usuário escondeu — novas colunas aparecem por padrão. */
           hiddenColumnIds?: string[];
         } | null;
-        setSort(saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id) ? saved.sort : null);
+        setSort(saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id) ? saved.sort : ordenacaoInicial);
         setSize([15, 25, 50, 100].includes(saved?.size ?? 0) ? saved!.size! : 25);
         setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
         setPage(1);
@@ -157,7 +161,7 @@ export function ReportTable<T>({
         const visiveis = columns.filter(column => !escondidas.includes(column.id)).map(column => column.id);
         setVisibleColumnIds(visiveis.length ? visiveis : columns.map(column => column.id));
       } catch {
-        setSort(null);
+        setSort(ordenacaoInicial);
         setSize(25);
         setDensity("confortavel");
         setPage(1);
@@ -266,7 +270,7 @@ export function ReportTable<T>({
               }),
             )}
           /> : null}
-          {report ? <>
+          {report || controlesTabela ? <>
             <details className="relative w-full sm:w-auto">
               <summary aria-label="Selecionar colunas" className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted">
                 <Columns3 className="size-3.5" /> <span>Colunas</span>
