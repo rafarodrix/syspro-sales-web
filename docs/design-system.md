@@ -35,8 +35,8 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 | Texto | `--foreground` | `oklch(0.145 0 0)` | `oklch(0.95 0.005 260)` |
 | Texto secundário | `--muted-foreground` | `oklch(0.5 0 0)` | `oklch(0.800 0.004 260)` |
 | Primária (ação) | `--primary` | `oklch(0.488 0.243 264.376)` | `oklch(0.62 0.16 264)` |
-| Sucesso / favorável | `--positivo` | `oklch(0.55 0.13 155)` | `oklch(0.76 0.15 155)` |
-| Atenção | `--atencao` | `oklch(0.7 0.14 80)` | `oklch(0.8 0.14 80)` |
+| Sucesso / favorável | `--positivo` | `oklch(0.48 0.12 155)` | `oklch(0.76 0.15 155)` |
+| Atenção | `--atencao` | `oklch(0.49 0.11 70)` | `oklch(0.8 0.14 80)` |
 | Erro / negativo | `--negativo` | `oklch(0.56 0.19 25)` | `oklch(0.72 0.17 25)` |
 | Divisor hairline | `--linha` | `oklch(0.91 0 0)` | `oklch(1 0 0 / 14%)` |
 
@@ -168,13 +168,13 @@ Regras da migração:
 
 O que faz uma tela parecer "gerada por IA" não é a biblioteca: é excesso de cor decorativa, escala tipográfica inventada, sombra/raio variados e texto verboso. Regras aplicadas:
 
-1. **Ícones neutros**: ícones de navegação/abas usam `text-muted-foreground` (ativo = `foreground`). Cor em ícone só para estado (sucesso/erro/atenção).
+1. **Ícones neutros**: navegação inativa usa `text-muted-foreground`; a ativa pode usar o token de domínio. Estados semânticos são independentes.
 2. **Sem emoji na interface** (nem 🟢/🛑/💡/🏢) — status é badge/pílula com texto.
 3. **Card**: `rounded-lg`, borda `border-border/70`, **sem `ring` e sem `overflow-hidden`** (o ring duplicava com borda e o overflow matava sticky).
 4. **Escala tipográfica com piso de 11 px** para rótulos e 12 px para dado; nunca `text-[9px]`.
 5. **Data sempre pt-BR** (`formatarDataBr`) — ISO só em payload/export.
 6. **Contagem pluralizada** (`1 nota` / `12 notas`).
-7. **Uma cor de ação** (primária) + semânticas. Nada de violeta/teal/laranja por relatório.
+7. **Uma cor de ação** (primária), tokens de domínio e semânticas. Proibidas paletas avulsas por relatório.
 
 Antes → depois medido:
 
@@ -315,3 +315,11 @@ O CSS global é a referência executável dos valores de tokens; não copiar val
 - Dashboard: autorização/contexto antes de consulta pesada; Suspense identificado pelo recorte; comparação após indicadores atuais, cancelamento e descarte de respostas antigas. Exportação indisponível durante erro/carregamento/comparação pendente.
 - PWA: manifesto e guia contextual, aviso de conectividade. Não registrar service worker que armazene HTML autenticado, dados empresariais ou sessão. Ícones raster e testes de instalação real pendentes.
 - Evidência exigida: typecheck, lint, testes, build, e2e com 320/390/412/768/1366/1920px e temas, troca de empresa sob atraso, foco, isolamento e instalação real. Nenhuma validação pode ser presumida pelo commit.
+
+## Administração enterprise
+
+- Listagem primeiro; criação em Drawer adaptativo, confirmação destrutiva em Dialog. Usar PageHeader, MetricsStrip e MetricValue oficiais; nenhum KPI decorativo ou saúde inferida da situação cadastral.
+- Uma identidade de servidor: funções de `src/lib/servidor-syspro.ts`. Agrupamento visual não implica equivalência de credenciais, disponibilidade nem migração física de dados.
+- Credenciais existentes são write-only para o cliente: DTO informa presença, alteração explícita e testes por ID autorizado. Nunca retornar segredo persistido em RSC ou resposta JSON.
+- Não criar clones de componentes, aliases legados ou fallback silencioso. Migrar consumidores comprovados antes de remover implementações antigas. Evidenciar ausência de referências, typecheck, testes e build; não declarar ausência global de legado sem auditoria.
+- Homologar formulários, estados vazios, erros, foco, toque, teclado e rolagem nas resoluções do perfil web-first. Evidências de código não equivalem a execução real.
