@@ -39,7 +39,11 @@ export interface ExportDropdownProps {
   label?: string;
 }
 
-export function ExportDropdown({
+export function ExportDropdown(props: ExportDropdownProps) {
+  return <ExportDropdownSession key={JSON.stringify([props.chaveExportacao,Boolean(props.disabled),Boolean(props.loading)])} {...props}/>;
+}
+
+function ExportDropdownSession({
   extras = [],
   onExportarPdf,
   prepararPdf,
@@ -52,9 +56,10 @@ export function ExportDropdown({
 }: ExportDropdownProps) {
   const [arquivo,setArquivo]=useState<{file:File;chave:string|undefined}|null>(null);
   const [gerando,setGerando]=useState(false);
+  const emGeracao=useRef(false);
   const ativo=useRef(true);
   useEffect(()=>{ativo.current=true;return()=>{ativo.current=false};},[]);
-  async function preparar(){if(!prepararPdf||gerando)return;setGerando(true);try{const file=await prepararPdf();if(ativo.current&&file)setArquivo({file,chave:chaveExportacao});}catch{if(ativo.current)toast.error("Não foi possível preparar o PDF.");}finally{if(ativo.current)setGerando(false);}}
+  async function preparar(){if(!prepararPdf||emGeracao.current)return;emGeracao.current=true;setArquivo(null);setGerando(true);try{const file=await prepararPdf();if(ativo.current&&file)setArquivo({file,chave:chaveExportacao});}catch{if(ativo.current)toast.error("Não foi possível preparar o PDF.");}finally{emGeracao.current=false;if(ativo.current)setGerando(false);}}
   return (<>
     {arquivo&&arquivo.chave===chaveExportacao&&!disabled&&<PdfShareDialog arquivo={arquivo.file} onClose={()=>setArquivo(null)}/>}
     <DropdownMenu>

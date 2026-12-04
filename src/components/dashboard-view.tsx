@@ -115,7 +115,7 @@ export function DashboardView({
   );
   const [revisao360,setRevisao360]=useState(0);
   const [snapshot360,setSnapshot360]=useState<Dominio360Snapshot[]>([]);
-  const receberSnapshot360=useCallback((s:Dominio360Snapshot[])=>setSnapshot360(s),[]);
+  const receberSnapshot360=useCallback((s:Dominio360Snapshot[])=>{geracao360.current++;setArquivo360(null);setSnapshot360(s);},[]);
   const [avancado,setAvancado]=useState(false);
   const [exportando360,setExportando360]=useState(false);
   const [arquivo360,setArquivo360]=useState<File|null>(null);
@@ -436,12 +436,12 @@ export function DashboardView({
     if(loading||comparando||pendentes360||exportando360)return;
     setExportando360(true);
     const geracao=++geracao360.current;
-    try{const arquivo=await exportarPdfAnalitico({modo:"arquivo",titulo:"Visão 360 - Resumo executivo",contexto:{empresaNome:empresaAtual?.razaoSocial??empresaId,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined},colunas:["Domínio","Indicador","Valor","Contexto"],linhas:[...linhasComerciais360(erro?null:resumo),...linhasDominios360(snapshot360),...alertas360.map(a=>[a.dominio,a.titulo,a.nivel==="atencao"?"Atenção":"Informativo",a.detalhe])],orientacao:"landscape",observacoes:"Resumo dos indicadores e distribuições disponíveis. Valores de estoque e títulos restritos ao recorte; não representa balanço patrimonial ou fluxo de caixa. Séries e detalhes completos permanecem nos relatórios."});if(arquivo&&geracao===geracao360.current)setArquivo360(arquivo);}catch{toast.error("Não foi possível gerar a Visão 360.");}finally{setExportando360(false);}
+    try{const arquivo=await exportarPdfAnalitico({modo:"arquivo",titulo:"Visão 360 - Resumo executivo",contexto:{empresaNome:empresaId==="todas"?`Todas as empresas (${empresas.length})`:empresaId.includes(",")?`Consolidado (${empresaId.split(",").length} empresas)`:empresaAtual?.razaoSocial??empresaId,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined},colunas:["Domínio","Indicador","Valor","Contexto"],linhas:[...linhasComerciais360(erro?null:resumo),...linhasDominios360(snapshot360),...alertas360.map(a=>[a.dominio,a.titulo,a.nivel==="atencao"?"Atenção":"Informativo",a.detalhe])],orientacao:"landscape",observacoes:"Resumo dos indicadores e distribuições disponíveis. Valores de estoque e títulos restritos ao recorte; não representa balanço patrimonial ou fluxo de caixa. Séries e detalhes completos permanecem nos relatórios."});if(arquivo&&geracao===geracao360.current)setArquivo360(arquivo);}catch{toast.error("Não foi possível gerar a Visão 360.");}finally{setExportando360(false);}
   }
 
   return (
     <div className="flex flex-col gap-4">
-      {arquivo360&&<PdfShareDialog arquivo={arquivo360} onClose={()=>setArquivo360(null)}/>}
+      {arquivo360&&!loading&&!comparando&&pendentes360===0&&<PdfShareDialog arquivo={arquivo360} onClose={()=>setArquivo360(null)}/>}
       <PageHeader
         titulo="Visão 360°"
         meta={

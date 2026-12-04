@@ -5,7 +5,7 @@ import { ChartDataTable } from "./chart-data-table";
 import { GraficoBarras } from "./grafico";
 import { tooltipStyle } from "@/lib/chart-format";
 import { analises360, type Barra360 } from "@/lib/visao-360-analytics";
-import { formatarMoeda,formatarNumero,formatarPercentual } from "@/lib/formatters";
+import { formatarMoeda,formatarPercentual } from "@/lib/formatters";
 import type { VendaProduto } from "@/lib/syspro-api";
 import type { PeriodoAnalitico } from "@/lib/analytics-contract";
 const moeda=(v:number)=>formatarMoeda(v);
@@ -41,7 +41,7 @@ export function Visao360Charts({vendas,anteriores,periodo}:{vendas:VendaProduto[
  <ChartDataTable titulo="Rentabilidade diária" colunas={["Data","Receita","Lucro bruto coberto","Margem coberta","Cobertura de custo"]} linhas={d.evolucao.map(p=>({id:p.data,cells:[p.data,moeda(p.receita),fmt(p.lucro,moeda),fmt(p.margem,pct),fmt(p.cobertura,pct)]}))}/>
  </Painel>
  <Painel titulo="Contribuição dos departamentos" nota="Ponte da receita anterior à atual. Demais / ajuste reconcilia os grupos não exibidos. Não representa causalidade.">
- {d.waterfall?<><div className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.waterfall.map(p=>({...p,faixa:[Math.min(p.inicio,p.fim),Math.max(p.inicio,p.fim)]}))}><CartesianGrid vertical={false} stroke="var(--linha)"/><XAxis dataKey="rotulo" tick={tick} hide/><YAxis tick={tick} tickFormatter={moeda} width={85}/><Tooltip contentStyle={tooltipStyle} formatter={(_v,_n,item)=>[moeda(Number(item.payload.valor)),item.payload.tipo==="total"?"Total":"Contribuição"]}/><ReferenceLine y={0} stroke="var(--linha)"/><Bar dataKey="faixa" isAnimationActive={false}>{d.waterfall.map((p,i)=><Cell key={i} fill={p.tipo==="total"?"var(--primary)":p.valor<0?"var(--negativo)":"var(--positivo)"}/>)}</Bar></BarChart></ResponsiveContainer></div><ChartDataTable titulo="Ponte de receita" colunas={["Departamento","Contribuição / total","Saldo acumulado"]} linhas={d.waterfall.map((p,i)=>({id:String(i),cells:[p.rotulo,moeda(p.valor),moeda(p.fim)]}))}/></>:<p className="text-sm text-muted-foreground">Comparação indisponível.</p>}
+ {d.waterfall?<><div className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={d.waterfall.map(p=>({...p,faixa:[Math.min(p.inicio,p.fim),Math.max(p.inicio,p.fim)]}))}><CartesianGrid vertical={false} stroke="var(--linha)"/><XAxis dataKey="rotulo" tick={tick} hide/><YAxis tick={tick} tickFormatter={moeda} width={85}/><Tooltip contentStyle={tooltipStyle} formatter={(_v,_n,item)=>[fmt(item?.payload?.valor,moeda),item?.payload?.tipo==="total"?"Total":"Contribuição"]}/><ReferenceLine y={0} stroke="var(--linha)"/><Bar dataKey="faixa" isAnimationActive={false}>{d.waterfall.map((p,i)=><Cell key={i} fill={p.tipo==="total"?"var(--primary)":p.valor<0?"var(--negativo)":"var(--positivo)"}/>)}</Bar></BarChart></ResponsiveContainer></div><ChartDataTable titulo="Ponte de receita" colunas={["Departamento","Contribuição / total","Saldo acumulado"]} linhas={d.waterfall.map((p,i)=>({id:String(i),cells:[p.rotulo,moeda(p.valor),moeda(p.fim)]}))}/></>:<p className="text-sm text-muted-foreground">Comparação indisponível.</p>}
  </Painel>
  <div className="grid min-w-0 gap-5 xl:grid-cols-2"><Pareto titulo="Pareto de produtos" dados={d.produtos}/><Pareto titulo="Pareto de clientes" dados={d.clientes}/></div>
  <Painel titulo="Sazonalidade comercial" nota="Receita média por ocorrência de dia da semana no mês; o contrato atual não fornece horário de emissão.">

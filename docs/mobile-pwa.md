@@ -13,3 +13,6 @@ PDF executivo preparado em memória e compartilhado por gesto independente via W
 
 ## Compartilhamento comum
 Menu ExportDropdown pode preparar File e exibir diálogo explícito. Integrado a ExportarVisao (relatórios analíticos), Vendas e PDF comercial do dashboard. Relatórios somente CSV permanecem CSV. Chave de exportação evita exibir arquivo com contexto diferente; não substitui validação de escopo no backend. PDF executivo mantém fluxo próprio. Proposta de integração com portal em docs/platform-integration-proposal.md, sem mudança arquitetural nesta entrega.
+
+## Revisão de invalidação
+Menu de exportação remonta sessão ao alterar chave, loading ou disabled; resultados de instância desmontada são ignorados. Bloqueio síncrono evita geração duplicada. PDF executivo descartado quando snapshot de domínio muda; painel só abre sem consultas pendentes. Tooltip de contribuição aceita payload ausente. Domínios 360 já independentes do resultado de vendas. CI e dispositivos físicos ainda precisam confirmar comportamento.
