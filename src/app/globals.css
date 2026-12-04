@@ -58,6 +58,12 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-dominio-comercial: var(--dominio-comercial);
+  --color-dominio-financeiro: var(--dominio-financeiro);
+  --color-dominio-estoque: var(--dominio-estoque);
+  --color-dominio-compras: var(--dominio-compras);
+  --color-dominio-producao: var(--dominio-producao);
+  --color-borda-sutil: var(--borda-sutil);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-app);
   --font-mono: var(--font-geist-mono);
@@ -142,6 +148,12 @@
   --negativo: oklch(0.56 0.19 25);
   --atencao: oklch(0.7 0.14 80);
   --linha: oklch(0.91 0 0);
+  --dominio-comercial: var(--primary);
+  --dominio-financeiro: oklch(0.46 0.12 285);
+  --dominio-estoque: oklch(0.48 0.10 220);
+  --dominio-compras: oklch(0.48 0.12 65);
+  --dominio-producao: oklch(0.46 0.10 320);
+  --borda-sutil: color-mix(in oklab, var(--foreground) 8%, transparent);
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -190,7 +202,7 @@
 
 .dark {
   --background: oklch(0.135 0.008 260);
-  --foreground: oklch(0.98 0 0);
+  --foreground: oklch(0.95 0.005 260);
   --card: oklch(0.200 0.010 260);
   --card-foreground: oklch(0.98 0 0);
   --popover: oklch(0.215 0.010 260);
@@ -208,10 +220,14 @@
   --input: oklch(1 0 0 / 16%);
   --ring: oklch(0.62 0.16 264);
   --chart-1: oklch(0.65 0.2 264.376);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --chart-2: oklch(0.75 0.11 205);
+  --chart-3: oklch(0.76 0.12 80);
+  --chart-4: oklch(0.73 0.12 310);
+  --chart-5: oklch(0.77 0.10 145);
+  --dominio-financeiro: oklch(0.77 0.12 285);
+  --dominio-estoque: oklch(0.76 0.10 220);
+  --dominio-compras: oklch(0.79 0.12 65);
+  --dominio-producao: oklch(0.77 0.10 320);
   --positivo: oklch(0.76 0.15 155);
   --negativo: oklch(0.72 0.17 25);
   --atencao: oklch(0.8 0.14 80);
