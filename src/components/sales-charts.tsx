@@ -14,33 +14,9 @@ import { Badge } from "@/components/ui/badge";
 
 type FormatoDoGrafico = "moeda" | "numero";
 
-/**
- * Gera um caminho Bezier cúbico suave a partir de uma lista de pontos (Bklit Area Chart style)
- */
+// Linear interpolation avoids inventing extrema between observed daily values.
 function generateSmoothPath(points: { x: number; y: number }[]): string {
-  if (points.length === 0) return "";
-  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
-
-  let path = `M ${points[0].x},${points[0].y}`;
-
-  for (let i = 0; i < points.length - 1; i++) {
-    const current = points[i];
-    const next = points[i + 1];
-    const prev = points[i - 1] || current;
-    const nextNext = points[i + 2] || next;
-
-    const tension = 0.25;
-
-    const cp1x = current.x + (next.x - prev.x) * tension;
-    const cp1y = current.y + (next.y - prev.y) * tension;
-
-    const cp2x = next.x - (nextNext.x - current.x) * tension;
-    const cp2y = next.y - (nextNext.y - current.y) * tension;
-
-    path += ` C ${cp1x.toFixed(2)},${cp1y.toFixed(2)} ${cp2x.toFixed(2)},${cp2y.toFixed(2)} ${next.x.toFixed(2)},${next.y.toFixed(2)}`;
-  }
-
-  return path;
+  return points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x},${p.y}`).join(" ");
 }
 
 export function GraficoFaturamento({
@@ -61,39 +37,34 @@ export function GraficoFaturamento({
     indice: number;
   } | null>(null);
 
-  const { pontosArray, pontosAnterioresArray, yLabels } = useMemo(() => {
+  const { pontosArray, pontosAnterioresArray, yLabels, zeroY } = useMemo(() => {
     if (!dados.length)
-      return { pontosArray: [], pontosAnterioresArray: [], yLabels: [], maxVal: 1 };
+      return { pontosArray: [], pontosAnterioresArray: [], yLabels: [], zeroY: 88 };
 
-    let max = Math.max(...dados.map((item) => item.total), 1);
-    if (temComparacao) {
-      const maxAnt = Math.max(
-        ...dados.map((item) => item.totalAnterior ?? 0),
-        1,
-      );
-      max = Math.max(max, maxAnt);
-    }
-
-    // Margem superior de 12% para os picos respirarem
-    max = max * 1.12;
-
-    const step = max / 4;
-    const labels = [0, 1, 2, 3, 4].map((i) => Math.round(step * i));
+    const values = dados.flatMap((item) => temComparacao && item.totalAnterior !== undefined
+      ? [item.total, item.totalAnterior] : [item.total]);
+    const min = Math.min(0, ...values);
+    const max = Math.max(0, ...values);
+    const step = Math.max(1, Math.ceil((max - min) / 4));
+    const lower = Math.floor(min / step) * step;
+    const upper = Math.max(lower + step * 4, Math.ceil(max / step) * step);
+    const toY = (value: number) => 88 - ((value - lower) / (upper - lower)) * 76;
+    const labels = [0, 1, 2, 3, 4].map((i) => lower + (upper - lower) * i / 4);
 
     const pontosArray = dados.map((item, indice) => {
       const x = dados.length === 1 ? 50 : (indice / (dados.length - 1)) * 100;
-      const y = 88 - (item.total / max) * 76;
+      const y = toY(item.total);
       return { x, y, item, indice };
     });
 
     const pontosAnterioresArray = dados.map((item, indice) => {
       const x = dados.length === 1 ? 50 : (indice / (dados.length - 1)) * 100;
       const totalAnt = item.totalAnterior ?? 0;
-      const y = 88 - (totalAnt / max) * 76;
+      const y = toY(totalAnt);
       return { x, y, total: totalAnt };
     });
 
-    return { pontosArray, pontosAnterioresArray, yLabels: labels, maxVal: max };
+    return { pontosArray, pontosAnterioresArray, yLabels: labels, zeroY: toY(0) };
   }, [dados, temComparacao]);
 
   const smoothCurrentPath = useMemo(
@@ -108,8 +79,8 @@ export function GraficoFaturamento({
 
   const smoothAreaCurrent = useMemo(() => {
     if (pontosArray.length <= 1) return "";
-    return `${smoothCurrentPath} L 100,88 L 0,88 Z`;
-  }, [smoothCurrentPath, pontosArray]);
+    return `${smoothCurrentPath} L 100,${zeroY} L 0,${zeroY} Z`;
+  }, [smoothCurrentPath, pontosArray, zeroY]);
 
   const dateTicks = useMemo(() => {
     if (dados.length <= 8) return dados;
@@ -128,7 +99,7 @@ export function GraficoFaturamento({
     >
       <div className="relative flex h-72 w-full pt-2">
         {/* Y Axis Labels */}
-        <div className="flex flex-col-reverse justify-between pr-3 text-[11px] font-mono font-semibold text-muted-foreground select-none">
+        <div className="flex flex-col-reverse justify-between pt-[3%] pb-[3%] pr-3 text-[11px] font-mono font-semibold text-muted-foreground select-none">
           {yLabels.map((val, index) => (
             <span key={`${val}-${index}`} className="leading-none">
               {formato === "moeda" ? formatarK(val) : val}
