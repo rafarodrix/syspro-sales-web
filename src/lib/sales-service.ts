@@ -25,6 +25,7 @@ interface CacheEntry {
 const MAX_CACHE_ENTRIES = 100;
 const vendasCache = new Map<string, CacheEntry>();
 const vendasEmAndamento = new Map<string, Promise<VendaComEmpresa[]>>();
+let cacheGeneration = 0;
 const CACHE_TTL_MS = 45 * 1000; // 45 segundos
 
 function limparCacheExpirado() {
@@ -103,6 +104,7 @@ export class SalesIntegrationError extends Error {
  * sem o admin precisar esperar o TTL ou marcar "forçar atualização".
  */
 export function limparCacheVendas(): void {
+  cacheGeneration++;
   vendasCache.clear();
   vendasEmAndamento.clear();
 }
@@ -153,6 +155,8 @@ export async function obterVendas({
       return consultaEmAndamento;
     }
 
+    const geracao = cacheGeneration;
+    if (forcarAtualizacao) vendasCache.delete(cacheKey);
     const consulta = medirOperacao("sales_query", {
       empresaId: emp.id,
       periodoInicial: dtIniNormalizada,
@@ -182,7 +186,6 @@ export async function obterVendas({
             empresa_cnpj: emp.cnpj,
           }));
 
-        if (!signal && vendasEmAndamento.get(cacheKey) === consulta) vendasCache.set(cacheKey, { timestamp: Date.now(), data: filtradas });
         return filtradas;
       } catch (err) {
         if (signal?.aborted) throw signal.reason;
@@ -198,7 +201,12 @@ export async function obterVendas({
 
     if (!signal) vendasEmAndamento.set(cacheKey, consulta);
     try {
-      return await consulta;
+      const dados = await consulta;
+      signal?.throwIfAborted();
+      if (!signal && geracao === cacheGeneration && vendasEmAndamento.get(cacheKey) === consulta) {
+        vendasCache.set(cacheKey, { timestamp: Date.now(), data: dados });
+      }
+      return dados;
     } finally {
       if (vendasEmAndamento.get(cacheKey) === consulta) {
         vendasEmAndamento.delete(cacheKey);
