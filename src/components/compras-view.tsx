@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ShoppingBasket } from "lucide-react";
 import { toast } from "sonner";
 import { erroPeriodo } from "@/lib/periodo";
 import { PageHeader } from "@/components/ui/page-header";
@@ -23,9 +22,7 @@ import {
 } from "@/components/date-range-filter";
 import { FeedbackState } from "@/components/feedback-state";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TableCell, TableRow } from "@/components/ui/table";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { exportarParaCSV } from "@/lib/exportar-csv";
@@ -334,14 +331,7 @@ export function ComprasView({
         </section>
       ) : null}
 
-      <Card className="min-w-0 border-0 shadow-none">
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1.5">
-              <CardTitle>Produtos para análise de compra</CardTitle>
-            </div>
-
-          </div>
+      <section className="flex min-w-0 flex-col gap-3" aria-label="Resultados da análise de compras">
           <DataFilterBar
             busca={busca}
             onBuscaChange={(valor) => {
@@ -402,8 +392,7 @@ export function ComprasView({
               }}
             />
           </DataFilterBar>
-        </CardHeader>
-        <CardContent className="p-0">
+
           {loading ? (
             <div className="flex flex-col gap-3 p-6">
               <Skeleton className="h-10 w-full" />
@@ -412,7 +401,7 @@ export function ComprasView({
             </div>
           ) : !erro && periodoConsultado && itensFiltrados.length > 0 ? (
             <>
-              <div className="px-3 pb-3">
+
                 <ReportTable<ItemRelatorioCompras>
                   label="produtos"
                   caption="Produtos para análise de compra"
@@ -606,7 +595,7 @@ export function ComprasView({
                       cell: (item) => (
                         <>
                           {formatarMoeda(item.valorDevolvido)}
-                          <span className="block text-[11px] text-muted-foreground">
+                          <span className="block text-[length:var(--texto-xs)] text-muted-foreground">
                             {formatarPercentual(item.taxaDevolucaoValor, 1)}
                           </span>
                         </>
@@ -656,9 +645,8 @@ export function ComprasView({
                     ],
                   })}
                 />
-              </div>
               <StatusRelatorio
-                className="border-t px-3 py-2"
+                className="py-2"
                 itens={[
                   {
                     rotulo: "Universo",
@@ -686,7 +674,7 @@ export function ComprasView({
                 ]}
               />
             </>
-          ) : periodoConsultado ? (
+          ) : erro ? null : periodoConsultado ? (
             <FeedbackState
               variant="empty"
               title="Nenhum produto encontrado"
@@ -699,8 +687,7 @@ export function ComprasView({
               description={`Clique em Consultar para combinar vendas, devoluções e Kardex do período selecionado.`}
             />
           )}
-        </CardContent>
-      </Card>
+      </section>
 
       <GlossarioRelatorio
         itens={GUIAS_RELATORIOS.compras.glossario ?? []}
