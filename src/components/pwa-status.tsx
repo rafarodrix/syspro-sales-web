@@ -59,3 +59,54 @@ export function InstallGuide() {
     </DialogContent>
   </Dialog>;
 }
+
+/** A checagem não consulta o ERP e nunca recarrega a página automaticamente. */
+export function BuildUpdateNotice() {
+  const atual = process.env.NEXT_PUBLIC_REPORTS_BUILD_ID;
+  const [novaVersao, setNovaVersao] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!atual || atual === "development") return;
+    let ativo = true;
+    let consulta: AbortController | null = null;
+    async function verificar() {
+      if (document.visibilityState !== "visible" || !navigator.onLine || consulta) return;
+      const controller = new AbortController();
+      consulta = controller;
+      try {
+        const resposta = await fetch("/api/version", {
+          cache: "no-store",
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
+        });
+        if (!resposta.ok) return;
+        const dados: { buildId?: unknown } = await resposta.json();
+        if (ativo && typeof dados.buildId === "string" && /^[0-9a-f-]{36}$/i.test(dados.buildId)) {
+          setNovaVersao(dados.buildId === atual ? null : dados.buildId);
+        }
+      } catch {
+        // Falha de conectividade não significa atualização disponível.
+      } finally { consulta = null; }
+    }
+    void verificar();
+    const timer = window.setInterval(verificar, 300_000);
+    window.addEventListener("online", verificar);
+    document.addEventListener("visibilitychange", verificar);
+    return () => {
+      ativo = false;
+      consulta?.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("online", verificar);
+      document.removeEventListener("visibilitychange", verificar);
+    };
+  }, [atual]);
+
+  if (!novaVersao) return null;
+  return (
+    <div className="no-print flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-linha bg-muted px-3 py-2">
+      <span role="status" className="text-xs">Nova versão disponível. Atualize após concluir seu trabalho.</span>
+      <Button variant="outline" size="sm" onClick={() => {
+        if (window.confirm("Atualizar agora? Consultas e alterações ainda não salvas podem ser perdidas.")) window.location.reload();
+      }}>Atualizar</Button>
+    </div>
+  );
+}

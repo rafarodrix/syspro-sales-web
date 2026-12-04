@@ -1,6 +1,8 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { NavApp } from "@/components/nav-app";
 import { RelatoriosView } from "@/components/relatorios-view";
-import { resolveServerPageContext } from "@/lib/server-page-context";
+import { resolveServerPageContext, carregarVendasContexto, type ServerPageContextResult } from "@/lib/server-page-context";
 
 export default async function RelatoriosPage({
   searchParams,
@@ -26,13 +28,21 @@ export default async function RelatoriosPage({
     carregarPeriodoAnterior: true,
     comparacaoMesAnteriorPadrao: true,
     ignorarPeriodoCookie: true,
-    // Vendas & Margem consulta a própria API (vendas + Kardex) no cliente;
-    // carregar vendas aqui duplicava a consulta pesada a cada navegação.
-    semVendas: params.aba === "margens",
+    semVendas: true,
   });
 
   return (
     <NavApp empresaSelecionada={ctx.empresaSelecionada}>
+      <Suspense key={JSON.stringify([ctx.empresaSelecionada, ctx.abaParam, ctx.periodo, ctx.periodoAnterior, ctx.modoComparacao])} fallback={<section aria-busy="true" className="space-y-3"><p role="status" className="text-sm text-muted-foreground">Consultando dados da empresa selecionada...</p><Skeleton className="h-24" /><Skeleton className="h-64" /></section>}>
+        <RelatoriosData ctx={ctx} params={params} />
+      </Suspense>
+    </NavApp>
+  );
+}
+
+async function RelatoriosData({ ctx, params }: { ctx: ServerPageContextResult; params: { aba?: string; busca?: string; classe?: string; metrica?: string; margem?: string } }) {
+  if (params.aba !== "margens") ctx = await carregarVendasContexto(ctx);
+  return (
       <RelatoriosView
         key={`${ctx.empresaSelecionada ?? "sem-empresa"}-${ctx.abaParam ?? "default"}`}
         empresas={ctx.empresas.map((e) => ({
@@ -56,6 +66,5 @@ export default async function RelatoriosPage({
         metricaInicial={params.metrica}
         margemInicial={params.margem}
       />
-    </NavApp>
   );
 }

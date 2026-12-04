@@ -43,7 +43,7 @@ export function ReportTableFrame({
       tabIndex={0}
       role="region"
       aria-label={label}
-      className="overflow-x-auto rounded-md border focus-visible:outline-2 focus-visible:outline-primary print:overflow-visible"
+      className="w-full min-w-0 overflow-x-auto overscroll-x-contain rounded-md border-y border-linha focus-visible:outline-2 focus-visible:outline-primary print:overflow-visible"
     >
       <table className="w-full border-separate border-spacing-0 text-xs">
         {children}
@@ -213,7 +213,7 @@ export function ReportTable<T>({
     return cn(
       "px-3 py-2 tabular-nums",
       column.kind === "name"
-        ? "min-w-56 max-w-72 whitespace-normal text-left"
+        ? "min-w-32 max-w-44 sm:min-w-56 sm:max-w-72 whitespace-normal text-left"
         : column.kind === "month"
           ? "min-w-14 text-center"
           : column.kind === "currency"
@@ -227,8 +227,8 @@ export function ReportTable<T>({
       stickyFirst &&
         index === 0 &&
         (header
-          ? `sticky ${detalhePrimeiraColuna ? "left-12 sm:left-8" : "left-0"} z-20 bg-background border-r border-linha`
-          : `sticky ${detalhePrimeiraColuna ? "left-12 sm:left-8" : "left-0"} z-10 bg-background shadow-sm`),
+          ? `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8" : "sm:left-0"} z-20 bg-background border-r border-linha`
+          : `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8" : "sm:left-0"} z-10 bg-background border-r border-linha`),
     );
   }
   return (
@@ -263,12 +263,12 @@ export function ReportTable<T>({
           {report ? <>
             <details className="relative">
               <summary aria-label="Selecionar colunas" className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted">
-                <Columns3 className="size-3.5" /> <span className="hidden lg:inline">Colunas</span>
+                <Columns3 className="size-3.5" /> <span>Colunas</span>
               </summary>
-              <div className="absolute right-0 z-30 mt-1 min-w-56 space-y-1 rounded-md border bg-popover p-2 shadow-md">
+              <div className="absolute right-0 z-30 mt-1 max-h-[60dvh] w-56 max-w-[calc(100vw-2rem)] overflow-y-auto space-y-1 rounded-md border bg-popover p-2 shadow-md">
                 {columns.map((column) => {
                   const checked = visibleColumns.some((item) => item.id === column.id);
-                  return <label key={column.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs hover:bg-muted">
+                  return <label key={column.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs sm:min-h-8 hover:bg-muted">
                     <input
                       type="checkbox"
                       checked={checked}
@@ -328,7 +328,7 @@ export function ReportTable<T>({
                 {column.value ? (
                   <button
                     type="button"
-                    className="w-full cursor-pointer text-inherit [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
+                    className="min-h-11 w-full cursor-pointer text-inherit sm:min-h-0 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
                     onClick={() => {
                       setSort({
                         id: column.id,

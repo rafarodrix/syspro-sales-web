@@ -1,3 +1,5 @@
+import { MetricValue } from "@/components/analytics/metric-value";
+
 export function ActionMetricCard({
   titulo,
   valor,
@@ -17,9 +19,7 @@ export function ActionMetricCard({
       <span className="break-words text-[length:var(--texto-xs)] font-medium uppercase tracking-wide text-muted-foreground">
         {titulo}
       </span>
-      <span className="num mt-1.5 whitespace-nowrap text-[length:clamp(1rem,1.05vw,1.375rem)] font-semibold leading-tight tracking-tight text-foreground">
-        {valor}
-      </span>
+      <MetricValue valor={valor} compacto className="mt-1.5" />
       <span className="mt-2 text-[length:var(--texto-xs)] leading-snug text-muted-foreground">{descricao}</span>
     </>
   );

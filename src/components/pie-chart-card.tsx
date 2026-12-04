@@ -14,15 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
-const CORES_PALETA = [
-  "oklch(0.488 0.243 264.376)", // Indigo / Primary
-  "oklch(0.6 0.18 145)",       // Emerald
-  "oklch(0.7 0.16 70)",        // Amber
-  "oklch(0.55 0.2 300)",       // Violet
-  "oklch(0.65 0.15 220)",      // Cyan
-  "oklch(0.65 0.22 25)",       // Rose
-  "oklch(0.55 0.05 260)",      // Slate
-];
+const CORES_PALETA = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--muted-foreground)"];
 
 interface PieChartCardProps {
   titulo: string;
@@ -48,7 +40,7 @@ export function PieChartCard({
 
   // Top 5 + Outros
   const fatias = useMemo(() => {
-    if (!itens.length || totalFaturamento === 0) {
+    if (!itens.length || totalFaturamento <= 0 || itens.some(item => item.total < 0)) {
       return [];
     }
 
@@ -64,7 +56,7 @@ export function PieChartCard({
       });
     }
 
-    let anguloAcumulado = -90; // Começar no topo (12 horas)
+    let anguloAcumulado = 0; // Começar no topo (12 horas)
     const fatiasCalc = dados.map((item, index) => {
       const anguloFatia = (item.total / totalFaturamento) * 360;
       const startAngle = anguloAcumulado;
@@ -132,7 +124,7 @@ export function PieChartCard({
       : null;
 
   return (
-    <Card className="shadow-2xs transition-shadow hover:shadow-md flex flex-col justify-between h-full">
+    <Card className="border-0 shadow-none min-w-0 flex flex-col h-full">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -151,7 +143,7 @@ export function PieChartCard({
       <CardContent>
         {fatias.length === 0 ? (
           <div className="py-12 text-center text-xs text-muted-foreground">
-            Sem dados de pagamento no período.
+            Não há distribuição de pagamentos válida para este período.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-12 sm:items-center">
@@ -159,7 +151,7 @@ export function PieChartCard({
             <div className="relative flex items-center justify-center sm:col-span-6">
               <svg
                 viewBox="0 0 200 200"
-                className="size-40 sm:size-44 overflow-visible select-none transition-transform"
+                className="size-40 max-w-full sm:size-44 overflow-visible select-none" aria-hidden="true"
               >
                 {fatias.map((fatia, index) => {
                   const isHovered = hoveredIndex === index;
@@ -180,12 +172,7 @@ export function PieChartCard({
                       d={path}
                       fill={fatia.cor}
                       className="cursor-pointer transition-all duration-300 hover:opacity-95"
-                      style={{
-                        transformOrigin: "100px 100px",
-                        filter: isHovered
-                          ? "drop-shadow(0 4px 12px rgba(0,0,0,0.25))"
-                          : "none",
-                      }}
+                      
                       onMouseEnter={() => setHoveredIndex(index)}
                       onMouseLeave={() => setHoveredIndex(null)}
                     />
@@ -224,9 +211,9 @@ export function PieChartCard({
                   <div
                     onMouseEnter={() => setHoveredIndex(index)}
                     onMouseLeave={() => setHoveredIndex(null)}
-                    className={`flex items-center justify-between rounded-lg p-2 text-xs transition-all cursor-pointer ${
+                    className={`flex min-h-11 flex-wrap items-center justify-between gap-1 rounded-lg p-2 text-xs ${
                       isHovered
-                        ? "bg-muted shadow-xs translate-x-1"
+                        ? "bg-muted"
                         : "hover:bg-muted/50"
                     }`}
                   >
@@ -236,14 +223,14 @@ export function PieChartCard({
                         style={{ backgroundColor: item.cor }}
                       />
                       <span
-                        className="truncate font-semibold text-foreground"
+                        className="break-words font-medium text-foreground"
                         title={item.nome}
                       >
                         {item.nome}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
+                    <div className="flex flex-wrap items-baseline gap-2 num text-[length:var(--texto-xs)]">
                       <span className="font-bold text-foreground">
                         {formatarMoeda(item.total)}
                       </span>
@@ -255,7 +242,7 @@ export function PieChartCard({
                 );
 
                 return href ? (
-                  <Link key={item.nome} href={href}>
+                  <Link prefetch={false} key={item.nome} href={href} onFocus={() => setHoveredIndex(index)} onBlur={() => setHoveredIndex(null)}>
                     {content}
                   </Link>
                 ) : (

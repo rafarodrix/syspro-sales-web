@@ -144,9 +144,9 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   /* Semântica de resultado: neutro para dado, verde favorável, vermelho alerta. */
-  --positivo: oklch(0.55 0.13 155);
+  --positivo: oklch(0.48 0.12 155);
   --negativo: oklch(0.56 0.19 25);
-  --atencao: oklch(0.7 0.14 80);
+  --atencao: oklch(0.49 0.11 70);
   --linha: oklch(0.91 0 0);
   --dominio-comercial: var(--primary);
   --dominio-financeiro: oklch(0.46 0.12 285);
@@ -224,6 +224,15 @@
   --chart-3: oklch(0.76 0.12 80);
   --chart-4: oklch(0.73 0.12 310);
   --chart-5: oklch(0.77 0.10 145);
+  --dominio-comercial: var(--primary);
+  --borda-sutil: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --superficie: var(--card);
+  --superficie-2: var(--muted);
+  --texto-2: var(--muted-foreground);
+  --sucesso: var(--positivo);
+  --alerta: var(--atencao);
+  --erro: var(--negativo);
+  --borda-forte: color-mix(in oklab, var(--border) 60%, var(--foreground) 10%);
   --dominio-financeiro: oklch(0.77 0.12 285);
   --dominio-estoque: oklch(0.76 0.10 220);
   --dominio-compras: oklch(0.79 0.12 65);

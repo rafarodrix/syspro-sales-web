@@ -56,6 +56,7 @@ for (const rota of rotas) {
     await expect(page.getByRole("dialog", { name: "Menu", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Menu", exact: true })).toHaveCount(0);
+    await expect(menu).toBeFocused();
 
     if (rota === "/relatorios/entregas" || rota === "/usuarios") {
       await testInfo.attach(`mobile-${rota.replaceAll("/", "-")}`, {
@@ -66,3 +67,32 @@ for (const rota of rotas) {
     expect(erros).toEqual([]);
   });
 }
+
+test("manifesto e ícones públicos não exigem sessão", async ({ playwright, baseURL }) => {
+  const request = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  try {
+    const manifesto = await request.get("/manifest.webmanifest", { maxRedirects: 0 });
+    expect(manifesto.status()).toBe(200);
+    const dados = await manifesto.json();
+    expect(dados.display).toBe("standalone");
+    expect(dados.icons).toEqual(expect.arrayContaining([
+      expect.objectContaining({ sizes: "192x192", type: "image/png" }),
+      expect.objectContaining({ sizes: "512x512", purpose: "maskable" }),
+    ]));
+    for (const [arquivo, tamanho] of [["192.png",192], ["512.png",512], ["apple.png",180]] as const) {
+      const resposta = await request.get("/pwa-icons/" + arquivo, { maxRedirects: 0 });
+      expect(resposta.status()).toBe(200);
+      expect(resposta.headers()["content-type"]).toContain("image/png");
+      const bytes = await resposta.body();
+      expect(bytes.subarray(0,8).toString("hex")).toBe("89504e470d0a1a0a");
+      expect(bytes.readUInt32BE(16)).toBe(tamanho);
+      expect(bytes.readUInt32BE(20)).toBe(tamanho);
+    }
+    const versao = await request.get("/api/version", { maxRedirects: 0 });
+    expect(versao.status()).toBe(200);
+    expect(versao.headers()["cache-control"]).toContain("no-store");
+    expect(Object.keys(await versao.json())).toEqual(["buildId"]);
+    const vendas = await request.post("/api/vendas", { maxRedirects: 0, data: {} });
+    expect([302,303,307,308,401,403]).toContain(vendas.status());
+  } finally { await request.dispose(); }
+});

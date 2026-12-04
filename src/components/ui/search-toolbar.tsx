@@ -27,13 +27,13 @@ export function SearchToolbar({
         "no-print flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/25 px-2 py-1.5"
       }
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-2">{filtros}</div>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">{filtros}</div>
+      {aviso || acoes ? <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
         {aviso ? (
           <span className="text-[11px] text-muted-foreground">{aviso}</span>
         ) : null}
         {acoes}
-      </div>
+      </div> : null}
     </section>
   );
 }

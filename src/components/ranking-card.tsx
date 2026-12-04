@@ -38,14 +38,14 @@ export function RankingCard({
   const isDepto = drilldownParam === "departamento";
 
   return (
-    <Card className="shadow-2xs transition-shadow hover:shadow-md flex flex-col justify-between h-full">
+    <Card className="border-0 shadow-none min-w-0 flex flex-col h-full">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {isVendedor ? (
-              <Users className="size-4 text-violet-500" />
+              <Users className="size-4 text-dominio-comercial" />
             ) : isDepto ? (
-              <Layers className="size-4 text-blue-500" />
+              <Layers className="size-4 text-dominio-comercial" />
             ) : (
               <Tag className="size-4 text-primary" />
             )}
@@ -72,7 +72,7 @@ export function RankingCard({
 
               const content = (
                 <div className="flex flex-col gap-1.5 p-1.5 rounded-lg transition-all hover:bg-muted/40 group/item">
-                  <div className="flex items-center justify-between gap-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
                     <div className="flex items-center gap-2 min-w-0">
                       {isVendedor ? (
                         <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-violet-500 border border-violet-500/30 font-mono text-[11px] font-bold">
@@ -84,7 +84,7 @@ export function RankingCard({
                         </span>
                       )}
                       <span
-                        className={`truncate font-semibold ${
+                        className={`min-w-0 break-words font-medium ${
                           href
                             ? "text-foreground group-hover/item:text-primary transition-colors"
                             : "text-foreground"
@@ -94,10 +94,10 @@ export function RankingCard({
                         {item.nome}
                       </span>
                       {href && (
-                        <ChevronRight className="size-3 text-muted-foreground opacity-0 transition-opacity group-hover/item:opacity-100" />
+                        <ChevronRight className="size-3 text-muted-foreground shrink-0" />
                       )}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
+                    <div className="flex flex-wrap items-baseline gap-2 num text-[length:var(--texto-xs)]">
                       <span className="font-extrabold text-foreground">
                         {formatarMoeda(item.total)}
                       </span>
@@ -110,14 +110,8 @@ export function RankingCard({
                   {/* Barra Progressiva Bklit UI */}
                   <div className="relative h-2 w-full overflow-hidden rounded-full bg-muted/60">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 group-hover/item:brightness-115 ${
-                        isVendedor
-                          ? "bg-gradient-to-r from-violet-500 to-indigo-500"
-                          : isDepto
-                          ? "bg-gradient-to-r from-blue-500 to-cyan-500"
-                          : "bg-primary"
-                      }`}
-                      style={{ width: `${Math.min(item.percentual, 100)}%` }}
+                      className="h-full rounded-full bg-dominio-comercial"
+                      style={{ width: `${Math.max(0, Math.min(item.percentual, 100))}%` }}
                     />
                   </div>
                 </div>
@@ -126,7 +120,7 @@ export function RankingCard({
               return (
                 <li key={item.nome}>
                   {href ? (
-                    <Link href={href} className="block transition-transform active:scale-[0.99]">
+                    <Link prefetch={false} href={href} className="block min-h-11 rounded-md focus-visible:outline-2 focus-visible:outline-primary">
                       {content}
                     </Link>
                   ) : (

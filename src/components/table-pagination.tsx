@@ -28,14 +28,14 @@ export function TablePagination({
   const totalPaginas = Math.max(1, Math.ceil(totalItens / itensPorPagina));
 
   if (totalItens <= 0) return null;
-  if (totalPaginas <= 1) return null;
+
 
   return (
     <div
       className={`no-print flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 text-xs text-muted-foreground ${className}`}
     >
       {/* Controles de Itens por Página & Total */}
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
         <span className="text-muted-foreground">Exibindo</span>
         <select
           value={itensPorPagina}
@@ -58,7 +58,7 @@ export function TablePagination({
       </div>
 
       {/* Navegação de Páginas */}
-      <div className="flex flex-wrap items-center justify-center gap-1.5">
+      {totalPaginas > 1 ? <div className="flex flex-wrap items-center justify-center gap-1.5">
         <Button
           variant="outline"
           size="icon-sm"
@@ -108,7 +108,7 @@ export function TablePagination({
         >
           <ChevronsRight className="size-3.5" />
         </Button>
-      </div>
+      </div> : null}
     </div>
   );
 }

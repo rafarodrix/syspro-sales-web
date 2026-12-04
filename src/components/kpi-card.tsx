@@ -1,5 +1,7 @@
 "use client";
 
+import { MetricValue } from "@/components/analytics/metric-value";
+
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 
 import { Sparkline } from "@/components/analytics/grafico";
@@ -60,14 +62,7 @@ export function KpiCard({
             </span>
           </div>
 
-          <div
-            className={`num mt-1.5 break-words leading-tight tracking-tight text-foreground ${
-              destaque ? "text-[length:clamp(1.05rem,3.6vw,1.625rem)] font-semibold" : "text-[length:var(--texto-xl)] font-semibold"
-            }`}
-            title={unidade ? `${unidade} ${valor}` : valor}
-          >
-            {unidade ? <span className="mr-1 text-sm font-medium text-muted-foreground">{unidade}</span> : null}{valor}
-          </div>
+          <MetricValue valor={valor} unidade={unidade} destaque={destaque} className="mt-1.5" />
 
           {subtitulo ? (
             <p className="mt-1 break-words text-[length:var(--texto-xs)] text-muted-foreground">{subtitulo}</p>
