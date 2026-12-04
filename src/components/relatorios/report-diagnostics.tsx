@@ -46,7 +46,7 @@ export function ReportDiagnostics({
         ) : null}
 
       {metricas.length ? (
-        <MetricsStrip itens={metricas.map(item => ({ rotulo: item.label, valor: item.value, detalhe: item.detail, atencao: item.attention }))} />
+        <MetricsStrip itens={metricas.map(item => ({ rotulo: item.label, valor: item.value, detalhe: item.detail, attention: item.attention }))} />
       ) : null}
 
       {crescimento.length || queda.length ? (
