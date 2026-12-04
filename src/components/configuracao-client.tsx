@@ -11,6 +11,7 @@ import {
   Save,
 } from "lucide-react";
 import { agruparServidores } from "@/lib/servidor-syspro";
+import { executarMutacaoAdministrativa } from "@/lib/admin-request";
 import { Drawer } from "@/components/ui/drawer";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { Button } from "@/components/ui/button";
@@ -181,8 +182,9 @@ export function ConfiguracaoClient({ empresas }: Props) {
       return;
     }
 
+    if (adicionando) return;
     setAdicionando(true);
-    const res = await fetch("/api/empresas", {
+    const res = await executarMutacaoAdministrativa("/api/empresas", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -200,9 +202,8 @@ export function ConfiguracaoClient({ empresas }: Props) {
       }),
     });
     setAdicionando(false);
-    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast.error(json.error ?? "Erro ao cadastrar empresa");
+      toast.error(res.error ?? "Erro ao cadastrar empresa");
       return;
     }
     setResultadoTestePorEmpresa({});
@@ -250,8 +251,9 @@ export function ConfiguracaoClient({ empresas }: Props) {
       toast.error("Revise os limites: crítico < atenção < excesso, entre 1 e 365 dias.");
       return;
     }
+    if (salvandoEdicao) return;
     setSalvandoEdicao(true);
-    const res = await fetch("/api/empresas", {
+    const res = await executarMutacaoAdministrativa("/api/empresas", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -271,9 +273,8 @@ export function ConfiguracaoClient({ empresas }: Props) {
       }),
     });
     setSalvandoEdicao(false);
-    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast.error(json.error ?? "Erro ao salvar alterações da empresa");
+      toast.error(res.error ?? "Erro ao salvar alterações da empresa");
       return;
     }
     setResultadoTestePorEmpresa({});
@@ -285,14 +286,13 @@ export function ConfiguracaoClient({ empresas }: Props) {
   }
 
   async function alternarAtiva(empresa: EmpresaRow) {
-    const res = await fetch("/api/empresas", {
+    const res = await executarMutacaoAdministrativa("/api/empresas", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: empresa.id, ativa: !empresa.ativa }),
     });
-    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast.error(json.error ?? "Erro ao alterar status da empresa");
+      toast.error(res.error ?? "Erro ao alterar status da empresa");
       return;
     }
     toast.success(empresa.ativa ? "Empresa desativada" : "Empresa ativada");
@@ -301,13 +301,12 @@ export function ConfiguracaoClient({ empresas }: Props) {
 
   async function confirmarExclusao() {
     if (!empresaParaExcluir) return;
-    const res = await fetch(`/api/empresas?id=${empresaParaExcluir.id}`, {
+    const res = await executarMutacaoAdministrativa(`/api/empresas?id=${empresaParaExcluir.id}`, {
       method: "DELETE",
     });
-    const json = await res.json().catch(() => ({}));
     setEmpresaParaExcluir(null);
     if (!res.ok) {
-      toast.error(json.error ?? "Erro ao excluir empresa");
+      toast.error(res.error ?? "Erro ao excluir empresa");
       return;
     }
     toast.success("Empresa excluída com sucesso");
