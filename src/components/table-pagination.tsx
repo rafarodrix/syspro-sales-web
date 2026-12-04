@@ -32,10 +32,12 @@ export function TablePagination({
 
   return (
     <div
-      className={`no-print flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 text-xs text-muted-foreground ${className}`}
+      role="navigation"
+      aria-label={`Paginação de ${labelItens}`}
+      className={`no-print flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-linha pt-2 text-xs text-muted-foreground ${className}`}
     >
       {/* Controles de Itens por Página & Total */}
-      <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="text-muted-foreground">Por página</span>
         <select
           value={itensPorPagina}
@@ -52,13 +54,13 @@ export function TablePagination({
             </option>
           ))}
         </select>
-        <span>
+        <span aria-live="polite">
           <strong className="text-foreground num">{formatarNumero((paginaAtual - 1) * itensPorPagina + 1, 0)}–{formatarNumero(Math.min(paginaAtual * itensPorPagina, totalItens), 0)}</strong> de {formatarNumero(totalItens, 0)} {labelItens}
         </span>
       </div>
 
       {/* Navegação de Páginas */}
-      {totalPaginas > 1 ? <div className="flex flex-wrap items-center justify-center gap-1.5">
+      {totalPaginas > 1 ? <div className="flex min-w-0 flex-wrap items-center gap-1 sm:ml-auto">
         <Button
           variant="outline"
           size="icon-sm"
@@ -82,7 +84,7 @@ export function TablePagination({
           <ChevronLeft className="size-3.5" />
         </Button>
 
-        <span aria-live="polite" className="px-2 num font-medium text-foreground text-xs select-none">
+        <span className="px-2 num font-medium text-foreground text-xs select-none">
           Página {paginaAtual} de {totalPaginas}
         </span>
 
