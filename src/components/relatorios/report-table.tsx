@@ -231,18 +231,18 @@ export function ReportTable<T>({
     header = false,
   ) {
     return cn(
-      "px-3 py-2 tabular-nums",
+      "px-2 py-2 tabular-nums sm:px-2.5",
       column.kind === "name"
-        ? "min-w-32 max-w-44 sm:min-w-56 sm:max-w-72 whitespace-normal text-left"
+        ? "min-w-32 max-w-56 sm:min-w-40 sm:max-w-64 whitespace-normal break-words text-left"
         : column.kind === "month"
           ? "min-w-14 text-center"
           : column.kind === "currency"
-            ? "min-w-36 text-right whitespace-nowrap"
+            ? "min-w-28 text-right whitespace-nowrap"
             : column.kind === "percent"
-              ? "min-w-28 text-right whitespace-nowrap"
+              ? "min-w-20 text-right whitespace-nowrap"
               : column.kind === "date"
               ? "min-w-28 whitespace-nowrap"
-              : "min-w-24 text-right",
+              : "min-w-20 text-right",
       column.className,
       stickyFirst &&
         index === 0 &&
@@ -263,7 +263,8 @@ export function ReportTable<T>({
             contexto={report.contexto}
             colunas={visibleColumns.map((column) => headerText(column.header))}
             observacoes={exportObservacoes}
-            linhas={sorted.map((row) =>
+            quantidade={sorted.length}
+            obterLinhas={() => sorted.map((row) =>
               visibleColumns.map((column) => {
                 if (column.exportValue) return column.exportValue(row);
                 const value = column.value!(row);
@@ -355,7 +356,7 @@ export function ReportTable<T>({
                 {column.value ? (
                   <button
                     type="button"
-                    className="min-h-11 w-full cursor-pointer text-inherit sm:min-h-0 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
+                    className="min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
                     onClick={() => {
                       setSort({
                         id: column.id,
@@ -389,28 +390,18 @@ export function ReportTable<T>({
           {rows.length ? (
             rows.map((row, rowIndex) => {
               const chave = rowKey(row, rowIndex);
-              const aberta = detalhesAbertos[chave] ?? (modoDetalhe === "aberto");
+              const aberta = Object.hasOwn(detalhesAbertos, chave) ? detalhesAbertos[chave] : modoDetalhe === "aberto";
               const emDrawer = detalheEm === "drawer";
-              const abrir = () => (emDrawer ? setChaveDrawer(chave) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !(atual[chave] ?? (modoDetalhe === "aberto")) })));
+              const abrir = () => (emDrawer ? setChaveDrawer(chave) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !(Object.hasOwn(atual, chave) ? atual[chave] : modoDetalhe === "aberto") })));
               return (
               <Fragment key={chave}>
               <TableRow
                 className={emDrawer && renderDetalhe ? "cursor-pointer transition-colors duration-150" : undefined}
                 onClick={emDrawer && renderDetalhe ? (evento) => {
-                  if ((evento.target as HTMLElement).closest?.("button, a, input, select, textarea, [role=button]")) return;
+                  if (evento.target instanceof Element && evento.target.closest("button, a, input, select, textarea, [role=button]")) return;
                   abrir();
                 } : undefined}
-                tabIndex={emDrawer && renderDetalhe ? 0 : undefined}
-                onKeyDown={
-                  emDrawer && renderDetalhe
-                    ? (evento) => {
-                        if (evento.target === evento.currentTarget && (evento.key === "Enter" || evento.key === " ")) {
-                          evento.preventDefault();
-                          abrir();
-                        }
-                      }
-                    : undefined
-                }
+
               >
                 {renderDetalhe && detalhePrimeiraColuna ? (
                   <TableCell className={cn("w-12 px-1 sm:w-8", stickyFirst && "sticky left-0 z-10 bg-background")}>
@@ -428,7 +419,7 @@ export function ReportTable<T>({
                         abrir();
                       }}
                     >
-                      <ChevronDown className={cn("size-3.5 transition-transform", aberta && "rotate-180")} />
+                      <ChevronDown className={cn("size-3.5 motion-safe:transition-transform", aberta && "rotate-180")} />
                     </Button>
                   </TableCell>
                 ) : null}
