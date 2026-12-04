@@ -438,7 +438,7 @@ export function DashboardView({
         </div>
       </Drawer>
       {comparando ? <p role="status" className="text-xs text-muted-foreground">Carregando comparação com o período anterior...</p> : null}
-      {!comparando && !comparacaoDisponivel && (
+      {!erro && !comparando && !comparacaoDisponivel && (
         <p className="text-xs text-atencao" role="status">
           Comparação indisponível. Os indicadores atuais seguem disponíveis; tente consultar novamente.
         </p>
@@ -585,14 +585,14 @@ export function DashboardView({
       </section>
 
       {/* Mini-Indicadores de Eficiência Comercial & Operacional */}
-      {!loading && vendas.length > 0 && (
+      {!loading && !erro && vendas.length > 0 && (
         <section className="grid grid-cols-1 gap-3 border-t border-linha py-3 sm:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Taxa Média Desconto
             </span>
             <div className="flex items-baseline gap-1.5">
-              <span className="font-mono text-base font-extrabold text-foreground">
+              <span className="num text-base font-semibold text-foreground">
                 {formatarPercentual(resumo.taxaDesconto, 1)}
               </span>
               <span className="text-[11px] text-muted-foreground font-mono">
@@ -606,7 +606,7 @@ export function DashboardView({
               Clientes Recorrentes
             </span>
             <div className="flex items-baseline gap-1.5">
-              <span className="font-mono text-base font-extrabold text-primary">
+              <span className="num text-base font-semibold text-primary">
                 {formatarPercentual(resumo.percentualRecorrencia, 1)}
               </span>
               <span className="text-[11px] text-muted-foreground">
@@ -620,7 +620,7 @@ export function DashboardView({
               Impacto do Frete
             </span>
             <div className="flex items-baseline gap-1.5">
-              <span className="font-mono text-base font-extrabold text-foreground">
+              <span className="num text-base font-semibold text-foreground">
                 {formatarPercentual(resumo.taxaFrete, 1)}
               </span>
               <span className="text-[11px] text-muted-foreground font-mono">
@@ -634,7 +634,7 @@ export function DashboardView({
 
 
       {/* Grid Analítico Principal: Gráfico Temporal (65%) + Insights/Top Produtos (35%) */}
-      <section className="grid gap-4 xl:grid-cols-12">
+      <section className="grid min-w-0 gap-4 xl:grid-cols-12">
         {/* Gráfico de Evolução Temporal (Bklit UI Gradient Area) */}
         <Card className="border-0 shadow-none xl:col-span-8 flex flex-col justify-between">
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
@@ -650,7 +650,7 @@ export function DashboardView({
             </div>
 
             {/* Seletor Segmentado de Métricas Bklit UI */}
-            <div className="flex items-center gap-1 rounded-lg border border-border/80 bg-muted/40 p-1 self-start sm:self-auto">
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-1 rounded-lg bg-muted/40 p-1 sm:w-auto sm:self-auto">
               {[
                 { id: "faturamento", label: "Faturamento (R$)" },
                 { id: "notas", label: "Pedidos / NF" },
@@ -661,9 +661,9 @@ export function DashboardView({
                   type="button"
                   onClick={() => setMetrica(m.id as MetricaDeVendas)}
                   aria-pressed={metrica === m.id}
-                  className={`rounded-md px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
+                  className={`min-h-11 flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer sm:min-h-8 ${
                     metrica === m.id
-                      ? "bg-primary text-primary-foreground shadow-xs"
+                      ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                   }`}
                 >
@@ -711,11 +711,11 @@ export function DashboardView({
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   Melhor Dia de Vendas
                 </span>
-                <div className="mt-1 flex items-baseline justify-between">
+                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
                   <span className="font-mono font-bold text-foreground text-sm">
                     {destaques.melhorDia.data.split("-").reverse().join("/")}
                   </span>
-                  <span className="font-mono font-extrabold text-primary text-base">
+                  <span className="num font-semibold text-primary text-base">
                     {formatarMoeda(destaques.melhorDia.total)}
                   </span>
                 </div>
@@ -730,11 +730,11 @@ export function DashboardView({
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   Maior Pedido / NF
                 </span>
-                <div className="mt-1 flex items-baseline justify-between">
+                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
                   <span className="font-semibold text-foreground text-xs truncate max-w-[150px]" title={destaques.maiorVenda.cliente}>
                     {destaques.maiorVenda.cliente}
                   </span>
-                  <span className="font-mono font-extrabold text-foreground text-sm">
+                  <span className="num font-semibold text-foreground text-sm">
                     {formatarMoeda(destaques.maiorVenda.total)}
                   </span>
                 </div>
@@ -749,11 +749,11 @@ export function DashboardView({
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   Melhor vendedor
                 </span>
-                <div className="mt-1 flex items-baseline justify-between">
+                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
                   <span className="font-semibold text-foreground text-xs truncate max-w-[150px]">
                     {destaques.topVendedor.nome}
                   </span>
-                  <span className="font-mono font-extrabold text-foreground text-sm">
+                  <span className="num font-semibold text-foreground text-sm">
                     {formatarMoeda(destaques.topVendedor.total)}
                   </span>
                 </div>
@@ -797,7 +797,7 @@ export function DashboardView({
                 <Link
                   key={emp.id}
                   href={`/vendas?empresa=${emp.id}`}
-                  className="flex flex-col gap-2 rounded-xl border border-border/60 bg-muted/20 p-3.5 hover:bg-muted/40 transition-colors group cursor-pointer"
+                  className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/30 p-3 hover:bg-muted/50 transition-colors group cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-bold text-xs text-foreground group-hover:text-primary transition-colors truncate">
@@ -807,8 +807,8 @@ export function DashboardView({
                       {formatarPercentual(emp.percentual, 1)}
                     </Badge>
                   </div>
-                  <div className="flex items-baseline justify-between">
-                    <span className="font-mono text-base font-extrabold text-foreground">
+                  <div className="flex flex-wrap items-baseline justify-between gap-1">
+                    <span className="num text-base font-semibold text-foreground">
                       {formatarMoeda(emp.faturamento)}
                     </span>
                     <span className="text-[11px] text-muted-foreground">
