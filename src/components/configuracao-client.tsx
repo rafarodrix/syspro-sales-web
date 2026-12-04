@@ -314,18 +314,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
       </Drawer>
 
       {/* Modal de Confirmação de Exclusão */}
-      <Dialog open={Boolean(empresaParaExcluir)} onOpenChange={(open) => !open && setEmpresaParaExcluir(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-destructive">
-              Excluir Empresa
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Tem certeza que deseja excluir a empresa{" "}
-              <strong className="text-foreground">{empresaParaExcluir?.razaoSocial}</strong>? Esta ação é irreversível.
-            </DialogDescription>
-          </DialogHeader>
-          <ConfirmarExclusao aberto={Boolean(empresaParaExcluir)} titulo="Excluir empresa" descricao={<>Excluir <strong>{empresaParaExcluir?.razaoSocial}</strong>? Esta ação é irreversível.</>} onFechar={() => setEmpresaParaExcluir(null)} onConfirmar={confirmarExclusao} />
+      <ConfirmarExclusao aberto={Boolean(empresaParaExcluir)} titulo="Excluir empresa" descricao={<>Excluir <strong>{empresaParaExcluir?.razaoSocial}</strong>? Esta ação é irreversível.</>} onFechar={() => setEmpresaParaExcluir(null)} onConfirmar={confirmarExclusao} />
     </div>
   );
 }
