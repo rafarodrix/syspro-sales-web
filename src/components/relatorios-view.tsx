@@ -352,7 +352,7 @@ export function RelatoriosView({
   const rotuloEmpresa = modoConsolidado
     ? `Consolidado (${empresasSelecionadas.length} empresas)`
     : (empresaAtual?.razaoSocial ?? "Empresa Selecionada");
-  const consolidacaoEmpresas = useMemo(() => analiseEmpresas(vendas), [vendas]);
+  const consolidacaoEmpresas = useMemo(() => modoConsolidado ? analiseEmpresas(vendas) : [], [modoConsolidado, vendas]);
 
   // Cálculos analíticos otimizados com Lazy Memoization por aba ativa
   const relatorioABC = useMemo(() => {
@@ -456,7 +456,7 @@ export function RelatoriosView({
   );
 
   // O fator de embalagem é resolvido por produto; a âncora vem do conjunto.
-  const fatorDeEmbalagem = useMemo(() => criarResolverFatores(vendas), [vendas]);
+  const fatorDeEmbalagem = useMemo(() => abaAtiva === "sazonalidade" ? criarResolverFatores(vendas) : undefined, [abaAtiva, vendas]);
 
   const relatorioSazonalidade = useMemo(() => {
     if (abaAtiva !== "sazonalidade") {
@@ -563,19 +563,19 @@ export function RelatoriosView({
 
   const vendedoresEmQueda = useMemo(() => {
     if (abaAtiva !== "vendedores" || !comparacaoDisponivel) return [];
-    return analiseDriversVendedores(vendas, vendasAnteriores)
+    return driversVendedores
       .filter((item) => item.diferencaFaturamento < 0)
       .map((item) => item.vendedor);
-  }, [abaAtiva, comparacaoDisponivel, vendas, vendasAnteriores]);
+  }, [abaAtiva, comparacaoDisponivel, driversVendedores]);
 
   const deptosAnteriores = useMemo(
-    () => (comparacaoDisponivel ? analiseDepartamentos(vendasAnteriores) : []),
-    [comparacaoDisponivel, vendasAnteriores],
+    () => (abaAtiva === "departamentos" && comparacaoDisponivel ? analiseDepartamentos(vendasAnteriores) : []),
+    [abaAtiva, comparacaoDisponivel, vendasAnteriores],
   );
 
   const ufsAnteriores = useMemo(
-    () => (comparacaoDisponivel ? analiseUFs(vendasAnteriores) : []),
-    [comparacaoDisponivel, vendasAnteriores],
+    () => (abaAtiva === "geografico" && comparacaoDisponivel ? analiseUFs(vendasAnteriores) : []),
+    [abaAtiva, comparacaoDisponivel, vendasAnteriores],
   );
 
   const indicadoresContextuais = useMemo<MetricsStripItem[]>(() => {
