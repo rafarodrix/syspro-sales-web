@@ -338,7 +338,7 @@ O CSS global é a referência executável dos valores de tokens; não copiar val
 
 ## Identidade e navegação de conta
 
-- Marca Trilink + nome do produto Reports; Syspro ERP identifica a origem de dados, não um badge de produto.
+- Marca Trilink centralizada e ampliada; Syspro ERP identifica a origem de dados no cabeçalho e login, sem rótulo Reports isolado.
 - Administração (usuários e configurações) somente no dropdown da conta conforme permissões; não repetir perfil na barra superior. O menu móvel preserva as mesmas ações. Autorização real permanece no servidor.
 - Relatórios: controles de consulta, filtros locais e ações de visão precedem a superfície tabular. Outros indicadores reúne diagnósticos em uma única seção por visão, inclusive dependência Top 10/20; não criar painéis soltos. Glossário permanece independente.
 
@@ -348,3 +348,6 @@ Usar listagem compacta e componentes canônicos. Não repetir descrição, conta
 
 ## Aparência institucional e pessoal — AP01–AP10
 Modo light/dark/system é pessoal, persistido em User.appearanceMode; visitante possui cookie separado. O menu da conta e login exibem apenas os três modos. A paleta institucional (blue, indigo, emerald, graphite) é global por instalação, em SystemSettings (ID global). Configurações → Aparência é restrita a configuracoes:gerenciar também na Server Action. Prévia isolada claro/escuro, confirmação explícita e restauração via rascunho. Não há paleta por empresa/usuário nem CSS arbitrário. Root layout lê paleta inclusive no login; mudança é visível em novas renderizações/recargas, sem promessa de atualização instantânea em outras abas. Tokens semânticos e de domínio independentes. next-themes único resolvedor. A migração remove coluna individual da branch anterior e inicia marca em azul, sem inferir padrão institucional de preferência pessoal. Validar migration em cópia descartável, testes de autorização reais, matriz de contraste, sistema, reload, troca de conta e flash; testes adicionados não executados nesta rodada.
+
+## Base institucional independente
+Configurações → Aparência possui base Original, Slate, Zinc, Stone (famílias inspiradas em Tailwind, valores locais), acento primário e prévia nos dois modos. SystemSettings.appearanceBase persiste a base por instalação; original preserva as superfícies da versão anterior. Salvar base e acento atomicamente, com permissão administrativa, sem alterar modo pessoal. Root aplica data-base e data-palette antes da hidratação. Catálogo conforme Engineering Core theme-catalog.md; homologar todas as 32 combinações efetivas (4 bases × 4 acentos × 2 modos), inclusive sistema, mobile e componentes. Não declarar contraste aprovado sem execução.

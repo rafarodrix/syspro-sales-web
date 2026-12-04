@@ -12,7 +12,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Reports | Trilink",
+  title: "Syspro ERP | Trilink",
   description: "Relatórios e inteligência de negócios com dados do Syspro ERP",
   icons: { apple: [{ url: "/pwa-icons/apple.png", sizes: "180x180", type: "image/png" }] },
 };
@@ -31,7 +31,7 @@ export default async function RootLayout({
 }) {
   const { usuarioId, aparencia } = await carregarAparencia();
   return (
-    <html lang="pt-BR" data-palette={aparencia.paleta} suppressHydrationWarning data-scroll-behavior="smooth">
+    <html lang="pt-BR" data-palette={aparencia.paleta} data-base={aparencia.base} suppressHydrationWarning data-scroll-behavior="smooth">
       <body className={`min-h-dvh bg-background font-sans antialiased ${inter.variable}`}>
         <ThemeProvider key={usuarioId ?? "guest"} usuarioId={usuarioId} inicial={aparencia} attribute="class" defaultTheme="system" enableSystem>
           {children}
