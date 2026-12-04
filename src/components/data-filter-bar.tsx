@@ -23,20 +23,21 @@ export function DataFilterBar({
   temFiltrosAtivos = false,
 }: DataFilterBarProps) {
   return (
-    <div className="no-print flex flex-wrap items-center gap-2.5 rounded-lg bg-muted/25 p-2.5">
-      <div className="relative min-w-[200px] flex-1 sm:min-w-[240px]">
-        <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+    <div className="no-print flex min-w-0 flex-wrap items-center gap-2 border-b border-linha pb-3">
+      <div className="relative min-w-0 flex-1 basis-full sm:basis-64">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
           value={busca}
           onChange={(evento) => onBuscaChange(evento.target.value)}
-          className="h-9 pl-8 pr-8 text-xs"
+          className="min-h-11 pl-9 pr-12 text-base sm:min-h-9 sm:text-xs"
+          aria-label={placeholder}
           placeholder={placeholder}
         />
         {busca && (
           <button
             type="button"
             onClick={() => onBuscaChange("")}
-            className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+            className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:size-9"
             title="Limpar busca"
             aria-label="Limpar busca"
           >
@@ -46,7 +47,7 @@ export function DataFilterBar({
       </div>
       {children}
       {temFiltrosAtivos && onLimpar && (
-        <Button type="button" variant="ghost" size="sm" className="h-9 text-xs text-muted-foreground hover:text-foreground" onClick={onLimpar}>
+        <Button type="button" variant="ghost" size="sm" className="min-h-11 text-xs text-muted-foreground hover:text-foreground sm:min-h-9" onClick={onLimpar}>
           Limpar filtros
         </Button>
       )}
