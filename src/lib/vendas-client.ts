@@ -75,14 +75,17 @@ export async function buscarVendasApi(
   const emCache = lerCache<VendaProduto[]>(chave, TTL_VENDAS_MS);
   if (emCache) return emCache.dados;
 
-  // Com sinal de cancelamento não entra no dedupe: um abort de uma tela não
-  // pode derrubar a consulta de outra.
-  if (opcoes?.signal) {
-    const dados = await requisitarVendas(empresaId, periodo, opcoes);
-    opcoes.signal.throwIfAborted();
-    // Consulta exclusiva: não repovoar cache compartilhado após troca de sessão.
-    return dados;
-  }
-
-  return executarDeduplicado(chave, () => requisitarVendas(empresaId, periodo, opcoes));
+  // O cancelamento do consumidor não cancela uma consulta compartilhada.
+  const voo = executarDeduplicado(chave, () => requisitarVendas(empresaId, periodo, { forcarAtualizacao: opcoes?.forcarAtualizacao }));
+  const signal = opcoes?.signal;
+  if (!signal) return voo;
+  return new Promise<VendaProduto[]>((resolve, reject) => {
+    const cancelar = () => reject(signal.reason);
+    signal.addEventListener("abort", cancelar, { once: true });
+    voo.then(
+      dados => { signal.removeEventListener("abort", cancelar); if (signal.aborted) reject(signal.reason); else resolve(dados); },
+      erro => { signal.removeEventListener("abort", cancelar); reject(erro); },
+    );
+    if (signal.aborted) cancelar();
+  });
 }
