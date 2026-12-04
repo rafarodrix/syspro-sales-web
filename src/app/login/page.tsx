@@ -1,9 +1,10 @@
 "use client";
 
 import { Suspense, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { limparCacheSessao } from "@/lib/cache-consulta";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,6 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { destinoPosLoginSeguro } from "@/lib/safe-navigation";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,8 +34,8 @@ function LoginForm() {
         setErro("Não foi possível entrar. Confira seu e-mail e senha e tente novamente.");
         return;
       }
-      router.replace(next);
-      router.refresh();
+      limparCacheSessao();
+      window.location.replace(next);
     } catch {
       setErro("Não foi possível conectar ao servidor. Tente novamente.");
     } finally {
