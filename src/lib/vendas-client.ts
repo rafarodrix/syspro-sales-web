@@ -4,7 +4,6 @@ import type { VendaProduto } from "@/lib/syspro-api";
 import {
   chaveConsulta,
   executarDeduplicado,
-  gravarCache,
   invalidarCache,
   lerCache,
 } from "@/lib/cache-consulta";
@@ -69,6 +68,7 @@ export async function buscarVendasApi(
     throw new Error("Empresa e período são obrigatórios para a consulta.");
   }
 
+  opcoes?.signal?.throwIfAborted();
   const chave = chaveVendas(empresaId, periodo);
   if (opcoes?.forcarAtualizacao) invalidarCache(chave);
 
@@ -79,7 +79,8 @@ export async function buscarVendasApi(
   // pode derrubar a consulta de outra.
   if (opcoes?.signal) {
     const dados = await requisitarVendas(empresaId, periodo, opcoes);
-    gravarCache(chave, dados);
+    opcoes.signal.throwIfAborted();
+    // Consulta exclusiva: não repovoar cache compartilhado após troca de sessão.
     return dados;
   }
 
