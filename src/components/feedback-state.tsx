@@ -18,7 +18,7 @@ export function FeedbackState({ variant, title, description, onRetry, retryLabel
 
   return (
     <div
-      className={`flex flex-col items-center justify-center gap-3 rounded-lg border px-6 py-10 text-center ${isError ? "border-destructive/40 bg-destructive/5" : "border-dashed bg-muted/20"}`}
+      className={`flex flex-col items-center justify-center gap-3 rounded-lg px-4 py-8 sm:px-6 sm:py-10 text-center ${isError ? "bg-destructive/5" : "bg-muted/30"}`}
       role={isError ? "alert" : "status"}
     >
       <div className={`rounded-full p-2.5 ${isError ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>
@@ -29,7 +29,7 @@ export function FeedbackState({ variant, title, description, onRetry, retryLabel
         {description ? <p className="max-w-md text-xs text-muted-foreground">{description}</p> : null}
       </div>
       {onRetry ? (
-        <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1.5 sm:min-h-9" onClick={onRetry}>
           <RefreshCw className="size-3.5" aria-hidden="true" />
           {retryLabel}
         </Button>
