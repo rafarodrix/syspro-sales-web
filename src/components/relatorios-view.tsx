@@ -210,14 +210,10 @@ export function RelatoriosView({
   // Comparativo do período (métricas centrais) — infraestrutura já usada no Dashboard.
   const variacoesPeriodo = useMemo(
     () =>
-      comparacaoDisponivel
-        ? calcularVariacoesPeriodo(
+      calcularVariacoesPeriodo(
             abaAtiva === "clientes" ? vendasClientes : vendas,
-            abaAtiva === "clientes"
-              ? vendasClientesAnteriores
-              : vendasAnteriores,
-          )
-        : null,
+            comparacaoDisponivel ? (abaAtiva === "clientes" ? vendasClientesAnteriores : vendasAnteriores) : [],
+          ),
     [
       vendas,
       vendasAnteriores,
@@ -1193,7 +1189,7 @@ export function RelatoriosView({
         </>}
         acoes={<Button size="sm" className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>{loading ? "Consultando..." : "Consultar"}</Button>}
         />
-        <div className="space-y-1">
+        <div className="space-y-1 empty:hidden">
             {periodo.inicial !== periodoConsultado.inicial ||
             periodo.final !== periodoConsultado.final ||
             modoComparacao !== modoConsultado ||
@@ -1250,6 +1246,7 @@ export function RelatoriosView({
                     variacoes={variacoesPeriodo}
                     rotuloPeriodoAnterior={rotuloPeriodoAnterior}
                     compacto
+                    comparacaoDisponivel={comparacaoDisponivel}
                     mostrarClientes={abaAtiva === "clientes"}
                     itensExtra={indicadoresContextuais}
                   />
@@ -1351,8 +1348,8 @@ export function RelatoriosView({
                       empresaNome: rotuloEmpresa,
                       cnpj: modoConsolidado ? undefined : empresaAtual?.cnpj,
                       periodo: periodoConsultado,
-                      periodoComparacao: periodoAnterior ?? undefined,
-                      modoComparacao: rotuloModoComparacao(modoConsultado),
+                      periodoComparacao: comparacaoDisponivel ? periodoAnterior ?? undefined : undefined,
+                      modoComparacao: comparacaoDisponivel ? rotuloModoComparacao(modoConsultado) : undefined,
                     }}
                     periodoAnterior={rotuloPeriodoAnterior}
                   />
