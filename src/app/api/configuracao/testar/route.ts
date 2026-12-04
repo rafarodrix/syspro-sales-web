@@ -47,31 +47,31 @@ export async function POST(request: Request) {
 
     const inicio = performance.now();
     let response: Response;
+    const signal = AbortSignal.timeout(8000);
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
       response = await fetch(urlFinal, {
         method: "GET",
         headers: {
           Accept: "application/json",
           ...(token?.trim() ? { Authorization: `Bearer ${token.trim()}` } : {}),
         },
-        signal: controller.signal,
+        signal,
+        cache: "no-store",
         redirect: "error",
       });
-      clearTimeout(timeoutId);
-    } catch (fetchErr) {
+    } catch {
       const fim = Math.round(performance.now() - inicio);
       return NextResponse.json({
         ok: false,
         latencyMs: fim,
         urlTestada: urlFinal,
-        error: `Falha ao conectar no host: ${fetchErr instanceof Error ? fetchErr.message : "Timeout ou erro de rede"}`,
+        error: signal.aborted ? "Tempo limite de conexão excedido." : "Não foi possível conectar ao servidor Syspro.",
       });
     }
 
-    const fim = Math.round(performance.now() - inicio);
     if (!response.ok) {
+      const fim = Math.round(performance.now() - inicio);
+      await response.body?.cancel().catch(() => {});
       let sugestao: string | undefined;
       if (response.status === 401) {
         sugestao = token?.trim()
@@ -86,16 +86,17 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: false,
         status: response.status,
-        statusText: response.statusText,
         latencyMs: fim,
         urlTestada: urlFinal,
         sugestao,
-        error: `Servidor retornou HTTP ${response.status} (${response.statusText})`,
+        error: `Servidor retornou HTTP ${response.status}`,
       });
     }
 
     const data = await response.json().catch(() => null);
-    const registros = Array.isArray(data) ? data.length : 0;
+    const fim = Math.round(performance.now() - inicio);
+    if (!Array.isArray(data)) return NextResponse.json({ ok: false, status: response.status, latencyMs: fim, error: signal.aborted ? "Tempo limite ao receber os dados." : "Resposta incompatível com a API de vendas Syspro." });
+    const registros = data.length;
 
     return NextResponse.json({
       ok: true,
