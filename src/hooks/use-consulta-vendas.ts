@@ -16,12 +16,12 @@ interface ConsultaParams {
   periodoAnterior?: Periodo | null;
 }
 
-export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: string, initialVendasAnteriores: Venda[] = [], initialComparacaoDisponivel = true) {
+export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: string, initialVendasAnteriores: Venda[] = [], initialComparacaoDisponivel = true, comparacaoInicial?: { empresaId: string; periodo: Periodo }) {
   const [vendas, setVendas] = useState<Venda[]>(initialVendas);
   const [vendasAnteriores, setVendasAnteriores] = useState<Venda[]>(initialVendasAnteriores);
   const [erro, setErro] = useState<string | null>(initialError ?? null);
   const [loading, setLoading] = useState(false);
-  const [comparando, setComparando] = useState(false);
+  const [comparando, setComparando] = useState(Boolean(comparacaoInicial));
   const [comparacaoDisponivel, setComparacaoDisponivel] = useState(initialComparacaoDisponivel);
   const [consultadoEm, setConsultadoEm] = useState<Date | null>(() =>
     initialVendas.length > 0 ? new Date() : null,
@@ -30,6 +30,26 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
   const abortController = useRef<AbortController | null>(null);
 
   useEffect(() => () => { consultaId.current++; abortController.current?.abort(); }, []);
+
+  const empresaComparacaoInicial = comparacaoInicial?.empresaId;
+  const inicioComparacaoInicial = comparacaoInicial?.periodo.inicial;
+  const fimComparacaoInicial = comparacaoInicial?.periodo.final;
+  useEffect(() => {
+    if (!empresaComparacaoInicial || !inicioComparacaoInicial || !fimComparacaoInicial) return;
+    const id = ++consultaId.current;
+    const controller = new AbortController();
+    abortController.current = controller;
+    const vigente = () => id === consultaId.current && !controller.signal.aborted;
+    void buscarVendasApi(empresaComparacaoInicial, { inicial: inicioComparacaoInicial, final: fimComparacaoInicial }, { signal: controller.signal })
+      .then(dados => {
+        if (!vigente()) return;
+        setVendasAnteriores(dados);
+        setComparacaoDisponivel(true);
+      })
+      .catch(() => { if (vigente()) setComparacaoDisponivel(false); })
+      .finally(() => { if (vigente()) { setComparando(false); abortController.current = null; } });
+    return () => controller.abort();
+  }, [empresaComparacaoInicial, inicioComparacaoInicial, fimComparacaoInicial]);
 
   const consultar = useCallback(async ({
     empresaId,
