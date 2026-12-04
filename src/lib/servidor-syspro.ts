@@ -29,14 +29,19 @@ export function mesmoServidor(a: ServidorSyspro, b: ServidorSyspro): boolean {
  * Token que deve valer para a empresa: o informado na hora, senão o já cadastrado
  * por outra filial do mesmo servidor.
  */
+export class ConflitoCredenciaisServidor extends Error {
+  constructor() { super("Há credenciais divergentes no mesmo servidor. Informe explicitamente o token correto."); }
+}
+
 export function tokenDoServidor(
   atual: string | null | undefined,
   irmaos: Array<{ sysproToken: string | null }>,
 ): string | null {
   const informado = String(atual ?? "").trim();
   if (informado) return informado;
-  const herdado = irmaos.find((item) => String(item.sysproToken ?? "").trim())?.sysproToken;
-  return herdado ? String(herdado).trim() : null;
+  const tokens = [...new Set(irmaos.map(item => String(item.sysproToken ?? "").trim()).filter(Boolean))];
+  if (tokens.length > 1) throw new ConflitoCredenciaisServidor();
+  return tokens[0] ?? null;
 }
 
 /** Agrupamento de apresentação usa exatamente a identidade adotada no backend. */
