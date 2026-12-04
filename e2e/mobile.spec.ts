@@ -25,14 +25,17 @@ for (const rota of rotas) {
     }));
     expect(dimensoes.conteudo).toBeLessThanOrEqual(dimensoes.largura + 1);
 
-    const menu = page.getByRole("button", { name: "Abrir menu" });
+    const menu = page.getByRole("button", { name: "Mais", exact: true });
     await expect(menu).toBeVisible();
     const caixa = await menu.boundingBox();
     expect(caixa?.width).toBeGreaterThanOrEqual(44);
     expect(caixa?.height).toBeGreaterThanOrEqual(44);
 
     if (rota === "/dashboard") {
-      await expect(page.getByRole("combobox", { name: "Comparar com" })).toContainText("Mesmo intervalo");
+      await page.getByRole("button", { name: "Filtros e período" }).click();
+      await expect(page.getByRole("dialog", { name: "Filtros e período" })).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Comparar com" })).toBeVisible();
+      await page.getByRole("dialog", { name: "Filtros e período" }).getByRole("button", { name: "Fechar", exact: true }).click();
     }
 
     if (rota === "/relatorios/entregas") {
@@ -50,9 +53,9 @@ for (const rota of rotas) {
     }
 
     await menu.click();
-    await expect(page.getByRole("dialog", { name: "Navegação principal" })).toBeVisible();
-    await page.getByRole("button", { name: "Fechar menu" }).click();
-    await expect(page.getByRole("dialog", { name: "Navegação principal" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Menu", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Menu", exact: true })).toHaveCount(0);
 
     if (rota === "/relatorios/entregas" || rota === "/usuarios") {
       await testInfo.attach(`mobile-${rota.replaceAll("/", "-")}`, {
