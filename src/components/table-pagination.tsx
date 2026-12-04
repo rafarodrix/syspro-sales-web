@@ -4,6 +4,8 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { formatarNumero } from "@/lib/formatters";
 
+export const OPCOES_PAGINACAO = [5, 15, 25, 50, 100] as const;
+
 export interface TablePaginationProps {
   paginaAtual: number;
   totalItens: number;
@@ -22,13 +24,14 @@ export function TablePagination({
   onPaginaChange,
   onItensPorPaginaChange,
   labelItens = "registros",
-  opcoesItensPorPagina = [15, 25, 50, 100],
+  opcoesItensPorPagina = [...OPCOES_PAGINACAO],
   className = "",
 }: TablePaginationProps) {
   const totalPaginas = Math.max(1, Math.ceil(totalItens / itensPorPagina));
   const pagina = Math.max(1, Math.min(paginaAtual, totalPaginas));
 
   if (totalItens <= 0) return null;
+  const opcoes = [...new Set([...opcoesItensPorPagina, itensPorPagina])].sort((a, b) => a - b);
 
 
   return (
@@ -43,13 +46,16 @@ export function TablePagination({
         <select
           value={itensPorPagina}
           onChange={(e) => {
-            onItensPorPaginaChange(Number(e.target.value));
-            onPaginaChange(1);
+            const valor = Number(e.target.value);
+            if (opcoes.includes(valor) && valor !== itensPorPagina) {
+              onItensPorPaginaChange(valor);
+              onPaginaChange(1);
+            }
           }}
           aria-label="Registros por página"
           className="min-h-11 sm:min-h-8 rounded-md border border-border bg-background px-2 font-medium text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary cursor-pointer text-base md:text-xs"
         >
-          {opcoesItensPorPagina.map((op) => (
+          {opcoes.map((op) => (
             <option key={op} value={op}>
               {op}
             </option>
@@ -63,6 +69,7 @@ export function TablePagination({
       {/* Navegação de Páginas */}
       {totalPaginas > 1 ? <div className="flex w-full min-w-0 items-center justify-between gap-2 sm:ml-auto sm:w-auto sm:justify-end">
         <Button
+          type="button"
           variant="ghost"
           size="icon-sm"
           onClick={() => onPaginaChange(1)}
@@ -71,9 +78,10 @@ export function TablePagination({
           aria-label="Primeira página"
           className="hidden size-11 sm:inline-flex sm:size-8"
         >
-          <ChevronsLeft className="size-3.5" />
+          <ChevronsLeft className="size-3.5" aria-hidden />
         </Button>
         <Button
+          type="button"
           variant="ghost"
           size="icon-sm"
           onClick={() => onPaginaChange(Math.max(1, pagina - 1))}
@@ -82,7 +90,7 @@ export function TablePagination({
           aria-label="Página anterior"
           className="size-11 sm:size-8"
         >
-          <ChevronLeft className="size-3.5" />
+          <ChevronLeft className="size-3.5" aria-hidden />
         </Button>
 
         <span aria-label={`Página ${pagina} de ${totalPaginas}`} className="px-2 num font-medium text-foreground text-xs select-none">
@@ -90,6 +98,7 @@ export function TablePagination({
         </span>
 
         <Button
+          type="button"
           variant="ghost"
           size="icon-sm"
           onClick={() => onPaginaChange(Math.min(totalPaginas, pagina + 1))}
@@ -98,9 +107,10 @@ export function TablePagination({
           aria-label="Próxima página"
           className="size-11 sm:size-8"
         >
-          <ChevronRight className="size-3.5" />
+          <ChevronRight className="size-3.5" aria-hidden />
         </Button>
         <Button
+          type="button"
           variant="ghost"
           size="icon-sm"
           onClick={() => onPaginaChange(totalPaginas)}
@@ -109,7 +119,7 @@ export function TablePagination({
           aria-label="Última página"
           className="hidden size-11 sm:inline-flex sm:size-8"
         >
-          <ChevronsRight className="size-3.5" />
+          <ChevronsRight className="size-3.5" aria-hidden />
         </Button>
       </div> : null}
     </div>
