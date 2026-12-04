@@ -116,6 +116,7 @@ export function AbaCurvaABC({
           <>
             <ReportTable
               caption="Curva ABC de produtos"
+              hiddenColumnIds={["precoMedio"]}
               data={itensFiltrados}
               rowKey={(item) => `${item.id}-${item.produto}-${item.un}`}
               columns={[
