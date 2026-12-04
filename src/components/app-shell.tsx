@@ -425,7 +425,7 @@ export function AppShell({
         <ConnectionStatus />
 
         {/* Área de Visualização do Conteúdo */}
-        <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 flex flex-col justify-between">
+        <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-8 flex flex-col justify-between">
           <div className="w-full min-w-0 flex-1">
             {children}
           </div>
