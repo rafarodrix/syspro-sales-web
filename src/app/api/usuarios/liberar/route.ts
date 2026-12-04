@@ -18,10 +18,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Usuário ou empresa não encontrados." }, { status: 404 });
   }
 
-  await prisma.userEmpresa.upsert({
+  await prisma.$transaction(async tx => {
+    await tx.userEmpresa.upsert({
     where: { userId_empresaId: { userId, empresaId } },
     update: {},
     create: { userId, empresaId },
+    });
+    await tx.session.deleteMany({ where: { userId } });
   });
 
   return NextResponse.json({ ok: true });
@@ -34,6 +37,9 @@ export async function DELETE(request: NextRequest) {
   if (!json.ok) return json.response;
   const { userId, empresaId } = json.value;
 
-  await prisma.userEmpresa.deleteMany({ where: { userId, empresaId } });
+  await prisma.$transaction(async tx => {
+    const removidos = await tx.userEmpresa.deleteMany({ where: { userId, empresaId } });
+    if (removidos.count > 0) await tx.session.deleteMany({ where: { userId } });
+  });
   return NextResponse.json({ ok: true });
 }
