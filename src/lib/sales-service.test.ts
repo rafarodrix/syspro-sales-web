@@ -15,6 +15,7 @@ vi.mock("@/lib/rate-limit", () => ({
 
 import {
   obterVendas,
+  limparCacheVendas,
   periodoConsultaValido,
   SalesIntegrationError,
   SalesQueryError,
@@ -52,6 +53,7 @@ function parametros(extra: Partial<Parameters<typeof obterVendas>[0]> = {}) {
 }
 
 beforeEach(() => {
+  limparCacheVendas();
   mocks.consultarVendas.mockReset();
   mocks.checkRateLimit.mockReset().mockReturnValue({ success: true });
 });
@@ -71,26 +73,48 @@ describe("serviço de vendas", () => {
     expect(mocks.consultarVendas).toHaveBeenCalledWith(
       { baseUrl: empresaA.sysproBaseUrl, useIis: true, token: null },
       expect.objectContaining({ dtInicial: expect.stringMatching(/^\d{2}\/01\/2026$/), dtFinal: expect.stringMatching(/^\d{2}\/02\/2026$/) }),
-      signal,
     );
     expect(vendas).toEqual([
       expect.objectContaining({ empresa_codigo: "1", empresa_id: "a", empresa_nome: "Empresa A", empresa_cnpj: empresaA.cnpj }),
     ]);
   });
 
-  it("consolida todas as empresas e ignora filial sem URL configurada", async () => {
-    mocks.consultarVendas
-      .mockResolvedValueOnce([{ empresa_codigo: "1", nf_numero: "1" }])
-      .mockResolvedValueOnce([{ empresa_codigo: "2", nf_numero: "2" }]);
+  it("rejeita consolidação com filial sem servidor configurado", async () => {
+    mocks.consultarVendas.mockResolvedValue([]);
     const semUrl = { ...empresaB, id: "sem-url", sysproBaseUrl: null };
+    await expect(obterVendas(parametros({ empresasLiberadas: [semUrl], empresaSelecionadaId: "todas" }))).rejects.toBeInstanceOf(SalesIntegrationError);
+    expect(mocks.consultarVendas).not.toHaveBeenCalled();
+  });
 
-    const vendas = await obterVendas(parametros({
-      empresasLiberadas: [empresaA, empresaB, semUrl],
-      empresaSelecionadaId: "todas",
-    }));
+  it("cancelar um consumidor preserva a consulta compartilhada e o cache", async () => {
+    let resolver!: (dados: unknown[]) => void;
+    mocks.consultarVendas.mockReturnValue(new Promise(resolve => { resolver = resolve; }));
+    const base = parametros({dtInicial:"2025-07-01",dtFinal:"2025-07-31"});
+    const controller = new AbortController();
+    const primeiro = obterVendas({...base, signal:controller.signal});
+    const segundo = obterVendas({...base, signal:new AbortController().signal});
+    const rejeicao = expect(primeiro).rejects.toMatchObject({name:"AbortError"});
+    controller.abort();
+    await rejeicao;
+    await vi.waitFor(() => expect(mocks.consultarVendas).toHaveBeenCalledTimes(1));
+    resolver([{empresa_codigo:"1",nf_numero:"compartilhada"}]);
+    const dados = await segundo;
+    expect(await obterVendas(base)).toEqual(dados);
+    expect(mocks.consultarVendas).toHaveBeenCalledTimes(1);
+  });
 
+  it("invalidação impede resultado antigo e novo preenchimento do cache", async () => {
+    let resolver!: (dados: unknown[]) => void;
+    mocks.consultarVendas.mockReturnValueOnce(new Promise(resolve => { resolver = resolve; })).mockResolvedValueOnce([{empresa_codigo:"1",nf_numero:"novo"}]);
+    const base = parametros({dtInicial:"2025-08-01",dtFinal:"2025-08-31"});
+    const antiga = obterVendas(base);
+    const rejeicao = expect(antiga).rejects.toBeInstanceOf(SalesIntegrationError);
+    await vi.waitFor(() => expect(mocks.consultarVendas).toHaveBeenCalledTimes(1));
+    limparCacheVendas();
+    resolver([{empresa_codigo:"1",nf_numero:"antigo"}]);
+    await rejeicao;
+    expect((await obterVendas(base))[0].nf_numero).toBe("novo");
     expect(mocks.consultarVendas).toHaveBeenCalledTimes(2);
-    expect(vendas.map((v) => v.empresa_id)).toEqual(["a", "b"]);
   });
 
   it("consulta somente a seleção customizada autorizada", async () => {
