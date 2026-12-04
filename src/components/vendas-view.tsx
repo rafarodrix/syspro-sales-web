@@ -31,7 +31,6 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 import { FeedbackState } from "@/components/feedback-state";
 import { toast } from "sonner";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -239,6 +238,7 @@ export function VendasView({
       setPeriodoConsultado(periodoDaConsulta);
       toast.success("Vendas consultadas com sucesso!");
     } catch (causa) {
+      if (causa instanceof DOMException && causa.name === "AbortError") return;
       const mensagem =
         causa instanceof Error ? causa.message : "Erro ao consultar as vendas.";
       toast.error(mensagem);
@@ -246,6 +246,7 @@ export function VendasView({
   }
 
   function handleExportarPdf(modo: "download" | "imprimir" = "download") {
+    if (loading || erro) return;
     if (notasFiltradas.length === 0) {
       toast.error("Não há notas fiscais para exportar no período filtrado.");
       return;
