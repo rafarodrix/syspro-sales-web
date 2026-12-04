@@ -20,7 +20,7 @@ import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
 import { LogOutButton } from "@/components/logout-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ConnectionStatus, InstallGuide } from "@/components/pwa-status";
+import { BuildUpdateNotice, ConnectionStatus, InstallGuide } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
 import { CommandPalette } from "@/components/command-palette";
 import { itensGerais, itensAdministracao, relatoriosVendas } from "@/lib/navigation";
@@ -423,6 +423,7 @@ export function AppShell({
           </div>
         </header>
         <ConnectionStatus />
+        <BuildUpdateNotice />
 
         {/* Área de Visualização do Conteúdo */}
         <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 flex flex-col justify-between">
@@ -434,7 +435,7 @@ export function AppShell({
           <footer className="mt-12 border-t border-border/60 pt-6 pb-2 text-xs text-muted-foreground">
             <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
               <span>Dados exibidos conforme as permissões do usuário.</span>
-              <span className="text-[11px]">Trilink Software</span>
+              <span className="text-[11px]">Trilink Software{process.env.NEXT_PUBLIC_REPORTS_BUILD_ID && process.env.NEXT_PUBLIC_REPORTS_BUILD_ID !== "development" ? ` · Build ${process.env.NEXT_PUBLIC_REPORTS_BUILD_ID.slice(0, 8)}` : ""}</span>
             </div>
           </footer>
         </main>
