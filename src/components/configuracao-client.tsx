@@ -22,14 +22,7 @@ import { Button } from "@/components/ui/button";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ConfirmarExclusao } from "@/components/ui/confirmar-exclusao";
 
 export interface EmpresaRow {
   id: string;
@@ -236,11 +229,11 @@ export function ConfiguracaoClient({ empresas }: Props) {
     const res = await executarMutacaoAdministrativa(`/api/empresas?id=${empresaParaExcluir.id}`, {
       method: "DELETE",
     });
-    setEmpresaParaExcluir(null);
     if (!res.ok) {
       toast.error(res.error ?? "Erro ao excluir empresa");
       return;
     }
+    setEmpresaParaExcluir(null);
     toast.success("Empresa excluída com sucesso");
     router.refresh();
   }
@@ -332,24 +325,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
               <strong className="text-foreground">{empresaParaExcluir?.razaoSocial}</strong>? Esta ação é irreversível.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setEmpresaParaExcluir(null)}
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={confirmarExclusao}
-            >
-              Excluir Empresa
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <ConfirmarExclusao aberto={Boolean(empresaParaExcluir)} titulo="Excluir empresa" descricao={<>Excluir <strong>{empresaParaExcluir?.razaoSocial}</strong>? Esta ação é irreversível.</>} onFechar={() => setEmpresaParaExcluir(null)} onConfirmar={confirmarExclusao} />
     </div>
   );
 }
