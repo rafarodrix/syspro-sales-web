@@ -1,6 +1,8 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { NavApp } from "@/components/nav-app";
 import { VendasView } from "@/components/vendas-view";
-import { resolveServerPageContext } from "@/lib/server-page-context";
+import { resolveServerPageContext, carregarVendasContexto, type ServerPageContextResult } from "@/lib/server-page-context";
 
 export default async function VendasPage({
   searchParams,
@@ -9,11 +11,22 @@ export default async function VendasPage({
 }) {
   const ctx = await resolveServerPageContext({
     permissao: "vendas:visualizar",
+    semVendas: true,
     searchParams: searchParams as Promise<{ empresa?: string; aba?: string }>,
   });
 
   return (
     <NavApp empresaSelecionada={ctx.empresaSelecionada}>
+      <Suspense key={JSON.stringify([ctx.empresaSelecionada, ctx.abaParam, ctx.periodo, ctx.periodoAnterior, ctx.modoComparacao])} fallback={<section aria-busy="true" className="space-y-3"><p role="status" className="text-sm text-muted-foreground">Consultando dados da empresa selecionada...</p><Skeleton className="h-24" /><Skeleton className="h-64" /></section>}>
+        <VendasData ctx={ctx} />
+      </Suspense>
+    </NavApp>
+  );
+}
+
+async function VendasData({ ctx }: { ctx: ServerPageContextResult }) {
+  ctx = await carregarVendasContexto(ctx);
+  return (
       <VendasView
         key={ctx.empresaSelecionada ?? "sem-empresa"}
         empresas={ctx.empresas.map((e) => ({
@@ -27,6 +40,5 @@ export default async function VendasPage({
         initialVendas={ctx.vendas}
         initialError={ctx.erroInicial}
       />
-    </NavApp>
   );
 }
