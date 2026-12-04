@@ -48,21 +48,13 @@ function DashboardLoading() {
 
 async function DashboardData({ ctx }: { ctx: ServerPageContextResult }) {
   let vendas: VendaComEmpresa[] = [];
-  let vendasAnteriores: VendaComEmpresa[] = [];
-  let comparacaoDisponivel = false;
   let erroInicial: string | undefined;
   const consultar = (periodo: { inicial: string; final: string }) => obterVendas({
     actorId: ctx.userId, empresasLiberadas: ctx.empresas, empresaSelecionadaId: ctx.empresaSelecionada,
     dtInicial: periodo.inicial, dtFinal: periodo.final,
   });
   try {
-    const [atual, anterior] = await Promise.all([
-      consultar(ctx.periodo),
-      ctx.periodoAnterior ? consultar(ctx.periodoAnterior).then(dados => ({ dados, disponivel: true }), () => ({ dados: [] as VendaComEmpresa[], disponivel: false })) : Promise.resolve({ dados: [] as VendaComEmpresa[], disponivel: false }),
-    ]);
-    vendas = atual;
-    vendasAnteriores = anterior.dados;
-    comparacaoDisponivel = anterior.disponivel;
+    vendas = await consultar(ctx.periodo);
   } catch (error) {
     erroInicial = error instanceof SalesIntegrationError ? error.message : "Não foi possível carregar os dados de vendas.";
   }
@@ -80,8 +72,8 @@ async function DashboardData({ ctx }: { ctx: ServerPageContextResult }) {
         initialPeriodoAnterior={ctx.periodoAnterior}
         initialModoComparacao={ctx.modoComparacao}
         initialComparacaoPersonalizada={ctx.comparacaoPersonalizada}
-        initialVendasAnteriores={vendasAnteriores}
-        initialComparacaoDisponivel={comparacaoDisponivel}
+        initialComparacaoDisponivel={false}
+        carregarComparacaoInicial={Boolean(ctx.periodoAnterior && !erroInicial)}
         initialError={erroInicial}
       />
   );
