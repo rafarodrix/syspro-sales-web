@@ -75,7 +75,7 @@ export function RankingCard({
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
                     <div className="flex items-center gap-2 min-w-0">
                       {isVendedor ? (
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-violet-500 border border-violet-500/30 font-mono text-[11px] font-bold">
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground text-xs font-medium">
                           {extrairIniciais(item.nome)}
                         </span>
                       ) : (
@@ -98,7 +98,7 @@ export function RankingCard({
                       )}
                     </div>
                     <div className="flex flex-wrap items-baseline gap-2 num text-[length:var(--texto-xs)]">
-                      <span className="font-extrabold text-foreground">
+                      <span className="font-semibold text-foreground">
                         {formatarMoeda(item.total)}
                       </span>
                       <span className="text-muted-foreground text-[11px]">
@@ -108,12 +108,12 @@ export function RankingCard({
                   </div>
 
                   {/* Barra Progressiva Bklit UI */}
-                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-muted/60">
+                  {itens.every(registro => Number.isFinite(registro.percentual) && registro.percentual >= 0 && registro.percentual <= 100) && <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted/60" aria-hidden="true">
                     <div
                       className="h-full rounded-full bg-dominio-comercial"
                       style={{ width: `${Math.max(0, Math.min(item.percentual, 100))}%` }}
                     />
-                  </div>
+                  </div>}
                 </div>
               );
 
