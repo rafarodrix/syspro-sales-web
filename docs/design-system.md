@@ -331,3 +331,9 @@ O CSS global é a referência executável dos valores de tokens; não copiar val
 - Reutilizar ReportTable para título, totais e paginação; ReportDiagnostics reutiliza MetricsStrip. Não duplicar totalizadores nem indicadores com o mesmo significado.
 - GlossarioRelatorio é independente, recolhido inicialmente e acessível por teclado; preservar definições e não ocultar alertas operacionais no glossário.
 - Homologar antes/depois em desktop e mobile, inclusive ausência de rolagem horizontal da página, foco e exportação do recorte completo.
+
+## Identidade e navegação de conta
+
+- Marca Trilink + nome do produto Reports; Syspro ERP identifica a origem de dados, não um badge de produto.
+- Administração (usuários e configurações) somente no dropdown da conta conforme permissões; não repetir perfil na barra superior. O menu móvel preserva as mesmas ações. Autorização real permanece no servidor.
+- Relatórios: controles de consulta, filtros locais e ações de visão precedem a superfície tabular. Outros indicadores reúne diagnósticos em uma única seção por visão, inclusive dependência Top 10/20; não criar painéis soltos. Glossário permanece independente.
