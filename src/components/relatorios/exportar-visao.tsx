@@ -13,7 +13,9 @@ interface Props {
   extras?: import("@/components/export-dropdown").ExportExtra[];
   contexto: ContextoExportacao;
   colunas: string[];
-  linhas: (string | number)[][];
+  linhas?: (string | number)[][];
+  quantidade?: number;
+  obterLinhas?: () => (string | number)[][];
   observacoes?: string;
   /** Rótulo curto para caber na barra em uma linha. */
   rotulo?: string;
@@ -26,16 +28,19 @@ export function ExportarVisao({
   contexto,
   colunas,
   linhas,
+  quantidade,
+  obterLinhas,
   observacoes,
   rotulo = "Exportar esta visão",
 }: Props) {
+  const coletar = () => obterLinhas ? obterLinhas() : linhas ?? [];
   async function pdf(modo: "download" | "imprimir") {
     try {
       await exportarPdfAnalitico({
         titulo,
         contexto,
         colunas,
-        linhas,
+        linhas: coletar(),
         observacoes,
         modo,
         orientacao: colunas.length > 6 ? "landscape" : "portrait",
@@ -48,7 +53,7 @@ export function ExportarVisao({
     <ExportDropdown
       extras={extras}
       label={rotulo}
-      disabled={linhas.length === 0}
+      disabled={(quantidade ?? linhas?.length ?? 0) === 0}
       onExportarCsv={() => {
         exportarParaCSV(
           `${titulo}-${contexto.periodo.inicial}-a-${contexto.periodo.final}`,
@@ -61,7 +66,7 @@ export function ExportarVisao({
             "Comparação final",
             "Modo de comparação",
           ],
-          linhas.map((linha) => [
+          coletar().map((linha) => [
             ...linha,
             contexto.empresaNome,
             contexto.periodo.inicial,
