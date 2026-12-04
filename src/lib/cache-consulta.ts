@@ -27,7 +27,7 @@ export function chaveConsulta(partes: Record<string, string | number | boolean |
   return Object.entries(partes)
     .filter(([, valor]) => valor !== undefined && valor !== null && valor !== "")
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([campo, valor]) => `${campo}=${String(valor)}`)
+    .map(([campo, valor]) => `${encodeURIComponent(campo)}=${encodeURIComponent(String(valor))}`)
     .join("&");
 }
 
@@ -42,6 +42,10 @@ export function definirUsuarioDoCache(usuarioId: string | null | undefined): voi
     emVoo.clear();
     usuarioAtual = alvo;
   }
+}
+
+export function usuarioDoCacheCorresponde(usuarioId: string | null | undefined): boolean {
+  return usuarioAtual === (usuarioId ?? null);
 }
 
 export function lerCache<T>(chave: string, ttlMs = TTL_CONSULTA_PADRAO, agora = Date.now()): EntradaCache & { dados: T } | null {
@@ -71,9 +75,8 @@ export function executarDeduplicado<T>(chave: string, buscar: () => Promise<T>):
   const existente = vooAtual<T>(chave);
   if (existente) return existente;
 
-  const promessa = buscar()
+  const promessa: Promise<T> = Promise.resolve().then(buscar)
     .then((dados) => {
-      // Uma consulta invalidada ou de uma sessão anterior não pode repovoar o cache.
       if (emVoo.get(chave) === promessa) gravarCache(chave, dados);
       return dados;
     })
