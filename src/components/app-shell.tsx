@@ -204,7 +204,7 @@ export function AppShell({
     return (
       <nav aria-label="Relatórios" className="space-y-1">
         {compacto ? (
-          <Link prefetch={false} href={criarLinkComEmpresa(destinoRelatorios)} aria-label="Central de Relatórios" title="Central de Relatórios"
+          <Link prefetch={false} href={criarLinkComEmpresa(destinoRelatorios)} aria-label="Central de Relatórios" title="Central de Relatórios" aria-current={pathname.startsWith("/relatorios") ? "location" : undefined}
             className={classe(pathname.startsWith("/relatorios")) + " justify-center"}>
             <BarChart3 className="size-4" aria-hidden />
           </Link>
@@ -332,8 +332,9 @@ export function AppShell({
           </div>
 
           {collapsed ? (
-            <div className="flex justify-center">
+            <div className="flex justify-center gap-1">
               <AlterarSenhaDialog compacto />
+              <LogOutButton compacto />
             </div>
           ) : null}
 
@@ -425,7 +426,7 @@ export function AppShell({
               <ThemeToggle variant="switch" />
             </div>
 
-            <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/30 px-2.5 py-1 text-xs font-semibold text-foreground shrink-0">
+            <div className="hidden lg:flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground shrink-0">
               <ShieldCheck className="size-3.5 text-primary shrink-0" />
               <span className="max-w-52 truncate" title={perfilLabel}>{perfilLabel}</span>
             </div>
