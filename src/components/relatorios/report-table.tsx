@@ -281,16 +281,21 @@ export function ReportTable<T>({
           /> : null}
           {temControles ? <>
             <details className="relative min-w-0 sm:w-auto">
-              <summary aria-label="Selecionar colunas" className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted">
+              <summary aria-label="Selecionar colunas" className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
                 <Columns3 className="size-3.5" /> <span>Colunas</span>
               </summary>
               <div className="relative mt-1 max-h-[60dvh] w-full overflow-y-auto space-y-1 rounded-md border bg-popover p-2 sm:absolute sm:right-0 sm:z-30 sm:w-56 sm:max-w-[calc(100vw-2rem)] sm:shadow-md">
+                <div className="flex items-center justify-between gap-2 border-b border-linha pb-2">
+                  <span className="text-xs text-muted-foreground">{visibleColumns.length} de {columns.length}</span>
+                  <Button type="button" variant="ghost" size="sm" className="min-h-11 text-xs sm:min-h-8" onClick={() => setVisibleColumnIds(visibilidadePadrao)}>Restaurar padrão</Button>
+                </div>
                 {columns.map((column) => {
                   const checked = visibleColumns.some((item) => item.id === column.id);
                   return <label key={column.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs sm:min-h-8 hover:bg-muted">
                     <input
                       type="checkbox"
                       checked={checked}
+                      disabled={checked && visibleColumns.length === 1}
                       onChange={() => setVisibleColumnIds((current) => {
                         const idsValidos = (chaveCarregada === identidadePreferencia ? current : visibilidadePadrao).filter(id => columns.some(item => item.id === id));
                         const base = idsValidos.length ? idsValidos : columns.map(item => item.id);
