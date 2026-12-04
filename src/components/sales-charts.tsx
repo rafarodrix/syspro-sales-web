@@ -318,9 +318,13 @@ export function GraficoProdutos({
 }) {
   if (!dados.length) return <EstadoVazio />;
 
-  const maiorValor = Math.max(...dados.map((item) => item.total), 1);
-  const step = maiorValor / 4;
-  const xTicks = [0, 1, 2, 3, 4].map((i) => Math.round(step * i));
+  const menorValor = Math.min(0, ...dados.map((item) => item.total));
+  const maiorValor = Math.max(0, ...dados.map((item) => item.total));
+  const amplitude = maiorValor - menorValor || 1;
+  const posicao = (valor: number) => (valor - menorValor) / amplitude * 100;
+  const zero = posicao(0);
+  const xTicks = amplitude === 1 && maiorValor === menorValor
+    ? [0] : [menorValor, menorValor + amplitude / 2, maiorValor];
 
   const getPodiumBadge = (index: number) => (
     <span className="num flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
@@ -371,11 +375,10 @@ export function GraficoProdutos({
               {/* Barra com Gradiente Bklit */}
               <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted/60">
                 <div
-                  className="h-full rounded-full bg-primary transition-all duration-500 group-hover/prod:brightness-115"
-                  style={{
-                    width: `${Math.max(0, Math.min((item.total / maiorValor) * 100, 100))}%`,
-                  }}
+                  className={`absolute h-full rounded-full ${item.total < 0 ? "bg-negativo" : "bg-primary"}`}
+                  style={{ left: `${Math.min(zero, posicao(item.total))}%`, width: `${Math.abs(posicao(item.total) - zero)}%` }}
                 />
+                {menorValor < 0 && <span aria-hidden className="absolute inset-y-0 w-px bg-foreground" style={{ left: `${zero}%` }} />}
               </div>
             </div>
           );
