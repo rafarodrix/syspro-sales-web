@@ -20,3 +20,15 @@ describe("paginação compartilhada", () => {
     for (const value of [null, undefined, 0, -1, 999, "50", NaN]) expect(tamanhoPaginaValido(value)).toBe(25);
   });
 });
+
+describe("limites do motor compartilhado", () => {
+  it.each([0, -1, NaN, Infinity, 1.5])("normaliza página inválida %s", pagina => {
+    expect(paginarRegistros([1, 2, 3], pagina, 2).registros).toEqual([1, 2]);
+  });
+  it.each([0, -1, NaN, Infinity, 1.5])("normaliza tamanho inválido %s", tamanho => {
+    expect(calcularPaginacao(123, 1, tamanho).tamanho).toBe(25);
+  });
+  it("preserva tamanhos positivos personalizados", () => {
+    expect(paginarRegistros([1, 2, 3, 4], 2, 3)).toMatchObject({ pagina: 2, tamanho: 3, inicio: 3, fim: 4, registros: [4] });
+  });
+});

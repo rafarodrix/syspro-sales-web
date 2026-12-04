@@ -38,3 +38,8 @@ Inventariar rotas e permissões a partir do catálogo real de navegação e arqu
 5. Remover legado comprovado e homologar integralmente; registrar aprendizados no Core.
 
 Status inicial: branch fix/report-ui-pagination contém correções de paginação e composição de Compras, ainda sem reprodução de navegador. Sync, auditoria integral, testes, build e cobertura de rotas permanecem pendentes. A matriz é critério de aceite, não evidência executada.
+
+## Evolução REP02–REP03
+- Hook de paginação local delega ao motor compartilhado, preservando tamanhos positivos personalizados e reset ao alterar tamanho.
+- Preferência de ordenação salva exige coluna com função de valor; identidade estável e isolamento de tabelas standalone ainda exigem inventário e testes.
+- Testes de limites adicionados; execução, inventário completo de consumidores e homologação de navegador pendentes. Não constitui aprovação de merge.

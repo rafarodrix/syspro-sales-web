@@ -160,7 +160,7 @@ export function ReportTable<T>({
           /** Colunas que o usuário escondeu — novas colunas aparecem por padrão. */
           hiddenColumnIds?: string[];
         } | null;
-        setSort(saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id) ? saved.sort : ordenacaoInicial);
+        setSort(saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id && typeof column.value === "function") ? saved.sort : ordenacaoInicial);
         setSize(tamanhoPaginaValido(saved?.size));
         setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
         setPage(1);
