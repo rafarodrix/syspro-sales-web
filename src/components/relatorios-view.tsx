@@ -583,23 +583,6 @@ export function RelatoriosView({
   );
 
   const indicadoresContextuais = useMemo<MetricsStripItem[]>(() => {
-    if (abaAtiva === "curva-abc") {
-      const classes = [
-        { rotulo: "Classe A", resumo: relatorioABC.resumoA },
-        { rotulo: "Classe B", resumo: relatorioABC.resumoB },
-        { rotulo: "Classe C", resumo: relatorioABC.resumoC },
-      ];
-      const formatar = (valor: number) =>
-        relatorioABC.metrica === "quantidade" ? formatarNumero(valor, 2) : formatarMoeda(valor);
-      return classes.map(({ rotulo, resumo }) => ({
-        rotulo,
-        valor: formatar(resumo.valor),
-        detalhe: `${formatarPercentual(resumo.percentualValor, 1)} · ${formatarNumero(resumo.itens, 0)} itens`,
-        definicao:
-          "Faixa da curva ABC: a classe A concentra os itens que respondem pela maior parte da métrica selecionada (Pareto).",
-      }));
-    }
-
     if (abaAtiva === "clientes") return [];
 
     if (abaAtiva === "vendedores") {
@@ -745,7 +728,6 @@ export function RelatoriosView({
     return [];
   }, [
     abaAtiva,
-    relatorioABC,
     relatorioVendedores,
     relatorioDeptos,
     relatorioGeografico,
@@ -1168,7 +1150,7 @@ export function RelatoriosView({
                     compacto
                     comparacaoDisponivel={comparacaoDisponivel}
                     mostrarClientes={abaAtiva === "clientes"}
-                    itensExtra={abaAtiva === "curva-abc" ? [] : indicadoresContextuais}
+                    itensExtra={indicadoresContextuais}
                   />
                   </section>
                 )}
