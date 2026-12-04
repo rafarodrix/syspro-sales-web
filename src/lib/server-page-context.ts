@@ -145,52 +145,7 @@ export async function resolveServerPageContext({
         : calcularPeriodoAnterior(periodo.inicial, periodo.final);
   }
 
-  let vendas: VendaComEmpresa[] = [];
-  let vendasAnteriores: VendaComEmpresa[] = [];
-  let comparacaoDisponivel = !carregarPeriodoAnterior;
-  let erroInicial: string | undefined;
-
-  if (semVendas) {
-    // Aba com consulta própria: nenhuma chamada ao Syspro aqui.
-  } else {
-    try {
-    if (carregarPeriodoAnterior && periodoAnterior) {
-      const [atual, anterior] = await Promise.all([
-        obterVendas({
-          actorId: session.user.id,
-          empresasLiberadas: empresas,
-          empresaSelecionadaId: empresaSelecionada,
-          dtInicial: periodo.inicial,
-          dtFinal: periodo.final,
-        }),
-        obterVendas({
-          actorId: session.user.id,
-          empresasLiberadas: empresas,
-          empresaSelecionadaId: empresaSelecionada,
-          dtInicial: periodoAnterior.inicial,
-          dtFinal: periodoAnterior.final,
-        }).then((dados) => ({ dados, disponivel: true }), () => ({ dados: [] as VendaComEmpresa[], disponivel: false })),
-      ]);
-      vendas = atual;
-      vendasAnteriores = anterior.dados;
-      comparacaoDisponivel = anterior.disponivel;
-    } else {
-      vendas = await obterVendas({
-        actorId: session.user.id,
-        empresasLiberadas: empresas,
-        empresaSelecionadaId: empresaSelecionada,
-        dtInicial: periodo.inicial,
-        dtFinal: periodo.final,
-      });
-    }
-    } catch (error) {
-      erroInicial = error instanceof SalesIntegrationError
-        ? error.message
-        : "Não foi possível carregar os dados de vendas.";
-    }
-  }
-
-  return {
+  const contexto: ServerPageContextResult = {
     session,
     userId: session.user.id,
     userRole,
@@ -199,13 +154,31 @@ export async function resolveServerPageContext({
     empresaSelecionada,
     periodo,
     periodoAnterior,
-    vendas,
-    vendasAnteriores: carregarPeriodoAnterior ? vendasAnteriores : undefined,
-    comparacaoDisponivel,
-    erroInicial,
+    vendas: [],
+    vendasAnteriores: carregarPeriodoAnterior ? [] : undefined,
+    comparacaoDisponivel: !carregarPeriodoAnterior,
     abaParam,
     modoComparacao,
     comparacaoPersonalizada:
       modoComparacao === "personalizado" ? comparacaoPersonalizada : undefined,
   };
+  return semVendas ? contexto : carregarVendasContexto(contexto);
+}
+
+/** Reutiliza o contexto já autorizado sem consultar sessão/empresas novamente. Exclusivo do servidor. */
+export async function carregarVendasContexto(ctx: ServerPageContextResult): Promise<ServerPageContextResult> {
+  const consultar = (p: { inicial: string; final: string }) => obterVendas({
+    actorId: ctx.userId, empresasLiberadas: ctx.empresas, empresaSelecionadaId: ctx.empresaSelecionada,
+    dtInicial: p.inicial, dtFinal: p.final,
+  });
+  try {
+    if (!ctx.periodoAnterior) return { ...ctx, vendas: await consultar(ctx.periodo) };
+    const [vendas, anterior] = await Promise.all([
+      consultar(ctx.periodo),
+      consultar(ctx.periodoAnterior).then(dados => ({ dados, disponivel: true }), () => ({ dados: [] as VendaComEmpresa[], disponivel: false })),
+    ]);
+    return { ...ctx, vendas, vendasAnteriores: anterior.dados, comparacaoDisponivel: anterior.disponivel };
+  } catch (error) {
+    return { ...ctx, erroInicial: error instanceof SalesIntegrationError ? error.message : "Não foi possível carregar os dados de vendas." };
+  }
 }
