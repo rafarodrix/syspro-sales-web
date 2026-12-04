@@ -138,7 +138,6 @@ function despacharPdf(
     iframe.style.height = "0";
     iframe.style.border = "0";
     iframe.src = blobUrl;
-    document.body.appendChild(iframe);
     let limpeza: number | undefined;
     const liberar = () => { if(limpeza !== undefined) window.clearTimeout(limpeza); iframe.remove(); URL.revokeObjectURL(blobUrl); };
     iframe.addEventListener("load", () => {
@@ -151,6 +150,7 @@ function despacharPdf(
       }
     }, {once:true});
     limpeza = window.setTimeout(liberar, 300_000);
+    document.body.appendChild(iframe);
   } else {
     doc.save(nomeArquivo);
   }

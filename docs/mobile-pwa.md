@@ -10,3 +10,6 @@ Diagnóstico manual do endpoint de versão, sem ERP, com cópia explícita. Sele
 
 ## Gate pré-merge
 PDF executivo preparado em memória e compartilhado por gesto independente via Web Share API (capability check), com download explícito; demais exportadores podem usar modo arquivo, mas seus menus permanecem anteriores. Descartar resultado obsoleto após nova consulta. Logout remove preferência de empresa ativa; respostas protegidas recebem no-store e navegação SW usa rede sem cache HTTP. Teste E2E de cache e offline registra worker explicitamente no ambiente dev; validar também produção, duas abas, atualização e sessões reais. Benchmark: REPORTS_BENCHMARK_URL=http://127.0.0.1:31987 node scripts/benchmark-pwa.mjs (login, transferência do documento, tempos e número de recursos; não mede memória ou dashboard). Não declarar homologado sem execução.
+
+## Compartilhamento comum
+Menu ExportDropdown pode preparar File e exibir diálogo explícito. Integrado a ExportarVisao (relatórios analíticos), Vendas e PDF comercial do dashboard. Relatórios somente CSV permanecem CSV. Chave de exportação evita exibir arquivo com contexto diferente; não substitui validação de escopo no backend. PDF executivo mantém fluxo próprio. Proposta de integração com portal em docs/platform-integration-proposal.md, sem mudança arquitetural nesta entrega.

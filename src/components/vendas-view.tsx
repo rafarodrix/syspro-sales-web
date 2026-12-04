@@ -239,13 +239,14 @@ export function VendasView({
     }
   }
 
-  function handleExportarPdf(modo: "download" | "imprimir" = "download") {
+  async function handleExportarPdf(modo: "download" | "imprimir" | "arquivo" = "download") {
     if (loading || erro) return;
     if (notasFiltradas.length === 0) {
       toast.error("Não há notas fiscais para exportar no período filtrado.");
       return;
     }
-    exportarPdfVendas({
+    try {
+    const arquivo=await exportarPdfVendas({
       contexto: {
         empresaNome: empresaId === "todas" ? "Todas as Empresas (Consolidado)" : (empresaAtual?.razaoSocial ?? "Empresa Selecionada"),
         cnpj: empresaId === "todas" ? undefined : empresaAtual?.cnpj,
@@ -254,11 +255,13 @@ export function VendasView({
       notas: notasFiltradas,
       modo,
     });
+    if(modo==="arquivo")return arquivo;
     if (modo === "download") {
       toast.success("Relatório de Vendas em PDF gerado com sucesso!");
     } else {
       toast.success("Preparando documento para impressão...");
     }
+    }catch{toast.error("Não foi possível gerar o PDF de vendas.");}
   }
 
   const temFiltrosAtivos =
@@ -343,7 +346,8 @@ export function VendasView({
               {/* Botões de Ação e Exportação */}
               <div className="no-print flex flex-wrap items-center gap-2">
                 <ExportDropdown
-                  onExportarPdf={() => handleExportarPdf("download")}
+                  prepararPdf={()=>handleExportarPdf("arquivo")}
+                  chaveExportacao={JSON.stringify([empresaId,periodoConsultado,buscaVenda,filtroEmpresa,filtroVendedor,filtroDepartamento,filtroFormaPagto,filtroModelo,filtroMargem,notasFiltradas.length])}
                   onExportarCsv={() => exportarCsv(notasFiltradas.flatMap((nota) => nota.itens))}
                   onImprimir={() => handleExportarPdf("imprimir")}
                   disabled={loading || !!erro || notasFiltradas.length === 0}

@@ -5,5 +5,5 @@ import { faixasAging, normalizarTitulo, resumirTitulos } from "./titulos";
 describe("gates da Visão 360",()=>{
  it("não promove propriedades herdadas a perfis",()=>{expect(obterPerfisAcesso(["constructor","__proto__","vendas"])).toEqual(["vendas"]);expect(temPermissao("constructor","relatorios:visualizar")).toBe(false);});
  it("não transforma indisponibilidade em zero",()=>{expect(linhasComerciais360(null)[0][2]).toBe("Indisponível");expect(linhasDominios360([{id:"pagar",titulo:"Pagar",estado:"error",linhas:[],alertas:[]}])[0][2]).toBe("Indisponível");});
- it("reconcilia aging com saldo aberto",()=>{const hoje=new Date("2026-12-04T12:00:00Z");const itens=[normalizarTitulo({titulo_valor:100,titulo_dt_vencimento:"2026-11-01"},hoje),normalizarTitulo({titulo_valor:200,titulo_dt_vencimento:"2026-12-20"},hoje)];expect(faixasAging(itens).reduce((s,f)=>s+f.valor,0)).toBe(resumirTitulos(itens).emAberto);});
+ it("reconcilia aging com saldo aberto",()=>{const hoje=new Date("2026-12-04T12:00:00Z");const itens=[normalizarTitulo({titulo_valor:100,titulo_dt_vencimento:"2026-11-01"},hoje),normalizarTitulo({titulo_valor:200,titulo_dt_vencimento:"2026-12-20"},hoje)];expect(resumirTitulos(itens).emAberto).toBe(300);expect(faixasAging(itens).reduce((s,f)=>s+f.valor,0)).toBe(300);});
 });

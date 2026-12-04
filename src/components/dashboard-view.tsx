@@ -374,13 +374,13 @@ export function DashboardView({
     }
   }
 
-  async function handleExportarPdf(modo: "download" | "imprimir" = "download") {
+  async function handleExportarPdf(modo: "download" | "imprimir" | "arquivo" = "download") {
     if (vendas.length === 0) {
       toast.error("Não há dados para exportar no período selecionado.");
       return;
     }
     try {
-    await exportarPdfDashboard({
+    const arquivo=await exportarPdfDashboard({
       contexto: {
         empresaNome: empresaId === "todas" ? "Todas as Empresas (Consolidado)" : (empresaAtual?.razaoSocial ?? "Empresa Selecionada"),
         cnpj: empresaId === "todas" ? undefined : empresaAtual?.cnpj,
@@ -393,6 +393,7 @@ export function DashboardView({
       metricaProdutos: metricaTopProdutos,
       modo,
     });
+    if(modo==="arquivo")return arquivo;
     if (modo === "download") {
       toast.success("Relatório PDF do Dashboard gerado com sucesso!");
     } else {
@@ -453,7 +454,8 @@ export function DashboardView({
           </span>
         }
         acoes={<div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={loading||comparando||pendentes360>0||exportando360} onClick={()=>void exportar360()}>{exportando360?"Gerando...":"PDF executivo"}</Button><ExportDropdown
-          onExportarPdf={() => handleExportarPdf("download")}
+          prepararPdf={()=>handleExportarPdf("arquivo")}
+          chaveExportacao={JSON.stringify([empresaId,periodoConsultado,periodoAnterior,comparacaoDisponivel,revisao360,metricaTopProdutos])}
           onImprimir={() => handleExportarPdf("imprimir")}
           disabled={loading || comparando || !!erro || vendas.length === 0}
           label="Exportar vendas"
