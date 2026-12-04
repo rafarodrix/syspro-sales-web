@@ -1311,6 +1311,8 @@ export function RelatoriosView({
                     onMetricaChange={setMetricaCurvaABC}
                     vendas={vendas}
                     itensFiltrados={itensAbcFiltrados}
+                    busca={busca}
+                    classe={filtroClasseAbc}
                     concentracaoTop10={
                       concentracaoProdutosTop20
                         ? concentracaoTopN(
