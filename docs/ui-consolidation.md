@@ -1,0 +1,40 @@
+# Consolidação visual do Reports
+
+Engineering Core é a referência normativa. Aplicar analytics-reporting e engineering-quality, mantendo marca, domínio, autorização e infraestrutura do Reports. Não descartar conhecimento anterior; migrar decisões que divergirem. Não instalar biblioteca por estética.
+
+## Contrato por família de tela
+- Analítica: PageHeader único; consulta e contexto aplicado; métricas essenciais; filtros locais; ReportTable, ações, totais e paginação; diagnósticos; glossário independente.
+- Dashboard: visão geral, KPIs e gráficos com perguntas analíticas reais; drill-down para a coleção correspondente.
+- Cadastros: cabeçalho, busca, inclusão, tabela, menu de ações por registro, Drawer de edição e confirmação destrutiva.
+- Configurações: agrupamento lógico, controles inline, feedback de persistência e autorização.
+- Login/setup: superfície compacta, identidade local, acessibilidade e estados reais.
+
+## Entregas
+| ID | Escopo | Prioridade | Evidência de aceite |
+|---|---|---|---|
+| UI01 | Cabeçalhos | P0 | Um h1; contexto não duplicado |
+| UI02 | Filtros | P0 | Consulta aplicada distinta do rascunho; filtros locais sem refetch |
+| UI03 | Paginação | P0 | 5/15/25/50/100; contagem e linhas coerentes; reset, persistência, sem recorte duplo |
+| UI04 | Espaçamento | P0 | Tokens e hierarquia comum por família |
+| UI05 | Métricas/totais | P0 | Reconciliação com coleção filtrada, sem duplicação |
+| UI06 | Superfícies | P0 | Sem cards e títulos redundantes |
+| UI07 | Colunas | P0 | Preferência isolada, restaurar padrão, pelo menos uma coluna |
+| UI08 | Exportar | P0 | Menu único, coleção filtrada completa, erro explícito |
+| UI09 | Feedback | P0 | Loading, vazio, erro, acesso negado, parcial distintos |
+| UI10 | Responsividade | P0 | Sem overflow de página, região tabular identificada, toque e teclado |
+| UI11 | Tokens | P0 | Auditoria estática e contraste renderizado nos temas |
+| UI12 | Legado | P1 | Inventário de consumidores, migração e ausência comprovada de referências |
+| UI13 | Homologação | P0 | Matriz de todas as rotas, visões e estados |
+| UI14 | Aprendizado | P0 | Evidência e proposta de adoção no Core; sync fixado |
+
+## Matriz de homologação
+Inventariar rotas e permissões a partir do catálogo real de navegação e arquivos de rota, incluindo páginas não navegáveis, login, setup e administração. Não presumir que a lista de módulos seja exaustiva. Para cada rota, registrar SHA, viewport (320, 390, 768, 1366, 1920), tema efetivo claro/escuro e resolução do modo sistema, estados, teclado, screenshots e resultado. Em tabelas, usar coleção com mais de 100 registros; selecionar 5/15/25/50/100, verificar quantidade real e intervalo, última página, filtros, ordenação, navegação e reload, exportação de toda coleção. Testar paginação remota separadamente quando existir. Não usar dados de clientes como fixtures centrais.
+
+## Sequência
+1. Inventário de todas as rotas e consumidores de primitivas. Atualizar a distribuição do Core com lockfiles reais.
+2. Correção funcional de paginação e preferências; testes de regressão.
+3. Consolidar composição por família e migrar consumidores, sem variantes concorrentes.
+4. Revisar tokens, contraste, estados, exportação e responsividade.
+5. Remover legado comprovado e homologar integralmente; registrar aprendizados no Core.
+
+Status inicial: branch fix/report-ui-pagination contém correções de paginação e composição de Compras, ainda sem reprodução de navegador. Sync, auditoria integral, testes, build e cobertura de rotas permanecem pendentes. A matriz é critério de aceite, não evidência executada.
