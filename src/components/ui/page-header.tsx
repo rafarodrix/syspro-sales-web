@@ -22,16 +22,18 @@ export function PageHeader({
 }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div className="min-w-0">
-        <h1 className="titulo-pagina truncate text-foreground">{titulo}</h1>
+      <div className="min-w-0 flex-1 basis-48">
+        <h1 className="titulo-pagina break-words text-foreground">{titulo}</h1>
         {meta ? (
-          <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">{meta}</p>
+          <p className="mt-1 break-words text-[length:var(--texto-xs)] leading-snug text-muted-foreground">{meta}</p>
         ) : null}
       </div>
-      <div className="no-print flex flex-wrap items-center gap-2">
-        {children}
-        {acoes}
-      </div>
+      {children || acoes ? (
+        <div className="no-print flex min-w-0 flex-wrap items-center gap-2">
+          {children}
+          {acoes}
+        </div>
+      ) : null}
     </header>
   );
 }
