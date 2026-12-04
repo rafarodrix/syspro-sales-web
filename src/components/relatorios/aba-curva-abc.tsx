@@ -24,6 +24,8 @@ import { ReportViewSelector } from "./report-view-toggle";
 interface AbaCurvaABCProps {
   relatorioABC: RelatorioCurvaABC;
   itensFiltrados: ItemCurvaABC[];
+  busca: string;
+  classe: "todas" | "A" | "B" | "C";
   concentracaoTop10: ConcentracaoTop | null;
   concentracaoTop20: ConcentracaoTop | null;
   metrica: MetricaCurvaABC;
@@ -79,6 +81,8 @@ function Dependencia({
 
 export function AbaCurvaABC({
   itensFiltrados,
+  busca,
+  classe,
   concentracaoTop10,
   concentracaoTop20,
   metrica,
@@ -88,6 +92,10 @@ export function AbaCurvaABC({
   const [visao, setVisao] = useState<"produto" | "fornecedor">("produto");
 
   const curvaFornecedor = useMemo(() => curvaAbcPorFornecedor(vendas, metrica), [vendas, metrica]);
+  const fornecedoresFiltrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return curvaFornecedor.itens.filter(item => (classe === "todas" || item.classe === classe) && (!termo || item.fornecedor.toLowerCase().includes(termo)));
+  }, [curvaFornecedor.itens, busca, classe]);
 
   return (
     <ReportVisaoProvider>
@@ -204,7 +212,7 @@ export function AbaCurvaABC({
             />
 
             <Dependencia
-              titulo="Dependência do portfólio"
+              titulo="Dependência do portfólio (período completo)"
               metrica={metrica}
               top10={concentracaoTop10}
               top20={concentracaoTop20}
@@ -220,7 +228,7 @@ export function AbaCurvaABC({
           <>
             <ReportTable
               caption="Curva ABC de fornecedores"
-              data={curvaFornecedor.itens}
+              data={fornecedoresFiltrados}
               rowKey={(item) => item.fornecedor}
               stickyFirst
               exportObservacoes={`Classificação por ${ROTULOS_METRICA[metrica].toLowerCase()}: classe A até 80% do acumulado, B até 95% e C o restante.`}
@@ -296,11 +304,14 @@ export function AbaCurvaABC({
                   </span>
                 </div>
               )}
+              detalheEm="drawer"
+              detalhePrimeiraColuna
+              tituloDetalhe={item => item.fornecedor}
               modoDetalhe="fechado"
             />
 
             <Dependencia
-              titulo="Dependência de fornecedores"
+              titulo="Dependência de fornecedores (período completo)"
               metrica={metrica}
               top10={curvaFornecedor.concentracaoTop10}
               top20={curvaFornecedor.concentracaoTop20}
