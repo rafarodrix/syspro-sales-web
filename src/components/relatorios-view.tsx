@@ -7,11 +7,7 @@ import dynamic from "next/dynamic";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { erroPeriodo } from "@/lib/periodo";
 import { REPORT_DEFINITIONS } from "./relatorios/report-definitions";
-import {
-  Sparkles,
-  Building2,
-  Star,
-} from "lucide-react";
+import { Star } from "lucide-react";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import {
   calcularCurvaABC,
@@ -54,13 +50,8 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 import { toast } from "sonner";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
+import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MetricsStripItem } from "@/components/analytics/metrics-strip";
 import {
@@ -199,7 +190,7 @@ export function RelatoriosView({
   useEffect(() => {
     let ativo = true;
     queueMicrotask(() => {
-      if (ativo) setVisaoFavorita(localStorage.getItem(favoriteKey) === "1");
+      if (ativo) { try { setVisaoFavorita(localStorage.getItem(favoriteKey) === "1"); } catch { setVisaoFavorita(false); } }
     });
     return () => { ativo = false; };
   }, [favoriteKey]);
@@ -1176,82 +1167,33 @@ export function RelatoriosView({
             ))}
           </select>
         </label>
-        {/* Cabeçalho único: contexto do relatório, período e ações. */}
-        <Card className="no-print min-w-0 border-0 shadow-none">
-          <CardHeader className="pb-3">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex items-center gap-3">
-                <div
-                  className={`flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted/80 shadow-2xs ${
-                    relatorioAtivo?.cor ?? "text-primary"
-                  }`}
-                >
-                  {(() => {
-                    const IconeOp = relatorioAtivo?.icone ?? Sparkles;
-                    return <IconeOp className="size-4.5" />;
-                  })()}
-                </div>
-                <div className="flex flex-col">
-                  <CardTitle className="text-base font-extrabold tracking-tight text-foreground">
-                    {relatorioAtivo?.label ?? "Relatório Analítico"}
-                  </CardTitle>
-                </div>
-                {modoConsolidado && (
-                  <Badge className="bg-primary/15 text-primary border border-primary/30 text-xs font-bold gap-1 px-2.5 py-0.5">
-                    <Building2 className="size-3.5" />
-                    <span>
-                      Visão Consolidada ({empresasSelecionadas.length} Empresas)
-                    </span>
-                  </Badge>
-                )}
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="no-print h-11 text-xs sm:h-9"
-                aria-pressed={visaoFavorita}
-                onClick={() => {
-                  const proximo = !visaoFavorita;
-                  setVisaoFavorita(proximo);
+        <PageHeader
+          titulo={relatorioAtivo?.label ?? "Relatório Analítico"}
+          meta={`${rotuloEmpresa} · ${formatarDataInputParaBR(periodoConsultado.inicial)} a ${formatarDataInputParaBR(periodoConsultado.final)}`}
+          acoes={
+            <Button type="button" size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" aria-pressed={visaoFavorita}
+              onClick={() => {
+                const proximo = !visaoFavorita;
+                try {
                   if (proximo) localStorage.setItem(favoriteKey, "1");
                   else localStorage.removeItem(favoriteKey);
-                  toast.success(proximo ? "Visão adicionada aos favoritos." : "Visão removida dos favoritos.");
-                }}
-              >
-                <Star className={`size-3.5 ${visaoFavorita ? "fill-current text-amber-500" : ""}`} />
-                {visaoFavorita ? "Favorita" : "Favoritar visão"}
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3 border-t border-border/40 pt-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <DateRangeFilter
-                value={periodo}
-                onChange={setPeriodo}
-                onConsultar={consultar}
-                loading={loading}
-                compact
-                persistirCookie={false}
-              />
-              <ComparacaoPeriodo
-                periodo={periodo}
-                modo={modoComparacao}
-                personalizado={comparacaoPersonalizada}
-                onModo={setModoComparacao}
-                onPersonalizado={setComparacaoPersonalizada}
-                loading={loading}
-              />
-              <Button
-                size="sm"
-                className="h-11 shrink-0 sm:h-9"
-                disabled={loading || !!erroPeriodo(periodo)}
-                onClick={() => consultar()}
-              >
-                {loading ? "Consultando..." : "Consultar"}
-              </Button>
-
-            </div>
+                  setVisaoFavorita(proximo);
+                } catch {
+                  toast.error("Não foi possível salvar a preferência neste navegador.");
+                }
+              }}>
+              <Star className={`size-4 ${visaoFavorita ? "fill-current text-atencao" : ""}`} aria-hidden="true" />
+              {visaoFavorita ? "Favorita" : "Favoritar visão"}
+            </Button>
+          }
+        />
+        <SearchToolbar filtros={<>
+          <DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} compact persistirCookie={false} />
+          {abaAtiva !== "margens" && <ComparacaoPeriodo periodo={periodo} modo={modoComparacao} personalizado={comparacaoPersonalizada} onModo={setModoComparacao} onPersonalizado={setComparacaoPersonalizada} loading={loading} />}
+        </>}
+        acoes={<Button size="sm" className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>{loading ? "Consultando..." : "Consultar"}</Button>}
+        />
+        <div className="space-y-1">
             {periodo.inicial !== periodoConsultado.inicial ||
             periodo.final !== periodoConsultado.final ||
             modoComparacao !== modoConsultado ||
@@ -1262,15 +1204,14 @@ export function RelatoriosView({
                 Alterações pendentes. Clique em Consultar para aplicar.
               </p>
             ) : null}
-            {!comparacaoDisponivel && !loading ? (
+            {abaAtiva !== "margens" && !comparacaoDisponivel && !loading && !erro ? (
               <p className="text-[11px] text-muted-foreground" role="status">
                 Comparativo indisponível neste recorte — os números do período
                 atual seguem válidos.
               </p>
             ) : null}
             
-          </CardContent>
-        </Card>
+        </div>
 
         {erro ? (
           <FeedbackState
@@ -1324,8 +1265,8 @@ export function RelatoriosView({
                   </section>
                 ) : null}
 
-                <section aria-labelledby="resultados-relatorio" className="min-w-0 rounded-lg border border-linha bg-card p-3 sm:p-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <section aria-labelledby="resultados-relatorio" className="min-w-0 space-y-3 rounded-lg border border-linha bg-card p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 id="resultados-relatorio" className="titulo-secao">Resultados</h2>
                   {consultadoEm ? (
                     <span className="text-[11px] text-muted-foreground">
@@ -1339,7 +1280,7 @@ export function RelatoriosView({
                 busca={busca}
                 onBuscaChange={setBusca}
                 placeholder="Pesquisar registros desta visão..."
-                temFiltrosAtivos={Boolean(busca) || (abaAtiva === "clientes" ? filtroClasseCli : filtroClasseAbc) !== "todas"}
+                temFiltrosAtivos={Boolean(busca.trim()) || (abaAtiva === "clientes" && filtroClasseCli !== "todas") || (abaAtiva === "curva-abc" && filtroClasseAbc !== "todas")}
                 onLimpar={() => {
                   setBusca("");
                   if (abaAtiva === "clientes") setFiltroClasseCli("todas");
