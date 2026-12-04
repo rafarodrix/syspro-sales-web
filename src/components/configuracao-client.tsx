@@ -380,7 +380,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                           {empresa.empresaCodigo}
                         </td>
                         <td className="px-4 py-3 font-mono text-muted-foreground truncate max-w-[200px]" title={empresa.sysproBaseUrl}>
-                          {empresa.sysproBaseUrl || "http://localhost:8080"}
+                          {empresa.sysproBaseUrl || "Não configurado"}
                         </td>
                         <td className="px-4 py-3">
                           <Badge variant="outline" className="text-[11px] font-mono">
