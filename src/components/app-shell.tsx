@@ -71,6 +71,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [relatoriosOpen, setRelatoriosOpen] = useState(true);
   const fecharMenuRef = useRef<HTMLButtonElement>(null);
+  const abrirMenuRef = useRef<HTMLButtonElement>(null);
 
   // Carregar preferência salva
   useEffect(() => {
@@ -98,6 +99,7 @@ export function AppShell({
     return () => {
       document.body.style.overflow = overflowAnterior;
       document.removeEventListener("keydown", fecharComEscape);
+      abrirMenuRef.current?.focus();
     };
   }, [mobileOpen]);
 
@@ -197,7 +199,7 @@ export function AppShell({
             }`}
           >
             {collapsed ? (
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 border border-primary/20 text-primary font-black text-sm shadow-2xs">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground font-semibold text-sm">
                 T
               </div>
             ) : (
@@ -241,6 +243,7 @@ export function AppShell({
             {podeVerDashboard && (
               <Link
                 href={criarLinkComEmpresa("/dashboard")}
+                aria-current={pathname === "/dashboard" ? "page" : undefined}
                 title="Dashboard"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
                   pathname === "/dashboard"
@@ -257,6 +260,7 @@ export function AppShell({
             {podeVerVendas && (
               <Link
                 href={criarLinkComEmpresa("/vendas")}
+                aria-current={pathname === "/vendas" ? "page" : undefined}
                 title="Vendas"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
                   pathname === "/vendas"
@@ -272,6 +276,7 @@ export function AppShell({
             {podeVerEstoque && (
               <Link
                 href={criarLinkComEmpresa("/estoque")}
+                aria-current={pathname === "/estoque" ? "page" : undefined}
                 title="Estoque / Kardex"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
                   pathname === "/estoque"
@@ -287,6 +292,7 @@ export function AppShell({
             {podeVerRelatorios && (
               <Link
                 href={criarLinkComEmpresa("/producao")}
+                aria-current={pathname === "/producao" ? "page" : undefined}
                 title="Produção"
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
                   pathname === "/producao"
@@ -303,6 +309,7 @@ export function AppShell({
               <>
                 <Link
                   href={criarLinkComEmpresa("/financeiro/pagar")}
+                aria-current={pathname === "/financeiro/pagar" ? "page" : undefined}
                   title="Contas a Pagar"
                   className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
                     pathname === "/financeiro/pagar"
@@ -315,6 +322,7 @@ export function AppShell({
                 </Link>
                 <Link
                   href={criarLinkComEmpresa("/financeiro/receber")}
+                aria-current={pathname === "/financeiro/receber" ? "page" : undefined}
                   title="Contas a Receber"
                   className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
                     pathname === "/financeiro/receber"
@@ -333,9 +341,11 @@ export function AppShell({
           {podeVerAlgumRelatorio && (
             <div className="space-y-1">
               {!collapsed ? (
-                <div
+                <button
+                  type="button"
+                  aria-expanded={relatoriosOpen}
                   onClick={() => setRelatoriosOpen(!relatoriosOpen)}
-                  className="flex items-center justify-between px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
+                  className="flex w-full items-center justify-between px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
                 >
                   <span>Relatórios</span>
                   <ChevronDown
@@ -343,7 +353,7 @@ export function AppShell({
                       relatoriosOpen ? "rotate-0" : "-rotate-90"
                     }`}
                   />
-                </div>
+                </button>
               ) : (
                 <div className="my-2 border-t border-border/50" />
               )}
@@ -370,7 +380,7 @@ export function AppShell({
                         {relatoriosVendas.map((item) => {
                           const Icone = item.icone;
                           const ativo = pathname === "/relatorios" && abaAtiva === item.id;
-                          return <Link key={item.id} href={criarLinkComEmpresa(`/relatorios?aba=${item.id}`)} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-all ${ativo ? "bg-foreground/[0.055] font-semibold text-foreground shadow-[inset_2px_0_0_0_var(--primary)]" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"}`}><Icone className={`size-3.5 shrink-0 ${ativo ? item.cor : "text-muted-foreground"}`} /><span className="truncate">{item.label}</span></Link>;
+                          return <Link key={item.id} aria-current={ativo ? "page" : undefined} href={criarLinkComEmpresa(`/relatorios?aba=${item.id}`)} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-all ${ativo ? "bg-foreground/[0.055] font-semibold text-foreground shadow-[inset_2px_0_0_0_var(--primary)]" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"}`}><Icone className="size-3.5 shrink-0 text-muted-foreground" /><span className="truncate">{item.label}</span></Link>;
                         })}
                       </>
                     ) : null}
@@ -381,9 +391,10 @@ export function AppShell({
                         </span>
                         <Link
                           href={criarLinkComEmpresa("/relatorios/compras")}
+                aria-current={pathname === "/relatorios/compras" ? "page" : undefined}
                           className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-all ${
                             pathname === "/relatorios/compras"
-                              ? "border-l-2 border-primary bg-muted font-bold text-foreground shadow-2xs"
+                              ? "bg-foreground/[0.055] font-semibold text-foreground shadow-[inset_2px_0_0_0_var(--primary)]"
                               : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                           }`}
                         >
@@ -399,6 +410,7 @@ export function AppShell({
                         </span>
                         <Link
                           href={criarLinkComEmpresa("/relatorios/entregas")}
+                aria-current={pathname === "/relatorios/entregas" ? "page" : undefined}
                           className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-all ${
                             pathname === "/relatorios/entregas"
                               ? "border-l-2 border-primary bg-muted font-bold text-foreground shadow-2xs"
@@ -492,6 +504,8 @@ export function AppShell({
             variant="ghost"
             size="sm"
             onClick={toggleCollapse}
+            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+            aria-expanded={!collapsed}
             className={`w-full h-8 text-xs font-semibold text-muted-foreground hover:text-foreground ${
               collapsed ? "px-0 justify-center" : "justify-between px-2.5"
             }`}
@@ -569,8 +583,9 @@ export function AppShell({
                 {podeVerDashboard && (
                   <Link
                     href={criarLinkComEmpresa("/dashboard")}
+                aria-current={pathname === "/dashboard" ? "page" : undefined}
                     className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold ${
-                      pathname === "/dashboard" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                      pathname === "/dashboard" ? "bg-muted text-foreground" : "text-muted-foreground"
                     }`}
                   >
                     <LayoutDashboard className="size-4" />
@@ -580,6 +595,7 @@ export function AppShell({
                 {podeVerVendas && (
                   <Link
                     href={criarLinkComEmpresa("/vendas")}
+                aria-current={pathname === "/vendas" ? "page" : undefined}
                     className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold ${
                       pathname === "/vendas" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
                     }`}
@@ -591,6 +607,7 @@ export function AppShell({
                 {podeVerEstoque && (
                   <Link
                     href={criarLinkComEmpresa("/estoque")}
+                aria-current={pathname === "/estoque" ? "page" : undefined}
                     className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold ${
                       pathname === "/estoque" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
                     }`}
@@ -609,9 +626,10 @@ export function AppShell({
                         <Link
                           key={item.id}
                           href={criarLinkComEmpresa(`/relatorios?aba=${item.id}`)}
-                          className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted"
+                          aria-current={pathname === "/relatorios" && abaAtiva === item.id ? "page" : undefined}
+                          className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-xs ${pathname === "/relatorios" && abaAtiva === item.id ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted"}`}
                         >
-                          <item.icone className={`size-3.5 ${item.cor}`} />
+                          <item.icone className="size-3.5 text-muted-foreground" />
                           {item.label}
                         </Link>
                       ))
@@ -623,6 +641,7 @@ export function AppShell({
                       </span>
                       <Link
                         href={criarLinkComEmpresa("/relatorios/compras")}
+                aria-current={pathname === "/relatorios/compras" ? "page" : undefined}
                         className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-xs ${
                           pathname === "/relatorios/compras"
                             ? "bg-muted font-bold text-foreground"
@@ -641,6 +660,7 @@ export function AppShell({
                       </span>
                       <Link
                         href={criarLinkComEmpresa("/relatorios/entregas")}
+                aria-current={pathname === "/relatorios/entregas" ? "page" : undefined}
                         className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-xs ${
                           pathname === "/relatorios/entregas"
                             ? "bg-muted font-bold text-foreground"
@@ -701,7 +721,8 @@ export function AppShell({
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <Button
-              aria-controls="mobile-navigation"
+              ref={abrirMenuRef}
+              aria-controls={mobileOpen ? "mobile-navigation" : undefined}
               aria-expanded={mobileOpen}
               aria-label="Abrir menu"
               variant="outline"
