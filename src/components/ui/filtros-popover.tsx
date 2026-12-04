@@ -20,12 +20,12 @@ export function FiltrosPopover({
   rotulo?: string;
 }) {
   return (
-    <details className="group relative">
-      <summary className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border bg-background px-3 text-xs font-semibold text-foreground marker:hidden hover:bg-muted/60 [&::-webkit-details-marker]:hidden">
+    <details className="group relative w-full sm:w-auto">
+      <summary className="flex min-h-11 w-full sm:min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border bg-background px-3 text-xs font-semibold text-foreground marker:hidden hover:bg-muted/60 [&::-webkit-details-marker]:hidden">
         <SlidersHorizontal className="size-3.5 text-muted-foreground" />
         {rotulo}
         {ativos > 0 ? (
-          <span className="rounded bg-primary/12 px-1.5 text-[11px] font-bold text-primary">{ativos}</span>
+          <span className="rounded bg-primary/10 px-1.5 text-xs font-medium text-primary">{ativos}</span>
         ) : null}
         <ChevronDown className="size-3.5 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
