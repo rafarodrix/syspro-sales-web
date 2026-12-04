@@ -9,6 +9,7 @@ import {
   Trash2,
   Edit2,
   Ellipsis,
+  ChevronDown,
 } from "lucide-react";
 import { agruparServidores } from "@/lib/servidor-syspro";
 import { executarMutacaoAdministrativa } from "@/lib/admin-request";
@@ -80,6 +81,7 @@ function limitesCoberturaValidos(critico: number, atencao: number, excesso: numb
 export function ConfiguracaoClient({ empresas }: Props) {
   const router = useRouter();
   const [cadastroAberto, setCadastroAberto] = useState(false);
+  const [estoqueAberto, setEstoqueAberto] = useState(false);
   const [busca, setBusca] = useState("");
   const [visao, setVisao] = useState<"empresas" | "servidores">("empresas");
   const [diagnosticoId, setDiagnosticoId] = useState<string | null>(null);
@@ -145,6 +147,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
 
   function abrirFormulario(empresa: EmpresaRow | null = null) {
     setEmpresaParaEditar(empresa);
+    setEstoqueAberto(false);
     setCnpj(formatarCnpj(empresa?.cnpj ?? ""));
     setRazao(empresa?.razaoSocial ?? "");
     setCodigo(empresa?.empresaCodigo ?? "");
@@ -178,6 +181,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
       return;
     }
     if (!limitesCoberturaValidos(coberturaCritica, coberturaAtencao, coberturaExcesso, coberturaCompra)) {
+      setEstoqueAberto(true);
       toast.error("Revise os limites: crítico < atenção < excesso, entre 1 e 365 dias.");
       return;
     }
@@ -274,8 +278,9 @@ export function ConfiguracaoClient({ empresas }: Props) {
                 <p className="text-xs text-muted-foreground">Em branco: mantém o token da origem ou usa o do destino. Alterar ou remover afeta todas as filiais da mesma origem e modo.</p>
               </div>
             </section>
-            <section aria-labelledby="empresa-estoque" className="space-y-3 border-t border-linha pt-4">
-              <h3 id="empresa-estoque" className="titulo-secao">Estoque e cobertura</h3>
+            <details open={estoqueAberto} onToggle={e => setEstoqueAberto(e.currentTarget.open)} className="group rounded-lg border border-linha">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary marker:hidden">Estoque e cobertura <ChevronDown className="size-4 text-muted-foreground group-open:rotate-180" aria-hidden /></summary>
+              <div className="space-y-3 border-t border-linha p-3">
               <p className="text-xs text-muted-foreground">Limites entre 1 e 365 dias, na ordem crítico &lt; atenção &lt; excesso.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <CampoDias id="empresa-critico" rotulo="Crítico abaixo de" valor={coberturaCritica} onChange={setCoberturaCritica} />
@@ -284,7 +289,8 @@ export function ConfiguracaoClient({ empresas }: Props) {
                 <CampoDias id="empresa-compra" rotulo="Alvo inicial de compras" valor={coberturaCompra} onChange={setCoberturaCompra} />
               </div>
               <div className="space-y-2"><Label htmlFor="empresa-grupo">Grupo(s) de estoque</Label><Input id="empresa-grupo" value={grupoEstoquePadrao} onChange={e => setGrupoEstoquePadrao(e.target.value.toUpperCase())} placeholder="GERAL (1);GERAL (2)" /><p className="text-xs text-muted-foreground">GERAL: todos os depósitos. GERAL (2): depósito específico. Separe grupos por ponto e vírgula.</p></div>
-            </section>
+              </div>
+            </details>
           </fieldset>
           <div className="flex flex-wrap justify-end gap-2 border-t border-linha pt-4"><Button type="button" variant="outline" disabled={salvando} onClick={fecharFormulario}>Cancelar</Button><Button type="submit" disabled={salvando}>{salvando ? "Salvando..." : "Salvar empresa"}</Button></div>
         </form>
@@ -370,11 +376,9 @@ function CampoDias({
         <Input
           id={id}
           type="number"
-          min={1}
-          max={365}
           value={valor}
           onChange={(evento) => onChange(Number(evento.target.value))}
-          required className="pr-12 num text-base sm:text-sm"
+          className="pr-12 num text-base sm:text-sm"
         />
         <span className="pointer-events-none absolute right-3 top-2.5 text-[11px] text-muted-foreground">dias</span>
       </div>
