@@ -17,7 +17,7 @@ const UserRolesSchema = z.array(UserRoleSchema)
 
 export function sanitizarSysproUrl(rawUrl: string): string {
   const urlLimpa = rawUrl.trim();
-  if (!urlLimpa) return "http://localhost:8080";
+  if (!urlLimpa) throw new Error("Informe a origem da API Syspro.");
 
   let parsed: URL;
   try {
@@ -86,7 +86,9 @@ export const limitesEstoqueEmpresaSchema = z.object({
   coberturaAtencaoDias: diasCoberturaSchema,
   coberturaExcessoDias: diasCoberturaSchema,
   coberturaCompraDias: diasCoberturaSchema,
-}).superRefine((limites, contexto) => {
+}).superRefine(validarOrdemCobertura);
+
+function validarOrdemCobertura(limites: { coberturaCriticaDias: number; coberturaAtencaoDias: number; coberturaExcessoDias: number }, contexto: z.RefinementCtx) {
   if (limites.coberturaCriticaDias >= limites.coberturaAtencaoDias) {
     contexto.addIssue({
       code: "custom",
@@ -101,36 +103,21 @@ export const limitesEstoqueEmpresaSchema = z.object({
       message: "O limite de atenção deve ser menor que o limite de excesso.",
     });
   }
-});
+}
 
 export const empresaCreateSchema = z.object({
   cnpj: z.string().transform((val) => val.replace(/\D/g, "")).pipe(z.string().length(14, "CNPJ deve conter exatamente 14 digitos.")),
   razaoSocial: z.string().trim().min(2, "Razao Social e obrigatoria."),
   empresaCodigo: z.string().trim().min(1, "Codigo da empresa no Syspro e obrigatorio."),
-  sysproBaseUrl: z.string().optional().transform((val) => (val ? sanitizarSysproUrl(val) : "http://localhost:8080")),
+  sysproBaseUrl: z.string().trim().min(1, "Informe a origem da API Syspro.").transform((val) => sanitizarSysproUrl(val)),
   sysproUseIis: z.boolean().default(false),
   sysproToken: z.string().trim().max(200).optional().transform((val) => (val ? val : null)),
   coberturaCriticaDias: diasCoberturaSchema.default(7),
   coberturaAtencaoDias: diasCoberturaSchema.default(15),
   coberturaExcessoDias: diasCoberturaSchema.default(90),
   coberturaCompraDias: diasCoberturaSchema.default(30),
-  grupoEstoquePadrao: z.string().trim().max(50).default("GERAL"),
-}).superRefine((empresa, contexto) => {
-  if (empresa.coberturaCriticaDias >= empresa.coberturaAtencaoDias) {
-    contexto.addIssue({
-      code: "custom",
-      path: ["coberturaCriticaDias"],
-      message: "O limite crítico deve ser menor que o limite de atenção.",
-    });
-  }
-  if (empresa.coberturaAtencaoDias >= empresa.coberturaExcessoDias) {
-    contexto.addIssue({
-      code: "custom",
-      path: ["coberturaAtencaoDias"],
-      message: "O limite de atenção deve ser menor que o limite de excesso.",
-    });
-  }
-});
+  grupoEstoquePadrao: z.string().trim().max(200).default("GERAL"),
+}).superRefine(validarOrdemCobertura);
 
 export const empresaUpdateSchema = z.object({
   id: z.string().min(1, "ID do usuario e obrigatorio."),
@@ -164,9 +151,8 @@ export const kardexQuerySchema = vendasQuerySchema
     codigoAuxiliar: z.string().trim().min(1, "Código auxiliar do produto é obrigatório.").max(100),
   });
 
-export const configuracaoTesteSchema = z.object({
-  baseUrl: z.string().trim().min(1, "URL da API Syspro não informada."),
-  useIis: z.boolean({ error: "Modo IIS inválido." }),
-  token: z.string().trim().max(200).optional(),
-});
+export const configuracaoTesteSchema = z.union([
+  z.strictObject({ empresaId: z.string().trim().min(1) }),
+  z.strictObject({ baseUrl: z.string().trim().min(1, "URL da API Syspro não informada."), useIis: z.boolean({ error: "Modo IIS inválido." }), token: z.string().trim().max(200).optional() }),
+]);
 

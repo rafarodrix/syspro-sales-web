@@ -36,12 +36,14 @@ export function GraficoFaturamento({
   rotuloMetrica?: string;
   temComparacao?: boolean;
 }) {
-  const [pontoHover, setPontoHover] = useState<{
+  const [pontoSelecionado, setPontoSelecionado] = useState<string | null>(null);
+  type PontoInterativo = {
     x: number;
     y: number;
     item: PontoFaturamento;
     indice: number;
-  } | null>(null);
+  };
+  const selecionar = (p: PontoInterativo | null) => setPontoSelecionado(p?.item.data ?? null);
 
   const { pontosArray, pontosAnterioresArray, yLabels, zeroY } = useMemo(() => {
     if (!dados.length)
@@ -73,6 +75,7 @@ export function GraficoFaturamento({
     return { pontosArray, pontosAnterioresArray, yLabels: labels, zeroY: toY(0) };
   }, [dados, temComparacao]);
 
+  const pontoHover = pontosArray.find(p => p.item.data === pontoSelecionado) ?? null;
   const smoothCurrentPath = useMemo(
     () => generateLinearPath(pontosArray),
     [pontosArray],
@@ -89,8 +92,8 @@ export function GraficoFaturamento({
   }, [smoothCurrentPath, pontosArray, zeroY]);
 
   const dateTicks = useMemo(() => {
-    if (dados.length <= 8) return dados;
-    const step = Math.ceil(dados.length / 8);
+    if (dados.length <= 5) return dados;
+    const step = Math.ceil(dados.length / 4);
     return dados.filter(
       (_, index) => index % step === 0 || index === dados.length - 1,
     );
@@ -119,7 +122,7 @@ export function GraficoFaturamento({
             className="size-full overflow-visible select-none"
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
-            role="img"
+            role="group" aria-label={rotuloMetrica ?? "Evolução de vendas"}
           >
 
 
@@ -145,7 +148,7 @@ export function GraficoFaturamento({
                 d={smoothAreaCurrent}
                 fill="var(--primary)"
                 fillOpacity="0.08"
-                className="transition-all duration-300"
+                className="motion-safe:transition-all motion-safe:duration-300"
               />
             )}
 
@@ -199,13 +202,13 @@ export function GraficoFaturamento({
                   role="button"
                   tabIndex={0}
                   aria-label={`${formatarDataVisual(p.item.data)}: ${formato === "moeda" ? formatarMoeda(p.item.total) : formatarNumero(p.item.total, 0)}${temComparacao ? `; período anterior: ${p.item.totalAnterior === undefined ? "indisponível" : formato === "moeda" ? formatarMoeda(p.item.totalAnterior) : formatarNumero(p.item.totalAnterior, 0)}` : ""}`}
-                  onFocus={() => setPontoHover(p)}
-                  onBlur={() => setPontoHover(null)}
-                  onClick={() => setPontoHover(p)}
+                  onFocus={() => selecionar(p)}
+                  onBlur={() => selecionar(null)}
+                  onClick={() => selecionar(p)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      setPontoHover(p);
+                      selecionar(p);
                     }
                   }}
                 >
@@ -235,8 +238,8 @@ export function GraficoFaturamento({
                     cy={p.y}
                     r="8"
                     fill="transparent"
-                    onMouseEnter={() => setPontoHover(p)}
-                    onMouseLeave={() => setPontoHover(null)}
+                    onMouseEnter={() => selecionar(p)}
+                    onMouseLeave={() => selecionar(null)}
                   />
                 </g>
               );
@@ -246,9 +249,9 @@ export function GraficoFaturamento({
           {/* Tooltip Card Bklit Glassmorphism */}
           {pontoHover && (
             <div
-              className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full rounded-xl border border-border/80 bg-background/95 p-2.5 text-xs shadow-sm transition-all duration-150 animate-in fade-in zoom-in-95 min-w-[160px]"
+              className="pointer-events-none absolute z-30 -translate-y-full rounded-lg border bg-popover p-2.5 text-xs w-44 max-w-full"
               style={{
-                left: `${Math.max(10, Math.min(90, pontoHover.x))}%`,
+                left: `clamp(0px, calc(${pontoHover.x}% - 5.5rem), calc(100% - min(11rem, 100%)))`,
                 top: `calc(${pontoHover.y}% - 12px)`,
               }}
             >
@@ -284,7 +287,7 @@ export function GraficoFaturamento({
       </div>
 
       {/* X Axis Ticks */}
-      <div className="flex justify-between pl-8 pr-1 text-[11px] font-mono font-medium text-muted-foreground">
+      <div className="flex justify-between gap-1 pl-16 pr-1 text-xs num text-muted-foreground">
         {dateTicks.map((tick) => (
           <span key={tick.data}>{formatarDataVisual(tick.data)}</span>
         ))}
@@ -390,7 +393,7 @@ export function GraficoProdutos({
           );
 
           return href ? (
-            <Link key={`${item.id}-${index}`} href={href} className="block">
+            <Link key={`${item.id}-${index}`} href={href} prefetch={false} className="block rounded-md focus-visible:outline-2 focus-visible:outline-primary">
               {content}
             </Link>
           ) : (

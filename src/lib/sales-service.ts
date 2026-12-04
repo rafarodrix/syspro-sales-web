@@ -1,3 +1,4 @@
+import { aguardarConsulta } from "@/lib/consulta-compartilhada";
 import { consultarVendas, type VendaComEmpresa } from "@/lib/syspro-api";
 import { dataInputParaSyspro } from "@/lib/vendas";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -135,36 +136,38 @@ export async function obterVendas({
 
   const dtIniNormalizada = dtInicial.includes("-") ? dataInputParaSyspro(dtInicial) : dtInicial;
   const dtFimNormalizada = dtFinal.includes("-") ? dataInputParaSyspro(dtFinal) : dtFinal;
-  const agora = Date.now();
+  const geracaoRequisicao = cacheGeneration;
 
   const consultarEmpresa = async (emp: EmpresaInfo): Promise<VendaComEmpresa[]> => {
     signal?.throwIfAborted();
-    if (!emp.sysproBaseUrl) return [];
+    if (geracaoRequisicao !== cacheGeneration) throw new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente.");
+    const baseUrl = emp.sysproBaseUrl?.trim();
+    if (!baseUrl) throw new SalesIntegrationError(`A filial ${emp.razaoSocial} não possui servidor Syspro configurado. A consulta não foi consolidada para evitar totais incompletos.`);
 
     const cacheKey = `${emp.id}_${dtIniNormalizada}_${dtFimNormalizada}`;
     const emCache = vendasCache.get(cacheKey);
 
-    if (!forcarAtualizacao && emCache && agora - emCache.timestamp < CACHE_TTL_MS) {
+    if (!forcarAtualizacao && emCache && Date.now() - emCache.timestamp < CACHE_TTL_MS) {
       registrarEvento("sales_cache_hit", { empresaId: emp.id });
       return emCache.data;
     }
 
     const consultaEmAndamento = vendasEmAndamento.get(cacheKey);
-    if (!signal && !forcarAtualizacao && consultaEmAndamento) {
+    if (!forcarAtualizacao && consultaEmAndamento) {
       registrarEvento("sales_inflight_join", { empresaId: emp.id });
-      return consultaEmAndamento;
+      return aguardarConsulta(consultaEmAndamento, signal);
     }
 
     const geracao = cacheGeneration;
     if (forcarAtualizacao) vendasCache.delete(cacheKey);
-    const consulta = medirOperacao("sales_query", {
+    const consulta: Promise<VendaComEmpresa[]> = medirOperacao("sales_query", {
       empresaId: emp.id,
       periodoInicial: dtIniNormalizada,
       periodoFinal: dtFimNormalizada,
     }, async () => {
       try {
         const config = {
-          baseUrl: emp.sysproBaseUrl || "http://localhost:8080",
+          baseUrl,
           useIis: emp.sysproUseIis === true,
           token: emp.sysproToken ?? null,
         };
@@ -174,7 +177,7 @@ export async function obterVendas({
           (janela) => executarConsultaSyspro(config.baseUrl, () => consultarVendas(config, {
             dtInicial: janela.inicial,
             dtFinal: janela.final,
-          }, signal), signal),
+          })),
         );
 
         const filtradas: VendaComEmpresa[] = dados
@@ -188,7 +191,6 @@ export async function obterVendas({
 
         return filtradas;
       } catch (err) {
-        if (signal?.aborted) throw signal.reason;
         console.error(`[sales-service] Erro ao consultar vendas da empresa ${emp.id}:`, err);
         // 401 é configuração, não indisponibilidade: a mensagem precisa dizer isso.
         const status = (err as { status?: number } | null)?.status;
@@ -197,21 +199,19 @@ export async function obterVendas({
           : `Não foi possível consultar a filial ${emp.razaoSocial}. A consolidação não foi gerada para evitar totais incompletos.`;
         throw new SalesIntegrationError(mensagem, { cause: err });
       }
-    });
-
-    if (!signal) vendasEmAndamento.set(cacheKey, consulta);
-    try {
-      const dados = await consulta;
-      signal?.throwIfAborted();
-      if (!signal && geracao === cacheGeneration && vendasEmAndamento.get(cacheKey) === consulta) {
+    }).then(dados => {
+      if (geracao !== cacheGeneration) throw new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente.");
+      if (vendasEmAndamento.get(cacheKey) === consulta) {
         vendasCache.set(cacheKey, { timestamp: Date.now(), data: dados });
+        limparCacheExpirado();
       }
       return dados;
-    } finally {
-      if (vendasEmAndamento.get(cacheKey) === consulta) {
-        vendasEmAndamento.delete(cacheKey);
-      }
-    }
+    }).finally(() => {
+      if (vendasEmAndamento.get(cacheKey) === consulta) vendasEmAndamento.delete(cacheKey);
+    });
+
+    vendasEmAndamento.set(cacheKey, consulta);
+    return aguardarConsulta(consulta, signal);
   };
 
   if (empresaSelecionadaId === "todas") {

@@ -9,7 +9,6 @@ import {
 import { DataBarPercent } from "./data-bar-percent";
 import { ReportViewSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
-import { FiltroRelatorio } from "./filtro-relatorio";
 import type { ItemFinanceiroAnalise } from "@/lib/vendas";
 
 type VisaoFinanceira = "pagamento" | "documento";
@@ -80,14 +79,14 @@ function TabelaFinanceira({
           id: "lucroBruto",
           header: <>Lucro bruto</>,
           kind: "currency",
-          value: (item) => item.lucroBruto,
-          cell: (item) => <>{formatarMoeda(item.lucroBruto)}</>,
+          value: (item) => item.coberturaCusto > 0 ? item.lucroBruto : null,
+          cell: (item) => <>{item.coberturaCusto > 0 ? formatarMoeda(item.lucroBruto) : "—"}</>,
         },
         {
           id: "margemBruta",
           header: <>Margem</>,
           kind: "percent",
-          value: (item) => item.margemBruta,
+          value: (item) => item.coberturaCusto > 0 ? item.margemBruta : null,
           cell: (item) => item.coberturaCusto > 0
             ? <>{formatarPercentual(item.margemBruta, 1)}</>
             : <>—</>,
@@ -102,7 +101,7 @@ function TabelaFinanceira({
               <DataBarPercent
                 valor={formatarPercentual(item.percentual, 1)}
                 percentual={item.percentual}
-                cor="bg-orange-500/20"
+                tom="primario"
               />
             </>
           ),
@@ -115,25 +114,7 @@ function TabelaFinanceira({
 export function AbaFinanceiro({ relatorioFinanceiro }: AbaFinanceiroProps) {
   const [visao, setVisao] = useState<VisaoFinanceira>("pagamento");
   const exibePagamentos = visao === "pagamento";
-  const [ordenacao, setOrdenacao] = useState<"total" | "desconto" | "margem" | "pedidos">("total");
-
-  const itensOrdenados = useMemo(() => {
-    const base = exibePagamentos
-      ? relatorioFinanceiro.formasPagamento
-      : relatorioFinanceiro.modelosDocumento;
-    const copia = [...base];
-    switch (ordenacao) {
-      case "desconto":
-        return copia.sort((a, b) => b.descontoConcedido - a.descontoConcedido);
-      case "margem":
-        return copia.sort((a, b) => (a.margemBruta ?? 0) - (b.margemBruta ?? 0));
-      case "pedidos":
-        return copia.sort((a, b) => b.pedidos - a.pedidos);
-      case "total":
-      default:
-        return copia.sort((a, b) => b.total - a.total);
-    }
-  }, [exibePagamentos, ordenacao, relatorioFinanceiro]);
+  const itens = useMemo(() => [...(exibePagamentos ? relatorioFinanceiro.formasPagamento : relatorioFinanceiro.modelosDocumento)].sort((a,b) => b.total-a.total), [exibePagamentos, relatorioFinanceiro]);
 
   const seletorVisao = (
     <ReportViewSelector
@@ -149,28 +130,12 @@ export function AbaFinanceiro({ relatorioFinanceiro }: AbaFinanceiroProps) {
   return (
     <ReportVisaoProvider>
     <div className="space-y-4">
-      <ReportBarraVisao
-      controlesDireita={
-        <>
-      <FiltroRelatorio
-          rotulo="Ordenar"
-          valor={ordenacao}
-          opcoes={[
-            { valor: "total", rotulo: "Maior faturamento" },
-            { valor: "pedidos", rotulo: "Mais notas" },
-            { valor: "desconto", rotulo: "Maior desconto" },
-            { valor: "margem", rotulo: "Menor margem" },
-          ]}
-          onChange={(valor) => setOrdenacao(valor as typeof ordenacao)}
-        />
-        </>
-      }
-    >
+      <ReportBarraVisao>
         {seletorVisao}
         </ReportBarraVisao>
 
-      <TabelaFinanceira
-        itens={itensOrdenados}
+      <TabelaFinanceira key={visao}
+        itens={itens}
         rotulo={exibePagamentos ? "Forma de pagamento" : "Documento fiscal"}
       />
     </div>

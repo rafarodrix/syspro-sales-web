@@ -14,9 +14,9 @@ export function tomPorClasse(classe?: string | null): TomBarra {
 
 const TONS: Record<TomBarra, string> = {
   primario: "bg-primary/15",
-  positivo: "bg-emerald-500/20",
-  atencao: "bg-amber-500/20",
-  negativo: "bg-rose-500/20",
+  positivo: "bg-positivo/20",
+  atencao: "bg-atencao/20",
+  negativo: "bg-negativo/20",
   neutro: "bg-muted",
 };
 
@@ -41,21 +41,22 @@ export function DataBarPercent({
   cor?: string;
   className?: string;
 }) {
-  const largura = Math.min(Math.max(percentual, 0), 100);
+  const distribuicaoValida = Number.isFinite(percentual) && percentual >= 0 && percentual <= 100;
+  const largura = distribuicaoValida ? percentual : 0;
   const tomFinal = classe ? tomPorClasse(classe) : tom;
   return (
     <div
       className={cn(
-        "relative flex items-center justify-end overflow-hidden rounded px-2 py-0.5 font-mono text-xs",
+        "relative flex items-center justify-end overflow-hidden rounded px-2 py-0.5 num text-xs",
         className,
       )}
       title={percentual ? `${percentual.toFixed(1)}% do total` : undefined}
     >
-      <div
-        className={cn("absolute inset-y-0 right-0 rounded-sm transition-all duration-300", cor ?? TONS[tomFinal])}
+      {distribuicaoValida && <div aria-hidden="true"
+        className={cn("absolute inset-y-0 right-0 rounded-sm motion-safe:transition-all motion-safe:duration-300", cor ?? TONS[tomFinal])}
         style={{ width: `${largura}%` }}
-      />
-      <span className="relative z-10 font-bold text-foreground tabular-nums">{valor}</span>
+      />}
+      <span className="relative z-10 font-medium text-foreground tabular-nums">{valor}</span>
     </div>
   );
 }

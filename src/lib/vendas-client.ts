@@ -1,3 +1,4 @@
+import { aguardarConsulta } from "@/lib/consulta-compartilhada";
 import { ResumoVendas } from "@/lib/vendas";
 import type { Periodo } from "@/components/date-range-filter";
 import type { VendaProduto } from "@/lib/syspro-api";
@@ -49,7 +50,8 @@ async function requisitarVendas(
   }
 
   const json: RespostaVendasApi = await res.json();
-  return json.vendas ?? [];
+  if (!Array.isArray(json.vendas)) throw new Error("Resposta de vendas inválida.");
+  return json.vendas;
 }
 
 /**
@@ -77,15 +79,5 @@ export async function buscarVendasApi(
 
   // O cancelamento do consumidor não cancela uma consulta compartilhada.
   const voo = executarDeduplicado(chave, () => requisitarVendas(empresaId, periodo, { forcarAtualizacao: opcoes?.forcarAtualizacao }));
-  const signal = opcoes?.signal;
-  if (!signal) return voo;
-  return new Promise<VendaProduto[]>((resolve, reject) => {
-    const cancelar = () => reject(signal.reason);
-    signal.addEventListener("abort", cancelar, { once: true });
-    voo.then(
-      dados => { signal.removeEventListener("abort", cancelar); if (signal.aborted) reject(signal.reason); else resolve(dados); },
-      erro => { signal.removeEventListener("abort", cancelar); reject(erro); },
-    );
-    if (signal.aborted) cancelar();
-  });
+  return aguardarConsulta(voo, opcoes?.signal);
 }

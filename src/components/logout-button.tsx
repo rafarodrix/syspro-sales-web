@@ -1,17 +1,28 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { limparCacheSessao } from "@/lib/cache-consulta";
 import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 
 export function LogOutButton({ compacto = false }: { compacto?: boolean }) {
-  const router = useRouter();
+  const enviando = useRef(false);
+  const [loading, setLoading] = useState(false);
 
   async function handleLogout() {
-    await authClient.signOut();
-    router.push("/login");
-    router.refresh();
+    if (enviando.current) return;
+    enviando.current = true;
+    setLoading(true);
+    try {
+      const { error } = await authClient.signOut();
+      if (error) { toast.error("Não foi possível encerrar a sessão."); return; }
+      limparCacheSessao();
+      window.location.replace("/login");
+    } catch {
+      toast.error("Não foi possível confirmar o encerramento da sessão.");
+    } finally { enviando.current = false; setLoading(false); }
   }
 
   if (compacto) {
@@ -19,7 +30,7 @@ export function LogOutButton({ compacto = false }: { compacto?: boolean }) {
       <Button
         variant="ghost"
         size="icon-sm"
-        onClick={handleLogout}
+        onClick={handleLogout} disabled={loading}
         aria-label="Sair da conta"
         title="Sair da conta"
       >
@@ -29,7 +40,7 @@ export function LogOutButton({ compacto = false }: { compacto?: boolean }) {
   }
 
   return (
-    <Button variant="outline" size="sm" onClick={handleLogout}>
+    <Button variant="outline" size="sm" onClick={handleLogout} disabled={loading}>
       Sair
     </Button>
   );

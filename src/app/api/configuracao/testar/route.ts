@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/database";
 import { NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, validarJson } from "@/lib/api-route";
 import { dataInputParaSyspro, dataParaInput } from "@/lib/vendas";
@@ -14,7 +15,13 @@ export async function POST(request: Request) {
   try {
     const json = await validarJson(request, configuracaoTesteSchema, "Configuração inválida.");
     if (!json.ok) return json.response;
-    const { baseUrl, useIis, token } = json.value;
+    let config: { baseUrl: string; useIis: boolean; token?: string };
+    if ("empresaId" in json.value) {
+      const empresa = await prisma.empresa.findUnique({ where: { id: json.value.empresaId }, select: { sysproBaseUrl: true, sysproUseIis: true, sysproToken: true } });
+      if (!empresa?.sysproBaseUrl) return NextResponse.json({ error: "Empresa ou servidor não encontrado." }, { status: 404 });
+      config = { baseUrl: empresa.sysproBaseUrl, useIis: Boolean(empresa.sysproUseIis), token: empresa.sysproToken ?? undefined };
+    } else config = json.value;
+    const { baseUrl, useIis, token } = config;
 
     let sanitizedBase: string;
     try {
@@ -40,31 +47,31 @@ export async function POST(request: Request) {
 
     const inicio = performance.now();
     let response: Response;
+    const signal = AbortSignal.timeout(8000);
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
       response = await fetch(urlFinal, {
         method: "GET",
         headers: {
           Accept: "application/json",
           ...(token?.trim() ? { Authorization: `Bearer ${token.trim()}` } : {}),
         },
-        signal: controller.signal,
+        signal,
+        cache: "no-store",
         redirect: "error",
       });
-      clearTimeout(timeoutId);
-    } catch (fetchErr) {
+    } catch {
       const fim = Math.round(performance.now() - inicio);
       return NextResponse.json({
         ok: false,
         latencyMs: fim,
         urlTestada: urlFinal,
-        error: `Falha ao conectar no host: ${fetchErr instanceof Error ? fetchErr.message : "Timeout ou erro de rede"}`,
+        error: signal.aborted ? "Tempo limite de conexão excedido." : "Não foi possível conectar ao servidor Syspro.",
       });
     }
 
-    const fim = Math.round(performance.now() - inicio);
     if (!response.ok) {
+      const fim = Math.round(performance.now() - inicio);
+      await response.body?.cancel().catch(() => {});
       let sugestao: string | undefined;
       if (response.status === 401) {
         sugestao = token?.trim()
@@ -79,16 +86,17 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: false,
         status: response.status,
-        statusText: response.statusText,
         latencyMs: fim,
         urlTestada: urlFinal,
         sugestao,
-        error: `Servidor retornou HTTP ${response.status} (${response.statusText})`,
+        error: `Servidor retornou HTTP ${response.status}`,
       });
     }
 
     const data = await response.json().catch(() => null);
-    const registros = Array.isArray(data) ? data.length : 0;
+    const fim = Math.round(performance.now() - inicio);
+    if (!Array.isArray(data)) return NextResponse.json({ ok: false, status: response.status, latencyMs: fim, error: signal.aborted ? "Tempo limite ao receber os dados." : "Resposta incompatível com a API de vendas Syspro." });
+    const registros = data.length;
 
     return NextResponse.json({
       ok: true,
@@ -98,9 +106,9 @@ export async function POST(request: Request) {
       registrosRetornados: registros,
       mensagem: `Conexão bem sucedida! ${registros} registros nos últimos 7 dias.`,
     });
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Erro desconhecido ao testar conexão." },
+      { error: "Erro ao testar conexão." },
       { status: 500 },
     );
   }

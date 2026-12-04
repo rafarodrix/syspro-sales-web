@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ShoppingBasket } from "lucide-react";
 import { toast } from "sonner";
+import { erroPeriodo } from "@/lib/periodo";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { StatusRelatorio } from "./relatorios/ui/status-relatorio";
 import { SecaoTitulo } from "./relatorios/ui/secao-titulo";
@@ -107,17 +107,27 @@ export function ComprasView({
 
 
 
+  const consultaAtiva = useRef<AbortController | null>(null);
+  useEffect(() => () => { consultaAtiva.current?.abort(); consultaAtiva.current = null; }, [empresaId]);
+
   async function consultar(proximoPeriodo: Periodo = periodo) {
     if (!empresaId) {
       toast.error("Selecione uma empresa.");
       return;
     }
 
+    const erroDatas = erroPeriodo(proximoPeriodo);
+    if (erroDatas) { toast.error(erroDatas); return; }
+    consultaAtiva.current?.abort();
+    const controller = new AbortController();
+    consultaAtiva.current = controller;
     setLoading(true);
     setErro(null);
     try {
       const resposta = await fetch("/api/relatorios/compras", {
         method: "POST",
+        signal: controller.signal,
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           empresaId,
@@ -129,19 +139,23 @@ export function ComprasView({
       const dados = (await resposta.json().catch(() => ({}))) as RelatorioCompras & {
         error?: string;
       };
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       if (!resposta.ok) throw new Error(dados.error || "Erro ao gerar o relatório.");
 
+      if (!Array.isArray(dados.itens) || !dados.resumo || !Number.isFinite(dados.resumo.totalProdutos)) throw new Error("Resposta inválida da análise de compras.");
       setRelatorio(dados);
       setPeriodoConsultado({ ...proximoPeriodo });
       salvarPeriodoCookie(proximoPeriodo);
       toast.success(`${dados.resumo.totalProdutos} produto(s) analisado(s).`);
     } catch (causa) {
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
+      setPeriodoConsultado(null);
       const mensagem = causa instanceof Error ? causa.message : "Erro ao gerar o relatório.";
       setErro(mensagem);
       setRelatorio(RELATORIO_VAZIO);
       toast.error(mensagem);
     } finally {
-      setLoading(false);
+      if (consultaAtiva.current === controller) { consultaAtiva.current = null; setLoading(false); }
     }
   }
 
@@ -181,20 +195,19 @@ export function ComprasView({
       valorDevolvido: somar((item) => item.valorDevolvido),
       valorVendaLiquida,
       sugestaoUnidades: somar((item) => sugestaoCompra(item, alvoDias)),
-      margemPercentual: valorVendaLiquida > 0
+      margemPercentual: itensFiltrados.length > 0 && itensFiltrados.every(item => item.margemBrutaPercentual != null) && valorVendaLiquida > 0
         ? ((valorVendaLiquida - custoMercadorias) / valorVendaLiquida) * 100
         : null,
     };
   }, [itensFiltrados, alvoDias]);
 
   function exportarExcel() {
+    if (loading || erro || !periodoConsultado) return;
     if (itensFiltrados.length === 0) {
       toast.error("Nada para exportar com os filtros atuais.");
       return;
     }
-    const periodo = periodoConsultado
-      ? `${periodoConsultado.inicial}_a_${periodoConsultado.final}`
-      : new Date().toISOString().slice(0, 10);
+    const periodo = `${periodoConsultado.inicial}_a_${periodoConsultado.final}`;
     exportarParaCSV(
       `analise-compras-${empresaNome.replace(/[^\w-]+/g, "-").toLowerCase()}-${periodo}`,
       [...COLUNAS_EXPORTACAO_COMPRAS],
@@ -206,7 +219,7 @@ export function ComprasView({
   // paginação agora é responsabilidade do ReportTable
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo="Análise de Compras"
@@ -219,20 +232,13 @@ export function ComprasView({
               onChange={setPeriodo}
               onConsultar={consultar}
               loading={loading}
-              compact
             />
           </div>
-          <Button
-            size="sm"
-            className="h-11 w-full shrink-0 sm:h-9 sm:w-auto"
-            disabled={loading}
-            onClick={() => consultar()}
-          >
-            {loading ? "Consultando..." : "Consultar"}
-          </Button>
+
         </div>
       </div>
 
+      {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Alterações pendentes. Dados da última consulta: {periodoConsultado.inicial} a {periodoConsultado.final}.</p>}
       {erro ? (
         <FeedbackState
           variant="error"
@@ -242,7 +248,7 @@ export function ComprasView({
         />
       ) : null}
 
-      {periodoConsultado ? (
+      {!loading && !erro && periodoConsultado ? (
         <section className="space-y-2">
           <SecaoTitulo
             eyebrow="Ação"
@@ -285,7 +291,7 @@ export function ComprasView({
         </section>
       ) : null}
 
-      {periodoConsultado ? (
+      {!loading && !erro && periodoConsultado ? (
         <section className="space-y-2">
           <SecaoTitulo
             eyebrow="Contexto"
@@ -310,8 +316,8 @@ export function ComprasView({
               },
               {
                 rotulo: "Margem bruta",
-                valor: formatarMoeda(relatorio.resumo.margemBruta),
-                detalhe: `${formatarPercentual(relatorio.resumo.margemBrutaPercentual, 1)} sobre a líquida`,
+                valor: relatorio.resumo.coberturaCusto > 0 ? formatarMoeda(relatorio.resumo.margemBruta) : "—",
+                detalhe: relatorio.resumo.coberturaCusto > 0 ? `Margem ${formatarPercentual(relatorio.resumo.margemBrutaPercentual, 1)} · cobertura ${formatarPercentual(relatorio.resumo.coberturaCusto, 1)}` : "Custos não informados",
               },
               {
                 rotulo: "Estoque a custo aquisição",
@@ -328,7 +334,7 @@ export function ComprasView({
         </section>
       ) : null}
 
-      <Card>
+      <Card className="min-w-0 border-0 shadow-none">
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1.5">
@@ -404,7 +410,7 @@ export function ComprasView({
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
             </div>
-          ) : periodoConsultado && itensFiltrados.length > 0 ? (
+          ) : !erro && periodoConsultado && itensFiltrados.length > 0 ? (
             <>
               <div className="px-3 pb-3">
                 <ReportTable<ItemRelatorioCompras>
@@ -413,11 +419,13 @@ export function ComprasView({
                   data={itensFiltrados}
                   rowKey={(item) => `${item.produtoId ?? item.codigo}-${item.produto}`}
                   showExport={false}
+                  controlesTabela
+                  stickyFirst
                   acoesExtras={
                     <ExportDropdown
                       onExportarCsv={exportarExcel}
-                      disabled={loading || itensFiltrados.length === 0}
-                      label="Exportar Excel"
+                      disabled={loading || !!erro || itensFiltrados.length === 0}
+                      label="Exportar CSV"
                     />
                   }
                   columns={[

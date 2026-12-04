@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Truck } from "lucide-react";
 import { toast } from "sonner";
+import { erroPeriodo } from "@/lib/periodo";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { ExportDropdown } from "@/components/export-dropdown";
@@ -98,10 +98,10 @@ function CelulaHoraEtapa({ hora, etapa }: { hora: string | null; etapa: Etapa })
   const cor = etapa.minutos === null
     ? "text-muted-foreground"
     : etapa.emAndamento
-      ? "text-amber-600 dark:text-amber-500"
+      ? "text-atencao"
       : etapa.estourou
         ? "text-destructive font-semibold"
-        : "text-emerald-600 dark:text-emerald-500";
+        : "text-positivo";
   return (
     <span className="flex flex-col leading-tight">
       <span className="font-mono text-[11px]">{horaCurta(hora)}</span>
@@ -135,17 +135,27 @@ export function EntregasView({
   const [atendimento, setAtendimento] = useState<FiltroAtendimento>("entrega");
   const [hoje, setHoje] = useState<string>(() => dataLocalIso());
 
+  const consultaAtiva = useRef<AbortController | null>(null);
+  useEffect(() => () => { consultaAtiva.current?.abort(); consultaAtiva.current = null; }, [empresaId]);
+
   async function consultar(proximoPeriodo: Periodo = periodo) {
     if (!empresaId) {
       toast.error("Selecione uma empresa.");
       return;
     }
+    const erroDatas = erroPeriodo(proximoPeriodo);
+    if (erroDatas) { toast.error(erroDatas); return; }
+    consultaAtiva.current?.abort();
+    const controller = new AbortController();
+    consultaAtiva.current = controller;
     setLoading(true);
     setErro(null);
     setRotaNaoLiberada(false);
     try {
       const resposta = await fetch("/api/pedidos", {
         method: "POST",
+        signal: controller.signal,
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           empresaId,
@@ -158,12 +168,14 @@ export function EntregasView({
         error?: string;
         rotaNaoLiberada?: boolean;
       };
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       if (!resposta.ok) {
         setRotaNaoLiberada(Boolean(dados.rotaNaoLiberada));
         throw new Error(dados.error || "Erro ao consultar os pedidos.");
       }
+      if (!Array.isArray(dados.pedidos)) throw new Error("Resposta inválida dos pedidos.");
       const agora = new Date();
-      const montadas = montarLinhasPedido(dados.pedidos ?? [], {
+      const montadas = montarLinhasPedido(dados.pedidos, {
         agoraMinutos: agora.getHours() * 60 + agora.getMinutes(),
         hoje: dataLocalIso(agora),
       });
@@ -173,12 +185,14 @@ export function EntregasView({
       salvarPeriodoCookie(proximoPeriodo);
       toast.success(`${montadas.length} pedido(s) no período.`);
     } catch (causa) {
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
+      setPeriodoConsultado(null);
       const mensagem = causa instanceof Error ? causa.message : "Erro ao consultar os pedidos.";
       setErro(mensagem);
       setLinhas([]);
       toast.error(mensagem);
     } finally {
-      setLoading(false);
+      if (consultaAtiva.current === controller) { consultaAtiva.current = null; setLoading(false); }
     }
   }
 
@@ -253,6 +267,7 @@ export function EntregasView({
     (atendimento !== "entrega" ? 1 : 0);
 
   function exportarCsv() {
+    if (loading || erro || !periodoConsultado) return;
     if (linhasFiltradas.length === 0) {
       toast.error("Nada para exportar com os filtros atuais.");
       return;
@@ -272,9 +287,7 @@ export function EntregasView({
       linha.entregador ?? "",
       ROTULO_SITUACAO_PEDIDO[situacaoPedido(linha)],
     ]);
-    const periodoTexto = periodoConsultado
-      ? `${periodoConsultado.inicial}_a_${periodoConsultado.final}`
-      : dataLocalIso();
+    const periodoTexto = `${periodoConsultado.inicial}_a_${periodoConsultado.final}`;
     exportarParaCSV(
       `entrega-${empresaNome.replace(/[^\w-]+/g, "-").toLowerCase()}-${periodoTexto}`,
       [...COLUNAS_EXPORTACAO_PEDIDOS],
@@ -284,7 +297,7 @@ export function EntregasView({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo="Análise de Entrega"
@@ -297,20 +310,13 @@ export function EntregasView({
               onChange={setPeriodo}
               onConsultar={consultar}
               loading={loading}
-              compact
             />
           </div>
-          <Button
-            size="sm"
-            className="h-11 w-full shrink-0 sm:h-9 sm:w-auto"
-            disabled={loading}
-            onClick={() => consultar()}
-          >
-            {loading ? "Consultando..." : "Consultar"}
-          </Button>
+
         </div>
       </div>
 
+      {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Alterações pendentes. Dados da última consulta: {periodoConsultado.inicial} a {periodoConsultado.final}.</p>}
       {erro ? (
         <FeedbackState
           variant="error"
@@ -320,7 +326,7 @@ export function EntregasView({
         />
       ) : null}
 
-      {periodoConsultado && !erro ? (
+      {!loading && !erro && periodoConsultado ? (
         <section className="space-y-2">
           <SecaoTitulo eyebrow="Ação" titulo="O que precisa de decisão" />
           <MetricsStrip
@@ -358,7 +364,7 @@ export function EntregasView({
         </section>
       ) : null}
 
-      {periodoConsultado && !erro ? (
+      {!loading && !erro && periodoConsultado ? (
         <section className="space-y-2">
           <SecaoTitulo eyebrow="Contexto" titulo="Desempenho do período" />
           <MetricsStrip
@@ -402,7 +408,7 @@ export function EntregasView({
         </section>
       ) : null}
 
-      <Card className="overflow-visible">
+      <Card className="min-w-0 overflow-visible border-0 shadow-none">
         <CardHeader className="sticky top-0 z-20 rounded-t-xl border-b border-border/60 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1.5">
@@ -415,7 +421,7 @@ export function EntregasView({
                     type="button"
                     onClick={() => setStatus("lancamento")}
                     title="Documentos ainda sem número: não são pedido e ficam fora do fluxo até serem efetivados"
-                    className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-600 transition-colors hover:bg-amber-500/25 dark:text-amber-500"
+                    className="rounded-full bg-atencao/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-atencao transition-colors hover:bg-atencao/25"
                   >
                     {totalLancamento} em lançamento
                   </button>
@@ -487,6 +493,7 @@ export function EntregasView({
                 data={linhasFiltradas}
                 rowKey={(linha) => `${linha.dataVenda}-${linha.numero}`}
                 showExport={false}
+                  controlesTabela
                 acoesExtras={
                   <ExportDropdown
                     onExportarCsv={exportarCsv}
@@ -520,7 +527,7 @@ export function EntregasView({
                         </span>
                         {emLancamento(linha) ? (
                           <span
-                            className="rounded bg-amber-500/15 px-1 text-[11px] font-semibold uppercase text-amber-600 dark:text-amber-500"
+                            className="rounded bg-atencao/15 px-1 text-[11px] font-semibold uppercase text-atencao"
                             title="Número ainda não gerado: pedido em lançamento (ou cancelado antes de virar pedido)"
                           >
                             lanç
@@ -615,7 +622,7 @@ export function EntregasView({
                 })}
               />
             </div>
-          ) : periodoConsultado ? (
+          ) : !erro && periodoConsultado ? (
             <FeedbackState
               variant="empty"
               title="Nenhum pedido encontrado"

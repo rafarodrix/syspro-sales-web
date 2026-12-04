@@ -6,6 +6,7 @@ const rotas = [
   "/relatorios",
   "/relatorios/entregas",
   "/usuarios",
+  "/configuracoes",
 ];
 
 for (const rota of rotas) {
@@ -44,12 +45,29 @@ for (const rota of rotas) {
     }
 
     if (rota === "/usuarios") {
+      const novo = page.getByRole("button", {name:"Novo usuário",exact:true});
+      await novo.click();
+      const cadastro = page.getByRole("dialog", {name:"Novo usuário",exact:true});
+      await expect(cadastro).toBeVisible();
       const compras = page.getByRole("checkbox", { name: /Análise de Compras/ });
       const entregas = page.getByRole("checkbox", { name: /Análise de Entregas/ });
       await compras.check();
       await entregas.check();
       await expect(compras).toBeChecked();
       await expect(entregas).toBeChecked();
+      await cadastro.getByRole("button", {name:"Fechar",exact:true}).click();
+      await expect(novo).toBeFocused();
+    }
+    if (rota === "/configuracoes") {
+      await expect(page.getByLabel("Buscar empresa")).toBeVisible();
+      await page.getByLabel("Situação cadastral").selectOption("inativas");
+      await page.getByLabel("Situação cadastral").selectOption("todas");
+      const nova = page.getByRole("button", {name:"Nova empresa",exact:true});
+      await nova.click();
+      const cadastro = page.getByRole("dialog", {name:"Nova empresa",exact:true});
+      await expect(cadastro.getByLabel("Token da API Syspro")).toHaveAttribute("type","password");
+      await cadastro.getByRole("button",{name:"Fechar",exact:true}).click();
+      await expect(nova).toBeFocused();
     }
 
     await menu.click();

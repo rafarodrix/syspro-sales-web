@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/page-header";
 import { NavApp } from "@/components/nav-app";
 import { UsuariosClient } from "@/components/usuarios-client";
 import { prisma } from "@/lib/database";
@@ -17,9 +18,7 @@ export default async function UsuariosPage() {
   return (
     <NavApp>
       <div className="space-y-6">
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-          Gestão de Usuários
-        </h1>
+        <PageHeader titulo="Usuários" meta="Contas, perfis e acesso às empresas." />
         <UsuariosClient
           usuarios={usuarios.map((u) => ({
             id: u.id,

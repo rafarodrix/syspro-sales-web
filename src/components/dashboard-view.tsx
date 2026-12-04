@@ -6,12 +6,10 @@ import {
   Building2Icon,
   DollarSignIcon,
   FileText,
-  RotateCwIcon,
   ShoppingCart,
   UsersRound,
   Package,
   Award,
-  Layers,
   Percent,
 } from "lucide-react";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
@@ -35,6 +33,7 @@ import {
   type Periodo,
 } from "@/components/date-range-filter";
 import { erroPeriodo } from "@/lib/periodo";
+import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { KpiCard } from "@/components/kpi-card";
 import { RankingCard } from "@/components/ranking-card";
 import { PieChartCard } from "@/components/pie-chart-card";
@@ -157,8 +156,8 @@ export function DashboardView({
 
   const resumo = useMemo(() => resumoVendas(vendas), [vendas]);
   const resumoAnterior = useMemo(
-    () => (comparacaoDisponivel ? resumoVendas(vendasAnteriores) : null),
-    [vendasAnteriores, comparacaoDisponivel],
+    () => (comparacaoDisponivel && !erro ? resumoVendas(vendasAnteriores) : null),
+    [vendasAnteriores, comparacaoDisponivel, erro],
   );
 
   const variacaoFaturamento = useMemo(
@@ -227,8 +226,7 @@ export function DashboardView({
             [],
             metrica,
             periodoConsultado,
-            periodoAnterior,
-          ),
+          ).map(ponto => ({data: ponto.data, rotulo: ponto.rotulo, total: ponto.total})),
     [
       metrica,
       vendas,
@@ -281,6 +279,7 @@ export function DashboardView({
     consultaAtiva.current = controller;
     setLoading(true);
     setComparando(false);
+    setComparacaoDisponivel(false);
     setErro(null);
 
     try {
@@ -330,7 +329,7 @@ export function DashboardView({
         if (controller.signal.aborted || consultaAtiva.current !== controller) return;
         setComparacaoDisponivel(false);
       }
-      toast.success("Dashboard atualizado!");
+      if (!controller.signal.aborted && consultaAtiva.current === controller) toast.success("Consulta concluída.");
     } catch (causa) {
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       const mensagem =
@@ -474,7 +473,7 @@ export function DashboardView({
       ) : null}
 
       {/* Linha de KPIs Executivos */}
-      <section
+      {!erro && <section
         className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6"
         aria-label="Indicadores principais"
       >
@@ -492,7 +491,6 @@ export function DashboardView({
               titulo="Faturamento"
               unidade="R$"
               valor={formatarNumero(resumo.faturamento, 2)}
-              subtitulo={resumo.descontos > 0 ? `Descontos: ${formatarMoeda(resumo.descontos)}` : undefined}
               variacao={variacaoFaturamento?.texto}
               valorAnterior={
                 resumoAnterior ? formatarMoeda(resumoAnterior.faturamento) : undefined
@@ -582,61 +580,23 @@ export function DashboardView({
             />
           </>
         )}
-      </section>
+      </section>}
 
       {/* Mini-Indicadores de Eficiência Comercial & Operacional */}
       {!loading && !erro && vendas.length > 0 && (
-        <section className="grid grid-cols-1 gap-3 border-t border-linha py-3 sm:grid-cols-3">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Taxa Média Desconto
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="num text-base font-semibold text-foreground">
-                {formatarPercentual(resumo.taxaDesconto, 1)}
-              </span>
-              <span className="text-[11px] text-muted-foreground font-mono">
-                ({formatarMoeda(resumo.descontos)})
-              </span>
-            </div>
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Clientes Recorrentes
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="num text-base font-semibold text-primary">
-                {formatarPercentual(resumo.percentualRecorrencia, 1)}
-              </span>
-              <span className="text-[11px] text-muted-foreground">
-                ({resumo.clientesRecorrentes} de {resumo.clientesIdentificados})
-              </span>
-            </div>
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Impacto do Frete
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="num text-base font-semibold text-foreground">
-                {formatarPercentual(resumo.taxaFrete, 1)}
-              </span>
-              <span className="text-[11px] text-muted-foreground font-mono">
-                ({formatarMoeda(resumo.frete)})
-              </span>
-            </div>
-          </div>
-        </section>
+        <MetricsStrip itens={[
+          { rotulo: "Taxa de desconto", valor: formatarPercentual(resumo.taxaDesconto, 1), detalhe: formatarMoeda(resumo.descontos) },
+          { rotulo: "Clientes recorrentes", valor: formatarPercentual(resumo.percentualRecorrencia, 1), detalhe: `${resumo.clientesRecorrentes} de ${resumo.clientesIdentificados} identificados` },
+          { rotulo: "Impacto do frete", valor: formatarPercentual(resumo.taxaFrete, 1), detalhe: formatarMoeda(resumo.frete) },
+        ]} />
       )}
 
 
 
-      {/* Grid Analítico Principal: Gráfico Temporal (65%) + Insights/Top Produtos (35%) */}
+      {!loading && !erro && vendas.length > 0 && <>
       <section className="grid min-w-0 gap-4 xl:grid-cols-12">
-        {/* Gráfico de Evolução Temporal (Bklit UI Gradient Area) */}
-        <Card className="border-0 shadow-none xl:col-span-8 flex flex-col justify-between">
+        {/* Série temporal */}
+        <Card className="min-w-0 border-0 shadow-none xl:col-span-8 flex flex-col justify-between">
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
             <div>
               <CardTitle className="text-base font-bold text-foreground">
@@ -645,11 +605,11 @@ export function DashboardView({
               <CardDescription className="text-xs">
                 {comparacaoDisponivel
                   ? `Comparando com ${periodoAnteriorFormatado}`
-                  : "Comparação indisponível para este período"}
+                  : comparando ? "Carregando período de comparação..." : "Somente o período atual"}
               </CardDescription>
             </div>
 
-            {/* Seletor Segmentado de Métricas Bklit UI */}
+
             <div className="flex w-full min-w-0 flex-wrap items-center gap-1 rounded-lg bg-muted/40 p-1 sm:w-auto sm:self-auto">
               {[
                 { id: "faturamento", label: "Faturamento (R$)" },
@@ -693,7 +653,7 @@ export function DashboardView({
         </Card>
 
         {/* Destaques do Período & Performance */}
-        <Card className="border-0 shadow-none xl:col-span-4 flex flex-col">
+        <Card className="min-w-0 border-0 shadow-none xl:col-span-4 flex flex-col">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <Award className="size-4 text-primary" />
@@ -796,11 +756,12 @@ export function DashboardView({
               {rankingPorEmpresa.map((emp) => (
                 <Link
                   key={emp.id}
-                  href={`/vendas?empresa=${emp.id}`}
+                  prefetch={false}
+                  href={`/vendas?${new URLSearchParams({empresa:emp.id,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final})}`}
                   className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/30 p-3 hover:bg-muted/50 transition-colors group cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-bold text-xs text-foreground group-hover:text-primary transition-colors truncate">
+                    <span className="font-bold text-xs text-foreground group-hover:text-primary transition-colors break-words min-w-0">
                       {emp.nome}
                     </span>
                     <Badge variant="secondary" className="font-mono text-[11px] shrink-0 font-bold">
@@ -816,12 +777,12 @@ export function DashboardView({
                     </span>
                   </div>
                   {/* Barra de Progresso Visual */}
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  {emp.percentual >= 0 && emp.percentual <= 100 && rankingPorEmpresa.every(item => item.percentual >= 0 && item.percentual <= 100) && <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full rounded-full bg-primary transition-all duration-500"
                       style={{ width: `${Math.min(100, Math.max(0, emp.percentual))}%` }}
                     />
-                  </div>
+                  </div>}
                 </Link>
               ))}
             </div>
@@ -835,7 +796,7 @@ export function DashboardView({
         <div className="lg:col-span-6 flex flex-col">
           <Card className="border-0 shadow-none h-full flex flex-col justify-between">
             <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-base font-bold text-foreground">
                   Top Produtos por {metricaTopProdutos === "lucro" ? "Lucro" : "Faturamento"}
                 </CardTitle>
@@ -897,25 +858,7 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Footer Executivo */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 pt-4 text-xs text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <Layers className="size-4 text-primary" />
-          <span>
-            Dados consolidados via API Syspro ERP. Filtros e agregações processados localmente.
-          </span>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => consultar()}
-          disabled={loading}
-          className="h-8 gap-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
-        >
-          <RotateCwIcon className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
-          Atualizar Dashboard
-        </Button>
-      </div>
+      </>}
     </div>
   );
 }

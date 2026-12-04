@@ -36,7 +36,7 @@ export function TablePagination({
     >
       {/* Controles de Itens por Página & Total */}
       <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
-        <span className="text-muted-foreground">Exibindo</span>
+        <span className="text-muted-foreground">Por página</span>
         <select
           value={itensPorPagina}
           onChange={(e) => {
@@ -48,12 +48,12 @@ export function TablePagination({
         >
           {opcoesItensPorPagina.map((op) => (
             <option key={op} value={op}>
-              {op} por página
+              {op}
             </option>
           ))}
         </select>
         <span>
-          de <strong className="text-foreground font-mono">{formatarNumero(totalItens, 0)}</strong> {labelItens}
+          <strong className="text-foreground num">{formatarNumero((paginaAtual - 1) * itensPorPagina + 1, 0)}–{formatarNumero(Math.min(paginaAtual * itensPorPagina, totalItens), 0)}</strong> de {formatarNumero(totalItens, 0)} {labelItens}
         </span>
       </div>
 
@@ -82,7 +82,7 @@ export function TablePagination({
           <ChevronLeft className="size-3.5" />
         </Button>
 
-        <span className="px-2 font-mono font-semibold text-foreground text-xs select-none">
+        <span aria-live="polite" className="px-2 num font-medium text-foreground text-xs select-none">
           Página {paginaAtual} de {totalPaginas}
         </span>
 

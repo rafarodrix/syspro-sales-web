@@ -18,6 +18,7 @@ interface EntradaCache {
 const cache = new Map<string, EntradaCache>();
 const emVoo = new Map<string, Promise<unknown>>();
 let usuarioAtual: string | null = null;
+let geracaoSessao = 0;
 
 /**
  * Chave estável: a ordem das partes não importa, então a mesma consulta sempre
@@ -38,10 +39,16 @@ export function chaveConsulta(partes: Record<string, string | number | boolean |
 export function definirUsuarioDoCache(usuarioId: string | null | undefined): void {
   const alvo = usuarioId ?? null;
   if (usuarioAtual !== alvo) {
-    cache.clear();
-    emVoo.clear();
+    limparCacheSessao();
     usuarioAtual = alvo;
   }
+}
+
+/** Revoga inclusive resultados em voo de uma sessão anterior do mesmo usuário. */
+export function limparCacheSessao(): void {
+  geracaoSessao++;
+  cache.clear();
+  emVoo.clear();
 }
 
 export function usuarioDoCacheCorresponde(usuarioId: string | null | undefined): boolean {
@@ -75,8 +82,13 @@ export function executarDeduplicado<T>(chave: string, buscar: () => Promise<T>):
   const existente = vooAtual<T>(chave);
   if (existente) return existente;
 
-  const promessa: Promise<T> = Promise.resolve().then(buscar)
+  const geracao = geracaoSessao;
+  const promessa: Promise<T> = Promise.resolve().then(() => {
+    if (geracao !== geracaoSessao) throw new DOMException("Sessão alterada.", "AbortError");
+    return buscar();
+  })
     .then((dados) => {
+      if (geracao !== geracaoSessao) throw new DOMException("Sessão alterada.", "AbortError");
       if (emVoo.get(chave) === promessa) gravarCache(chave, dados);
       return dados;
     })

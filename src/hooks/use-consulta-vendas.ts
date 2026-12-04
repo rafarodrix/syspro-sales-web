@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { VendaComEmpresa, VendaProduto } from "@/lib/syspro-api";
 import { buscarVendasApi } from "@/lib/vendas-client";
 import { salvarPeriodoCookie, type Periodo } from "@/components/date-range-filter";
@@ -27,6 +27,8 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
   );
   const consultaId = useRef(0);
   const abortController = useRef<AbortController | null>(null);
+
+  useEffect(() => () => { consultaId.current++; abortController.current?.abort(); }, []);
 
   const consultar = useCallback(async ({
     empresaId,
@@ -56,7 +58,8 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
           : Promise.resolve({ dados: [] as Venda[], disponivel: false }),
       ]);
 
-      if (idAtual !== consultaId.current) return dadosAtuais;
+      controller.signal.throwIfAborted();
+      if (idAtual !== consultaId.current) throw new DOMException("Consulta substituída.", "AbortError");
       setVendas(dadosAtuais);
       setVendasAnteriores(comparacao.dados);
       setComparacaoDisponivel(comparacao.disponivel);
@@ -64,12 +67,12 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
       salvarPeriodoCookie(periodo);
       return dadosAtuais;
     } catch (causa) {
-      if (causa instanceof DOMException && causa.name === "AbortError") return [];
+      if (controller.signal.aborted || idAtual !== consultaId.current) throw new DOMException("Consulta substituída.", "AbortError");
       const mensagem = causa instanceof Error ? causa.message : "Erro ao consultar as vendas.";
       if (idAtual === consultaId.current) setErro(mensagem);
       throw new Error(mensagem, { cause: causa });
     } finally {
-      if (idAtual === consultaId.current) setLoading(false);
+      if (idAtual === consultaId.current) { abortController.current = null; setLoading(false); }
     }
   }, []);
 

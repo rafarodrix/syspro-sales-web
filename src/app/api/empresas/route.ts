@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
       });
     }
     limparCacheVendas();
-    return NextResponse.json({ empresa }, { status: 201 });
+    return NextResponse.json({ empresa: { id: empresa.id } }, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message.includes("Unique constraint")) {
       return NextResponse.json(
@@ -132,12 +132,15 @@ export async function PATCH(request: NextRequest) {
     // O token vale para o servidor: ao salvar aqui, replica nas outras filiais
     // da mesma origem para não deixar uma filial autenticada e outra não.
     const tokenInformado = sysproToken !== undefined;
-    const tokenServidor = tokenInformado ? (String(sysproToken ?? "").trim() || null) : existente.sysproToken;
+    
     const origemFinal = {
       baseUrl: sysproBaseUrl ?? existente.sysproBaseUrl,
       useIis: sysproUseIis ?? existente.sysproUseIis,
     };
     const irmaos = (await filiaisDoServidor(origemFinal)).filter((item) => item.id !== id);
+
+    const mudouServidor = !mesmoServidor({ baseUrl: existente.sysproBaseUrl, useIis: existente.sysproUseIis }, origemFinal);
+    const tokenServidor = tokenInformado ? (String(sysproToken ?? "").trim() || null) : mudouServidor ? tokenDoServidor(null, irmaos) : existente.sysproToken;
 
     await prisma.empresa.update({
       where: { id },

@@ -6,13 +6,7 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 import { FeedbackState } from "@/components/feedback-state";
 import { ActionMetricCard } from "@/components/analytics/action-metric-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Drawer } from "@/components/ui/drawer";
 import {
 } from "@/components/ui/select";
 import type { Periodo } from "@/lib/periodo";
@@ -68,6 +62,7 @@ export function AbaMargens({
   const buscar = useCallback(async () => {
     const resposta = await fetch("/api/relatorios/margens", {
       method: "POST",
+      cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         empresaId,
@@ -77,6 +72,7 @@ export function AbaMargens({
     });
     const json = (await resposta.json().catch(() => ({}))) as AnaliseMargens & { error?: string };
     if (!resposta.ok) throw new Error(json.error || "Erro ao consultar margens.");
+    if (!Array.isArray(json.itens) || !json.resumo || !Number.isFinite(json.resumo.faturamentoDepoisEdv) || !Number.isFinite(Date.parse(json.consultadoEm))) throw new Error("Resposta inválida da análise de margens.");
     return json;
   }, [empresaId, periodo.inicial, periodo.final]);
 
@@ -88,7 +84,8 @@ export function AbaMargens({
   });
 
   const [visao, setVisao] = useState<VisaoMargem>("produto");
-  const [produtoSelecionado, setProdutoSelecionado] = useState<ItemAnaliseMargem | null>(null);
+  const [produtoChave, setProdutoChave] = useState<string | null>(null);
+  const produtoSelecionado = dados?.itens.find(item => JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]) === produtoChave);
   const [ordenacao, setOrdenacao] = useState<CriterioOrdenacaoMargem>("faturamento");
   const [curva, setCurva] = useState<"todas" | "A" | "B" | "C">("todas");
   const [situacao, setSituacao] = useState<SituacaoMargem>(() => {
@@ -125,14 +122,15 @@ export function AbaMargens({
   );
 
 
-  if (erro && !dados) {
-    return <FeedbackState variant="error" title="Não foi possível calcular as margens" description={erro} />;
+  if (erro) {
+    return <FeedbackState variant="error" title="Não foi possível calcular as margens" description={erro} onRetry={atualizar} />;
   }
-  if (carregando && !dados) {
-    return <div className="space-y-3 py-4"><Skeleton className="h-24 w-full" /><Skeleton className="h-72 w-full" /></div>;
+  if (carregando || atualizando) {
+    return <div className="space-y-3 py-4" aria-busy="true"><p role="status" className="text-xs text-muted-foreground">Consultando rentabilidade...</p><Skeleton className="h-24 w-full" /><Skeleton className="h-72 w-full" /></div>;
   }
   if (!dados) return null;
   const resumo = dados.resumo;
+  const temCusto = dados.itens.some(item => item.lucroDepoisEdv !== null);
   const consultadoTexto = consultadoEm
     ? new Intl.DateTimeFormat("pt-BR", {
         dateStyle: "short",
@@ -180,14 +178,14 @@ export function AbaMargens({
         />
         <ActionMetricCard
           titulo="Lucro após devoluções"
-          valor={formatarMoeda(resumo.lucroDepoisEdv)}
-          descricao="Só produtos com custo informado."
+          valor={temCusto ? formatarMoeda(resumo.lucroDepoisEdv) : "—"}
+          descricao={temCusto ? `Cobertura de custo: ${formatarPercentual(resumo.coberturaCusto, 1)}` : "Custos não informados."}
         />
       </div>
 
       <ReportMetricStrip items={[
-        { label: "Margem após devoluções", value: formatarPercentual(resumo.margemDepoisEdv, 1) },
-        { label: "Impacto no lucro", value: formatarMoeda(resumo.impactoLucroEdv), attention: resumo.impactoLucroEdv < 0 },
+        { label: "Margem após devoluções", value: resumo.faturamentoComCustoDepoisEdv > 0 ? formatarPercentual(resumo.margemDepoisEdv, 1) : "—" },
+        { label: "Impacto no lucro", value: temCusto ? formatarMoeda(resumo.impactoLucroEdv) : "—", attention: resumo.impactoLucroEdv < 0 },
         { label: "Margem negativa", value: `${formatarNumero(resumo.produtosMargemNegativa, 0)} produto(s)` },
         { label: "Sem custo informado", value: formatarMoeda(resumo.faturamentoSemCusto) },
       ]} />
@@ -200,7 +198,7 @@ export function AbaMargens({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 text-xs"
+            className="min-h-11 text-xs sm:min-h-8"
             disabled={carregando}
             onClick={atualizar}
             title="Ignorar o cache e consultar o Syspro novamente"
@@ -260,7 +258,7 @@ export function AbaMargens({
           stickyFirst
           exportObservacoes="Margens calculadas exclusivamente com custo de reposição. A devolução é vinculada por ID interno do produto (não exportado); o Kardex não permite atribuir devolução a vendedor ou cliente."
           columns={[
-            { id: "produto", header: <>Produto</>, kind: "name", value: (item) => item.produto, exportValue: (item) => item.produto, cell: (item) => <button type="button" className="text-left hover:text-primary hover:underline" onClick={() => setProdutoSelecionado(item)}><span className="block font-medium">{item.produto}</span><span className="block font-mono text-[11px] text-muted-foreground">{item.codigo || "Sem código auxiliar"}</span></button> },
+            { id: "produto", header: <>Produto</>, kind: "name", value: (item) => item.produto, exportValue: (item) => item.produto, cell: (item) => <button type="button" className="min-h-11 text-left break-words hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8" onClick={() => setProdutoChave(JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]))}><span className="block font-medium">{item.produto}</span><span className="block font-mono text-[11px] text-muted-foreground">{item.codigo || "Sem código auxiliar"}</span></button> },
             { id: "empresa", header: <>Empresa</>, kind: "name", value: (item) => item.empresaNome, cell: (item) => <>{item.empresaNome}</> },
             { id: "faturamento", header: <>Venda total</>, kind: "currency", value: (item) => item.valorVendido, cell: (item) => <>{formatarMoeda(item.valorVendido)}</> },
             { id: "edv", header: <>Devoluções</>, kind: "currency", value: (item) => item.valorDevolvido, cell: (item) => <>{formatarMoeda(item.valorDevolvido)}</> },
@@ -301,15 +299,8 @@ export function AbaMargens({
       <p className="text-xs text-muted-foreground">
         A devolução é relacionada pela chave interna do produto; só o código auxiliar é exibido. O Kardex não informa vínculo confiável com vendedor e nota original, então o impacto aparece por produto e empresa, sem rateio estimado.
       </p>
-      <Dialog open={Boolean(produtoSelecionado)} onOpenChange={(aberto) => { if (!aberto) setProdutoSelecionado(null); }}>
-        <DialogContent className="!inset-y-0 !right-0 !left-auto !top-0 h-dvh !max-w-md !translate-x-0 !translate-y-0 content-start overflow-y-auto !rounded-none p-6 sm:!max-w-md" aria-label="Detalhes do produto">
-          {produtoSelecionado ? <>
-            <DialogHeader className="pr-8">
-              <DialogTitle>{produtoSelecionado.produto}</DialogTitle>
-              <DialogDescription>
-                Código auxiliar {produtoSelecionado.codigo || "não informado"} · {produtoSelecionado.empresaNome}
-              </DialogDescription>
-            </DialogHeader>
+      <Drawer aberto={Boolean(produtoSelecionado)} onOpenChange={aberto => { if (!aberto) setProdutoChave(null); }} titulo={produtoSelecionado?.produto ?? "Detalhes do produto"} meta={produtoSelecionado ? `Código auxiliar ${produtoSelecionado.codigo || "não informado"} · ${produtoSelecionado.empresaNome}` : undefined}>
+          {produtoSelecionado ? <div className="space-y-4 p-4 sm:p-6">
             <dl className="grid grid-cols-2 gap-3">
               {[
                 ["Faturamento antes", formatarMoeda(produtoSelecionado.valorVendido)],
@@ -320,12 +311,11 @@ export function AbaMargens({
                 ["Lucro após devoluções", produtoSelecionado.lucroDepoisEdv == null ? "—" : formatarMoeda(produtoSelecionado.lucroDepoisEdv)],
                 ["Margem antes", produtoSelecionado.margemAntesEdv == null ? "—" : formatarPercentual(produtoSelecionado.margemAntesEdv, 1)],
                 ["Margem após devoluções", produtoSelecionado.margemDepoisEdv == null ? "—" : formatarPercentual(produtoSelecionado.margemDepoisEdv, 1)],
-              ].map(([rotulo, valor]) => <div key={rotulo} className="rounded-lg border p-3"><dt className="text-xs text-muted-foreground">{rotulo}</dt><dd className="mt-1 font-mono font-semibold tabular-nums">{valor}</dd></div>)}
+              ].map(([rotulo, valor]) => <div key={rotulo} className="border-t border-linha py-3 min-w-0"><dt className="text-xs text-muted-foreground">{rotulo}</dt><dd className="mt-1 num break-words font-semibold">{valor}</dd></div>)}
             </dl>
             <p className="text-xs leading-relaxed text-muted-foreground">Margem calculada somente pelo custo de reposição. O ID interno foi usado no relacionamento com o Kardex, mas não é exibido.</p>
-          </> : null}
-        </DialogContent>
-      </Dialog>
+          </div> : null}
+      </Drawer>
     </div>
     </ReportVisaoProvider>
   );
