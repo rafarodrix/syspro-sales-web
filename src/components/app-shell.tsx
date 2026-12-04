@@ -42,6 +42,15 @@ interface AppShellProps {
 
 const relatoriosSubLinks = relatoriosVendas;
 
+function corDominio(href: string) {
+  if (href.startsWith("/financeiro") || href.includes("aba=financeiro")) return "text-dominio-financeiro";
+  if (href.startsWith("/estoque")) return "text-dominio-estoque";
+  if (href.startsWith("/relatorios/compras")) return "text-dominio-compras";
+  if (href.startsWith("/producao")) return "text-dominio-producao";
+  if (href.startsWith("/dashboard") || href.startsWith("/vendas") || href.startsWith("/relatorios")) return "text-dominio-comercial";
+  return "text-primary";
+}
+
 function extrairIniciais(nome: string): string {
   if (!nome) return "US";
   const partes = nome.trim().split(" ").filter(Boolean);
@@ -172,7 +181,7 @@ export function AppShell({
             aria-label={label}
             title={label}
             className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${mobile ? "min-h-11" : ""} ${compacto ? "justify-center px-2" : ""} ${pathname === href ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>
-            <Icone className="size-4 shrink-0" aria-hidden />
+            <Icone className={`size-4 shrink-0 ${pathname === href ? corDominio(href) : ""}`} aria-hidden />
             {!compacto && <span>{label}</span>}
           </Link>
         ))}
@@ -211,7 +220,7 @@ export function AppShell({
                 <span className="block px-2.5 pt-2 text-[length:var(--texto-xs)] font-medium text-muted-foreground">{g.label}</span>
                 {g.links.map(({href,label,icon: Icone,ativo}) => (
                   <Link prefetch={false} key={href} href={criarLinkComEmpresa(href)} aria-current={ativo ? "page" : undefined} className={classe(ativo)}>
-                    <Icone className="size-3.5 shrink-0" aria-hidden /> <span>{label}</span>
+                    <Icone className={`size-3.5 shrink-0 ${ativo ? corDominio(href) : ""}`} aria-hidden /> <span>{label}</span>
                   </Link>
                 ))}
               </div>
@@ -443,7 +452,7 @@ export function AppShell({
           {linksGerais.filter(item => ["/dashboard", "/vendas", "/estoque"].includes(item.href)).map(({href,label,icon:Icone}) => (
             <Link prefetch={false} key={href} href={criarLinkComEmpresa(href)} aria-current={pathname === href ? "page" : undefined}
               className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname === href ? "font-semibold text-primary" : "text-muted-foreground"}`}>
-              <Icone aria-hidden className="size-5" strokeWidth={pathname === href ? 2.5 : 1.75} />
+              <Icone aria-hidden className={`size-5 ${pathname === href ? corDominio(href) : ""}`} strokeWidth={pathname === href ? 2.5 : 1.75} />
               {href === "/dashboard" ? "Início" : label}
             </Link>
           ))}
