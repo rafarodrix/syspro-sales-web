@@ -85,7 +85,7 @@ describe("corridas de consultas", () => {
     let resolverNovo!: (value: string) => void;
     const novo = executarDeduplicado("k", () => new Promise<string>(r => { resolverNovo = r; }));
     await Promise.resolve();
-    resolver("a"); await anterior;
+    resolver("a"); await expect(anterior).rejects.toMatchObject({name: "AbortError"});
     expect(lerCache("k")).toBeNull();
     expect(vooAtual("k")).toBe(novo);
     resolverNovo("b"); await novo;
