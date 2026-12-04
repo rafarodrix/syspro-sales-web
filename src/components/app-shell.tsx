@@ -54,7 +54,7 @@ function corDominio(href: string) {
 }
 
 function extrairIniciais(nome: string): string {
-  if (!nome) return "US";
+  if (!nome.trim()) return "US";
   const partes = nome.trim().split(" ").filter(Boolean);
   if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
   return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
@@ -110,7 +110,7 @@ export function AppShell({
       return { secao: "Relatórios", pagina: relatorio ? relatorio.label : "Central de Relatórios" };
     }
     if (pathname.startsWith("/usuarios")) return { secao: "Administração", pagina: "Gestão de Usuários" };
-    if (pathname.startsWith("/configuracoes")) return { secao: "Administração", pagina: "Configurações da API" };
+    if (pathname.startsWith("/configuracoes")) return { secao: "Administração", pagina: "Configurações" };
     if (pathname.startsWith("/financeiro/pagar")) return { secao: "Financeiro", pagina: "Contas a pagar" };
     if (pathname.startsWith("/financeiro/receber")) return { secao: "Financeiro", pagina: "Contas a receber" };
     if (pathname.startsWith("/producao")) return { secao: "Geral", pagina: "Produção" };
@@ -241,9 +241,9 @@ export function AppShell({
     return (
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className={`min-h-12 w-full justify-start gap-2.5 rounded-lg px-2 ${collapsed && !mobile ? "justify-center px-0" : ""}`} aria-label={`Menu da conta de ${userName}`}>
+          <Button variant="ghost" className={mobile ? "size-11 shrink-0 rounded-full p-0" : `min-h-12 w-full justify-start gap-2.5 rounded-lg px-2 ${collapsed ? "justify-center px-0" : ""}`} aria-label={`Menu da conta de ${userName}`}>
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">{extrairIniciais(userName)}</span>
-            {(!collapsed || mobile) && <>
+            {!collapsed && !mobile && <>
               <span className="min-w-0 flex-1 text-left">
                 <span className="block truncate text-xs font-semibold">{userName}</span>
                 <span className="block truncate text-[11px] font-normal text-muted-foreground">{perfilLabel}</span>
@@ -252,7 +252,7 @@ export function AppShell({
             </>}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent side="top" align="start" className="w-60 max-w-[calc(100vw-2rem)]">
+        <DropdownMenuContent side={mobile ? "bottom" : "top"} align={mobile ? "end" : "start"} className="w-60 max-w-[calc(100vw-2rem)]">
           <DropdownMenuLabel className="break-words">{userName}<span className="block font-normal">{perfilLabel}</span></DropdownMenuLabel>
           {linksAdmin.length > 0 && <>
             <DropdownMenuSeparator />
@@ -288,7 +288,7 @@ export function AppShell({
       {/* 1. SIDEBAR DESKTOP RETRÁTIL (Fixa na Viewport com Scroll Interno) */}
       {/* ========================================================= */}
       <aside
-        className={`hidden lg:flex flex-col h-full border-r border-border/60 bg-[var(--superficie-baixa)] transition-all duration-150 ease-out select-none shrink-0 ${
+        className={`hidden lg:flex flex-col h-full border-r border-border/60 bg-[var(--superficie-baixa)] motion-safe:transition-[width] duration-150 ease-out select-none shrink-0 ${
           collapsed ? "w-[70px]" : "w-64"
         }`}
       >
@@ -363,14 +363,13 @@ export function AppShell({
       <Drawer aberto={mobileOpen} onOpenChange={(open) => {
         setMobileOpen(open);
         if (!open) requestAnimationFrame(() => abrirMenuRef.current?.focus());
-      }} titulo="Menu" meta="Navegação e conta">
+      }} titulo="Menu">
         <div className="space-y-4 p-4" onClick={(event) => {
-          if ((event.target as HTMLElement).closest("a")) setMobileOpen(false);
+          if (event.target instanceof Element && event.target.closest("a")) setMobileOpen(false);
         }}>
           {renderLinksGerais(true)}
           {renderRelatorios(true)}
           <div className="border-t border-linha pt-3">
-            {renderConta(true)}
             <InstallGuide />
           </div>
         </div>
@@ -400,7 +399,7 @@ export function AppShell({
           </div>
 
           {/* Lado Direito: Pesquisa e seleção de empresas */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 shrink">
             <div className="hidden sm:block shrink-0">
             <CommandPalette userRole={userRole} />
             </div>
@@ -413,25 +412,21 @@ export function AppShell({
                 />
               </div>
             )}
-
-
-
-
+            <div className="lg:hidden shrink-0">{renderConta(true)}</div>
           </div>
         </header>
         <ConnectionStatus />
         <BuildUpdateNotice />
 
         {/* Área de Visualização do Conteúdo */}
-        <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-8 flex flex-col justify-between">
+        <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 pb-4 lg:pb-8 flex flex-col justify-between">
           <div className="w-full min-w-0 flex-1">
             {children}
           </div>
 
           {/* Rodapé discreto de contexto */}
-          <footer className="mt-12 border-t border-border/60 pt-6 pb-2 text-xs text-muted-foreground">
-            <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-              <span>Dados exibidos conforme as permissões do usuário.</span>
+          <footer className="mt-8 border-t border-linha pt-3 text-xs text-muted-foreground">
+            <div className="flex justify-end">
               <span className="text-[11px]">Trilink Software{process.env.NEXT_PUBLIC_REPORTS_BUILD_ID && process.env.NEXT_PUBLIC_REPORTS_BUILD_ID !== "development" ? ` · Build ${process.env.NEXT_PUBLIC_REPORTS_BUILD_ID.slice(0, 8)}` : ""}</span>
             </div>
           </footer>
