@@ -1,6 +1,6 @@
 # Analytics quality — Engineering Core adoption
 
-The existing docs/design-system.md remains the local source of truth. Reuse PageHeader, SearchToolbar, ReportTable, MetricsStrip, FeedbackState and ExportDropdown; do not create competing components. Preserve Radix, Recharts and the existing Next.js / Prisma / SQLite architecture. The browser never calls the Syspro API directly.
+Engineering Core is the normative source for shared visual architecture, quality, accessibility and evidence. The analytics-reporting profile specializes it. docs/design-system.md owns local brand, tokens and product-specific implementation; historical decisions are retained as evidence, not competing standards. Resolve conflicts through an explicit migration decision; preserve business semantics and authorization. Reuse PageHeader, SearchToolbar, ReportTable, MetricsStrip, FeedbackState and ExportDropdown; do not create competing components. Preserve Radix, Recharts and the existing Next.js / Prisma / SQLite architecture. The browser never calls the Syspro API directly.
 
 ## Source audit
 The configuration tools/engineering/source-audit.json targets src and existing semantic tokens. No exclusions. It requires a reviewed and pinned Engineering Core revision exposing audit-source; the currently pinned 57aa157 revision has not been upgraded in this change. After central release and consumer sync, execute:
@@ -21,5 +21,5 @@ Record findings and correct violations in their owning components; do not suppre
 ## Sequence
 1. Review Core analytics-reporting profile and pinned distribution update (separate change).
 2. Run source audit and inventory component usages, then fix tokens and duplicate implementations.
-3. Pilot dashboard and sales, compare before/after screenshots, then migrate remaining reports.
+3. Inventory every route and view, compare against the common composition contract, then migrate all affected consumers by component family; pilot only to verify the shared change.
 4. Remove unused components only after reference and behavioral verification.
