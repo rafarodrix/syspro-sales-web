@@ -232,7 +232,6 @@ export function ComprasView({
               onChange={setPeriodo}
               onConsultar={consultar}
               loading={loading}
-              compact
             />
           </div>
 
