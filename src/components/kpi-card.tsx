@@ -7,6 +7,7 @@ import { Sparkline } from "@/components/analytics/grafico";
 export interface KpiCardProps {
   titulo: string;
   valor: string;
+  unidade?: string;
   subtitulo?: string;
   variacao?: string;
   valorAnterior?: string;
@@ -30,6 +31,7 @@ export interface KpiCardProps {
 export function KpiCard({
   titulo,
   valor,
+  unidade,
   subtitulo,
   variacao,
   valorAnterior,
@@ -48,8 +50,8 @@ export function KpiCard({
   const IconeVariacao = neutro ? Minus : tendenciaPositiva ? ArrowUpRight : ArrowDownRight;
 
   return (
-    <div className="flex min-w-0 flex-col justify-between border-t border-linha pt-3">
-      <div className="flex items-start justify-between gap-3">
+    <div className={`flex min-w-0 flex-col justify-between ${destaque ? "col-span-2 rounded-xl bg-muted/50 p-4 sm:col-span-1" : "border-t border-linha pt-3"}`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             {Icone ? <Icone className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}
@@ -59,12 +61,12 @@ export function KpiCard({
           </div>
 
           <div
-            className={`num mt-1.5 whitespace-nowrap leading-tight tracking-tight text-foreground ${
-              destaque ? "text-[length:clamp(1.05rem,1.2vw,1.625rem)] font-semibold" : "text-[length:var(--texto-xl)] font-semibold"
+            className={`num mt-1.5 break-words leading-tight tracking-tight text-foreground ${
+              destaque ? "text-[length:clamp(1.05rem,3.6vw,1.625rem)] font-semibold" : "text-[length:var(--texto-xl)] font-semibold"
             }`}
-            title={valor}
+            title={unidade ? `${unidade} ${valor}` : valor}
           >
-            {valor}
+            {unidade ? <span className="mr-1 text-sm font-medium text-muted-foreground">{unidade}</span> : null}{valor}
           </div>
 
           {subtitulo ? (
@@ -74,7 +76,7 @@ export function KpiCard({
 
         {sparklineData && sparklineData.length > 1 ? (
           // Forma é dado, não julgamento: a sparkline fica neutra e a cor fica no delta.
-          <Sparkline dados={sparklineData} tom="neutro" altura={26} />
+          <Sparkline dados={sparklineData} tom="neutro" altura={destaque ? 36 : 26} />
         ) : null}
       </div>
 

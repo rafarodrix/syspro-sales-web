@@ -227,8 +227,8 @@ export function ReportTable<T>({
       stickyFirst &&
         index === 0 &&
         (header
-          ? `sticky ${detalhePrimeiraColuna ? "left-8" : "left-0"} z-20 bg-background border-r border-linha`
-          : `sticky ${detalhePrimeiraColuna ? "left-8" : "left-0"} z-10 bg-background shadow-sm`),
+          ? `sticky ${detalhePrimeiraColuna ? "left-12 sm:left-8" : "left-0"} z-20 bg-background border-r border-linha`
+          : `sticky ${detalhePrimeiraColuna ? "left-12 sm:left-8" : "left-0"} z-10 bg-background shadow-sm`),
     );
   }
   return (
@@ -262,7 +262,7 @@ export function ReportTable<T>({
           /> : null}
           {report ? <>
             <details className="relative">
-              <summary aria-label="Selecionar colunas" className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted">
+              <summary aria-label="Selecionar colunas" className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted">
                 <Columns3 className="size-3.5" /> <span className="hidden lg:inline">Colunas</span>
               </summary>
               <div className="absolute right-0 z-30 mt-1 min-w-56 space-y-1 rounded-md border bg-popover p-2 shadow-md">
@@ -287,7 +287,7 @@ export function ReportTable<T>({
               type="button"
               variant="outline"
               size="sm"
-              className="h-9 text-xs"
+              className="min-h-11 sm:min-h-9 text-xs"
               onClick={() => setDensity((atual) => atual === "compacta" ? "confortavel" : "compacta")}
               title="Alternar densidade da tabela"
               aria-label="Alternar densidade da tabela"
@@ -306,7 +306,7 @@ export function ReportTable<T>({
             {renderDetalhe && detalhePrimeiraColuna ? (
               <TableHead
                 scope="col"
-                className={cn("w-8 px-1", stickyFirst && "sticky left-0 z-20 bg-background")}
+                className={cn("w-12 px-1 sm:w-8", stickyFirst && "sticky left-0 z-20 bg-background")}
                 aria-label="Detalhe"
               />
             ) : null}
@@ -355,7 +355,7 @@ export function ReportTable<T>({
                 )}
               </TableHead>
             ))}
-            {renderDetalhe && !detalhePrimeiraColuna ? <TableHead scope="col" aria-label="Detalhe" className="w-8 px-1" /> : null}
+            {renderDetalhe && !detalhePrimeiraColuna ? <TableHead scope="col" aria-label="Detalhe" className="w-12 px-1 sm:w-8" /> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -386,12 +386,12 @@ export function ReportTable<T>({
                 }
               >
                 {renderDetalhe && detalhePrimeiraColuna ? (
-                  <TableCell className={cn("w-8 px-1", stickyFirst && "sticky left-0 z-10 bg-background")}>
+                  <TableCell className={cn("w-12 px-1 sm:w-8", stickyFirst && "sticky left-0 z-10 bg-background")}>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-6 w-6 p-0"
+                      className="size-11 p-0 sm:size-6"
                       aria-expanded={emDrawer ? undefined : aberta}
                       aria-haspopup={emDrawer ? "dialog" : undefined}
                       aria-label={emDrawer ? "Abrir detalhe" : aberta ? "Recolher itens" : "Ver itens"}
@@ -411,12 +411,12 @@ export function ReportTable<T>({
                   </TableCell>
                 ))}
                 {renderDetalhe && !detalhePrimeiraColuna ? (
-                  <TableCell className="w-8 px-1">
+                  <TableCell className="w-12 px-1 sm:w-8">
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-6 w-6 p-0"
+                      className="size-11 p-0 sm:size-6"
                       aria-expanded={emDrawer ? undefined : aberta}
                       aria-haspopup={emDrawer ? "dialog" : undefined}
                       aria-label={emDrawer ? "Abrir detalhe" : aberta ? "Recolher detalhe" : "Expandir detalhe"}

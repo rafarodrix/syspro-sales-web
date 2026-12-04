@@ -14,7 +14,7 @@ export async function NavApp({
     <AppShell
       userName={session.user.name}
       userRole={userRole}
-      empresas={empresas}
+      empresas={empresas.map(({ id, cnpj, razaoSocial }) => ({ id, cnpj, razaoSocial }))}
       empresaSelecionada={empresaSelecionada}
     >
       {children}

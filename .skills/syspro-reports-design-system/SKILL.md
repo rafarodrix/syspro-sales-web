@@ -69,3 +69,7 @@ Layout mudou? Anexe **antes/depois** e meça: altura até o primeiro dado, colun
 Consulte as decisões vigentes em `docs/design-system.md` (3.3 e 7). Não duplicar cronogramas ou versões nesta skill. Leia `docs/analytics-quality.md` para os gates de adoção do Engineering Core. Preservar identidade local, não copiar componentes gerenciados e não marcar validações não executadas como aprovadas.
 
 Deploy local é operação separada, apenas com autorização e ambiente adequado. Para padrões gerais, consultar [UX](../engineering-quality/references/ui.md), [página](../engineering-quality/templates/page.md), [formulário](../engineering-quality/templates/form.md) e [tabela](../engineering-quality/templates/data-table.md). O contrato de totais/exportação do Reports prevalece: coleção filtrada completa, sem inventar paginação remota.
+
+## Web-first
+
+Antes de mudar navegação, PWA ou troca de empresa, consulte a seção Web-first e troca de contexto de `docs/design-system.md`. Reutilize AppShell, Drawer, EmpresaNavSelect e componentes analíticos existentes. Não envie entidades do banco completas ao cliente, não confunda comparação pendente com zero e não adicione cache persistente de dados autenticados.

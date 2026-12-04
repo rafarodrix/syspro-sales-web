@@ -43,7 +43,8 @@ export function TablePagination({
             onItensPorPaginaChange(Number(e.target.value));
             onPaginaChange(1);
           }}
-          className="h-8 rounded-md border border-border bg-background px-2 font-medium text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary cursor-pointer text-xs"
+          aria-label="Registros por página"
+          className="min-h-11 sm:min-h-8 rounded-md border border-border bg-background px-2 font-medium text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary cursor-pointer text-xs"
         >
           {opcoesItensPorPagina.map((op) => (
             <option key={op} value={op}>
@@ -57,7 +58,7 @@ export function TablePagination({
       </div>
 
       {/* Navegação de Páginas */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
         <Button
           variant="outline"
           size="icon-sm"
@@ -65,7 +66,7 @@ export function TablePagination({
           disabled={paginaAtual <= 1}
           title="Primeira página"
           aria-label="Primeira página"
-          className="size-8"
+          className="size-11 sm:size-8"
         >
           <ChevronsLeft className="size-3.5" />
         </Button>
@@ -76,7 +77,7 @@ export function TablePagination({
           disabled={paginaAtual <= 1}
           title="Página anterior"
           aria-label="Página anterior"
-          className="size-8"
+          className="size-11 sm:size-8"
         >
           <ChevronLeft className="size-3.5" />
         </Button>
@@ -92,7 +93,7 @@ export function TablePagination({
           disabled={paginaAtual >= totalPaginas}
           title="Próxima página"
           aria-label="Próxima página"
-          className="size-8"
+          className="size-11 sm:size-8"
         >
           <ChevronRight className="size-3.5" />
         </Button>
@@ -103,7 +104,7 @@ export function TablePagination({
           disabled={paginaAtual >= totalPaginas}
           title="Última página"
           aria-label="Última página"
-          className="size-8"
+          className="size-11 sm:size-8"
         >
           <ChevronsRight className="size-3.5" />
         </Button>

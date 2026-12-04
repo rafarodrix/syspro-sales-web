@@ -3,6 +3,7 @@ import { dataInputParaSyspro } from "@/lib/vendas";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
 import { medirOperacao, registrarEvento } from "@/lib/observability";
+import { executarConsultaSyspro } from "@/lib/syspro-concorrencia";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 
 export interface EmpresaInfo {
@@ -24,6 +25,7 @@ interface CacheEntry {
 const MAX_CACHE_ENTRIES = 100;
 const vendasCache = new Map<string, CacheEntry>();
 const vendasEmAndamento = new Map<string, Promise<VendaComEmpresa[]>>();
+let cacheGeneration = 0;
 const CACHE_TTL_MS = 45 * 1000; // 45 segundos
 
 function limparCacheExpirado() {
@@ -102,6 +104,7 @@ export class SalesIntegrationError extends Error {
  * sem o admin precisar esperar o TTL ou marcar "forçar atualização".
  */
 export function limparCacheVendas(): void {
+  cacheGeneration++;
   vendasCache.clear();
   vendasEmAndamento.clear();
 }
@@ -127,6 +130,7 @@ export async function obterVendas({
     }
   }
 
+  signal?.throwIfAborted();
   limparCacheExpirado();
 
   const dtIniNormalizada = dtInicial.includes("-") ? dataInputParaSyspro(dtInicial) : dtInicial;
@@ -134,6 +138,7 @@ export async function obterVendas({
   const agora = Date.now();
 
   const consultarEmpresa = async (emp: EmpresaInfo): Promise<VendaComEmpresa[]> => {
+    signal?.throwIfAborted();
     if (!emp.sysproBaseUrl) return [];
 
     const cacheKey = `${emp.id}_${dtIniNormalizada}_${dtFimNormalizada}`;
@@ -145,11 +150,13 @@ export async function obterVendas({
     }
 
     const consultaEmAndamento = vendasEmAndamento.get(cacheKey);
-    if (!forcarAtualizacao && consultaEmAndamento) {
+    if (!signal && !forcarAtualizacao && consultaEmAndamento) {
       registrarEvento("sales_inflight_join", { empresaId: emp.id });
       return consultaEmAndamento;
     }
 
+    const geracao = cacheGeneration;
+    if (forcarAtualizacao) vendasCache.delete(cacheKey);
     const consulta = medirOperacao("sales_query", {
       empresaId: emp.id,
       periodoInicial: dtIniNormalizada,
@@ -164,10 +171,10 @@ export async function obterVendas({
 
         const dados = await consultarSysproAdaptativamente(
           { inicial: dtIniNormalizada, final: dtFimNormalizada },
-          (janela) => consultarVendas(config, {
+          (janela) => executarConsultaSyspro(config.baseUrl, () => consultarVendas(config, {
             dtInicial: janela.inicial,
             dtFinal: janela.final,
-          }, signal),
+          }, signal), signal),
         );
 
         const filtradas: VendaComEmpresa[] = dados
@@ -179,9 +186,9 @@ export async function obterVendas({
             empresa_cnpj: emp.cnpj,
           }));
 
-        vendasCache.set(cacheKey, { timestamp: Date.now(), data: filtradas });
         return filtradas;
       } catch (err) {
+        if (signal?.aborted) throw signal.reason;
         console.error(`[sales-service] Erro ao consultar vendas da empresa ${emp.id}:`, err);
         // 401 é configuração, não indisponibilidade: a mensagem precisa dizer isso.
         const status = (err as { status?: number } | null)?.status;
@@ -192,9 +199,14 @@ export async function obterVendas({
       }
     });
 
-    vendasEmAndamento.set(cacheKey, consulta);
+    if (!signal) vendasEmAndamento.set(cacheKey, consulta);
     try {
-      return await consulta;
+      const dados = await consulta;
+      signal?.throwIfAborted();
+      if (!signal && geracao === cacheGeneration && vendasEmAndamento.get(cacheKey) === consulta) {
+        vendasCache.set(cacheKey, { timestamp: Date.now(), data: dados });
+      }
+      return dados;
     } finally {
       if (vendasEmAndamento.get(cacheKey) === consulta) {
         vendasEmAndamento.delete(cacheKey);

@@ -6,7 +6,7 @@ const rotasPublicas = ["/login", "/api/auth"];
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const isPublic = rotasPublicas.some(
+  const isPublic = pathname === "/manifest.webmanifest" || rotasPublicas.some(
     (r) => pathname === r || pathname.startsWith(`${r}/`),
   );
 

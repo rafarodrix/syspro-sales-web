@@ -5,22 +5,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  LayoutDashboard,
-  ShoppingCart,
   ShoppingBasket,
   Truck,
-  BanknoteArrowDown,
-  BanknoteArrowUp,
-  PackageSearch,
-  Factory,
   BarChart3,
-  UserCog,
-  Settings,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  Menu,
-  X,
+  Ellipsis,
   ShieldCheck,
 } from "lucide-react";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
@@ -29,8 +20,10 @@ import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
 import { LogOutButton } from "@/components/logout-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConnectionStatus, InstallGuide } from "@/components/pwa-status";
+import { Drawer } from "@/components/ui/drawer";
 import { CommandPalette } from "@/components/command-palette";
-import { relatoriosVendas } from "@/lib/navigation";
+import { itensGerais, itensAdministracao, relatoriosVendas } from "@/lib/navigation";
 import { nomesPerfis, temPermissao } from "@/lib/role-permissions";
 
 interface Empresa {
@@ -70,7 +63,6 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [relatoriosOpen, setRelatoriosOpen] = useState(true);
-  const fecharMenuRef = useRef<HTMLButtonElement>(null);
   const abrirMenuRef = useRef<HTMLButtonElement>(null);
 
   // Carregar preferência salva
@@ -86,22 +78,6 @@ export function AppShell({
     setCollapsed(next);
     localStorage.setItem("syspro_sidebar_collapsed", String(next));
   }
-
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const overflowAnterior = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    fecharMenuRef.current?.focus();
-    const fecharComEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileOpen(false);
-    };
-    document.addEventListener("keydown", fecharComEscape);
-    return () => {
-      document.body.style.overflow = overflowAnterior;
-      document.removeEventListener("keydown", fecharComEscape);
-      abrirMenuRef.current?.focus();
-    };
-  }, [mobileOpen]);
 
   // Determinar breadcrumb da página atual
   const breadcrumb = useMemo(() => {
@@ -133,7 +109,7 @@ export function AppShell({
   const podeVerCompras = temPermissao(userRole, "compras:visualizar");
   const podeVerEntregas = temPermissao(userRole, "entregas:visualizar");
   const podeVerAlgumRelatorio = podeVerRelatorios || podeVerCompras || podeVerEntregas;
-  const podeVerAdmin = temPermissao(userRole, "usuarios:gerenciar");
+  const linksAdmin = itensAdministracao.filter(item => temPermissao(userRole, item.permissao));
   const perfilLabel = nomesPerfis(userRole) || "Sem perfil";
   const destinoRelatorios = podeVerRelatorios
     ? "/relatorios"
@@ -182,14 +158,8 @@ export function AppShell({
     return queryString ? `${path}?${queryString}` : path;
   }
 
-  const linksGerais = [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, permitido: podeVerDashboard },
-    { href: "/vendas", label: "Vendas", icon: ShoppingCart, permitido: podeVerVendas },
-    { href: "/estoque", label: "Estoque", icon: PackageSearch, permitido: podeVerEstoque },
-    { href: "/producao", label: "Produção", icon: Factory, permitido: podeVerRelatorios },
-    { href: "/financeiro/pagar", label: "Contas a Pagar", icon: BanknoteArrowDown, permitido: podeVerRelatorios },
-    { href: "/financeiro/receber", label: "Contas a Receber", icon: BanknoteArrowUp, permitido: podeVerRelatorios },
-  ].filter((item) => item.permitido);
+  const linksGerais = itensGerais.filter(item => temPermissao(userRole, item.permissao))
+    .map(item => ({ href: item.href, label: item.label, icon: item.icone }));
 
   function renderLinksGerais(mobile = false) {
     const compacto = collapsed && !mobile;
@@ -197,7 +167,7 @@ export function AppShell({
       <nav aria-label="Geral" className="space-y-1">
         {!compacto && <span className="block px-2.5 text-[length:var(--texto-2xs)] font-semibold uppercase tracking-wide text-muted-foreground">Geral</span>}
         {linksGerais.map(({ href, label, icon: Icone }) => (
-          <Link key={href} href={criarLinkComEmpresa(href)}
+          <Link prefetch={false} key={href} href={criarLinkComEmpresa(href)}
             aria-current={pathname === href ? "page" : undefined}
             aria-label={label}
             title={label}
@@ -225,7 +195,7 @@ export function AppShell({
     return (
       <nav aria-label="Relatórios" className="space-y-1">
         {compacto ? (
-          <Link href={criarLinkComEmpresa(destinoRelatorios)} aria-label="Central de Relatórios" title="Central de Relatórios"
+          <Link prefetch={false} href={criarLinkComEmpresa(destinoRelatorios)} aria-label="Central de Relatórios" title="Central de Relatórios"
             className={classe(pathname.startsWith("/relatorios")) + " justify-center"}>
             <BarChart3 className="size-4" aria-hidden />
           </Link>
@@ -240,7 +210,7 @@ export function AppShell({
               <div key={g.label} className="space-y-0.5">
                 <span className="block px-2.5 pt-2 text-[length:var(--texto-xs)] font-medium text-muted-foreground">{g.label}</span>
                 {g.links.map(({href,label,icon: Icone,ativo}) => (
-                  <Link key={href} href={criarLinkComEmpresa(href)} aria-current={ativo ? "page" : undefined} className={classe(ativo)}>
+                  <Link prefetch={false} key={href} href={criarLinkComEmpresa(href)} aria-current={ativo ? "page" : undefined} className={classe(ativo)}>
                     <Icone className="size-3.5 shrink-0" aria-hidden /> <span>{label}</span>
                   </Link>
                 ))}
@@ -253,13 +223,13 @@ export function AppShell({
   }
 
   function renderAdmin(mobile = false) {
-    if (!podeVerAdmin) return null;
+    if (!linksAdmin.length) return null;
     const compacto = collapsed && !mobile;
     return (
       <nav aria-label="Administração" className="space-y-1">
         {!compacto && <span className="block px-2.5 text-[length:var(--texto-2xs)] font-semibold uppercase tracking-wide text-muted-foreground">Administração</span>}
-        {[{href:"/usuarios",label:"Usuários",icon:UserCog},{href:"/configuracoes",label:"Configurações",icon:Settings}].map(({href,label,icon:Icone}) => (
-          <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} aria-label={label} title={label}
+        {linksAdmin.map(({href,label,icone:Icone}) => (
+          <Link prefetch={false} key={href} href={href} aria-current={pathname === href ? "page" : undefined} aria-label={label} title={label}
             className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs ${mobile ? "min-h-11" : ""} ${compacto ? "justify-center" : ""} ${pathname === href ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>
             <Icone className="size-4 shrink-0" aria-hidden />{!compacto && <span>{label}</span>}
           </Link>
@@ -269,7 +239,7 @@ export function AppShell({
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
+    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
       {/* ========================================================= */}
       {/* 1. SIDEBAR DESKTOP RETRÁTIL (Fixa na Viewport com Scroll Interno) */}
       {/* ========================================================= */}
@@ -280,7 +250,7 @@ export function AppShell({
       >
         {/* Topo da Sidebar: Logo Oficial Trilink com Tag Syspro ERP */}
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-border/60 px-3.5">
-          <Link
+          <Link prefetch={false}
             href={criarLinkComEmpresa(destinoInicial)}
             className={`flex items-center gap-2.5 transition-opacity hover:opacity-90 overflow-hidden ${
               collapsed ? "justify-center w-full" : ""
@@ -378,110 +348,42 @@ export function AppShell({
       {/* ========================================================= */}
       {/* 2. DRAWER MOBILE (Para Celulares e Tablets) */}
       {/* ========================================================= */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          {/* Overlay escuro */}
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in"
-            onClick={() => setMobileOpen(false)}
-          />
-
-          {/* Gaveta */}
-          <div
-            aria-label="Navegação principal"
-            aria-modal="true"
-            className="relative flex w-72 flex-col bg-card border-r border-border p-4 shadow-2xl animate-in slide-in-from-left duration-200"
-            id="mobile-navigation"
-            role="dialog"
-          >
-            <div className="flex items-center justify-between border-b pb-3">
-              <div className="flex items-center gap-2">
-                <Image
-                  src="/logo-escura.png"
-                  alt="Trilink"
-                  width={256}
-                  height={72}
-                  style={{ width: "auto" }}
-                  className="h-6 w-auto block dark:hidden object-contain"
-                />
-                <Image
-                  src="/logo-clara.png"
-                  alt="Trilink"
-                  width={256}
-                  height={73}
-                  style={{ width: "auto" }}
-                  className="h-6 w-auto hidden dark:block object-contain"
-                />
-                <Badge
-                  variant="outline"
-                  className="text-[11px] font-mono font-bold tracking-tight uppercase px-1.5 py-0 bg-muted/60 border-border/80 text-primary shrink-0"
-                >
-                  Syspro ERP
-                </Badge>
-              </div>
-              <Button
-                ref={fecharMenuRef}
-                aria-label="Fechar menu"
-                variant="ghost"
-                size="icon"
-                onClick={() => setMobileOpen(false)}
-              >
-                <X className="size-4" />
-              </Button>
+      <Drawer aberto={mobileOpen} onOpenChange={(open) => {
+        setMobileOpen(open);
+        if (!open) requestAnimationFrame(() => abrirMenuRef.current?.focus());
+      }} titulo="Menu" meta={perfilLabel}>
+        <div className="space-y-4 p-4" onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a")) setMobileOpen(false);
+        }}>
+          {renderLinksGerais(true)}
+          {renderRelatorios(true)}
+          {renderAdmin(true)}
+          <div className="border-t border-linha pt-3">
+            <div className="mb-3 flex items-center gap-2">
+              <span className="flex size-9 items-center justify-center rounded-full bg-muted font-semibold">{extrairIniciais(userName)}</span>
+              <span className="min-w-0 break-words text-sm font-medium">{userName}</span>
             </div>
-
-            <div
-              className="flex-1 overflow-y-auto py-4 space-y-4"
-              onClick={(event) => {
-                if ((event.target as HTMLElement).closest("a")) setMobileOpen(false);
-              }}
-            >
-              {renderLinksGerais(true)}
-
-              {renderRelatorios(true)}
-              {renderAdmin(true)}
-            </div>
-
-            <div className="border-t pt-3 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-semibold">
-                <div className="flex size-7 items-center justify-center rounded-full bg-primary/20 text-primary font-bold">
-                  {extrairIniciais(userName)}
-                </div>
-                <span>{userName}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <AlterarSenhaDialog compacto />
-                <LogOutButton />
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <AlterarSenhaDialog compacto />
+              <LogOutButton />
+              <InstallGuide />
             </div>
           </div>
         </div>
-      )}
+      </Drawer>
 
       {/* ========================================================= */}
       {/* 3. CONTEÚDO PRINCIPAL + TOPBAR EXECUTIVA ANTI-SOBREPOSIÇÃO */}
       {/* ========================================================= */}
       <div className="flex flex-1 flex-col min-w-0 h-full overflow-hidden">
         {/* Topbar Executiva com Layout Flex Protegido contra Colisões */}
-        <header className="shrink-0 flex h-16 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
+        <header className="shrink-0 flex min-h-14 lg:h-16 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
-            <Button
-              ref={abrirMenuRef}
-              aria-controls={mobileOpen ? "mobile-navigation" : undefined}
-              aria-expanded={mobileOpen}
-              aria-label="Abrir menu"
-              variant="outline"
-              size="icon"
-              className="shrink-0 lg:hidden"
-              onClick={() => setMobileOpen(true)}
-            >
-              <Menu className="size-4" />
-            </Button>
+            <span className="font-semibold text-primary lg:hidden">Syspro</span>
 
             {/* Breadcrumb Elegante com Truncate */}
-            <div className="flex items-center gap-1.5 sm:gap-2 text-xs min-w-0 truncate">
+            <div className="hidden lg:flex items-center gap-2 text-xs min-w-0 truncate">
               <span className="font-semibold text-muted-foreground hidden md:inline shrink-0">
                 {breadcrumb.secao}
               </span>
@@ -495,7 +397,7 @@ export function AppShell({
 
           {/* Lado Direito: Command Palette + Seletor Multi-Empresa + Tema + Perfil */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <div className="shrink-0">
+            <div className="hidden sm:block shrink-0">
             <CommandPalette userRole={userRole} />
             </div>
 
@@ -520,9 +422,10 @@ export function AppShell({
             </div>
           </div>
         </header>
+        <ConnectionStatus />
 
         {/* Área de Visualização do Conteúdo */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 flex flex-col justify-between">
+        <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 flex flex-col justify-between">
           <div className="w-full min-w-0 flex-1">
             {children}
           </div>
@@ -535,6 +438,26 @@ export function AppShell({
             </div>
           </footer>
         </main>
+        <nav aria-label="Navegação rápida" className="no-print flex shrink-0 items-stretch justify-around border-t border-linha bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
+          {linksGerais.filter(item => ["/dashboard", "/vendas", "/estoque"].includes(item.href)).map(({href,label,icon:Icone}) => (
+            <Link prefetch={false} key={href} href={criarLinkComEmpresa(href)} aria-current={pathname === href ? "page" : undefined}
+              className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname === href ? "font-semibold text-primary" : "text-muted-foreground"}`}>
+              <Icone aria-hidden className="size-5" strokeWidth={pathname === href ? 2.5 : 1.75} />
+              {href === "/dashboard" ? "Início" : label}
+            </Link>
+          ))}
+          {podeVerAlgumRelatorio && (
+            <Link prefetch={false} href={criarLinkComEmpresa(destinoRelatorios)} aria-current={pathname.startsWith("/relatorios") ? "location" : undefined}
+              className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname.startsWith("/relatorios") ? "font-semibold text-primary" : "text-muted-foreground"}`}>
+              <BarChart3 aria-hidden className="size-5" /> Análises
+            </Link>
+          )}
+          <button ref={abrirMenuRef} type="button" aria-expanded={mobileOpen} aria-haspopup="dialog"
+            onClick={() => setMobileOpen(true)}
+            className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs text-muted-foreground">
+            <Ellipsis aria-hidden className="size-5" /> Mais
+          </button>
+        </nav>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   Building2Icon,
@@ -44,6 +44,7 @@ import { toast } from "sonner";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { Drawer } from "@/components/ui/drawer";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -75,6 +76,7 @@ interface Props {
   initialVendasAnteriores?: (VendaProduto | VendaComEmpresa)[];
   initialComparacaoDisponivel?: boolean;
   initialError?: string;
+  carregarComparacaoInicial?: boolean;
 }
 
 import {
@@ -94,14 +96,9 @@ export function DashboardView({
   initialVendasAnteriores = [],
   initialComparacaoDisponivel = true,
   initialError,
+  carregarComparacaoInicial = false,
 }: Props) {
-  const [empresaId, setEmpresaId] = useState(() => resolverEmpresaSelecionada(empresaInicial, empresas));
-
-  useEffect(() => {
-    if (!empresaInicial) return;
-    const frame = requestAnimationFrame(() => setEmpresaId(resolverEmpresaSelecionada(empresaInicial, empresas)));
-    return () => cancelAnimationFrame(frame);
-  }, [empresaInicial, empresas]);
+  const empresaId = resolverEmpresaSelecionada(empresaInicial, empresas);
 
   const [periodo, setPeriodo] = useState<Periodo>(
     initialPeriod ?? periodoMesAtual(),
@@ -109,6 +106,9 @@ export function DashboardView({
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo>(initialPeriod ?? periodoMesAtual());
   const [comparacaoDisponivel, setComparacaoDisponivel] = useState(initialComparacaoDisponivel);
   const [loading, setLoading] = useState(false);
+  const [comparando, setComparando] = useState(carregarComparacaoInicial);
+  const consultaAtiva = useRef<AbortController | null>(null);
+  useEffect(() => () => consultaAtiva.current?.abort(), []);
   const [vendas, setVendas] = useState<(VendaProduto | VendaComEmpresa)[]>(initialVendas);
   const [vendasAnteriores, setVendasAnteriores] = useState<(VendaProduto | VendaComEmpresa)[]>(
     initialVendasAnteriores,
@@ -132,6 +132,28 @@ export function DashboardView({
       resolverComparacao(initialPeriod ?? periodoMesAtual(), "mes-anterior"),
   );
   const [ultimaAtualizacao, setUltimaAtualizacao] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!carregarComparacaoInicial || !empresaInicial || !initialPeriodoAnterior) return;
+    const controller = new AbortController();
+    consultaAtiva.current = controller;
+    buscarVendasApi(empresaInicial, initialPeriodoAnterior, { signal: controller.signal })
+      .then(dados => {
+        if (controller.signal.aborted || consultaAtiva.current !== controller) return;
+        setVendasAnteriores(dados);
+        setComparacaoDisponivel(true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && consultaAtiva.current === controller) setComparacaoDisponivel(false);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted && consultaAtiva.current === controller) {
+          consultaAtiva.current = null;
+          setComparando(false);
+        }
+      });
+    return () => controller.abort();
+  }, [carregarComparacaoInicial, empresaInicial, initialPeriodoAnterior]);
 
   const resumo = useMemo(() => resumoVendas(vendas), [vendas]);
   const resumoAnterior = useMemo(
@@ -254,7 +276,11 @@ export function DashboardView({
       toast.error(erroDatas ?? "Selecione uma empresa");
       return;
     }
+    consultaAtiva.current?.abort();
+    const controller = new AbortController();
+    consultaAtiva.current = controller;
     setLoading(true);
+    setComparando(false);
     setErro(null);
 
     try {
@@ -263,17 +289,13 @@ export function DashboardView({
         modoComparacao,
         comparacaoPersonalizada,
       );
-      const [dadosAtual, comparacao] = await Promise.all([
-        buscarVendasApi(empresaId, periodoDaConsulta),
-        buscarVendasApi(empresaId, ant).then(
-          (dados) => ({ dados, disponivel: true }),
-          () => ({ dados: [] as (VendaProduto | VendaComEmpresa)[], disponivel: false }),
-        ),
-      ]);
-
+      const dadosAtual = await buscarVendasApi(empresaId, periodoDaConsulta, { signal: controller.signal });
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setVendas(dadosAtual);
-      setVendasAnteriores(comparacao.dados);
-      setComparacaoDisponivel(comparacao.disponivel);
+      setVendasAnteriores([]);
+      setComparacaoDisponivel(false);
+      setComparando(true);
+      setLoading(false);
       setPeriodoConsultado(periodoDaConsulta);
       setPeriodoAnterior(ant);
       setModoConsultado(modoComparacao);
@@ -299,14 +321,28 @@ export function DashboardView({
       setUltimaAtualizacao(
         agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
       );
-      toast.success("Dashboard atualizado com sucesso!");
+      try {
+        const anterior = await buscarVendasApi(empresaId, ant, { signal: controller.signal });
+        if (controller.signal.aborted || consultaAtiva.current !== controller) return;
+        setVendasAnteriores(anterior);
+        setComparacaoDisponivel(true);
+      } catch {
+        if (controller.signal.aborted || consultaAtiva.current !== controller) return;
+        setComparacaoDisponivel(false);
+      }
+      toast.success("Dashboard atualizado!");
     } catch (causa) {
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       const mensagem =
         causa instanceof Error ? causa.message : "Erro ao carregar o dashboard.";
       setErro(mensagem);
       toast.error(mensagem);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted && consultaAtiva.current === controller) {
+        consultaAtiva.current = null;
+        setLoading(false);
+        setComparando(false);
+      }
     }
   }
 
@@ -335,12 +371,33 @@ export function DashboardView({
     }
   }
 
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const filtrosPendentes = periodo.inicial !== periodoConsultado.inicial ||
+    periodo.final !== periodoConsultado.final || modoComparacao !== modoConsultado ||
+    (modoComparacao === "personalizado" && (comparacaoPersonalizada.inicial !== periodoAnterior.inicial ||
+      comparacaoPersonalizada.final !== periodoAnterior.final));
+  function renderFiltros(mobile = false) {
+    return (<div className="flex min-w-0 flex-wrap items-end gap-3">
+            <section className="min-w-0" aria-label="Período">
+              <div className="mb-1 text-xs font-medium">Período</div>
+              <DateRangeFilter value={periodo} onChange={setPeriodo}
+                onConsultar={mobile ? undefined : consultar} loading={loading} compact persistirCookie={false} />
+            </section>
+            <section className="min-w-0" aria-label="Comparação">
+              <div className="mb-1 text-xs font-medium">Comparação</div>
+              <ComparacaoPeriodo periodo={periodo} modo={modoComparacao}
+                personalizado={comparacaoPersonalizada} onModo={setModoComparacao}
+                onPersonalizado={setComparacaoPersonalizada} loading={loading} />
+            </section>
+          </div>);
+  }
+
   const empresaAtual = empresas.find((e) => e.id === empresaId);
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        titulo={empresaId === "todas" ? "Dashboard consolidado" : "Dashboard de vendas"}
+        titulo={empresaId === "todas" ? "Visão consolidada" : "Visão de vendas"}
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium text-foreground">
@@ -353,41 +410,35 @@ export function DashboardView({
         acoes={<ExportDropdown
           onExportarPdf={() => handleExportarPdf("download")}
           onImprimir={() => handleExportarPdf("imprimir")}
-          disabled={loading || vendas.length === 0}
+          disabled={loading || comparando || !!erro || vendas.length === 0}
           label="Exportar"
         />}
       />
 
-      <SearchToolbar
-        filtros={
-          <div className="flex min-w-0 flex-wrap items-end gap-3">
-            <section className="min-w-0" aria-label="Período">
-              <div className="mb-1 text-xs font-medium">Período</div>
-              <DateRangeFilter value={periodo} onChange={setPeriodo}
-                onConsultar={consultar} loading={loading} compact persistirCookie={false} />
-            </section>
-            <section className="min-w-0" aria-label="Comparação">
-              <div className="mb-1 text-xs font-medium">Comparação</div>
-              <ComparacaoPeriodo periodo={periodo} modo={modoComparacao}
-                personalizado={comparacaoPersonalizada} onModo={setModoComparacao}
-                onPersonalizado={setComparacaoPersonalizada} loading={loading} />
-            </section>
-          </div>
-        }
-        acoes={
+      <div className="hidden md:block">
+        <SearchToolbar filtros={renderFiltros()} acoes={
           <Button size="sm" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>
             {loading ? "Consultando..." : "Consultar"}
           </Button>
-        }
-        aviso={periodo.inicial !== periodoConsultado.inicial ||
-          periodo.final !== periodoConsultado.final ||
-          modoComparacao !== modoConsultado ||
-          (modoComparacao === "personalizado" &&
-            (comparacaoPersonalizada.inicial !== periodoAnterior.inicial ||
-              comparacaoPersonalizada.final !== periodoAnterior.final))
-          ? <span role="status">Alterações pendentes. Clique em Consultar.</span> : null}
-      />
-      {!comparacaoDisponivel && (
+        } aviso={filtrosPendentes ? <span role="status">Alterações pendentes. Clique em Consultar.</span> : null} />
+      </div>
+      <div className="flex items-center justify-between gap-2 md:hidden">
+        <Button variant="outline" className="min-h-11" onClick={() => setFiltrosAbertos(true)} aria-haspopup="dialog">
+          Filtros e período
+        </Button>
+        {filtrosPendentes && <span role="status" className="text-xs text-muted-foreground">Alterações pendentes</span>}
+      </div>
+      <Drawer aberto={filtrosAbertos} onOpenChange={setFiltrosAbertos} titulo="Filtros e período">
+        <div className="space-y-4 p-4">
+          {renderFiltros(true)}
+          <Button className="min-h-11 w-full" disabled={loading || !!erroPeriodo(periodo)} onClick={() => {
+            setFiltrosAbertos(false);
+            void consultar();
+          }}>{loading ? "Consultando..." : "Aplicar filtros"}</Button>
+        </div>
+      </Drawer>
+      {comparando ? <p role="status" className="text-xs text-muted-foreground">Carregando comparação com o período anterior...</p> : null}
+      {!comparando && !comparacaoDisponivel && (
         <p className="text-xs text-atencao" role="status">
           Comparação indisponível. Os indicadores atuais seguem disponíveis; tente consultar novamente.
         </p>
@@ -412,7 +463,7 @@ export function DashboardView({
         />
       ) : null}
 
-      {!loading && !erro && alertasGerenciais.length > 0 ? (
+      {!loading && !comparando && !erro && comparacaoDisponivel && alertasGerenciais.length > 0 ? (
         <DashboardAlerts
           alertas={alertasGerenciais}
           empresaId={empresaId}
@@ -424,7 +475,7 @@ export function DashboardView({
 
       {/* Linha de KPIs Executivos */}
       <section
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6"
         aria-label="Indicadores principais"
       >
         {loading ? (
@@ -438,8 +489,9 @@ export function DashboardView({
         ) : (
           <>
             <KpiCard
-              titulo="Faturamento Total"
-              valor={formatarMoeda(resumo.faturamento)}
+              titulo="Faturamento"
+              unidade="R$"
+              valor={formatarNumero(resumo.faturamento, 2)}
               subtitulo={resumo.descontos > 0 ? `Descontos: ${formatarMoeda(resumo.descontos)}` : undefined}
               variacao={variacaoFaturamento?.texto}
               valorAnterior={
@@ -468,8 +520,9 @@ export function DashboardView({
             />
 
             <KpiCard
-              titulo="Ticket Médio"
-              valor={formatarMoeda(resumo.ticketMedio)}
+              titulo="Ticket médio"
+              unidade="R$"
+              valor={formatarNumero(resumo.ticketMedio, 2)}
               variacao={variacaoTicket?.texto}
               valorAnterior={
                 resumoAnterior ? formatarMoeda(resumoAnterior.ticketMedio) : undefined
@@ -497,7 +550,7 @@ export function DashboardView({
             />
 
             <KpiCard
-              titulo="SKUs por Pedido"
+              titulo="Produtos por pedido"
               valor={formatarNumero(resumo.skusPorNota, 1)}
               subtitulo="Média de produtos distintos por NF"
               variacao={variacaoSkusPorNota?.texto}
@@ -583,8 +636,8 @@ export function DashboardView({
       {/* Grid Analítico Principal: Gráfico Temporal (65%) + Insights/Top Produtos (35%) */}
       <section className="grid gap-4 xl:grid-cols-12">
         {/* Gráfico de Evolução Temporal (Bklit UI Gradient Area) */}
-        <Card className="shadow-2xs xl:col-span-8 flex flex-col justify-between">
-          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2 border-b border-border/50">
+        <Card className="border-0 shadow-none xl:col-span-8 flex flex-col justify-between">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
             <div>
               <CardTitle className="text-base font-bold text-foreground">
                 Evolução diária
@@ -640,7 +693,7 @@ export function DashboardView({
         </Card>
 
         {/* Destaques do Período & Performance */}
-        <Card className="shadow-2xs xl:col-span-4 flex flex-col">
+        <Card className="border-0 shadow-none xl:col-span-4 flex flex-col">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <Award className="size-4 text-primary" />
@@ -649,10 +702,10 @@ export function DashboardView({
               </CardTitle>
             </div>
             <CardDescription className="text-xs">
-              Síntese executiva dos principais motores de venda.
+              O que mais contribuiu para as vendas.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-1 flex-col divide-y divide-border/60 rounded-lg border border-border/60 p-0">
+          <CardContent className="flex flex-1 flex-col divide-y divide-linha p-0">
             {destaques.melhorDia ? (
               <div className="px-3 py-2.5">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -694,7 +747,7 @@ export function DashboardView({
             {destaques.topVendedor ? (
               <div className="px-3 py-2.5">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Top Vendedor
+                  Melhor vendedor
                 </span>
                 <div className="mt-1 flex items-baseline justify-between">
                   <span className="font-semibold text-foreground text-xs truncate max-w-[150px]">
@@ -721,7 +774,7 @@ export function DashboardView({
 
       {/* Quebra Executiva por Empresa (Modo Consolidado) */}
       {empresaId === "todas" && rankingPorEmpresa.length > 1 && (
-        <Card className="shadow-2xs">
+        <Card className="border-0 shadow-none">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -780,7 +833,7 @@ export function DashboardView({
       <section className="grid gap-4 lg:grid-cols-12">
         {/* Top Produtos */}
         <div className="lg:col-span-6 flex flex-col">
-          <Card className="shadow-2xs h-full flex flex-col justify-between">
+          <Card className="border-0 shadow-none h-full flex flex-col justify-between">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base font-bold text-foreground">
@@ -824,7 +877,7 @@ export function DashboardView({
         {/* Vendedores */}
         <div className="lg:col-span-6 flex flex-col">
           <RankingCard
-            descricao="Faturamento faturado por vendedor responsável."
+            descricao="Vendas por vendedor."
             itens={resumo.porVendedor}
             titulo="Vendedores"
             empresaId={empresaId}
