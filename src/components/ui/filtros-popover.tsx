@@ -21,7 +21,7 @@ export function FiltrosPopover({
 }) {
   return (
     <details className="group relative">
-      <summary className="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border bg-background px-3 text-xs font-semibold text-foreground marker:hidden hover:bg-muted/60 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border bg-background px-3 text-xs font-semibold text-foreground marker:hidden hover:bg-muted/60 [&::-webkit-details-marker]:hidden">
         <SlidersHorizontal className="size-3.5 text-muted-foreground" />
         {rotulo}
         {ativos > 0 ? (
@@ -29,7 +29,7 @@ export function FiltrosPopover({
         ) : null}
         <ChevronDown className="size-3.5 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
-      <div className="absolute left-0 top-[calc(100%+6px)] z-40 w-72 space-y-2 rounded-lg border bg-popover p-3 shadow-md">
+      <div className="relative mt-2 w-full min-w-0 space-y-3 rounded-lg bg-popover p-3 sm:absolute sm:left-0 sm:top-[calc(100%+6px)] sm:z-40 sm:mt-0 sm:w-72 sm:max-w-[calc(100vw-2rem)] sm:border sm:shadow-md">
         {children}
       </div>
     </details>
