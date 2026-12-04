@@ -247,15 +247,15 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
       </DataFilterBar>
       <ReportTable
         label="usuários"
-        caption="Usuários cadastrados"
-        data={usuariosFiltrados}
+                data={usuariosFiltrados}
         rowKey={u => u.id}
         showExport={false}
+        ordenacaoInicial={{ id: "usuario", descending: false }}
         columns={[
           { id: "usuario", header: "Usuário", kind: "name", value: u => u.name, cell: u => <div className="min-w-0"><span className="block font-medium">{u.name}</span><span className="block break-all text-xs text-muted-foreground">{u.email}</span></div> },
           { id: "perfil", header: "Perfis", kind: "name", value: u => obterPerfisAcesso(u.role).map(id => PERFIS_ORDENADOS.find(p => p.id === id)?.nome ?? id).join(", "), cell: u => <span className="text-xs">{obterPerfisAcesso(u.role).map(id => PERFIS_ORDENADOS.find(p => p.id === id)?.nome ?? id).join(", ") || "Perfil inválido"}</span> },
           { id: "empresas", header: "Empresas", kind: "number", value: u => u.empresas.length, cell: u => <span className={u.empresas.length === 0 && !obterPerfisAcesso(u.role).includes("admin") ? "text-atencao" : ""}>{obterPerfisAcesso(u.role).includes("admin") ? "Todas" : u.empresas.length ? `${u.empresas.length} vinculada(s)` : "Sem acesso"}</span> },
-          { id: "acoes", header: "Ações", cell: u => <div className="flex justify-end"><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 sm:size-9" aria-label={`Ações de ${u.name}`}><Ellipsis /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-48"><DropdownMenuItem onSelect={() => abrirEdicao(u)}><Edit2 />Editar</DropdownMenuItem>{!obterPerfisAcesso(u.role).includes("admin") && <DropdownMenuItem onSelect={() => { setBuscaEmpresa(""); setUsuarioAcessoId(u.id); }}><Building2 />Acesso às empresas</DropdownMenuItem>}<DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setUsuarioParaExcluir(u)}><Trash2 />Excluir</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
+          { id: "acoes", header: "Ações", cell: u => <div className="flex justify-end"><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 sm:size-9" aria-label={`Ações de ${u.name}`}><Ellipsis /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-48"><DropdownMenuItem onSelect={() => abrirEdicao(u)}><Edit2 />Editar</DropdownMenuItem>{!obterPerfisAcesso(u.role).includes("admin") && <DropdownMenuItem onSelect={() => { setBuscaEmpresa(""); setUsuarioAcessoId(u.id); }}><Building2 />Acesso às empresas</DropdownMenuItem>}<DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setUsuarioParaExcluir(u)}><Trash2 />Excluir</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
         ]}
       />
       <Drawer aberto={Boolean(usuarioAcesso)} onOpenChange={open => { if (!open && !acessoEmCurso.current) setUsuarioAcessoId(null); }} titulo="Acesso às empresas" meta={usuarioAcesso?.name} largura="520px">
@@ -270,9 +270,6 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
           <p className="text-xs text-muted-foreground">Alterações de acesso encerram as sessões do usuário.</p>
         </div>}
       </Drawer>
-
-      {/* Diálogo de Edição de Usuário */}
-
 
       {/* Diálogo de Confirmação de Exclusão */}
       <Dialog
