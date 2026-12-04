@@ -1,3 +1,5 @@
+import { MetricValue } from "@/components/analytics/metric-value";
+
 export interface MetricsStripItem {
   rotulo: string;
   valor: string;
@@ -30,13 +32,7 @@ export function MetricsStrip({ itens }: { itens: MetricsStripItem[] }) {
             {item.rotulo}
           </span>
           {item.definicao ? <span className="sr-only">{item.definicao}</span> : null}
-          <span
-            className={`num break-words text-[length:var(--texto-xl)] leading-tight font-semibold tracking-tight ${
-              item.attention ? "text-negativo" : "text-foreground"
-            }`}
-          >
-            {item.valor}
-          </span>
+          <MetricValue valor={item.valor} className={item.attention ? "text-negativo" : undefined} />
           {item.detalhe ? (
             <span className="break-words text-[length:var(--texto-xs)] leading-snug text-muted-foreground">
               {item.detalhe}
