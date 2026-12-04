@@ -35,10 +35,10 @@ function Drawer({
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-150" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          style={{ width: largura }}
+          style={{ "--drawer-width": largura } as React.CSSProperties}
           className={cn(
-            "fixed inset-y-0 right-0 z-50 flex max-w-full flex-col border-l border-border bg-card shadow-xl outline-none",
-            "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right duration-150 ease-out"
+            "fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] w-full flex-col rounded-t-2xl bg-card pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[var(--drawer-width)] sm:max-w-full sm:rounded-none sm:border-l sm:border-border sm:pb-0",
+            "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom sm:data-[state=open]:slide-in-from-right sm:data-[state=closed]:slide-out-to-right duration-150 ease-out"
           )}
         >
           <div className="flex items-start justify-between gap-3 border-b border-border/70 px-4 py-3">
@@ -53,7 +53,7 @@ function Drawer({
             <div className="flex shrink-0 items-center gap-1">
               {acoes}
               <DialogPrimitive.Close
-                className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                className="inline-flex size-11 sm:size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
                 aria-label="Fechar"
               >
                 <X className="size-4" />
