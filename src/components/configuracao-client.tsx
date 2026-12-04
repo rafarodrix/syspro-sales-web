@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { AparenciaInstitucional } from "@/components/aparencia-institucional";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -82,7 +83,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
   const router = useRouter();
   const [cadastroAberto, setCadastroAberto] = useState(false);
   const [busca, setBusca] = useState("");
-  const [visao, setVisao] = useState<"empresas" | "servidores">("empresas");
+  const [visao, setVisao] = useState<"empresas" | "servidores" | "aparencia">("empresas");
   const [diagnosticoId, setDiagnosticoId] = useState<string | null>(null);
   const [statusFiltro, setStatusFiltro] = useState("todas");
   const testeEmCurso = useRef(false);
@@ -295,6 +296,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
       <div className="flex flex-wrap items-center gap-2">
         <Button variant={visao === "empresas" ? "secondary" : "ghost"} aria-pressed={visao === "empresas"} onClick={() => setVisao("empresas")}>Empresas ({empresas.length})</Button>
         <Button variant={visao === "servidores" ? "secondary" : "ghost"} aria-pressed={visao === "servidores"} onClick={() => setVisao("servidores")}>Servidores ({servidores.length})</Button>
+        <Button variant={visao === "aparencia" ? "secondary" : "ghost"} aria-pressed={visao === "aparencia"} onClick={() => setVisao("aparencia")}>Aparência</Button>
       </div>
       {visao === "empresas" ? <>
         <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Nome, CNPJ ou código" temFiltrosAtivos={Boolean(busca.trim()) || statusFiltro !== "todas"} onLimpar={() => { setBusca(""); setStatusFiltro("todas"); }}>
@@ -310,7 +312,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
             { id: "acoes", header: "Ações", cell: e => <div className="flex justify-end"><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 sm:size-9" aria-label={`Ações de ${e.razaoSocial}`}><Ellipsis /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-52"><DropdownMenuItem onSelect={() => abrirFormulario(e)}><Edit2 />Editar</DropdownMenuItem><DropdownMenuItem disabled={empresaTestandoId !== null} onSelect={() => { setDiagnosticoId(e.id); void testarConexaoEmpresa(e); }}><Activity />Testar conexão</DropdownMenuItem><DropdownMenuItem disabled={empresaTestandoId !== null} onSelect={() => void alternarAtiva(e)}>{e.ativa ? "Desativar" : "Ativar"}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setEmpresaParaExcluir(e)}><Trash2 />Excluir</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
           ]}
         />
-      </> : <ReportTable label="servidores" preferenceId="admin-servidores" data={servidores} rowKey={s => s.chave} showExport={false} columns={[
+      </> : visao === "aparencia" ? <AparenciaInstitucional /> : <ReportTable label="servidores" preferenceId="admin-servidores" data={servidores} rowKey={s => s.chave} showExport={false} columns={[
         { id: "servidor", header: "Servidor", kind: "name", value: s => s.empresas[0].sysproBaseUrl, cell: s => <span className="break-all">{s.empresas[0].sysproBaseUrl || "Não configurado"}</span> },
         { id: "modo", header: "Modo", kind: "name", value: s => s.empresas[0].sysproUseIis ? "IIS" : "Direto", cell: s => s.empresas[0].sysproUseIis ? "IIS" : "Direto" },
         { id: "filiais", header: "Filiais", kind: "number", value: s => s.empresas.length, cell: s => s.empresas.length },

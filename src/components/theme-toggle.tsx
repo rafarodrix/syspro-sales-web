@@ -9,7 +9,7 @@ export function ThemeToggle({ variant = "switch" }: { variant?: "icon" | "switch
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild><Button type="button" variant={variant === "icon" ? "ghost" : "outline"} size="icon" aria-label="Aparência"><Palette aria-hidden /></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52 max-w-[calc(100vw-2rem)]">
+      <DropdownMenuContent align="end" className="w-36">
         <ThemeMenuItems />
       </DropdownMenuContent>
     </DropdownMenu>

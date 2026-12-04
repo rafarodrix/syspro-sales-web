@@ -81,3 +81,6 @@ Adotar o contrato analítico do Engineering Core em todas as visões (Compras é
 Identidade: Trilink / Reports; Syspro ERP é fonte. Administração no dropdown da conta condicionado às permissões, sem perfil duplicado na topbar. Filtros e seletores em faixas independentes antes da tabela. Consolidar dependência, concentração e diagnósticos em uma única seção Outros indicadores por visão; glossário separado.
 
 Preferências de aparência (claro, escuro, sistema) no menu da conta; login oferece as mesmas opções. Cadastros administrativos: listagem compacta com busca e ação de inclusão, menu por linha, formulário e vínculos em Drawer. Separar empresas e inventário de servidores em visões, sem KPIs decorativos. Manter alertas de impacto de credenciais e revogação de acessos.
+
+## Aparência
+Menu pessoal e login: somente modo claro/escuro/sistema. Paleta institucional única por instalação em Configurações → Aparência, com autorização administrativa no servidor e prévia isolada. Não persistir paleta por usuário ou empresa; não duplicar provider. Consultar docs/design-system.md para contrato e gates.

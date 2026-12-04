@@ -28,19 +28,20 @@ test("permite mostrar e ocultar a senha", async ({page}) => {
 });
 
 for (const mode of ["Claro", "Escuro", "Sistema"] as const) {
-  test("aparência do visitante: " + mode, async ({ page }) => {
+  test("modo pessoal do visitante: " + mode, async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/login");
     await page.getByRole("button", { name: "Aparência" }).click();
+    await expect(page.getByRole("menuitemradio")).toHaveCount(3);
     await page.getByRole("menuitemradio", { name: mode, exact: true }).click();
     const html = page.locator("html");
-    await expect(html).toHaveClass(mode === "Claro" ? /\\blight\\b/ : /\\bdark\\b/);
-    for (const [label, id] of [["Azul institucional","blue"],["Indigo","indigo"],["Esmeralda","emerald"],["Grafite","graphite"]]) {
-      await page.getByRole("button", { name: "Aparência" }).click();
-      await page.getByRole("menuitemradio", { name: label, exact: true }).click();
-      await expect(html).toHaveAttribute("data-palette", id);
-      await page.reload();
-      await expect(html).toHaveAttribute("data-palette", id);
+    const expected = mode === "Claro" ? /\blight\b/ : /\bdark\b/;
+    await expect(html).toHaveClass(expected);
+    await page.reload();
+    await expect(html).toHaveClass(expected);
+    if (mode === "Sistema") {
+      await page.emulateMedia({ colorScheme: "light" });
+      await expect(html).toHaveClass(/\blight\b/);
     }
   });
 }
