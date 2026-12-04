@@ -128,6 +128,24 @@ describe("serviço de vendas", () => {
     expect(vendas).toHaveLength(2);
   });
 
+  it("consulta uma vez o mesmo servidor e mantém o filtro de cada filial", async () => {
+    const b = { ...empresaB, sysproUseIis: true };
+    mocks.consultarVendas.mockResolvedValue([
+      { empresa_codigo: "1" }, { empresa_codigo: "2" }, { empresa_codigo: "99" },
+    ]);
+    const dados = await obterVendas(parametros({ empresasLiberadas: [empresaA, b], empresaSelecionadaId: "todas" }));
+    expect(mocks.consultarVendas).toHaveBeenCalledTimes(1);
+    expect(dados.map(venda => venda.empresa_id)).toEqual(["a", "b"]);
+    expect(dados.map(venda => venda.empresa_codigo)).toEqual(["1", "2"]);
+  });
+
+  it("não compartilha consultas com tokens diferentes", async () => {
+    const b = { ...empresaB, sysproUseIis: true, sysproToken: "token-b" };
+    mocks.consultarVendas.mockResolvedValue([{ empresa_codigo: "1" }, { empresa_codigo: "2" }]);
+    await obterVendas(parametros({ empresasLiberadas: [empresaA, b], empresaSelecionadaId: "todas" }));
+    expect(mocks.consultarVendas).toHaveBeenCalledTimes(2);
+  });
+
   it("usa cache e permite forçar atualização", async () => {
     mocks.consultarVendas
       .mockResolvedValueOnce([{ empresa_codigo: "1", nf_numero: "cache-1" }])
