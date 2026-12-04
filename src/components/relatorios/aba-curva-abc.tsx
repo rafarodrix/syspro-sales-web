@@ -9,6 +9,9 @@ import { ClasseBadge } from "./ui/classe-badge";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import type {
   ConcentracaoTop,
+  mudancaMixTopProdutos,
+  classeAPerdendoParticipacao,
+  analiseContribuicaoVariacao,
   ItemCurvaABC,
   MetricaCurvaABC,
   RelatorioCurvaABC,
@@ -16,7 +19,7 @@ import type {
 import type { VendaComEmpresa, VendaProduto } from "@/lib/syspro-api";
 import { curvaAbcPorFornecedor } from "@/lib/analise-fornecedores";
 import { DataBarPercent } from "./data-bar-percent";
-import { TermoExplicado } from "@/components/relatorio-guia";
+import { ReportDiagnostics, type DiagnosticoMetrica } from "./report-diagnostics";
 import { FiltroRelatorio } from "./filtro-relatorio";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { ReportViewSelector } from "./report-view-toggle";
@@ -28,6 +31,10 @@ interface AbaCurvaABCProps {
   classe: "todas" | "A" | "B" | "C";
   concentracaoTop10: ConcentracaoTop | null;
   concentracaoTop20: ConcentracaoTop | null;
+  comparacaoDisponivel: boolean;
+  mudancaMix: ReturnType<typeof mudancaMixTopProdutos> | null;
+  classeAEmQueda: ReturnType<typeof classeAPerdendoParticipacao>;
+  contribuicao: ReturnType<typeof analiseContribuicaoVariacao> | null;
   metrica: MetricaCurvaABC;
   onMetricaChange: (metrica: MetricaCurvaABC) => void;
   /** Necessário para classificar a curva por fornecedor. */
@@ -41,50 +48,17 @@ const ROTULOS_METRICA: Record<MetricaCurvaABC, string> = {
   custo: "Custo de reposição",
 };
 
-/** Painel de dependência: quanto a métrica está concentrada no topo da classificação. */
-function Dependencia({
-  titulo,
-  metrica,
-  top10,
-  top20,
-  legenda,
-}: {
-  titulo: string;
-  metrica: MetricaCurvaABC;
-  top10: { itensNoTop: number; percentualTop: number } | null;
-  top20: { itensNoTop: number; percentualTop: number } | null;
-  legenda: string;
-}) {
-  return (
-    <div className="rounded-lg bg-muted/25 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <TermoExplicado
-          termo={titulo}
-          definicao={`% de ${ROTULOS_METRICA[metrica].toLowerCase()} concentrado nos 10 e nos 20 primeiros da classificação.`}
-        />
-        <div className="text-right">
-          <div className="font-mono text-lg font-extrabold text-foreground">
-            {formatarPercentual(top10?.percentualTop ?? 0, 1)}
-            <span className="text-xs font-semibold text-muted-foreground">{" / "}</span>
-            {formatarPercentual(top20?.percentualTop ?? 0, 1)}
-          </div>
-          <div className="text-[11px] text-muted-foreground">Top 10 / Top 20</div>
-        </div>
-      </div>
-      <p className="mt-1 text-[11px] text-muted-foreground">
-        {top10?.itensNoTop ?? 0} {legenda} respondem por{" "}
-        {formatarPercentual(top10?.percentualTop ?? 0, 1)} de {ROTULOS_METRICA[metrica].toLowerCase()}
-      </p>
-    </div>
-  );
-}
-
 export function AbaCurvaABC({
+  relatorioABC,
   itensFiltrados,
   busca,
   classe,
   concentracaoTop10,
   concentracaoTop20,
+  comparacaoDisponivel,
+  mudancaMix,
+  classeAEmQueda,
+  contribuicao,
   metrica,
   onMetricaChange,
   vendas = [],
@@ -96,6 +70,20 @@ export function AbaCurvaABC({
     const termo = busca.trim().toLowerCase();
     return curvaFornecedor.itens.filter(item => (classe === "todas" || item.classe === classe) && (!termo || item.fornecedor.toLowerCase().includes(termo)));
   }, [curvaFornecedor.itens, busca, classe]);
+
+  const produto = visao === "produto";
+  const top10 = produto ? concentracaoTop10 : curvaFornecedor.concentracaoTop10;
+  const top20 = produto ? concentracaoTop20 : curvaFornecedor.concentracaoTop20;
+  const metricas: DiagnosticoMetrica[] = [
+    { label: produto ? "Dependência do portfólio" : "Dependência de fornecedores",
+      value: top10 && top20 ? `${formatarPercentual(top10.percentualTop, 1)} / ${formatarPercentual(top20.percentualTop, 1)}` : "—",
+      detail: `Top 10 / Top 20 · ${ROTULOS_METRICA[metrica]} · período completo, antes dos filtros` },
+    { label: produto ? "Produtos na classificação" : "Fornecedores na classificação", value: formatarNumero(produto ? relatorioABC.itens.length : curvaFornecedor.totalFornecedores, 0), detail: "Período completo" },
+  ];
+  if (produto && comparacaoDisponivel) {
+    if (mudancaMix) metricas.push({ label: "Renovação do Top 10", value: formatarPercentual(mudancaMix.renovacaoPercentual, 1), detail: `${mudancaMix.itensNovosNoTop} novos entre os ${mudancaMix.itensAtuais} atuais` });
+    metricas.push({ label: "Classe A perdendo participação", value: formatarNumero(classeAEmQueda.length, 0), detail: classeAEmQueda[0] ? `${classeAEmQueda[0].produto}: ${formatarNumero(classeAEmQueda[0].diferencaPp, 1)} p.p.` : "Nenhuma perda comparável", attention: classeAEmQueda.length > 0 });
+  }
 
   return (
     <ReportVisaoProvider>
@@ -211,18 +199,6 @@ export function AbaCurvaABC({
               ]}
             />
 
-            <Dependencia
-              titulo="Dependência do portfólio (período completo)"
-              metrica={metrica}
-              top10={concentracaoTop10}
-              top20={concentracaoTop20}
-              legenda="produtos"
-            />
-
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Custo de reposição, lucro bruto e margem por produto ficam em{" "}
-              <strong>Vendas &amp; Margem</strong>, onde aparecem antes e depois das devoluções (EDV).
-            </p>
           </>
         ) : (
           <>
@@ -310,20 +286,9 @@ export function AbaCurvaABC({
               modoDetalhe="fechado"
             />
 
-            <Dependencia
-              titulo="Dependência de fornecedores (período completo)"
-              metrica={metrica}
-              top10={curvaFornecedor.concentracaoTop10}
-              top20={curvaFornecedor.concentracaoTop20}
-              legenda="fornecedores"
-            />
-
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              {formatarNumero(curvaFornecedor.totalFornecedores, 0)} fornecedor(es) na classificação ·
-              o lucro bruto considera apenas itens com custo de reposição informado.
-            </p>
           </>
         )}
+        <ReportDiagnostics tema="Período completo · classificação selecionada" metricas={metricas} crescimento={produto ? contribuicao?.crescimento : undefined} queda={produto ? contribuicao?.queda : undefined} />
       </div>
     </ReportVisaoProvider>
   );
