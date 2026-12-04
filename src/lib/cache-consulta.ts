@@ -37,10 +37,6 @@ export function chaveConsulta(partes: Record<string, string | number | boolean |
  */
 export function definirUsuarioDoCache(usuarioId: string | null | undefined): void {
   const alvo = usuarioId ?? null;
-  if (usuarioAtual === null) {
-    usuarioAtual = alvo;
-    return;
-  }
   if (usuarioAtual !== alvo) {
     cache.clear();
     emVoo.clear();
@@ -77,11 +73,12 @@ export function executarDeduplicado<T>(chave: string, buscar: () => Promise<T>):
 
   const promessa = buscar()
     .then((dados) => {
-      gravarCache(chave, dados);
+      // Uma consulta invalidada ou de uma sessão anterior não pode repovoar o cache.
+      if (emVoo.get(chave) === promessa) gravarCache(chave, dados);
       return dados;
     })
     .finally(() => {
-      emVoo.delete(chave);
+      if (emVoo.get(chave) === promessa) emVoo.delete(chave);
     });
 
   emVoo.set(chave, promessa);
