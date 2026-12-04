@@ -16,6 +16,7 @@ import {
   UserCheck,
   KeyRound,
 } from "lucide-react";
+import { executarMutacaoAdministrativa } from "@/lib/admin-request";
 import { Drawer } from "@/components/ui/drawer";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { Button } from "@/components/ui/button";
@@ -167,8 +168,9 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
       return;
     }
 
+    if (salvandoEdicao) return;
     setSalvandoEdicao(true);
-    const res = await fetch("/api/usuarios", {
+    const res = await executarMutacaoAdministrativa("/api/usuarios", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -176,17 +178,17 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
         name: editNome.trim(),
         email: editEmail.trim(),
         roles: editRoles,
-        password: editPassword.trim() || undefined,
+        password: editPassword || undefined,
       }),
     });
     setSalvandoEdicao(false);
-    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast.error(json.error ?? "Erro ao salvar alterações do usuário");
+      toast.error(res.error ?? "Erro ao salvar alterações do usuário");
       return;
     }
     toast.success("Usuário atualizado com sucesso!");
     setUsuarioParaEditar(null);
+    setEditPassword("");
     router.refresh();
   }
 
@@ -199,21 +201,21 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
       toast.error("A senha deve ter no minimo 12 caracteres");
       return;
     }
+    if (criando) return;
     setCriando(true);
-    const res = await fetch("/api/usuarios", {
+    const res = await executarMutacaoAdministrativa("/api/usuarios", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: name.trim(),
         email: email.trim(),
-        password: password.trim(),
+        password,
         roles,
       }),
     });
     setCriando(false);
-    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast.error(json.error ?? "Erro ao criar usuário");
+      toast.error(res.error ?? "Erro ao criar usuário");
       return;
     }
     toast.success("Usuário criado com sucesso!");
@@ -227,13 +229,12 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
 
   async function confirmarExclusao() {
     if (!usuarioParaExcluir) return;
-    const res = await fetch(`/api/usuarios?id=${usuarioParaExcluir.id}`, {
+    const res = await executarMutacaoAdministrativa(`/api/usuarios?id=${usuarioParaExcluir.id}`, {
       method: "DELETE",
     });
-    const json = await res.json().catch(() => ({}));
     setUsuarioParaExcluir(null);
     if (!res.ok) {
-      toast.error(json.error ?? "Erro ao excluir usuário");
+      toast.error(res.error ?? "Erro ao excluir usuário");
       return;
     }
     toast.success("Usuário excluído com sucesso");
@@ -241,14 +242,13 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
   }
 
   async function liberarEmpresa(userId: string, empresaId: string) {
-    const res = await fetch("/api/usuarios/liberar", {
+    const res = await executarMutacaoAdministrativa("/api/usuarios/liberar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId, empresaId }),
     });
-    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast.error(json.error ?? "Erro ao liberar empresa");
+      toast.error(res.error ?? "Erro ao liberar empresa");
       return;
     }
     toast.success("Empresa liberada para o usuário");
@@ -256,14 +256,13 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
   }
 
   async function removerEmpresa(userId: string, empresaId: string) {
-    const res = await fetch("/api/usuarios/liberar", {
+    const res = await executarMutacaoAdministrativa("/api/usuarios/liberar", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId, empresaId }),
     });
-    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast.error(json.error ?? "Erro ao remover empresa");
+      toast.error(res.error ?? "Erro ao remover empresa");
       return;
     }
     toast.success("Acesso à empresa revogado");
