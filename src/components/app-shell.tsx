@@ -5,17 +5,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  LayoutDashboard,
-  ShoppingCart,
   ShoppingBasket,
   Truck,
-  BanknoteArrowDown,
-  BanknoteArrowUp,
-  PackageSearch,
-  Factory,
   BarChart3,
-  UserCog,
-  Settings,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -31,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { ConnectionStatus, InstallGuide } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
 import { CommandPalette } from "@/components/command-palette";
-import { relatoriosVendas } from "@/lib/navigation";
+import { itensGerais, itensAdministracao, relatoriosVendas } from "@/lib/navigation";
 import { nomesPerfis, temPermissao } from "@/lib/role-permissions";
 
 interface Empresa {
@@ -117,7 +109,7 @@ export function AppShell({
   const podeVerCompras = temPermissao(userRole, "compras:visualizar");
   const podeVerEntregas = temPermissao(userRole, "entregas:visualizar");
   const podeVerAlgumRelatorio = podeVerRelatorios || podeVerCompras || podeVerEntregas;
-  const podeVerAdmin = temPermissao(userRole, "usuarios:gerenciar");
+  const linksAdmin = itensAdministracao.filter(item => temPermissao(userRole, item.permissao));
   const perfilLabel = nomesPerfis(userRole) || "Sem perfil";
   const destinoRelatorios = podeVerRelatorios
     ? "/relatorios"
@@ -166,14 +158,8 @@ export function AppShell({
     return queryString ? `${path}?${queryString}` : path;
   }
 
-  const linksGerais = [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, permitido: podeVerDashboard },
-    { href: "/vendas", label: "Vendas", icon: ShoppingCart, permitido: podeVerVendas },
-    { href: "/estoque", label: "Estoque", icon: PackageSearch, permitido: podeVerEstoque },
-    { href: "/producao", label: "Produção", icon: Factory, permitido: podeVerRelatorios },
-    { href: "/financeiro/pagar", label: "Contas a Pagar", icon: BanknoteArrowDown, permitido: podeVerRelatorios },
-    { href: "/financeiro/receber", label: "Contas a Receber", icon: BanknoteArrowUp, permitido: podeVerRelatorios },
-  ].filter((item) => item.permitido);
+  const linksGerais = itensGerais.filter(item => temPermissao(userRole, item.permissao))
+    .map(item => ({ href: item.href, label: item.label, icon: item.icone }));
 
   function renderLinksGerais(mobile = false) {
     const compacto = collapsed && !mobile;
@@ -237,12 +223,12 @@ export function AppShell({
   }
 
   function renderAdmin(mobile = false) {
-    if (!podeVerAdmin) return null;
+    if (!linksAdmin.length) return null;
     const compacto = collapsed && !mobile;
     return (
       <nav aria-label="Administração" className="space-y-1">
         {!compacto && <span className="block px-2.5 text-[length:var(--texto-2xs)] font-semibold uppercase tracking-wide text-muted-foreground">Administração</span>}
-        {[{href:"/usuarios",label:"Usuários",icon:UserCog},{href:"/configuracoes",label:"Configurações",icon:Settings}].map(({href,label,icon:Icone}) => (
+        {linksAdmin.map(({href,label,icone:Icone}) => (
           <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} aria-label={label} title={label}
             className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs ${mobile ? "min-h-11" : ""} ${compacto ? "justify-center" : ""} ${pathname === href ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>
             <Icone className="size-4 shrink-0" aria-hidden />{!compacto && <span>{label}</span>}
