@@ -9,6 +9,7 @@ interface PanoramaPeriodoProps {
   variacoes: VariacoesPeriodoVendas;
   rotuloPeriodoAnterior?: string;
   compacto?: boolean;
+  comparacaoDisponivel?: boolean;
   mostrarClientes?: boolean;
   /** Indicadores extras exibidos na mesma faixa (ex.: devoluções, descontos). */
   itensExtra?: MetricsStripItem[];
@@ -30,18 +31,19 @@ export function PanoramaPeriodo({
   variacoes,
   rotuloPeriodoAnterior,
   compacto = false,
+  comparacaoDisponivel = true,
   mostrarClientes = true,
   itensExtra,
   metricaExtra,
 }: PanoramaPeriodoProps) {
-  const semComparativo = !variacoes.temAnterior;
+  const semComparativo = !comparacaoDisponivel || !variacoes.temAnterior;
 
   const itens: MetricsStripItem[] = [
     {
       rotulo: "Faturamento",
       valor: formatarMoeda(variacoes.faturamento.atual),
       detalhe: semComparativo
-        ? "sem período comparado"
+        ? (comparacaoDisponivel ? "sem vendas no comparativo" : "comparativo indisponível")
         : [textoVariacao(variacoes.faturamento), `antes: ${formatarMoeda(variacoes.faturamento.anterior)}`]
             .filter(Boolean)
             .join(" · "),
@@ -79,7 +81,7 @@ export function PanoramaPeriodo({
           ? `lucro ${formatarMoeda(variacoes.lucroBruto.atual)} · cobertura ${formatarPercentual(variacoes.coberturaCustoAtual, 1)}`
           : "custos de reposição não informados",
       definicao:
-        "Receita dos itens com custo informado menos o custo de reposição. Itens sem custo não entram no cálculo.",
+        "Lucro bruto dividido pela receita dos itens com custo de reposição válido. Itens sem custo não entram no cálculo.",
     },
   ];
 
@@ -101,7 +103,7 @@ export function PanoramaPeriodo({
 
   return (
     <div className="space-y-2">
-      {semComparativo ? (
+      {semComparativo && comparacaoDisponivel ? (
         <p className="text-xs text-muted-foreground">
           Sem vendas no período comparado{rotuloPeriodoAnterior ? ` (${rotuloPeriodoAnterior})` : ""}.
         </p>
