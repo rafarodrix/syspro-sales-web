@@ -23,9 +23,11 @@ import { SENHA_MINIMA, mensagemErroSenha, validarTrocaSenha } from "@/lib/senha"
  * Troca de senha do próprio usuário. Só isso: empresa vinculada e perfil de
  * acesso continuam exclusivos da administração.
  */
-export function AlterarSenhaDialog({ compacto = false }: { compacto?: boolean }) {
+export function AlterarSenhaDialog({ compacto = false, aberto: abertoControlado, onOpenChange, semGatilho = false }: { compacto?: boolean; aberto?: boolean; onOpenChange?: (aberto: boolean) => void; semGatilho?: boolean }) {
   const { data: sessao } = authClient.useSession();
-  const [aberto, setAberto] = useState(false);
+  const [abertoLocal, setAbertoLocal] = useState(false);
+  const aberto = abertoControlado ?? abertoLocal;
+  const setAberto = (valor: boolean) => { if (abertoControlado === undefined) setAbertoLocal(valor); onOpenChange?.(valor); };
   const [atual, setAtual] = useState("");
   const [nova, setNova] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
@@ -81,7 +83,7 @@ export function AlterarSenhaDialog({ compacto = false }: { compacto?: boolean })
         if (!valor) limpar();
       }}
     >
-      <DialogTrigger asChild>
+      {!semGatilho && <DialogTrigger asChild>
         <Button
           variant={compacto ? "ghost" : "outline"}
           size={compacto ? "icon" : "sm"}
@@ -91,7 +93,7 @@ export function AlterarSenhaDialog({ compacto = false }: { compacto?: boolean })
         >
           {compacto ? <KeyRound className="size-4" /> : "Senha"}
         </Button>
-      </DialogTrigger>
+      </DialogTrigger>}
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Alterar minha senha</DialogTitle>
