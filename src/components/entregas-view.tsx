@@ -398,6 +398,7 @@ export function EntregasView({
       ) : null}
 
       <section className="flex min-w-0 flex-col gap-3" aria-label="Resultados de entrega">
+        {!loading && !erro && periodoConsultado && <p role="status" className="text-xs text-muted-foreground">{formatarNumero(linhasFiltradas.length, 0)} de {formatarNumero(linhas.length, 0)} registros recebidos · filtros locais</p>}
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -606,7 +607,8 @@ export function EntregasView({
             <FeedbackState
               variant="empty"
               title="Nenhum pedido encontrado"
-              description="Não há pedidos para os filtros aplicados neste período."
+              description={linhas.length ? `${formatarNumero(linhas.length, 0)} registro(s) recebidos do Syspro, mas nenhum corresponde aos filtros atuais.` : "O Syspro não retornou pedidos para esta empresa e período."}
+              action={linhas.length ? <button type="button" className="min-h-11 rounded-md px-3 text-sm font-medium text-primary underline underline-offset-4" onClick={() => { setBusca(""); setStatus("todos"); setLegenda("todas"); setApenasEstourados(false); setDocumento("todos"); setAtendimento("todos"); }}>Mostrar todos os registros consultados</button> : undefined}
             />
           ) : (
             <FeedbackState
