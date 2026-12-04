@@ -22,6 +22,9 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  appearanceMode String @default("system")
+  appearancePalette String @default("blue")
+
   sessions Session[]
   accounts Account[]
   empresas UserEmpresa[]
