@@ -7,19 +7,22 @@ export type ContextoExportacao = Parameters<
   typeof exportarPdfAnalitico
 >[0]["contexto"];
 
-interface Props {
+interface BaseProps {
   titulo: string;
   /** Saídas específicas da tela, exibidas no mesmo menu de exportação. */
   extras?: import("@/components/export-dropdown").ExportExtra[];
   contexto: ContextoExportacao;
   colunas: string[];
-  linhas?: (string | number)[][];
-  quantidade?: number;
-  obterLinhas?: () => (string | number)[][];
   observacoes?: string;
   /** Rótulo curto para caber na barra em uma linha. */
   rotulo?: string;
 }
+
+type Linhas = (string | number)[][];
+type Props = BaseProps & (
+  | { linhas: Linhas; quantidade?: never; obterLinhas?: never }
+  | { linhas?: never; quantidade: number; obterLinhas: () => Linhas }
+);
 
 /** Recebe a coleção filtrada completa, independentemente da página da tabela. */
 export function ExportarVisao({
@@ -33,7 +36,13 @@ export function ExportarVisao({
   observacoes,
   rotulo = "Exportar esta visão",
 }: Props) {
-  const coletar = () => obterLinhas ? obterLinhas() : linhas ?? [];
+  const coletar = () => {
+    const resultado = obterLinhas ? obterLinhas() : linhas;
+    if (!resultado?.length || (quantidade !== undefined && resultado.length !== quantidade) || resultado.some(linha => linha.length !== colunas.length)) {
+      throw new Error("Coleção de exportação inconsistente");
+    }
+    return resultado;
+  };
   async function pdf(modo: "download" | "imprimir") {
     try {
       await exportarPdfAnalitico({
@@ -55,7 +64,8 @@ export function ExportarVisao({
       label={rotulo}
       disabled={(quantidade ?? linhas?.length ?? 0) === 0}
       onExportarCsv={() => {
-        exportarParaCSV(
+        try {
+          exportarParaCSV(
           `${titulo}-${contexto.periodo.inicial}-a-${contexto.periodo.final}`,
           [
             ...colunas,
@@ -76,7 +86,10 @@ export function ExportarVisao({
             contexto.modoComparacao ?? "",
           ]),
         );
-        toast.success("CSV da visão filtrada gerado.");
+          toast.success("CSV da visão filtrada gerado.");
+        } catch {
+          toast.error("Não foi possível gerar o CSV. Tente novamente.");
+        }
       }}
       onExportarPdf={() => pdf("download")}
       onImprimir={() => pdf("imprimir")}
