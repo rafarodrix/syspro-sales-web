@@ -13,6 +13,7 @@ import {
 import { TablePagination } from "@/components/table-pagination";
 import { paginarRegistros, tamanhoPaginaValido, TAMANHO_PAGINA_PADRAO } from "@/lib/pagination";
 import { TableEmptyState } from "@/components/table-empty-state";
+import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import { ExportarVisao } from "./exportar-visao";
@@ -130,6 +131,8 @@ export function ReportTable<T>({
 }) {
   const report = useReportContext();
   const barra = useBarraRelatorio();
+  const { data: session } = authClient.useSession();
+  const usuarioId = session?.user.id;
   const [detalhesAbertos, setDetalhesAbertos] = useState<Record<string, boolean>>({});
   const [chaveDrawer, setChaveDrawer] = useState<string | null>(null);
   const [sort, setSort] = useState<{ id: string; descending: boolean } | null>(
@@ -141,8 +144,8 @@ export function ReportTable<T>({
   const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>(() => columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id));
   const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
   const preferenceKey = report
-    ? `syspro:report-table:v3:${report.preferenceScope}:${caption ?? label}`
-    : preferenceId ? `syspro:report-table:v3:standalone:${preferenceId}` : null;
+    ? `syspro:report-table:v3:${report.preferenceScope}:${preferenceId ?? caption ?? label}`
+    : preferenceId && usuarioId ? `syspro:report-table:v4:${JSON.stringify([usuarioId, preferenceId])}` : null;
   const columnIdsKey = JSON.stringify(columns.map((column) => column.id));
   const identidadePreferencia = JSON.stringify([preferenceKey, caption ?? label, columnIdsKey, [...hiddenColumnIds].sort()]);
   const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
@@ -207,7 +210,8 @@ export function ReportTable<T>({
   const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
   const selecionadas = columns.filter(column => idsAtuais.includes(column.id));
   const visibleColumns = selecionadas.length ? selecionadas : columns;
-  const podeExportar = showExport && Boolean(report) && visibleColumns.every(column => column.value);
+  const preferenciasProntas = chaveCarregada === identidadePreferencia;
+  const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.every(column => column.value);
   const temControles = Boolean(report) || controlesTabela;
   const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles);
   const sorted = useMemo(() => {
@@ -289,14 +293,14 @@ export function ReportTable<T>({
           {temControles ? <>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Selecionar colunas">
+                <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Selecionar colunas" disabled={!preferenciasProntas}>
                   <Columns3 className="size-3.5" aria-hidden /> Colunas
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw_-_2rem)]">
                 <DropdownMenuLabel>{visibleColumns.length} de {columns.length} colunas</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); }}>
-                  Restaurar padrão
+                <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); setSort(ordenacaoInicial); setSize(TAMANHO_PAGINA_PADRAO); setDensity("confortavel"); setPage(1); }}>
+                  Restaurar padrão da tabela
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {columns.map(column => {
@@ -319,6 +323,7 @@ export function ReportTable<T>({
               variant="outline"
               size="sm"
               className="min-h-11 sm:min-h-9 text-xs"
+              disabled={!preferenciasProntas}
               onClick={() => setDensity((atual) => atual === "compacta" ? "confortavel" : "compacta")}
               title="Alternar densidade da tabela"
               aria-label="Alternar densidade da tabela"
@@ -359,6 +364,7 @@ export function ReportTable<T>({
                 {column.value ? (
                   <button
                     type="button"
+                    disabled={!preferenciasProntas}
                     className="report-table-sort min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
                     onClick={() => {
                       setSort({

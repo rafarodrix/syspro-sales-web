@@ -38,7 +38,7 @@ export function ExportarVisao({
 }: Props) {
   const coletar = () => {
     const resultado = obterLinhas ? obterLinhas() : linhas;
-    if (!resultado?.length || (quantidade !== undefined && resultado.length !== quantidade) || resultado.some(linha => linha.length !== colunas.length)) {
+    if (!colunas.length || !resultado?.length || (quantidade !== undefined && resultado.length !== quantidade) || resultado.some(linha => linha.length !== colunas.length || linha.some(valor => typeof valor !== "string" && (typeof valor !== "number" || !Number.isFinite(valor))))) {
       throw new Error("Coleção de exportação inconsistente");
     }
     return resultado;
