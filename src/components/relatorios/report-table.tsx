@@ -195,6 +195,9 @@ export function ReportTable<T>({
 
   const selecionadas = columns.filter(column => visibleColumnIds.includes(column.id));
   const visibleColumns = selecionadas.length ? selecionadas : columns;
+  const podeExportar = showExport && Boolean(report) && visibleColumns.every(column => column.value);
+  const temControles = Boolean(report) || controlesTabela;
+  const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles);
   const sorted = useMemo(() => {
     const value = columns.find((column) => column.id === sort?.id)?.value;
     if (!value || !sort) return data;
@@ -244,9 +247,9 @@ export function ReportTable<T>({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {caption && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
-      {(() => { const conteudo = (
+      {temBarra && (() => { const conteudo = (
         <ReportToolbar acoes={acoes}>
-          {showExport && report && visibleColumns.every((column) => column.value) ? <ExportarVisao
+          {podeExportar && report ? <ExportarVisao
               extras={exportExtras}
             titulo={`${report.titulo} - ${caption ?? headerText(columns[0]?.header)}`}
             rotulo="Exportar"
@@ -271,8 +274,8 @@ export function ReportTable<T>({
               }),
             )}
           /> : null}
-          {report || controlesTabela ? <>
-            <details className="relative w-full sm:w-auto">
+          {temControles ? <>
+            <details className="relative min-w-0 sm:w-auto">
               <summary aria-label="Selecionar colunas" className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted">
                 <Columns3 className="size-3.5" /> <span>Colunas</span>
               </summary>
