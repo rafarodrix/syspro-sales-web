@@ -64,8 +64,9 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot}
   const dados=await post<{resumo:ResumoTitulos;itens:TituloNormalizado[];empresaId:string;avisoEmpresa?:boolean}>("/api/financeiro/titulos",{...corpo,categoria,modo:"aberto"},signal);
   if(dados.empresaId!==empresaId||!dados.resumo||!Array.isArray(dados.itens)||dados.avisoEmpresa)throw new Error("Escopo financeiro não confirmado");
   const r=dados.resumo;
-  if(![r.emAberto,r.vencido,r.aVencer].every(Number.isFinite))throw new Error("Resposta inválida");
-  return {estado:"ok",distribuicao:{titulo:"Aging do saldo em aberto",dados:faixasAging(dados.itens).map(f=>({rotulo:f.rotulo,valor:f.valor})),formato:"moeda"},nota:"Títulos retornados na janela consultada, situação atual. Não é saldo total da carteira nem fluxo de caixa.",itens:[
+  const aging=faixasAging(dados.itens);
+  if(![r.emAberto,r.vencido,r.aVencer,...aging.map(f=>f.valor)].every(Number.isFinite) || Math.abs(aging.reduce((s,f)=>s+f.valor,0)-r.emAberto)>0.01 || Math.abs(r.vencido+r.aVencer-r.emAberto)>0.01)throw new Error("Saldo financeiro não reconciliado");
+  return {estado:"ok",distribuicao:{titulo:"Aging do saldo em aberto",dados:aging.map(f=>({rotulo:f.rotulo,valor:f.valor})),formato:"moeda"},nota:"Títulos retornados na janela consultada, situação atual. Não é saldo total da carteira nem fluxo de caixa.",itens:[
    {rotulo:"Em aberto",valor:formatarMoeda(r.emAberto)},
    {rotulo:"Vencido",valor:formatarMoeda(r.vencido),attention:r.vencido>0},
    {rotulo:"A vencer / sem vencimento",valor:formatarMoeda(r.aVencer)}

@@ -68,7 +68,7 @@ export const PERFIS_ORDENADOS = [
 ] as const;
 
 export function obterPerfilAcesso(role?: string | null) {
-  if (!role || !(role in PERFIS_ACESSO)) return null;
+  if (!role || !Object.hasOwn(PERFIS_ACESSO, role)) return null;
   return PERFIS_ACESSO[role as PerfilAcesso];
 }
 
@@ -76,7 +76,7 @@ export function obterPerfisAcesso(fonte: PerfisFonte): PerfilAcesso[] {
   const valores = Array.isArray(fonte) ? fonte : String(fonte ?? "").split(",");
   const perfis = valores
     .map((valor) => String(valor).trim())
-    .filter((valor): valor is PerfilAcesso => valor in PERFIS_ACESSO);
+    .filter((valor): valor is PerfilAcesso => Object.hasOwn(PERFIS_ACESSO, valor));
   return [...new Set(perfis)];
 }
 

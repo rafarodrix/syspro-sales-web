@@ -30,7 +30,7 @@ export function cobertura360(itens:ItemRelatorioCompras[],alvo:number):Barra360[
  return [...grupos].map(([rotulo,valor])=>({rotulo,valor}));
 }
 export function analises360(vendas:VendaProduto[],anteriores:VendaProduto[]|null,periodo:PeriodoAnalitico) {
- const evolucao=analiseEvolucaoVendas(vendas,periodo).diario.map(i=>({data:i.periodo,receita:i.faturamento,lucro:i.faturamentoComCusto>0?i.lucroBruto:null,margem:i.faturamentoComCusto>0?i.margemBruta:null,cobertura:i.faturamentoComCusto>0?i.coberturaCusto:null}));
+ const evolucao=analiseEvolucaoVendas(vendas,periodo).diario.map(i=>({data:i.periodo,receita:i.faturamento,lucro:coberturaRentabilidade(i.coberturaCusto,i.faturamentoComCusto)==="complete"?i.lucroBruto:null,margem:coberturaRentabilidade(i.coberturaCusto,i.faturamentoComCusto)==="complete"?i.margemBruta:null,cobertura:i.faturamentoComCusto>0?i.coberturaCusto:null}));
  const produtos=produtosMaisVendidos(vendas,Number.MAX_SAFE_INTEGER);
  const clientes=analiseClientes(vendas).itens;
  const diagnostico=anteriores===null?null:analiseContribuicaoVariacao(vendas,anteriores,"departamento",8);

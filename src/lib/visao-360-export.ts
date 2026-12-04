@@ -16,5 +16,5 @@ export function linhasComerciais360(resumo:ResumoVendas|null):Linha360[] {
  ];
 }
 export function linhasDominios360(dominos:readonly Dominio360Snapshot[]):Linha360[]{
- return dominos.flatMap(d=>d.estado==="ok"?d.linhas:[[d.titulo,"Disponibilidade",d.estado==="not-applicable"?"Não aplicável":d.estado==="loading"?"Consultando":"Indisponível","Sem valor confirmado"]]);
+ return dominos.flatMap<Linha360>(d=>d.estado==="ok"?d.linhas:[[d.titulo,"Disponibilidade",d.estado==="not-applicable"?"Não aplicável":d.estado==="loading"?"Consultando":"Indisponível","Sem valor confirmado"]]);
 }
