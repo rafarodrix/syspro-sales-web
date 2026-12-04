@@ -98,13 +98,7 @@ export function DashboardView({
   initialError,
   carregarComparacaoInicial = false,
 }: Props) {
-  const [empresaId, setEmpresaId] = useState(() => resolverEmpresaSelecionada(empresaInicial, empresas));
-
-  useEffect(() => {
-    if (!empresaInicial) return;
-    const frame = requestAnimationFrame(() => setEmpresaId(resolverEmpresaSelecionada(empresaInicial, empresas)));
-    return () => cancelAnimationFrame(frame);
-  }, [empresaInicial, empresas]);
+  const empresaId = resolverEmpresaSelecionada(empresaInicial, empresas);
 
   const [periodo, setPeriodo] = useState<Periodo>(
     initialPeriod ?? periodoMesAtual(),
@@ -416,7 +410,7 @@ export function DashboardView({
         acoes={<ExportDropdown
           onExportarPdf={() => handleExportarPdf("download")}
           onImprimir={() => handleExportarPdf("imprimir")}
-          disabled={loading || comparando || vendas.length === 0}
+          disabled={loading || comparando || !!erro || vendas.length === 0}
           label="Exportar"
         />}
       />
