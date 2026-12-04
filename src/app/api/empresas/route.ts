@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, validarJson } from "@/lib/api-route";
 import { prisma } from "@/lib/database";
 import { limparCacheVendas } from "@/lib/sales-service";
-import { mesmoServidor, tokenDoServidor } from "@/lib/servidor-syspro";
+import { ConflitoCredenciaisServidor, mesmoServidor, tokenDoServidor } from "@/lib/servidor-syspro";
 import { empresaCreateSchema, empresaUpdateSchema, limitesEstoqueEmpresaSchema } from "@/lib/validations";
 
 /** O token pertence ao servidor Syspro: todas as filiais da mesma origem o compartilham. */
@@ -68,6 +68,7 @@ export async function POST(request: NextRequest) {
     limparCacheVendas();
     return NextResponse.json({ empresa: { id: empresa.id } }, { status: 201 });
   } catch (error) {
+    if (error instanceof ConflitoCredenciaisServidor) return NextResponse.json({ error: error.message }, { status: 409 });
     if (error instanceof Error && error.message.includes("Unique constraint")) {
       return NextResponse.json(
         { error: "Já existe uma filial cadastrada com este CNPJ." },
@@ -176,7 +177,8 @@ export async function PATCH(request: NextRequest) {
     });
     if (resultado.ok) limparCacheVendas();
     return resultado;
-  } catch {
+  } catch (error) {
+    if (error instanceof ConflitoCredenciaisServidor) return NextResponse.json({ error: error.message }, { status: 409 });
     return NextResponse.json({ error: "Erro ao atualizar empresa." }, { status: 500 });
   }
 }
