@@ -77,7 +77,7 @@ export function ExportDropdown({
           );
         })}
 
-        {extras.length > 0 && (onExportarPdf || onExportarCsv || onImprimir) ? (
+        {extras.length > 0 ? (
           <DropdownMenuSeparator className="my-1 border-border/50" />
         ) : null}
 
