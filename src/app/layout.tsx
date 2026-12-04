@@ -11,8 +11,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "SysproERP Reports",
-  description: "Consulta de vendas do Syspro ERP",
+  title: "Reports | Trilink",
+  description: "Relatórios e inteligência de negócios com dados do Syspro ERP",
   icons: { apple: [{ url: "/pwa-icons/apple.png", sizes: "180x180", type: "image/png" }] },
 };
 
