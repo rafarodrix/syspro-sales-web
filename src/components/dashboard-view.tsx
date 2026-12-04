@@ -44,6 +44,7 @@ import { toast } from "sonner";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { Drawer } from "@/components/ui/drawer";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -335,6 +336,27 @@ export function DashboardView({
     }
   }
 
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const filtrosPendentes = periodo.inicial !== periodoConsultado.inicial ||
+    periodo.final !== periodoConsultado.final || modoComparacao !== modoConsultado ||
+    (modoComparacao === "personalizado" && (comparacaoPersonalizada.inicial !== periodoAnterior.inicial ||
+      comparacaoPersonalizada.final !== periodoAnterior.final));
+  function renderFiltros(mobile = false) {
+    return (<div className="flex min-w-0 flex-wrap items-end gap-3">
+            <section className="min-w-0" aria-label="Período">
+              <div className="mb-1 text-xs font-medium">Período</div>
+              <DateRangeFilter value={periodo} onChange={setPeriodo}
+                onConsultar={mobile ? undefined : consultar} loading={loading} compact persistirCookie={false} />
+            </section>
+            <section className="min-w-0" aria-label="Comparação">
+              <div className="mb-1 text-xs font-medium">Comparação</div>
+              <ComparacaoPeriodo periodo={periodo} modo={modoComparacao}
+                personalizado={comparacaoPersonalizada} onModo={setModoComparacao}
+                onPersonalizado={setComparacaoPersonalizada} loading={loading} />
+            </section>
+          </div>);
+  }
+
   const empresaAtual = empresas.find((e) => e.id === empresaId);
 
   return (
@@ -358,35 +380,28 @@ export function DashboardView({
         />}
       />
 
-      <SearchToolbar
-        filtros={
-          <div className="flex min-w-0 flex-wrap items-end gap-3">
-            <section className="min-w-0" aria-label="Período">
-              <div className="mb-1 text-xs font-medium">Período</div>
-              <DateRangeFilter value={periodo} onChange={setPeriodo}
-                onConsultar={consultar} loading={loading} compact persistirCookie={false} />
-            </section>
-            <section className="min-w-0" aria-label="Comparação">
-              <div className="mb-1 text-xs font-medium">Comparação</div>
-              <ComparacaoPeriodo periodo={periodo} modo={modoComparacao}
-                personalizado={comparacaoPersonalizada} onModo={setModoComparacao}
-                onPersonalizado={setComparacaoPersonalizada} loading={loading} />
-            </section>
-          </div>
-        }
-        acoes={
+      <div className="hidden md:block">
+        <SearchToolbar filtros={renderFiltros()} acoes={
           <Button size="sm" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>
             {loading ? "Consultando..." : "Consultar"}
           </Button>
-        }
-        aviso={periodo.inicial !== periodoConsultado.inicial ||
-          periodo.final !== periodoConsultado.final ||
-          modoComparacao !== modoConsultado ||
-          (modoComparacao === "personalizado" &&
-            (comparacaoPersonalizada.inicial !== periodoAnterior.inicial ||
-              comparacaoPersonalizada.final !== periodoAnterior.final))
-          ? <span role="status">Alterações pendentes. Clique em Consultar.</span> : null}
-      />
+        } aviso={filtrosPendentes ? <span role="status">Alterações pendentes. Clique em Consultar.</span> : null} />
+      </div>
+      <div className="flex items-center justify-between gap-2 md:hidden">
+        <Button variant="outline" className="min-h-11" onClick={() => setFiltrosAbertos(true)} aria-haspopup="dialog">
+          Filtros e período
+        </Button>
+        {filtrosPendentes && <span role="status" className="text-xs text-muted-foreground">Alterações pendentes</span>}
+      </div>
+      <Drawer aberto={filtrosAbertos} onOpenChange={setFiltrosAbertos} titulo="Filtros e período">
+        <div className="space-y-4 p-4">
+          {renderFiltros(true)}
+          <Button className="min-h-11 w-full" disabled={loading || !!erroPeriodo(periodo)} onClick={() => {
+            setFiltrosAbertos(false);
+            void consultar();
+          }}>{loading ? "Consultando..." : "Aplicar filtros"}</Button>
+        </div>
+      </Drawer>
       {!comparacaoDisponivel && (
         <p className="text-xs text-atencao" role="status">
           Comparação indisponível. Os indicadores atuais seguem disponíveis; tente consultar novamente.
