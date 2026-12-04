@@ -6,8 +6,8 @@ import { mesmoServidor, tokenDoServidor } from "@/lib/servidor-syspro";
 import { empresaCreateSchema, empresaUpdateSchema, limitesEstoqueEmpresaSchema } from "@/lib/validations";
 
 /** O token pertence ao servidor Syspro: todas as filiais da mesma origem o compartilham. */
-async function filiaisDoServidor(origem: { baseUrl?: string | null; useIis?: boolean | null }) {
-  const todas = await prisma.empresa.findMany({
+async function filiaisDoServidor(tx: Pick<typeof prisma, "empresa">, origem: { baseUrl?: string | null; useIis?: boolean | null }) {
+  const todas = await tx.empresa.findMany({
     select: { id: true, sysproBaseUrl: true, sysproUseIis: true, sysproToken: true },
   });
   return todas.filter((empresa) =>
@@ -39,9 +39,10 @@ export async function POST(request: NextRequest) {
   } = json.value;
 
   try {
-    const irmaos = await filiaisDoServidor({ baseUrl: sysproBaseUrl, useIis: sysproUseIis });
+    const empresa = await prisma.$transaction(async tx => {
+    const irmaos = await filiaisDoServidor(tx, { baseUrl: sysproBaseUrl, useIis: sysproUseIis });
     const tokenServidor = tokenDoServidor(sysproToken, irmaos);
-    const empresa = await prisma.empresa.create({
+    const criada = await tx.empresa.create({
       data: {
         cnpj,
         razaoSocial,
@@ -57,11 +58,13 @@ export async function POST(request: NextRequest) {
       },
     });
     if (tokenServidor && irmaos.length > 0) {
-      await prisma.empresa.updateMany({
+      await tx.empresa.updateMany({
         where: { id: { in: irmaos.map((item) => item.id) } },
         data: { sysproToken: tokenServidor },
       });
     }
+    return criada;
+    });
     limparCacheVendas();
     return NextResponse.json({ empresa: { id: empresa.id } }, { status: 201 });
   } catch (error) {
@@ -97,7 +100,9 @@ export async function PATCH(request: NextRequest) {
     grupoEstoquePadrao,
   } = json.value;
 
-  const existente = await prisma.empresa.findUnique({ where: { id } });
+  try {
+    const resultado = await prisma.$transaction(async tx => {
+  const existente = await tx.empresa.findUnique({ where: { id } });
   if (!existente) {
     return NextResponse.json({ error: "Empresa não encontrada." }, { status: 404 });
   }
@@ -117,7 +122,7 @@ export async function PATCH(request: NextRequest) {
 
   // CNPJ duplicado em outra empresa?
   if (cnpj && cnpj !== existente.cnpj) {
-    const duplicado = await prisma.empresa.findFirst({
+    const duplicado = await tx.empresa.findFirst({
       where: { cnpj, id: { not: id } },
     });
     if (duplicado) {
@@ -128,7 +133,6 @@ export async function PATCH(request: NextRequest) {
     }
   }
 
-  try {
     // O token vale para o servidor: ao salvar aqui, replica nas outras filiais
     // da mesma origem para não deixar uma filial autenticada e outra não.
     const tokenInformado = sysproToken !== undefined;
@@ -137,12 +141,12 @@ export async function PATCH(request: NextRequest) {
       baseUrl: sysproBaseUrl ?? existente.sysproBaseUrl,
       useIis: sysproUseIis ?? existente.sysproUseIis,
     };
-    const irmaos = (await filiaisDoServidor(origemFinal)).filter((item) => item.id !== id);
+    const irmaos = (await filiaisDoServidor(tx, origemFinal)).filter((item) => item.id !== id);
 
     const mudouServidor = !mesmoServidor({ baseUrl: existente.sysproBaseUrl, useIis: existente.sysproUseIis }, origemFinal);
     const tokenServidor = tokenInformado ? (String(sysproToken ?? "").trim() || null) : mudouServidor ? tokenDoServidor(null, irmaos) : existente.sysproToken;
 
-    await prisma.empresa.update({
+    await tx.empresa.update({
       where: { id },
       data: {
         ...(cnpj ? { cnpj } : {}),
@@ -168,8 +172,10 @@ export async function PATCH(request: NextRequest) {
       });
     }
 
-    limparCacheVendas();
     return NextResponse.json({ ok: true });
+    });
+    if (resultado.ok) limparCacheVendas();
+    return resultado;
   } catch {
     return NextResponse.json({ error: "Erro ao atualizar empresa." }, { status: 500 });
   }
