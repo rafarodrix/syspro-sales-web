@@ -144,7 +144,7 @@ export function ReportTable<T>({
     ? `syspro:report-table:v3:${report.preferenceScope}:${caption ?? label}`
     : preferenceId ? `syspro:report-table:v3:standalone:${preferenceId}` : null;
   const columnIdsKey = JSON.stringify(columns.map((column) => column.id));
-  const identidadePreferencia = JSON.stringify([preferenceKey, caption ?? label, columnIdsKey, [...hiddenColumnIds].sort()]);
+  const identidadePreferencia = JSON.stringify([preferenceKey ?? caption ?? label, columnIdsKey, [...hiddenColumnIds].sort()]);
   const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
   const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
 
@@ -160,7 +160,7 @@ export function ReportTable<T>({
           /** Colunas que o usuário escondeu — novas colunas aparecem por padrão. */
           hiddenColumnIds?: string[];
         } | null;
-        setSort(saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id) ? saved.sort : ordenacaoInicial);
+        setSort(saved?.sort === null ? null : saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id && column.value) ? saved.sort : ordenacaoInicial);
         setSize(tamanhoPaginaValido(saved?.size));
         setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
         setPage(1);
@@ -226,6 +226,13 @@ export function ReportTable<T>({
     });
   }, [data, columns, sort]);
   const recorte = paginarRegistros(sorted, page, size);
+  // Persist the effective page after a filter shrinks the collection, so clearing it never resurrects an invalid page.
+  useEffect(() => {
+    if (page === recorte.pagina) return;
+    let ativo = true;
+    queueMicrotask(() => { if (ativo) setPage(atual => atual === page ? recorte.pagina : atual); });
+    return () => { ativo = false; };
+  }, [page, recorte.pagina]);
   const safePage = recorte.pagina;
   const rows = pagination ? recorte.registros : sorted;
   const linhaDrawer = chaveDrawer === null ? undefined : rows.find((row,index) => rowKey(row,index) === chaveDrawer);
@@ -289,7 +296,7 @@ export function ReportTable<T>({
           {temControles ? <>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Selecionar colunas">
+                <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Selecionar colunas" disabled={chaveCarregada !== identidadePreferencia}>
                   <Columns3 className="size-3.5" aria-hidden /> Colunas
                 </Button>
               </DropdownMenuTrigger>
@@ -321,6 +328,7 @@ export function ReportTable<T>({
               className="min-h-11 sm:min-h-9 text-xs"
               onClick={() => setDensity((atual) => atual === "compacta" ? "confortavel" : "compacta")}
               title="Alternar densidade da tabela"
+              disabled={chaveCarregada !== identidadePreferencia}
               aria-label="Alternar densidade da tabela"
               aria-pressed={density === "compacta"}
             >
@@ -360,6 +368,7 @@ export function ReportTable<T>({
                   <button
                     type="button"
                     className="report-table-sort min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
+                    disabled={chaveCarregada !== identidadePreferencia}
                     onClick={() => {
                       setSort({
                         id: column.id,
@@ -511,6 +520,7 @@ export function ReportTable<T>({
           disabled={chaveCarregada !== identidadePreferencia}
           onItensPorPaginaChange={(value) => {
             setSize(tamanhoPaginaValido(value));
+            setPage(1);
           }}
           labelItens={label}
         />
