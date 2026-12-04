@@ -72,6 +72,7 @@ export function ReportTable<T>({
   pagination = true,
   showExport = true,
   controlesTabela = false,
+  hiddenColumnIds = [],
   ordenacaoInicial = null,
   exportObservacoes,
   exportExtras,
@@ -94,6 +95,8 @@ export function ReportTable<T>({
   pagination?: boolean;
   showExport?: boolean;
   controlesTabela?: boolean;
+  /** Colunas secundárias inicialmente ocultas; preferências explícitas prevalecem. */
+  hiddenColumnIds?: string[];
   ordenacaoInicial?: { id: string; descending: boolean } | null;
   exportObservacoes?: string;
   /** Saídas extras no mesmo dropdown de exportação da tabela. */
@@ -130,21 +133,22 @@ export function ReportTable<T>({
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(25);
   const [density, setDensity] = useState<"compacta" | "confortavel">("confortavel");
-  const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>([]);
+  const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>(() => columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id));
   const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
   const preferenceKey = report
     ? `syspro:report-table:v3:${report.preferenceScope}:${caption ?? label}`
     : null;
   const columnIdsKey = JSON.stringify(columns.map((column) => column.id));
-  const identidadePreferencia = JSON.stringify([preferenceKey, columnIdsKey]);
+  const identidadePreferencia = JSON.stringify([preferenceKey, caption ?? label, columnIdsKey, hiddenColumnIds]);
+  const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
+  const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
 
   useEffect(() => {
-    if (!preferenceKey) return;
     let ativo = true;
     queueMicrotask(() => {
       if (!ativo) return;
       try {
-        const saved = JSON.parse(localStorage.getItem(preferenceKey) ?? "null") as {
+        const saved = JSON.parse(preferenceKey ? localStorage.getItem(preferenceKey) ?? "null" : "null") as {
           sort?: { id: string; descending: boolean } | null;
           size?: number;
           density?: "compacta" | "confortavel";
@@ -155,9 +159,11 @@ export function ReportTable<T>({
         setSize([15, 25, 50, 100].includes(saved?.size ?? 0) ? saved!.size! : 25);
         setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
         setPage(1);
+        setChaveDrawer(null);
+        setDetalhesAbertos({});
         const escondidas = Array.isArray(saved?.hiddenColumnIds) ? saved.hiddenColumnIds.filter((id) =>
           columns.some((column) => column.id === id),
-        ) : [];
+        ) : hiddenColumnIds;
         const visiveis = columns.filter(column => !escondidas.includes(column.id)).map(column => column.id);
         setVisibleColumnIds(visiveis.length ? visiveis : columns.map(column => column.id));
       } catch {
@@ -165,7 +171,9 @@ export function ReportTable<T>({
         setSize(25);
         setDensity("confortavel");
         setPage(1);
-        setVisibleColumnIds(columns.map((column) => column.id));
+        setChaveDrawer(null);
+        setDetalhesAbertos({});
+        setVisibleColumnIds(visibilidadePadrao);
       } finally {
         // Só libera a gravação depois de ler a preferência DESTA tabela; senão o
         // efeito de salvar grava a visibilidade antiga (de outra visão) e esconde
@@ -186,15 +194,17 @@ export function ReportTable<T>({
         sort,
         size,
         density,
-        hiddenColumnIds: columns
-          .filter((column) => !visibleColumnIds.includes(column.id))
-          .map((column) => column.id),
+        hiddenColumnIds: (JSON.parse(columnIdsKey) as string[]).filter(id => !visibleColumnIds.includes(id)),
       }),
     ); } catch { /* Preferências locais indisponíveis não impedem consulta. */ }
-  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columns]);
+  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columnIdsKey]);
 
-  const selecionadas = columns.filter(column => visibleColumnIds.includes(column.id));
+  const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
+  const selecionadas = columns.filter(column => idsAtuais.includes(column.id));
   const visibleColumns = selecionadas.length ? selecionadas : columns;
+  const podeExportar = showExport && Boolean(report) && visibleColumns.every(column => column.value);
+  const temControles = Boolean(report) || controlesTabela;
+  const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles);
   const sorted = useMemo(() => {
     const value = columns.find((column) => column.id === sort?.id)?.value;
     if (!value || !sort) return data;
@@ -242,10 +252,11 @@ export function ReportTable<T>({
     );
   }
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      {(() => { const conteudo = (
+    <div className="flex min-w-0 flex-col gap-3">
+      {caption && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
+      {temBarra && (() => { const conteudo = (
         <ReportToolbar acoes={acoes}>
-          {showExport && report && visibleColumns.every((column) => column.value) ? <ExportarVisao
+          {podeExportar && report ? <ExportarVisao
               extras={exportExtras}
             titulo={`${report.titulo} - ${caption ?? headerText(columns[0]?.header)}`}
             rotulo="Exportar"
@@ -270,20 +281,25 @@ export function ReportTable<T>({
               }),
             )}
           /> : null}
-          {report || controlesTabela ? <>
-            <details className="relative w-full sm:w-auto">
-              <summary aria-label="Selecionar colunas" className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted">
+          {temControles ? <>
+            <details className="relative min-w-0 sm:w-auto">
+              <summary aria-label="Selecionar colunas" className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
                 <Columns3 className="size-3.5" /> <span>Colunas</span>
               </summary>
               <div className="relative mt-1 max-h-[60dvh] w-full overflow-y-auto space-y-1 rounded-md border bg-popover p-2 sm:absolute sm:right-0 sm:z-30 sm:w-56 sm:max-w-[calc(100vw-2rem)] sm:shadow-md">
+                <div className="flex items-center justify-between gap-2 border-b border-linha pb-2">
+                  <span className="text-xs text-muted-foreground">{visibleColumns.length} de {columns.length}</span>
+                  <Button type="button" variant="ghost" size="sm" className="min-h-11 text-xs sm:min-h-8" onClick={() => setVisibleColumnIds(visibilidadePadrao)}>Restaurar padrão</Button>
+                </div>
                 {columns.map((column) => {
                   const checked = visibleColumns.some((item) => item.id === column.id);
                   return <label key={column.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs sm:min-h-8 hover:bg-muted">
                     <input
                       type="checkbox"
                       checked={checked}
+                      disabled={checked && visibleColumns.length === 1}
                       onChange={() => setVisibleColumnIds((current) => {
-                        const idsValidos = current.filter(id => columns.some(item => item.id === id));
+                        const idsValidos = (chaveCarregada === identidadePreferencia ? current : visibilidadePadrao).filter(id => columns.some(item => item.id === id));
                         const base = idsValidos.length ? idsValidos : columns.map(item => item.id);
                         if (base.includes(column.id)) return base.length === 1 ? base : base.filter((id) => id !== column.id);
                         return [...base, column.id];
@@ -463,15 +479,15 @@ export function ReportTable<T>({
         (() => {
           const r = resumo(sorted);
           return (
-            <div className="no-print flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 bg-[var(--superficie-baixa)] px-3 py-2 text-[11px]">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2 rounded-md bg-muted/25 px-3 py-2 text-xs">
               <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                Total
+                Total do recorte
               </span>
-              <span className="num font-semibold text-foreground">
+              <span className="num font-medium text-foreground">
                 {r.label}
               </span>
               {(r.itens ?? []).map((item) => (
-                <span key={item.rotulo} className="flex items-baseline gap-1">
+                <span key={item.rotulo} className="flex min-w-0 flex-wrap items-baseline gap-1">
                   <span className="text-muted-foreground">{item.rotulo}</span>
                   <strong className="num font-semibold text-foreground">{item.valor}</strong>
                 </span>

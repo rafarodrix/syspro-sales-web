@@ -30,6 +30,7 @@ function TabelaFinanceira({
   return (
     <ReportTable
       caption={rotulo}
+              hiddenColumnIds={["taxaDesconto"]}
       data={itens}
       rowKey={(item) => item.nome}
       columns={[

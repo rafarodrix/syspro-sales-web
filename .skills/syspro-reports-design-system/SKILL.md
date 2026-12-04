@@ -73,3 +73,7 @@ Deploy local é operação separada, apenas com autorização e ambiente adequad
 ## Web-first
 
 Antes de mudar navegação, PWA ou troca de empresa, consulte a seção Web-first e troca de contexto de `docs/design-system.md`. Reutilize AppShell, Drawer, EmpresaNavSelect e componentes analíticos existentes. Não envie entidades do banco completas ao cliente, não confunda comparação pendente com zero e não adicione cache persistente de dados autenticados.
+
+## Separação de relatórios
+
+Usar a organização da Análise de Compras: consulta/contexto → indicadores → resultados (filtros, tabela, totais e paginação) → diagnósticos → GlossarioRelatorio independente e recolhido. Não agrupar interpretação e definições dentro do card da tabela. Reutilizar ReportTable, ReportDiagnostics e MetricsStrip; preservar fórmulas e definições. Verificar o padrão no documento oficial e homologar visualmente.

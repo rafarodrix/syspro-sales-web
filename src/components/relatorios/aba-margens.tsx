@@ -252,6 +252,7 @@ export function AbaMargens({
       {visao === "produto" ? (
         <ReportTable<ItemAnaliseMargem>
           caption="Margem por produto antes e depois das devoluções"
+              hiddenColumnIds={["impacto"]}
           label="produtos"
           data={itens}
           rowKey={(item) => `${item.empresaId}-${item.produtoId ?? item.codigo}`}

@@ -137,6 +137,7 @@ export function AbaVendedores({
           {/* Tabela de Ranking Sintético */}
           <ReportTable
             caption="Resumo por vendedor"
+              hiddenColumnIds={["produtosDistintos","taxaDesconto","lucroBruto","coberturaCusto","principalProduto"]}
             data={vendedoresExibidos}
             rowKey={(vendedor) => vendedor.nome}
             columns={[

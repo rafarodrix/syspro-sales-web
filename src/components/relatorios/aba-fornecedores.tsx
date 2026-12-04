@@ -106,20 +106,20 @@ export function AbaFornecedores({
 
   function exportarProdutos() {
     const linhasCsv: (string | number)[][] = [];
-    for (const [fornecedor, lista] of produtos) {
-      for (const produto of lista) {
-        linhasCsv.push([
-          fornecedor,
-          produto.codigo,
-          produto.produto,
-          produto.quantidade,
-          produto.custoAquisicao,
-          produto.custoReposicao,
-          produto.venda,
-          produto.lucro,
-          produto.margem === null ? "" : produto.margem,
-        ]);
-      }
+    const fornecedoresVisiveis = new Set(filtradas.map(linha => linha.fornecedor));
+    const recorte = visao === "itens" ? itensFiltrados : itensLista.filter(item => fornecedoresVisiveis.has(item.fornecedor));
+    for (const produto of recorte) {
+      linhasCsv.push([
+        produto.fornecedor,
+        produto.codigo,
+        produto.produto,
+        produto.quantidade,
+        produto.custoAquisicao,
+        produto.custoReposicao,
+        produto.venda,
+        produto.margem === null ? "" : produto.lucro,
+        produto.margem === null ? "" : produto.margem,
+      ]);
     }
     exportarParaCSV(
       `produtos-por-fornecedor-${periodo?.inicial ?? ""}-a-${periodo?.final ?? ""}`,
@@ -169,13 +169,14 @@ export function AbaFornecedores({
                 value={busca}
                 onChange={(evento) => setBusca(evento.target.value)}
                 placeholder="Filtrar por fornecedor..."
-                className="h-8 w-full rounded-md border bg-background px-2.5 text-xs sm:w-72"
+                className="min-h-11 w-full rounded-md border bg-background px-2.5 text-base sm:min-h-9 sm:text-xs sm:w-72"
                 aria-label="Filtrar fornecedores"
               />
             </div>
             <ReportTable
               label="carteira de fornecedores"
               caption="Carteira completa de fornecedores"
+              hiddenColumnIds={["custoAquisicao","vendaBruta","descontos","acrescimos","clientes"]}
               data={filtradas}
               rowKey={(linha) => linha.fornecedor}
               stickyFirst
@@ -184,7 +185,7 @@ export function AbaFornecedores({
                 {
                   id: "produtos-por-fornecedor",
                   titulo: "Produtos por fornecedor (CSV)",
-                  descricao: "SKU, quantidade, venda, lucro e margem",
+                  descricao: "Produtos do recorte filtrado, com quantidade, venda, lucro e margem",
                   icone: Boxes,
                   onSelect: exportarProdutos,
                 },
@@ -338,7 +339,7 @@ export function AbaFornecedores({
                 value={busca}
                 onChange={(evento) => setBusca(evento.target.value)}
                 placeholder="Filtrar por produto, código ou fornecedor..."
-                className="h-8 w-full rounded-md border bg-background px-2.5 text-xs sm:w-96"
+                className="min-h-11 w-full rounded-md border bg-background px-2.5 text-base sm:min-h-9 sm:text-xs sm:w-96"
                 aria-label="Filtrar itens"
               />
               <p className="text-[11px] text-muted-foreground">
@@ -348,6 +349,7 @@ export function AbaFornecedores({
             <ReportTable
               label="itens por fornecedor"
               caption="Itens vendidos por fornecedor"
+              hiddenColumnIds={["custoAquisicao"]}
               data={itensFiltrados}
               rowKey={(item) => `${item.fornecedor}-${item.codigo}`}
               stickyFirst

@@ -178,6 +178,7 @@ export function AbaDepartamentos({
       ) : visao === "sintetico" ? (
         <ReportTable
           caption="Resumo por departamento"
+              hiddenColumnIds={["quantidadeProdutosDistintos","taxaDesconto","coberturaCusto"]}
           data={deptosOrdenados}
           rowKey={(dep) => dep.nome}
           columns={[

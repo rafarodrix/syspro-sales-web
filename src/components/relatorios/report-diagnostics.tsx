@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, ChevronDown, CircleAlert } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { ArrowDownRight, ArrowUpRight, ChevronDown } from "lucide-react";
+import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { formatarMoeda } from "@/lib/formatters";
 import type { ItemContribuicaoVariacao } from "@/lib/vendas";
 
@@ -32,47 +32,21 @@ export function ReportDiagnostics({
     metricas.length + (crescimento.length ? 1 : 0) + (queda.length ? 1 : 0);
 
   return (
-    <details className="group rounded-lg border border-border/60 bg-muted/[0.06]">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-xs font-semibold text-foreground marker:hidden">
+    <details className="group min-w-0 rounded-lg border border-linha bg-card">
+      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-primary marker:hidden">
         <span>{titulo}</span>
         <span className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
           Ver detalhes · {grupos} grupo{grupos === 1 ? "" : "s"}
-          <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" />
+          <ChevronDown className="size-3.5 motion-safe:transition-transform group-open:rotate-180" />
         </span>
       </summary>
-      <section className="space-y-2 border-t border-border/60 p-3" aria-label={titulo}>
+      <section className="space-y-4 border-t border-linha p-4" aria-label={titulo}>
         {tema ? (
           <p className="text-[11px] text-muted-foreground">{tema}</p>
         ) : null}
 
       {metricas.length ? (
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {metricas.map((item) => (
-            <Card
-              key={item.label}
-              className={
-                item.attention
-                  ? "border-amber-500/30 bg-amber-500/5 shadow-none"
-                  : "border-border/60 bg-muted/10 shadow-none"
-              }
-            >
-              <CardContent className="p-3">
-                <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  {item.attention ? <CircleAlert className="size-3" /> : null}
-                  {item.label}
-                </div>
-                <div className="mt-1 font-mono text-base font-extrabold tabular-nums text-foreground">
-                  {item.value}
-                </div>
-                {item.detail ? (
-                  <div className="mt-0.5 text-[11px] text-muted-foreground">
-                    {item.detail}
-                  </div>
-                ) : null}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <MetricsStrip itens={metricas.map(item => ({ rotulo: item.label, valor: item.value, detalhe: item.detail, attention: item.attention }))} />
       ) : null}
 
       {crescimento.length || queda.length ? (
@@ -106,8 +80,8 @@ function DriverList({
         <Icon
           className={
             positivo
-              ? "size-3.5 text-emerald-600 dark:text-emerald-400"
-              : "size-3.5 text-rose-600 dark:text-rose-400"
+              ? "size-3.5 text-positivo"
+              : "size-3.5 text-negativo"
           }
         />
         {titulo}
@@ -119,14 +93,14 @@ function DriverList({
               key={item.chave}
               className="flex items-center justify-between gap-3 text-xs"
             >
-              <span className="min-w-0 truncate text-muted-foreground" title={item.nome}>
+              <span className="min-w-0 break-words text-muted-foreground" title={item.nome}>
                 {item.nome}
               </span>
               <span
                 className={
                   positivo
-                    ? "shrink-0 font-mono font-bold text-emerald-600 dark:text-emerald-400"
-                    : "shrink-0 font-mono font-bold text-rose-600 dark:text-rose-400"
+                    ? "shrink-0 num font-medium text-positivo"
+                    : "shrink-0 num font-medium text-negativo"
                 }
               >
                 {positivo ? "+" : ""}

@@ -97,6 +97,7 @@ export function AbaGeografico({
       ) : visao === "uf" ? (
         <ReportTable
           caption="Resumo por UF"
+              hiddenColumnIds={["frete","lucroBruto"]}
           data={ufsFiltradas}
           rowKey={(item) => item.uf}
           columns={[
@@ -204,6 +205,8 @@ export function AbaGeografico({
             </Button>
           ) : null}
           <ReportTable
+            caption="Resumo por cidade"
+            hiddenColumnIds={["frete","lucroBruto"]}
             data={cidades}
             rowKey={(cidade) => `${cidade.cidade}-${cidade.uf}`}
             columns={[

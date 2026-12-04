@@ -7,11 +7,7 @@ import dynamic from "next/dynamic";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { erroPeriodo } from "@/lib/periodo";
 import { REPORT_DEFINITIONS } from "./relatorios/report-definitions";
-import {
-  Sparkles,
-  Building2,
-  Star,
-} from "lucide-react";
+import { Star } from "lucide-react";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import {
   calcularCurvaABC,
@@ -54,13 +50,8 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 import { toast } from "sonner";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
+import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MetricsStripItem } from "@/components/analytics/metrics-strip";
 import {
@@ -69,7 +60,6 @@ import {
   formatarPercentual,
 } from "@/lib/formatters";
 
-import { StatusRelatorio } from "./relatorios/ui/status-relatorio";
 import {
   analisarFrequenciaClientes,
   normalizarClientes,
@@ -200,7 +190,7 @@ export function RelatoriosView({
   useEffect(() => {
     let ativo = true;
     queueMicrotask(() => {
-      if (ativo) setVisaoFavorita(localStorage.getItem(favoriteKey) === "1");
+      if (ativo) { try { setVisaoFavorita(localStorage.getItem(favoriteKey) === "1"); } catch { setVisaoFavorita(false); } }
     });
     return () => { ativo = false; };
   }, [favoriteKey]);
@@ -220,14 +210,10 @@ export function RelatoriosView({
   // Comparativo do período (métricas centrais) — infraestrutura já usada no Dashboard.
   const variacoesPeriodo = useMemo(
     () =>
-      comparacaoDisponivel
-        ? calcularVariacoesPeriodo(
+      calcularVariacoesPeriodo(
             abaAtiva === "clientes" ? vendasClientes : vendas,
-            abaAtiva === "clientes"
-              ? vendasClientesAnteriores
-              : vendasAnteriores,
-          )
-        : null,
+            comparacaoDisponivel ? (abaAtiva === "clientes" ? vendasClientesAnteriores : vendasAnteriores) : [],
+          ),
     [
       vendas,
       vendasAnteriores,
@@ -1177,82 +1163,33 @@ export function RelatoriosView({
             ))}
           </select>
         </label>
-        {/* Cabeçalho único: contexto do relatório, período e ações. */}
-        <Card className="no-print shadow-xs backdrop-blur-md">
-          <CardHeader className="pb-3">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex items-center gap-3">
-                <div
-                  className={`flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted/80 shadow-2xs ${
-                    relatorioAtivo?.cor ?? "text-primary"
-                  }`}
-                >
-                  {(() => {
-                    const IconeOp = relatorioAtivo?.icone ?? Sparkles;
-                    return <IconeOp className="size-4.5" />;
-                  })()}
-                </div>
-                <div className="flex flex-col">
-                  <CardTitle className="text-base font-extrabold tracking-tight text-foreground">
-                    {relatorioAtivo?.label ?? "Relatório Analítico"}
-                  </CardTitle>
-                </div>
-                {modoConsolidado && (
-                  <Badge className="bg-primary/15 text-primary border border-primary/30 text-xs font-bold gap-1 px-2.5 py-0.5">
-                    <Building2 className="size-3.5" />
-                    <span>
-                      Visão Consolidada ({empresasSelecionadas.length} Empresas)
-                    </span>
-                  </Badge>
-                )}
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="no-print h-11 text-xs sm:h-9"
-                aria-pressed={visaoFavorita}
-                onClick={() => {
-                  const proximo = !visaoFavorita;
-                  setVisaoFavorita(proximo);
+        <PageHeader
+          titulo={relatorioAtivo?.label ?? "Relatório Analítico"}
+          meta={`${rotuloEmpresa} · ${formatarDataInputParaBR(periodoConsultado.inicial)} a ${formatarDataInputParaBR(periodoConsultado.final)}`}
+          acoes={
+            <Button type="button" size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" aria-pressed={visaoFavorita}
+              onClick={() => {
+                const proximo = !visaoFavorita;
+                try {
                   if (proximo) localStorage.setItem(favoriteKey, "1");
                   else localStorage.removeItem(favoriteKey);
-                  toast.success(proximo ? "Visão adicionada aos favoritos." : "Visão removida dos favoritos.");
-                }}
-              >
-                <Star className={`size-3.5 ${visaoFavorita ? "fill-current text-amber-500" : ""}`} />
-                {visaoFavorita ? "Favorita" : "Favoritar visão"}
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3 border-t border-border/40 pt-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <DateRangeFilter
-                value={periodo}
-                onChange={setPeriodo}
-                onConsultar={consultar}
-                loading={loading}
-                compact
-                persistirCookie={false}
-              />
-              <ComparacaoPeriodo
-                periodo={periodo}
-                modo={modoComparacao}
-                personalizado={comparacaoPersonalizada}
-                onModo={setModoComparacao}
-                onPersonalizado={setComparacaoPersonalizada}
-                loading={loading}
-              />
-              <Button
-                size="sm"
-                className="h-11 shrink-0 sm:h-9"
-                disabled={loading || !!erroPeriodo(periodo)}
-                onClick={() => consultar()}
-              >
-                {loading ? "Consultando..." : "Consultar"}
-              </Button>
-
-            </div>
+                  setVisaoFavorita(proximo);
+                } catch {
+                  toast.error("Não foi possível salvar a preferência neste navegador.");
+                }
+              }}>
+              <Star className={`size-4 ${visaoFavorita ? "fill-current text-atencao" : ""}`} aria-hidden="true" />
+              {visaoFavorita ? "Favorita" : "Favoritar visão"}
+            </Button>
+          }
+        />
+        <SearchToolbar filtros={<>
+          <DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} compact persistirCookie={false} />
+          {abaAtiva !== "margens" && <ComparacaoPeriodo periodo={periodo} modo={modoComparacao} personalizado={comparacaoPersonalizada} onModo={setModoComparacao} onPersonalizado={setComparacaoPersonalizada} loading={loading} />}
+        </>}
+        acoes={<Button size="sm" className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>{loading ? "Consultando..." : "Consultar"}</Button>}
+        />
+        <div className="space-y-1 empty:hidden">
             {periodo.inicial !== periodoConsultado.inicial ||
             periodo.final !== periodoConsultado.final ||
             modoComparacao !== modoConsultado ||
@@ -1263,18 +1200,84 @@ export function RelatoriosView({
                 Alterações pendentes. Clique em Consultar para aplicar.
               </p>
             ) : null}
-            {!comparacaoDisponivel && !loading ? (
+            {abaAtiva !== "margens" && !comparacaoDisponivel && !loading && !erro ? (
               <p className="text-[11px] text-muted-foreground" role="status">
                 Comparativo indisponível neste recorte — os números do período
                 atual seguem válidos.
               </p>
             ) : null}
+            
+        </div>
+
+        {erro ? (
+          <FeedbackState
+            variant="error"
+            title="Não foi possível atualizar os relatórios"
+            description={erro}
+            onRetry={() => consultar()}
+          />
+        ) : null}
+
+        {loading ? (
+              <div className="space-y-3 py-4">
+                <Skeleton className="h-12 w-full rounded-lg" />
+                <Skeleton className="h-48 w-full rounded-lg" />
+              </div>
+            ) : erro ? null : abaAtiva !== "margens" && vendas.length === 0 &&
+              !(
+                abaAtiva === "clientes" &&
+                comparacaoDisponivel &&
+                vendasAnteriores.length > 0
+              ) ? (
+              <FeedbackState
+                variant="empty"
+                title="Nenhuma venda encontrada"
+                description="Ajuste o período ou selecione outra empresa para consultar os relatórios."
+                onRetry={() => consultar()}
+                retryLabel="Consultar novamente"
+              />
+            ) : (
+              <>
+                {/* Indicadores fora do bloco de resultados. */}
+                {abaAtiva !== "margens" && variacoesPeriodo && (
+                  <section aria-labelledby="indicadores-periodo" className="min-w-0 space-y-3">
+                    <h2 id="indicadores-periodo" className="titulo-secao">Indicadores do período</h2>
+                  <PanoramaPeriodo
+                    variacoes={variacoesPeriodo}
+                    rotuloPeriodoAnterior={rotuloPeriodoAnterior}
+                    compacto
+                    comparacaoDisponivel={comparacaoDisponivel}
+                    mostrarClientes={abaAtiva === "clientes"}
+                    itensExtra={indicadoresContextuais}
+                  />
+                  </section>
+                )}
+
+                {modoConsolidado && consolidacaoEmpresas.length > 1 ? (
+                  <section aria-label="Consolidação por empresa" className="min-w-0">
+                  <ConsolidacaoEmpresas
+                    empresas={consolidacaoEmpresas}
+                    abaAtiva={abaAtiva}
+                  />
+                  </section>
+                ) : null}
+
+                <section aria-labelledby="resultados-relatorio" className="min-w-0 space-y-3 rounded-lg border border-linha bg-card p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 id="resultados-relatorio" className="titulo-secao">Resultados</h2>
+                  {consultadoEm ? (
+                    <span className="text-[11px] text-muted-foreground">
+                      Atualizado às {consultadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  ) : null}
+                </div>
+
             {abasComBusca.has(abaAtiva) || abaAtiva === "curva-abc" || abaAtiva === "clientes" ? (
               <DataFilterBar
                 busca={busca}
                 onBuscaChange={setBusca}
                 placeholder="Pesquisar registros desta visão..."
-                temFiltrosAtivos={Boolean(busca) || (abaAtiva === "clientes" ? filtroClasseCli : filtroClasseAbc) !== "todas"}
+                temFiltrosAtivos={Boolean(busca.trim()) || (abaAtiva === "clientes" && filtroClasseCli !== "todas") || (abaAtiva === "curva-abc" && filtroClasseAbc !== "todas")}
                 onLimpar={() => {
                   setBusca("");
                   if (abaAtiva === "clientes") setFiltroClasseCli("todas");
@@ -1296,73 +1299,8 @@ export function RelatoriosView({
                 ) : null}
               </DataFilterBar>
             ) : null}
-            
-          </CardContent>
-        </Card>
 
-        {erro ? (
-          <FeedbackState
-            variant="error"
-            title="Não foi possível atualizar os relatórios"
-            description={erro}
-            onRetry={() => consultar()}
-          />
-        ) : null}
-
-        {/* Card Principal do Relatório Executivo */}
-        <Card className="shadow-2xs">
-          <CardContent>
-            {loading ? (
-              <div className="space-y-3 py-4">
-                <Skeleton className="h-12 w-full rounded-lg" />
-                <Skeleton className="h-48 w-full rounded-lg" />
-              </div>
-            ) : abaAtiva !== "margens" && vendas.length === 0 &&
-              !(
-                abaAtiva === "clientes" &&
-                comparacaoDisponivel &&
-                vendasAnteriores.length > 0
-              ) ? (
-              <FeedbackState
-                variant="empty"
-                title="Nenhuma venda encontrada"
-                description="Ajuste o período ou selecione outra empresa para consultar os relatórios."
-                onRetry={() => consultar()}
-                retryLabel="Consultar novamente"
-              />
-            ) : (
-              <>
-                {/* Panorama do período: variações vs. período anterior (métricas explicadas) */}
-                {abaAtiva !== "margens" && variacoesPeriodo && (
-                  <PanoramaPeriodo
-                    variacoes={variacoesPeriodo}
-                    rotuloPeriodoAnterior={rotuloPeriodoAnterior}
-                    compacto
-                    mostrarClientes={abaAtiva === "clientes"}
-                    itensExtra={indicadoresContextuais}
-                  />
-                )}
-
-                {modoConsolidado && consolidacaoEmpresas.length > 1 ? (
-                  <ConsolidacaoEmpresas
-                    empresas={consolidacaoEmpresas}
-                    abaAtiva={abaAtiva}
-                  />
-                ) : null}
-
-                <div className="border-t border-border/60" />
-
-                {/* Separador de seção: resultados ficam abaixo, leitura no fim */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="rotulo">Resultados</p>
-                  {consultadoEm ? (
-                    <span className="text-[11px] text-muted-foreground">
-                      Atualizado às {consultadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                  ) : null}
-                </div>
-
-                {/* Renderização condicional da aba ativa através de componentes modulares */}
+                {/* Visão de resultados */}
                 {abaAtiva === "curva-abc" && (
                   <AbaCurvaABC
                     relatorioABC={relatorioABC}
@@ -1370,6 +1308,8 @@ export function RelatoriosView({
                     onMetricaChange={setMetricaCurvaABC}
                     vendas={vendas}
                     itensFiltrados={itensAbcFiltrados}
+                    busca={busca}
+                    classe={filtroClasseAbc}
                     concentracaoTop10={
                       concentracaoProdutosTop20
                         ? concentracaoTopN(
@@ -1408,8 +1348,8 @@ export function RelatoriosView({
                       empresaNome: rotuloEmpresa,
                       cnpj: modoConsolidado ? undefined : empresaAtual?.cnpj,
                       periodo: periodoConsultado,
-                      periodoComparacao: periodoAnterior ?? undefined,
-                      modoComparacao: rotuloModoComparacao(modoConsultado),
+                      periodoComparacao: comparacaoDisponivel ? periodoAnterior ?? undefined : undefined,
+                      modoComparacao: comparacaoDisponivel ? rotuloModoComparacao(modoConsultado) : undefined,
                     }}
                     periodoAnterior={rotuloPeriodoAnterior}
                   />
@@ -1473,27 +1413,23 @@ export function RelatoriosView({
                   <AbaFinanceiro relatorioFinanceiro={relatorioFinanceiro} />
                 )}
 
-                {/* Fechamento: indicadores extras e leitura, separados das tabelas */}
-                {(diagnosticoRelatorio || GUIAS_RELATORIOS[abaAtiva]) && (
-                  <section
-                    className="mt-2 space-y-3 border-t border-border/60 pt-3"
-                    aria-label="Leitura do período"
-                  >
-                    <p className="rotulo">Leitura do período</p>
-                    {abaAtiva !== "margens" ? diagnosticoRelatorio : null}
-                    {GUIAS_RELATORIOS[abaAtiva] ? (
-                      <GlossarioRelatorio
-                        itens={GUIAS_RELATORIOS[abaAtiva].glossario ?? []}
-                        guia={GUIAS_RELATORIOS[abaAtiva]}
-                        relatorioLabel={relatorioAtivo?.label ?? ""}
-                      />
-                    ) : null}
+                </section>
+
+                {abaAtiva !== "margens" && diagnosticoRelatorio && (
+                  <section aria-labelledby="diagnostico-relatorio" className="min-w-0 space-y-2">
+                    <h2 id="diagnostico-relatorio" className="titulo-secao">Indicadores complementares</h2>
+                    {diagnosticoRelatorio}
                   </section>
                 )}
               </>
             )}
-          </CardContent>
-        </Card>
+        {GUIAS_RELATORIOS[abaAtiva] && (
+          <GlossarioRelatorio
+            itens={GUIAS_RELATORIOS[abaAtiva].glossario ?? []}
+            guia={GUIAS_RELATORIOS[abaAtiva]}
+            relatorioLabel={relatorioAtivo?.label ?? ""}
+          />
+        )}
       </div>
     </ReportContext.Provider>
   );
