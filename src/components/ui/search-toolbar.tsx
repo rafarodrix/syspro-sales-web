@@ -24,7 +24,7 @@ export function SearchToolbar({
       aria-label="Consulta e filtros"
       className={
         className ??
-        "no-print flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/25 px-2 py-1.5"
+        "no-print flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-linha pb-3"
       }
     >
       <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">{filtros}</div>
