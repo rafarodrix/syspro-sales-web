@@ -11,6 +11,7 @@ import {
   Ellipsis,
   ChevronDown,
 } from "lucide-react";
+import { limitesEstoqueEmpresaSchema } from "@/lib/validations";
 import { agruparServidores } from "@/lib/servidor-syspro";
 import { executarMutacaoAdministrativa } from "@/lib/admin-request";
 import { Drawer } from "@/components/ui/drawer";
@@ -70,12 +71,6 @@ function formatarCnpj(cnpj: string) {
   if (v.length <= 12)
     return `${v.slice(0, 2)}.${v.slice(2, 5)}.${v.slice(5, 8)}/${v.slice(8)}`;
   return `${v.slice(0, 2)}.${v.slice(2, 5)}.${v.slice(5, 8)}/${v.slice(8, 12)}-${v.slice(12, 14)}`;
-}
-
-function limitesCoberturaValidos(critico: number, atencao: number, excesso: number, compra: number) {
-  return [critico, atencao, excesso, compra].every((valor) => Number.isInteger(valor) && valor >= 1 && valor <= 365)
-    && critico < atencao
-    && atencao < excesso;
 }
 
 export function ConfiguracaoClient({ empresas }: Props) {
@@ -180,9 +175,10 @@ export function ConfiguracaoClient({ empresas }: Props) {
       toast.error("Informe CNPJ, razão social, código Syspro e endereço do servidor.");
       return;
     }
-    if (!limitesCoberturaValidos(coberturaCritica, coberturaAtencao, coberturaExcesso, coberturaCompra)) {
+    const limites = limitesEstoqueEmpresaSchema.safeParse({ coberturaCriticaDias: coberturaCritica, coberturaAtencaoDias: coberturaAtencao, coberturaExcessoDias: coberturaExcesso, coberturaCompraDias: coberturaCompra });
+    if (!limites.success) {
       setEstoqueAberto(true);
-      toast.error("Revise os limites: crítico < atenção < excesso, entre 1 e 365 dias.");
+      toast.error(limites.error.issues[0]?.message ?? "Revise os limites de cobertura.");
       return;
     }
     const editando = empresaParaEditar !== null;
