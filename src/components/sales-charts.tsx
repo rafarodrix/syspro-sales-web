@@ -15,8 +15,14 @@ import { Badge } from "@/components/ui/badge";
 type FormatoDoGrafico = "moeda" | "numero";
 
 // Linear interpolation avoids inventing extrema between observed daily values.
-function generateSmoothPath(points: { x: number; y: number }[]): string {
-  return points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x},${p.y}`).join(" ");
+function generateLinearPath(points: { x: number; y: number | null }[]): string {
+  let previous = false;
+  return points.map(p => {
+    if (p.y === null) { previous = false; return ""; }
+    const command = previous ? "L" : "M";
+    previous = true;
+    return `${command} ${p.x},${p.y}`;
+  }).join(" ");
 }
 
 export function GraficoFaturamento({
@@ -59,8 +65,8 @@ export function GraficoFaturamento({
 
     const pontosAnterioresArray = dados.map((item, indice) => {
       const x = dados.length === 1 ? 50 : (indice / (dados.length - 1)) * 100;
-      const totalAnt = item.totalAnterior ?? 0;
-      const y = toY(totalAnt);
+      const totalAnt = item.totalAnterior;
+      const y = totalAnt === undefined ? null : toY(totalAnt);
       return { x, y, total: totalAnt };
     });
 
@@ -68,12 +74,12 @@ export function GraficoFaturamento({
   }, [dados, temComparacao]);
 
   const smoothCurrentPath = useMemo(
-    () => generateSmoothPath(pontosArray),
+    () => generateLinearPath(pontosArray),
     [pontosArray],
   );
 
   const smoothPreviousPath = useMemo(
-    () => generateSmoothPath(pontosAnterioresArray),
+    () => generateLinearPath(pontosAnterioresArray),
     [pontosAnterioresArray],
   );
 
@@ -99,9 +105,9 @@ export function GraficoFaturamento({
     >
       <div className="relative flex h-72 w-full pt-2">
         {/* Y Axis Labels */}
-        <div className="flex flex-col-reverse justify-between pt-[3%] pb-[3%] pr-3 text-[11px] font-mono font-semibold text-muted-foreground select-none">
+        <div className="relative w-16 shrink-0 pr-3 text-right text-[11px] font-mono font-semibold text-muted-foreground select-none">
           {yLabels.map((val, index) => (
-            <span key={`${val}-${index}`} className="leading-none">
+            <span key={`${val}-${index}`} className="absolute right-3 -translate-y-1/2 leading-none" style={{ top: `${88 - index * 19}%` }}>
               {formato === "moeda" ? formatarK(val) : val}
             </span>
           ))}
@@ -192,7 +198,7 @@ export function GraficoFaturamento({
                   className="cursor-pointer"
                   role="button"
                   tabIndex={0}
-                  aria-label={`${formatarDataVisual(p.item.data)}: ${formato === "moeda" ? formatarMoeda(p.item.total) : formatarNumero(p.item.total, 0)}${temComparacao ? `; período anterior: ${formato === "moeda" ? formatarMoeda(p.item.totalAnterior ?? 0) : formatarNumero(p.item.totalAnterior ?? 0, 0)}` : ""}`}
+                  aria-label={`${formatarDataVisual(p.item.data)}: ${formato === "moeda" ? formatarMoeda(p.item.total) : formatarNumero(p.item.total, 0)}${temComparacao ? `; período anterior: ${p.item.totalAnterior === undefined ? "indisponível" : formato === "moeda" ? formatarMoeda(p.item.totalAnterior) : formatarNumero(p.item.totalAnterior, 0)}` : ""}`}
                   onFocus={() => setPontoHover(p)}
                   onBlur={() => setPontoHover(null)}
                   onClick={() => setPontoHover(p)}
