@@ -362,7 +362,7 @@ export function DashboardView({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        titulo={empresaId === "todas" ? "Dashboard consolidado" : "Visão de vendas"}
+        titulo={empresaId === "todas" ? "Visão consolidada" : "Visão de vendas"}
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium text-foreground">
@@ -600,8 +600,8 @@ export function DashboardView({
       {/* Grid Analítico Principal: Gráfico Temporal (65%) + Insights/Top Produtos (35%) */}
       <section className="grid gap-4 xl:grid-cols-12">
         {/* Gráfico de Evolução Temporal (Bklit UI Gradient Area) */}
-        <Card className="shadow-2xs xl:col-span-8 flex flex-col justify-between">
-          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2 border-b border-border/50">
+        <Card className="border-0 shadow-none xl:col-span-8 flex flex-col justify-between">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
             <div>
               <CardTitle className="text-base font-bold text-foreground">
                 Evolução diária
@@ -657,7 +657,7 @@ export function DashboardView({
         </Card>
 
         {/* Destaques do Período & Performance */}
-        <Card className="shadow-2xs xl:col-span-4 flex flex-col">
+        <Card className="border-0 shadow-none xl:col-span-4 flex flex-col">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <Award className="size-4 text-primary" />
@@ -669,7 +669,7 @@ export function DashboardView({
               O que mais contribuiu para as vendas.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-1 flex-col divide-y divide-border/60 rounded-lg border border-border/60 p-0">
+          <CardContent className="flex flex-1 flex-col divide-y divide-linha p-0">
             {destaques.melhorDia ? (
               <div className="px-3 py-2.5">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -738,7 +738,7 @@ export function DashboardView({
 
       {/* Quebra Executiva por Empresa (Modo Consolidado) */}
       {empresaId === "todas" && rankingPorEmpresa.length > 1 && (
-        <Card className="shadow-2xs">
+        <Card className="border-0 shadow-none">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -797,7 +797,7 @@ export function DashboardView({
       <section className="grid gap-4 lg:grid-cols-12">
         {/* Top Produtos */}
         <div className="lg:col-span-6 flex flex-col">
-          <Card className="shadow-2xs h-full flex flex-col justify-between">
+          <Card className="border-0 shadow-none h-full flex flex-col justify-between">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base font-bold text-foreground">
