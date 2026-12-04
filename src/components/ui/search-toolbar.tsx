@@ -30,7 +30,7 @@ export function SearchToolbar({
       }
     >
       <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1">{filtros}</div>
-      {aviso || acoes ? <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
+      {aviso || acoes ? <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden sm:w-auto">
         {aviso ? (
           <span className="text-[length:var(--texto-xs)] text-muted-foreground">{aviso}</span>
         ) : null}
