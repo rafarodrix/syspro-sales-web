@@ -105,6 +105,7 @@ interface Props {
   initialComparacaoPersonalizada?: Periodo;
   initialVendasAnteriores?: (VendaProduto | VendaComEmpresa)[];
   initialComparacaoDisponivel?: boolean;
+  carregarComparacaoInicial?: boolean;
   initialError?: string;
   userId: string;
   buscaInicial?: string;
@@ -133,6 +134,7 @@ export function RelatoriosView({
   initialComparacaoPersonalizada,
   initialVendasAnteriores = [],
   initialComparacaoDisponivel = true,
+  carregarComparacaoInicial = false,
   initialError,
   userId,
   buscaInicial = "",
@@ -184,6 +186,7 @@ export function RelatoriosView({
     initialError,
     initialVendasAnteriores,
     initialComparacaoDisponivel,
+    carregarComparacaoInicial && initialPeriodoAnterior && empresaId ? { empresaId, periodo: initialPeriodoAnterior } : undefined,
   );
   const [abaAtiva] = useState(abaInicial || "curva-abc");
   const [visaoFavorita, setVisaoFavorita] = useState(false);
