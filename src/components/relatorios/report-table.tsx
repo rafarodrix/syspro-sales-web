@@ -10,7 +10,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { OPCOES_PAGINACAO, TablePagination } from "@/components/table-pagination";
+import { TablePagination } from "@/components/table-pagination";
+import { paginarRegistros, tamanhoPaginaValido, TAMANHO_PAGINA_PADRAO } from "@/lib/pagination";
 import { TableEmptyState } from "@/components/table-empty-state";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
@@ -132,7 +133,7 @@ export function ReportTable<T>({
     ordenacaoInicial,
   );
   const [page, setPage] = useState(1);
-  const [size, setSize] = useState(25);
+  const [size, setSize] = useState(TAMANHO_PAGINA_PADRAO);
   const [density, setDensity] = useState<"compacta" | "confortavel">("confortavel");
   const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>(() => columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id));
   const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
@@ -157,7 +158,7 @@ export function ReportTable<T>({
           hiddenColumnIds?: string[];
         } | null;
         setSort(saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id) ? saved.sort : ordenacaoInicial);
-        setSize(OPCOES_PAGINACAO.some(opcao => opcao === saved?.size) ? saved!.size! : 25);
+        setSize(tamanhoPaginaValido(saved?.size));
         setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
         setPage(1);
         setChaveDrawer(null);
@@ -169,7 +170,7 @@ export function ReportTable<T>({
         setVisibleColumnIds(visiveis.length ? visiveis : columns.map(column => column.id));
       } catch {
         setSort(ordenacaoInicial);
-        setSize(25);
+        setSize(TAMANHO_PAGINA_PADRAO);
         setDensity("confortavel");
         setPage(1);
         setChaveDrawer(null);
@@ -221,10 +222,9 @@ export function ReportTable<T>({
       return sort.descending ? -result : result;
     });
   }, [data, columns, sort]);
-  const safePage = Math.max(1, Math.min(page, Math.max(1, Math.ceil(sorted.length / size))));
-  const rows = pagination
-    ? sorted.slice((safePage - 1) * size, safePage * size)
-    : sorted;
+  const recorte = paginarRegistros(sorted, page, size);
+  const safePage = recorte.pagina;
+  const rows = pagination ? recorte.registros : sorted;
   const linhaDrawer = chaveDrawer === null ? undefined : rows.find((row,index) => rowKey(row,index) === chaveDrawer);
   function classes(
     column: ReportColumn<T>,
