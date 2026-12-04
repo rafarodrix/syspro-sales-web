@@ -1122,6 +1122,7 @@ export function RelatoriosView({
 
       toast.success("Dados de relatórios atualizados com sucesso!");
     } catch (erro) {
+      if (erro instanceof DOMException && erro.name === "AbortError") return;
       toast.error(
         erro instanceof Error
           ? erro.message
@@ -1139,8 +1140,8 @@ export function RelatoriosView({
           empresaNome: rotuloEmpresa,
           cnpj: modoConsolidado ? undefined : empresaAtual?.cnpj,
           periodo: periodoConsultado,
-          periodoComparacao: periodoAnterior ?? undefined,
-          modoComparacao: rotuloModoComparacao(modoConsultado),
+          periodoComparacao: comparacaoDisponivel ? periodoAnterior ?? undefined : undefined,
+          modoComparacao: comparacaoDisponivel ? rotuloModoComparacao(modoConsultado) : undefined,
         },
       }}
     >
