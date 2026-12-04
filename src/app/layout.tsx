@@ -32,9 +32,10 @@ export default async function RootLayout({
 }) {
   const { usuarioId, aparencia } = await carregarAparencia();
   return (
-    <html lang="pt-BR" data-palette={aparencia.paleta} data-base={aparencia.base} suppressHydrationWarning data-scroll-behavior="smooth">
+    <html lang="pt-BR" data-palette={aparencia.paleta} data-base={aparencia.base} data-mode={aparencia.modo} className={aparencia.modo==="dark"?"dark":"light"} suppressHydrationWarning data-scroll-behavior="smooth">
+      <head><script dangerouslySetInnerHTML={{__html:"(function(){var r=document.documentElement,m=r.dataset.mode,d=m==='dark'||(m==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);r.classList.toggle('dark',d);r.classList.toggle('light',!d);r.style.colorScheme=d?'dark':'light';})();"}} /></head>
       <body className={`min-h-dvh bg-background font-sans antialiased ${inter.variable}`}>
-        <ThemeProvider key={usuarioId ?? "guest"} usuarioId={usuarioId} inicial={aparencia} attribute="class" defaultTheme="system" enableSystem>
+        <ThemeProvider key={usuarioId ?? "guest"} usuarioId={usuarioId} inicial={aparencia}>
           <PwaRegistration />
           {children}
           <Toaster richColors position="top-center" />

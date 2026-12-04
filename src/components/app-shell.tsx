@@ -23,7 +23,7 @@ import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
 import { useLogout } from "@/components/logout-button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { BuildUpdateNotice, ConnectionStatus, InstallGuide } from "@/components/pwa-status";
+import { BuildUpdateNotice, ConnectionStatus, InstallGuide, AppDiagnostics } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
 import { CommandPalette } from "@/components/command-palette";
 import { itensGerais, itensAdministracao, relatoriosVendas } from "@/lib/navigation";
@@ -152,7 +152,7 @@ export function AppShell({
     // Dentro da central de relatórios, carrega o período consultado para o
     // próximo relatório. Ao entrar em /relatorios vindo de outra área, esses
     // parâmetros não existem e o servidor usa o mês atual como padrão.
-    if (["/dashboard","/vendas","/relatorios"].includes(pathname) && ["/dashboard","/vendas","/relatorios"].includes(path)) {
+    if (["/dashboard","/vendas","/relatorios"].includes(pathname) && ["/dashboard","/vendas","/relatorios","/relatorios/compras","/relatorios/entregas","/financeiro/pagar","/financeiro/receber"].includes(path)) {
       const periodoInicial = searchParams.get("periodoInicial");
       const periodoFinal = searchParams.get("periodoFinal");
       const comparacao = searchParams.get("comparacao");
@@ -368,7 +368,7 @@ export function AppShell({
           {renderLinksGerais(true)}
           {renderRelatorios(true)}
           <div className="border-t border-linha pt-3">
-            <InstallGuide />
+            <div className="flex flex-wrap gap-2"><InstallGuide /><AppDiagnostics /></div>
           </div>
         </div>
       </Drawer>
