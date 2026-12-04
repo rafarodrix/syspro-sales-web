@@ -29,11 +29,23 @@ function Drawer({
   children: React.ReactNode;
   largura?: string;
 }) {
+  const focoAnterior = React.useRef<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Root open={aberto} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-150" />
         <DialogPrimitive.Content
+          onOpenAutoFocus={() => {
+            const ativo = document.activeElement;
+            focoAnterior.current = ativo instanceof HTMLElement ? ativo : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            const alvo = focoAnterior.current;
+            if (alvo?.isConnected && !alvo.matches(":disabled")) {
+              event.preventDefault();
+              alvo.focus({ preventScroll: true });
+            }
+          }}
           aria-describedby={undefined}
           style={{ "--drawer-width": largura } as React.CSSProperties}
           className={cn(
