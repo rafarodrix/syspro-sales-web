@@ -38,3 +38,16 @@ export function tokenDoServidor(
   const herdado = irmaos.find((item) => String(item.sysproToken ?? "").trim())?.sysproToken;
   return herdado ? String(herdado).trim() : null;
 }
+
+/** Agrupamento de apresentação usa exatamente a identidade adotada no backend. */
+export function agruparServidores<T extends { id: string; sysproBaseUrl: string; sysproUseIis: boolean }>(empresas: T[]) {
+  const grupos = new Map<string, { chave: string; empresas: T[] }>();
+  for (const empresa of empresas) {
+    const origem = normalizarOrigemServidor(empresa.sysproBaseUrl);
+    const chave = origem ? JSON.stringify([origem, Boolean(empresa.sysproUseIis)]) : JSON.stringify(["sem-origem", empresa.id]);
+    const grupo = grupos.get(chave);
+    if (grupo) grupo.empresas.push(empresa);
+    else grupos.set(chave, { chave, empresas: [empresa] });
+  }
+  return [...grupos.values()];
+}
