@@ -340,7 +340,7 @@ export function DashboardView({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        titulo={empresaId === "todas" ? "Dashboard consolidado" : "Dashboard de vendas"}
+        titulo={empresaId === "todas" ? "Dashboard consolidado" : "Visão de vendas"}
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium text-foreground">
@@ -424,7 +424,7 @@ export function DashboardView({
 
       {/* Linha de KPIs Executivos */}
       <section
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6"
         aria-label="Indicadores principais"
       >
         {loading ? (
@@ -438,8 +438,9 @@ export function DashboardView({
         ) : (
           <>
             <KpiCard
-              titulo="Faturamento Total"
-              valor={formatarMoeda(resumo.faturamento)}
+              titulo="Faturamento"
+              unidade="R$"
+              valor={formatarNumero(resumo.faturamento, 2)}
               subtitulo={resumo.descontos > 0 ? `Descontos: ${formatarMoeda(resumo.descontos)}` : undefined}
               variacao={variacaoFaturamento?.texto}
               valorAnterior={
@@ -468,8 +469,9 @@ export function DashboardView({
             />
 
             <KpiCard
-              titulo="Ticket Médio"
-              valor={formatarMoeda(resumo.ticketMedio)}
+              titulo="Ticket médio"
+              unidade="R$"
+              valor={formatarNumero(resumo.ticketMedio, 2)}
               variacao={variacaoTicket?.texto}
               valorAnterior={
                 resumoAnterior ? formatarMoeda(resumoAnterior.ticketMedio) : undefined
@@ -497,7 +499,7 @@ export function DashboardView({
             />
 
             <KpiCard
-              titulo="SKUs por Pedido"
+              titulo="Produtos por pedido"
               valor={formatarNumero(resumo.skusPorNota, 1)}
               subtitulo="Média de produtos distintos por NF"
               variacao={variacaoSkusPorNota?.texto}
@@ -649,7 +651,7 @@ export function DashboardView({
               </CardTitle>
             </div>
             <CardDescription className="text-xs">
-              Síntese executiva dos principais motores de venda.
+              O que mais contribuiu para as vendas.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col divide-y divide-border/60 rounded-lg border border-border/60 p-0">
@@ -694,7 +696,7 @@ export function DashboardView({
             {destaques.topVendedor ? (
               <div className="px-3 py-2.5">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Top Vendedor
+                  Melhor vendedor
                 </span>
                 <div className="mt-1 flex items-baseline justify-between">
                   <span className="font-semibold text-foreground text-xs truncate max-w-[150px]">
@@ -824,7 +826,7 @@ export function DashboardView({
         {/* Vendedores */}
         <div className="lg:col-span-6 flex flex-col">
           <RankingCard
-            descricao="Faturamento faturado por vendedor responsável."
+            descricao="Vendas por vendedor."
             itens={resumo.porVendedor}
             titulo="Vendedores"
             empresaId={empresaId}
