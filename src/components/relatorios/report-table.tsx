@@ -72,6 +72,7 @@ export function ReportTable<T>({
   pagination = true,
   showExport = true,
   controlesTabela = false,
+  hiddenColumnIds = [],
   ordenacaoInicial = null,
   exportObservacoes,
   exportExtras,
@@ -94,6 +95,8 @@ export function ReportTable<T>({
   pagination?: boolean;
   showExport?: boolean;
   controlesTabela?: boolean;
+  /** Colunas secundárias inicialmente ocultas; preferências explícitas prevalecem. */
+  hiddenColumnIds?: string[];
   ordenacaoInicial?: { id: string; descending: boolean } | null;
   exportObservacoes?: string;
   /** Saídas extras no mesmo dropdown de exportação da tabela. */
@@ -130,21 +133,22 @@ export function ReportTable<T>({
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(25);
   const [density, setDensity] = useState<"compacta" | "confortavel">("confortavel");
-  const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>([]);
+  const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>(() => columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id));
   const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
   const preferenceKey = report
     ? `syspro:report-table:v3:${report.preferenceScope}:${caption ?? label}`
     : null;
   const columnIdsKey = JSON.stringify(columns.map((column) => column.id));
-  const identidadePreferencia = JSON.stringify([preferenceKey, columnIdsKey]);
+  const identidadePreferencia = JSON.stringify([preferenceKey, caption ?? label, columnIdsKey, hiddenColumnIds]);
+  const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
+  const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
 
   useEffect(() => {
-    if (!preferenceKey) return;
     let ativo = true;
     queueMicrotask(() => {
       if (!ativo) return;
       try {
-        const saved = JSON.parse(localStorage.getItem(preferenceKey) ?? "null") as {
+        const saved = JSON.parse(preferenceKey ? localStorage.getItem(preferenceKey) ?? "null" : "null") as {
           sort?: { id: string; descending: boolean } | null;
           size?: number;
           density?: "compacta" | "confortavel";
@@ -157,7 +161,7 @@ export function ReportTable<T>({
         setPage(1);
         const escondidas = Array.isArray(saved?.hiddenColumnIds) ? saved.hiddenColumnIds.filter((id) =>
           columns.some((column) => column.id === id),
-        ) : [];
+        ) : hiddenColumnIds;
         const visiveis = columns.filter(column => !escondidas.includes(column.id)).map(column => column.id);
         setVisibleColumnIds(visiveis.length ? visiveis : columns.map(column => column.id));
       } catch {
@@ -165,7 +169,7 @@ export function ReportTable<T>({
         setSize(25);
         setDensity("confortavel");
         setPage(1);
-        setVisibleColumnIds(columns.map((column) => column.id));
+        setVisibleColumnIds(visibilidadePadrao);
       } finally {
         // Só libera a gravação depois de ler a preferência DESTA tabela; senão o
         // efeito de salvar grava a visibilidade antiga (de outra visão) e esconde
@@ -193,7 +197,8 @@ export function ReportTable<T>({
     ); } catch { /* Preferências locais indisponíveis não impedem consulta. */ }
   }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columns]);
 
-  const selecionadas = columns.filter(column => visibleColumnIds.includes(column.id));
+  const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
+  const selecionadas = columns.filter(column => idsAtuais.includes(column.id));
   const visibleColumns = selecionadas.length ? selecionadas : columns;
   const podeExportar = showExport && Boolean(report) && visibleColumns.every(column => column.value);
   const temControles = Boolean(report) || controlesTabela;
@@ -287,7 +292,7 @@ export function ReportTable<T>({
                       type="checkbox"
                       checked={checked}
                       onChange={() => setVisibleColumnIds((current) => {
-                        const idsValidos = current.filter(id => columns.some(item => item.id === id));
+                        const idsValidos = (chaveCarregada === identidadePreferencia ? current : visibilidadePadrao).filter(id => columns.some(item => item.id === id));
                         const base = idsValidos.length ? idsValidos : columns.map(item => item.id);
                         if (base.includes(column.id)) return base.length === 1 ? base : base.filter((id) => id !== column.id);
                         return [...base, column.id];
