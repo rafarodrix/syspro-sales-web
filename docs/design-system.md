@@ -323,3 +323,11 @@ O CSS global é a referência executável dos valores de tokens; não copiar val
 - Credenciais existentes são write-only para o cliente: DTO informa presença, alteração explícita e testes por ID autorizado. Nunca retornar segredo persistido em RSC ou resposta JSON.
 - Não criar clones de componentes, aliases legados ou fallback silencioso. Migrar consumidores comprovados antes de remover implementações antigas. Evidenciar ausência de referências, typecheck, testes e build; não declarar ausência global de legado sem auditoria.
 - Homologar formulários, estados vazios, erros, foco, toque, teclado e rolagem nas resoluções do perfil web-first. Evidências de código não equivalem a execução real.
+
+## Organização dos relatórios analíticos
+
+- Adotar a Análise de Compras como referência de separação: consulta e contexto, indicadores, resultados, diagnósticos complementares e glossário independente.
+- Resultados contêm busca, filtros locais, ações, tabela, totais do recorte e paginação. Não envolver glossário e diagnósticos no mesmo card da tabela.
+- Reutilizar ReportTable para título, totais e paginação; ReportDiagnostics reutiliza MetricsStrip. Não duplicar totalizadores nem indicadores com o mesmo significado.
+- GlossarioRelatorio é independente, recolhido inicialmente e acessível por teclado; preservar definições e não ocultar alertas operacionais no glossário.
+- Homologar antes/depois em desktop e mobile, inclusive ausência de rolagem horizontal da página, foco e exportação do recorte completo.
