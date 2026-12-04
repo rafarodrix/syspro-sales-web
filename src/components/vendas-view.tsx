@@ -32,18 +32,12 @@ import { FeedbackState } from "@/components/feedback-state";
 import { toast } from "sonner";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-} from "@/components/ui/card";
-import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 
 interface EmpresaOption {
   id: string;
@@ -305,7 +299,7 @@ export function VendasView({
   ];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4">
       {/* Painel de Consulta & Filtros */}
       <PageHeader
         titulo="Vendas"
@@ -343,8 +337,7 @@ export function VendasView({
       ) : null}
 
       {/* Tabela Principal de Vendas */}
-      <Card className="min-w-0 border-0 shadow-none">
-        <CardHeader className="pb-2">
+      <section aria-label="Resultados de vendas" className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-col gap-2">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               {/* Botões de Ação e Exportação */}
@@ -518,19 +511,9 @@ export function VendasView({
 
             <FiltrosAtivos filtros={filtrosAtivos} />
           </div>
-        </CardHeader>
-        <CardContent>
+
           {loading ? (
-            <div className="flex flex-col gap-3 py-4" aria-busy="true">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <Skeleton key={i} className="h-14 rounded-lg" />
-                ))}
-              </div>
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full rounded-md" />
-              ))}
-            </div>
+            <FeedbackState variant="loading" title="Consultando vendas" />
           ) : !erro && vendas.length > 0 ? (
             <>
               {/* Resumo Consolidado dos Filtros Aplicados */}
@@ -589,6 +572,7 @@ export function VendasView({
                 <ReportTable<VendaAgrupada>
                   label="notas filtradas"
                   caption="Notas fiscais emitidas"
+                  preferenceId={`vendas-notas:${empresaId}`}
                   data={notasFiltradas}
                   ordenacaoInicial={{ id: "emissao", descending: true }}
                   controlesTabela
@@ -714,8 +698,7 @@ export function VendasView({
               description="Selecione um período acima e clique em Consultar."
             />
           ) : null}
-        </CardContent>
-      </Card>
+      </section>
     </div>
   );
 
