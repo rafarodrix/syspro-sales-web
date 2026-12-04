@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { PackageSearch } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FeedbackState } from "@/components/feedback-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { FiltrosPopover } from "@/components/ui/filtros-popover";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
@@ -109,7 +111,7 @@ const colunasMovimento: ReportColumn<MovimentoKardexPublico>[] = [
     id: "movimento",
     header: <>Movimento</>,
     kind: "number",
-    value: (item) => item.quantidadeMovimentada,
+    value: (item) => Math.abs(item.quantidadeMovimentada),
     cell: (item) => <>{formatarNumero(Math.abs(item.quantidadeMovimentada), 2)}</>,
   },
   {
@@ -123,20 +125,18 @@ const colunasMovimento: ReportColumn<MovimentoKardexPublico>[] = [
     id: "valor",
     header: <>Valor</>,
     kind: "currency",
-    value: (item) => item.valorTotal,
+    value: (item) => Math.abs(item.valorTotal),
     cell: (item) => <>{formatarMoeda(Math.abs(item.valorTotal))}</>,
   },
 ];
 
 export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOption[]; empresaInicial?: string }) {
-  const [empresaId, setEmpresaId] = useState(
-    empresaInicial && empresas.some((empresa) => empresa.id === empresaInicial)
-      ? empresaInicial
-      : (empresas[0]?.id ?? ""),
-  );
+  const empresaId = empresaInicial && empresas.some(empresa => empresa.id === empresaInicial) ? empresaInicial : (empresas[0]?.id ?? "");
   const empresaAtual = empresas.find((empresa) => empresa.id === empresaId);
   const grupoPadrao = empresaAtual?.grupoEstoquePadrao?.trim().toUpperCase() || "GERAL";
   const [periodo, setPeriodo] = useState<Periodo>(periodoMesAtual());
+  const [periodoConsultado, setPeriodoConsultado] = useState<Periodo | null>(null);
+  const consultaAtiva = useRef<AbortController | null>(null);
   const [codigoAuxiliar, setCodigoAuxiliar] = useState("");
   const [codigoConsultado, setCodigoConsultado] = useState("");
   const [movimentos, setMovimentos] = useState<MovimentoKardexPublico[]>([]);
@@ -149,11 +149,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
   const [filtroGrupoDocumento, setFiltroGrupoDocumento] = useState("todos");
   const [filtroGrupoEstoque, setFiltroGrupoEstoque] = useState("todos");
 
-  useEffect(() => {
-    if (!empresaInicial) return;
-    const frame = requestAnimationFrame(() => setEmpresaId(empresaInicial));
-    return () => cancelAnimationFrame(frame);
-  }, [empresaInicial]);
+  useEffect(() => () => { consultaAtiva.current?.abort(); consultaAtiva.current = null; }, [empresaId]);
 
   async function consultar(periodoConsulta: Periodo = periodo) {
     if (!empresaId) {
@@ -165,11 +161,17 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
       toast.error("Informe o código auxiliar do produto.");
       return;
     }
+    if (!periodoConsulta.inicial || !periodoConsulta.final || periodoConsulta.inicial > periodoConsulta.final) { toast.error("Informe um período válido."); return; }
+    consultaAtiva.current?.abort();
+    const controller = new AbortController();
+    consultaAtiva.current = controller;
     setLoading(true);
     setErro(null);
     try {
       const resposta = await fetch("/api/estoque", {
         method: "POST",
+        signal: controller.signal,
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           empresaId,
@@ -180,21 +182,26 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
       });
       const dados = await resposta.json().catch(() => ({})) as Partial<RespostaEstoque> & { error?: string };
       if (!resposta.ok) throw new Error(dados.error || "Erro ao consultar o estoque.");
-      const recebidos = dados.movimentos ?? [];
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
+      if (!Array.isArray(dados.movimentos)) throw new Error("Resposta inválida do Kardex.");
+      const recebidos = dados.movimentos;
+      setPeriodoConsultado({...periodoConsulta});
       setMovimentos(recebidos);
       setCodigoConsultado(codigo);
       setConsultado(true);
       limparFiltros();
       toast.success(`${recebidos.length} movimentação(ões) carregada(s) do Kardex.`);
     } catch (causa) {
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       const mensagem = causa instanceof Error ? causa.message : "Erro ao consultar o estoque.";
       setErro(mensagem);
       setMovimentos([]);
       setCodigoConsultado("");
       setConsultado(false);
+      setPeriodoConsultado(null);
       toast.error(mensagem);
     } finally {
-      setLoading(false);
+      if (consultaAtiva.current === controller) { consultaAtiva.current = null; setLoading(false); }
     }
   }
 
@@ -260,13 +267,14 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
   }
 
   function exportarMovimentos() {
+    if (loading || erro || !periodoConsultado || !consultado || !movimentosFiltrados.length) return;
     const nomeEmpresa = (empresaAtual?.razaoSocial ?? "empresa")
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-zA-Z0-9-]+/g, "-")
       .toLowerCase();
     exportarParaCSV(
-      `kardex-${nomeEmpresa}-${codigoConsultado}-${periodo.inicial}-a-${periodo.final}`,
+      `kardex-${nomeEmpresa}-${codigoConsultado}-${periodoConsultado.inicial}-a-${periodoConsultado.final}`,
       ["Grupo de estoque", "Data", "Código auxiliar", "Produto", "Documento", "Grupo documental", "Categoria", "Participante", "Direção", "Quantidade", "Saldo", "Valor"],
       movimentosFiltrados.map((item) => [
         item.grupoEstoque,
@@ -291,11 +299,11 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo="Kardex por Produto"
-          meta="Histórico de movimentações de um item, sem limite de dias"
+          meta={periodoConsultado ? `${empresaAtual?.razaoSocial ?? "Empresa"} · Item ${codigoConsultado} · ${dataVisual(periodoConsultado.inicial)} a ${dataVisual(periodoConsultado.final)}` : "Histórico de movimentações por produto"}
           acoes={
             <ExportDropdown
               onExportarCsv={exportarMovimentos}
-              disabled={loading || movimentosFiltrados.length === 0}
+              disabled={loading || !!erro || !periodoConsultado || movimentosFiltrados.length === 0}
               label="Exportar movimentos"
             />
           }
@@ -327,13 +335,12 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
         </div>
       </div>
 
-      {erro ? (
-        <Card className="border-destructive/50 bg-destructive/5">
-          <CardContent className="pt-6 text-sm font-medium text-destructive">{erro}</CardContent>
-        </Card>
-      ) : null}
+      {erro && <FeedbackState variant="error" title="Não foi possível consultar o Kardex" description={erro} onRetry={() => consultar()} />}
+      {loading && <section aria-busy="true" className="space-y-3"><p role="status" className="text-sm text-muted-foreground">Consultando movimentações...</p><Skeleton className="h-20" /><Skeleton className="h-48" /></section>}
+      {!loading && !erro && consultado && periodoConsultado && (codigoAuxiliar.trim() !== codigoConsultado || periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Alterações pendentes. Os dados exibidos correspondem à última consulta concluída.</p>}
+      {!loading && !erro && !consultado && <FeedbackState variant="empty" title="Consulte um produto" description="Informe o código auxiliar e o período para visualizar as movimentações." />}
 
-      {consultado ? (
+      {!loading && !erro && consultado ? (
         <>
           <MetricsStrip itens={[
             {
@@ -361,18 +368,19 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
             temFiltrosAtivos={filtrosAtivos}
             onLimpar={limparFiltros}
           >
-            <div className="w-40 sm:w-44">
+            <FiltrosPopover ativos={Number(filtroGrupoEstoque !== "todos") + Number(filtroDirecao !== "todas") + Number(filtroCategoria !== "todas") + Number(filtroGrupoDocumento !== "todos")}>
+            <div className="w-full">
               <Select value={filtroGrupoEstoque} onValueChange={setFiltroGrupoEstoque}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Grupo de estoque" /></SelectTrigger>
+                <SelectTrigger className="min-h-11 w-full text-base sm:min-h-9 sm:text-xs"><SelectValue placeholder="Grupo de estoque" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todos os estoques</SelectItem>
                   {gruposEstoque.map((grupo) => <SelectItem key={grupo} value={grupo}>{grupo}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-40 sm:w-44">
+            <div className="w-full">
               <Select value={filtroDirecao} onValueChange={setFiltroDirecao}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Entrada / saída" /></SelectTrigger>
+                <SelectTrigger className="min-h-11 w-full text-base sm:min-h-9 sm:text-xs"><SelectValue placeholder="Entrada / saída" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todas">Entradas e saídas</SelectItem>
                   <SelectItem value="entrada">Somente entradas</SelectItem>
@@ -381,9 +389,9 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-40 sm:w-44">
+            <div className="w-full">
               <Select value={filtroCategoria} onValueChange={setFiltroCategoria}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Categoria" /></SelectTrigger>
+                <SelectTrigger className="min-h-11 w-full text-base sm:min-h-9 sm:text-xs"><SelectValue placeholder="Categoria" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todas">Todas as categorias</SelectItem>
                   {categorias.map((categoria) => (
@@ -392,15 +400,16 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-40 sm:w-44">
+            <div className="w-full">
               <Select value={filtroGrupoDocumento} onValueChange={setFiltroGrupoDocumento}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Grupo documental" /></SelectTrigger>
+                <SelectTrigger className="min-h-11 w-full text-base sm:min-h-9 sm:text-xs"><SelectValue placeholder="Grupo documental" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todos os documentos</SelectItem>
                   {gruposDocumento.map((grupo) => <SelectItem key={grupo} value={grupo}>{grupo}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
+            </FiltrosPopover>
           </DataFilterBar>
 
           {movimentosPorGrupo.length > 0 ? (
@@ -409,7 +418,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
                 const entradas = itens.filter((item) => item.direcao === "entrada").length;
                 const saidas = itens.filter((item) => item.direcao === "saida").length;
                 return (
-                  <Card key={grupo}>
+                  <Card key={grupo} className="min-w-0 border-0 shadow-none">
                     <CardHeader className="gap-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <CardTitle className="text-base">Estoque: {grupo}</CardTitle>
@@ -436,13 +445,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
               })}
             </div>
           ) : (
-            <Card>
-              <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                {movimentos.length === 0
-                  ? `Nenhuma movimentação foi retornada para o item ${codigoConsultado} neste período.`
-                  : "Nenhuma movimentação corresponde aos filtros selecionados."}
-              </CardContent>
-            </Card>
+            <FeedbackState variant="empty" title="Nenhuma movimentação encontrada" description={movimentos.length === 0 ? `Nenhuma movimentação retornada para o item ${codigoConsultado} no período consultado.` : "Nenhuma movimentação corresponde aos filtros selecionados."} />
           )}
         </>
       ) : null}
