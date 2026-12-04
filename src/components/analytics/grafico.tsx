@@ -48,7 +48,7 @@ export function Sparkline({
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={serie} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
           <Area
-            type="monotone"
+            type="linear"
             dataKey="valor"
             stroke="currentColor"
             strokeWidth={1.5}
@@ -124,6 +124,7 @@ export function GraficoLinha({
             cursor={{ stroke: "var(--linha)" }}
             contentStyle={{
               background: "var(--popover)",
+              color: "var(--popover-foreground)",
               border: "1px solid var(--linha)",
               borderRadius: "var(--radius-md)",
               fontSize: 12,
@@ -133,7 +134,7 @@ export function GraficoLinha({
             formatter={(valor) => [formatar(Number(valor)), rotulo]}
           />
           <Line
-            type="monotone"
+            type="linear"
             dataKey="valor"
             stroke="currentColor"
             strokeWidth={1.75}

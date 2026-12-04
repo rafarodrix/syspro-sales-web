@@ -104,7 +104,7 @@ export function GraficoFaturamento({
   return (
     <div
       className="flex flex-col gap-3.5"
-      aria-label="Evolução diária de vendas"
+      aria-label={rotuloMetrica ?? "Evolução diária de vendas"}
     >
       <div className="relative flex h-72 w-full pt-2">
         {/* Y Axis Labels */}
@@ -173,7 +173,7 @@ export function GraficoFaturamento({
                 stroke="var(--primary)"
                 strokeWidth="2.4"
                 vectorEffect="non-scaling-stroke"
-                className="transition-all duration-300"
+                className="motion-safe:transition-all motion-safe:duration-300"
               />
             )}
 
@@ -228,7 +228,7 @@ export function GraficoFaturamento({
                     cx={p.x}
                     cy={p.y}
                     r={isHovered ? "2.8" : "1.6"}
-                    className="fill-background stroke-primary transition-all duration-200"
+                    className="fill-background stroke-primary motion-safe:transition-all motion-safe:duration-200"
                     strokeWidth={isHovered ? "1.8" : "1"}
                     vectorEffect="non-scaling-stroke"
                   />
@@ -286,6 +286,20 @@ export function GraficoFaturamento({
         </div>
       </div>
 
+      <details className="rounded-md border border-linha p-2 text-xs">
+        <summary className="min-h-11 cursor-pointer py-3 font-medium focus-visible:outline-2 focus-visible:outline-primary">Dados da evolução</summary>
+        <div role="region" aria-label="Dados do gráfico" tabIndex={0} className="max-h-72 overflow-auto focus-visible:outline-2 focus-visible:outline-primary">
+          <table className="w-full text-xs">
+            <caption className="sr-only">{rotuloMetrica ?? "Evolução de vendas"} ({formato === "moeda" ? "R$" : "quantidade"})</caption>
+            <thead><tr><th scope="col" className="text-left p-2">Data</th><th scope="col" className="text-right p-2">Atual</th>{temComparacao && <th scope="col" className="text-right p-2">Anterior</th>}</tr></thead>
+            <tbody>{dados.map(item => <tr key={item.data} className="border-t border-linha">
+              <th scope="row" className="text-left p-2 font-normal">{formatarDataVisual(item.data)}</th>
+              <td className="text-right p-2 num">{formato === "moeda" ? formatarMoeda(item.total) : formatarNumero(item.total, 0)}</td>
+              {temComparacao && <td className="text-right p-2 num">{item.totalAnterior === undefined ? "Indisponível" : formato === "moeda" ? formatarMoeda(item.totalAnterior) : formatarNumero(item.totalAnterior, 0)}</td>}
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </details>
       {/* X Axis Ticks */}
       <div className="flex justify-between gap-1 pl-16 pr-1 text-xs num text-muted-foreground">
         {dateTicks.map((tick) => (

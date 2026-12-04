@@ -344,18 +344,19 @@ export function DashboardView({
     }
   }
 
-  function handleExportarPdf(modo: "download" | "imprimir" = "download") {
+  async function handleExportarPdf(modo: "download" | "imprimir" = "download") {
     if (vendas.length === 0) {
       toast.error("Não há dados para exportar no período selecionado.");
       return;
     }
-    exportarPdfDashboard({
+    try {
+    await exportarPdfDashboard({
       contexto: {
         empresaNome: empresaId === "todas" ? "Todas as Empresas (Consolidado)" : (empresaAtual?.razaoSocial ?? "Empresa Selecionada"),
         cnpj: empresaId === "todas" ? undefined : empresaAtual?.cnpj,
         periodo: periodoConsultado,
-        periodoComparacao: periodoAnterior,
-        modoComparacao: rotuloModoComparacao(modoConsultado),
+        periodoComparacao: comparacaoDisponivel ? periodoAnterior : undefined,
+        modoComparacao: comparacaoDisponivel ? rotuloModoComparacao(modoConsultado) : undefined,
       },
       resumo,
       topProdutos,
@@ -365,7 +366,10 @@ export function DashboardView({
     if (modo === "download") {
       toast.success("Relatório PDF do Dashboard gerado com sucesso!");
     } else {
-      toast.success("Preparando documento para impressão...");
+      toast.success("Documento preparado para impressão.");
+    }
+    } catch {
+      toast.error("Não foi possível gerar o PDF do dashboard. Tente novamente.");
     }
   }
 
