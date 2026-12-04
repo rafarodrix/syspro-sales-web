@@ -2,13 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  BarChart3,
-  LayoutList,
-  AlignJustify,
-  Maximize2,
-  Minimize2,
-} from "lucide-react";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import {
   agruparVendasPorNota,
@@ -32,7 +25,7 @@ import { FiltrosAtivos } from "@/components/ui/filtros-ativos";
 import { FiltrosPopover } from "@/components/ui/filtros-popover";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
-import { ReportTable } from "./relatorios/report-table";
+import { ReportTable, ReportTableFrame } from "./relatorios/report-table";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FeedbackState } from "@/components/feedback-state";
@@ -42,9 +35,7 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import {
   Select,
@@ -69,8 +60,6 @@ interface Props {
   initialError?: string;
 }
 
-type CampoOrdenacao = "emissao" | "numero" | "cliente" | "quantidadeItens" | "total" | "margemBruta";
-type DirecaoOrdenacao = "asc" | "desc";
 type FiltroMargem = "todas" | "negativa" | "baixa" | "saudavel" | "custo-incompleto";
 
 export function VendasView({
@@ -88,15 +77,11 @@ export function VendasView({
   );
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo>(initialPeriod ?? periodoMesAtual());
   const { vendas, erro, loading, consultar: consultarVendas } = useConsultaVendas(initialVendas, initialError);
-  // Quando verdadeiro, todas as notas abrem o detalhe de itens (estado inicial da tabela).
-  const [detalheTodos, setDetalheTodos] = useState(false);
 
-  // Densidade da tabela
-  const [densidade, setDensidade] = useState<"compacto" | "confortavel">("confortavel");
 
   // Filtros
   const [buscaVenda, setBuscaVenda] = useState(() => searchParams.get("busca") ?? "");
-  const [filtroEmpresa, setFiltroEmpresa] = useState<string>(() => searchParams.get("empresa") ?? "todos");
+  const [filtroEmpresa, setFiltroEmpresa] = useState<string>("todos");
   const [filtroVendedor, setFiltroVendedor] = useState<string>(() => searchParams.get("vendedor") ?? "todos");
   const [filtroDepartamento, setFiltroDepartamento] = useState<string>(() => searchParams.get("departamento") ?? "todos");
   const [filtroFormaPagto, setFiltroFormaPagto] = useState<string>(() => searchParams.get("formaPagamento") ?? "todos");
@@ -110,10 +95,6 @@ export function VendasView({
     (filtroFormaPagto !== "todos" ? 1 : 0) +
     (filtroModelo !== "todos" ? 1 : 0) +
     (filtroMargem !== "todas" ? 1 : 0);
-
-  // Ordenação
-
-  // Paginação
 
   // Inicializar filtros a partir dos parâmetros de busca da URL (Drill-down)
   const empresaAtual = useMemo(
@@ -155,7 +136,7 @@ export function VendasView({
   const notasFiltradas = useMemo(() => {
     return notas.filter((n) => {
       // Filtro Empresa
-      if (filtroEmpresa !== "todos" && n.empresaId && n.empresaId !== filtroEmpresa) {
+      if (filtroEmpresa !== "todos" && n.empresaId !== filtroEmpresa) {
         return false;
       }
 
@@ -215,33 +196,6 @@ export function VendasView({
     filtroMargem,
   ]);
 
-  // Ordenação
-  const notasOrdenadas = useMemo(() => {
-    // Ordem base (emissão mais recente primeiro) usada pelo PDF; a tabela ordena por clique.
-    const campoOrdenacao = "emissao" as CampoOrdenacao;
-    const direcaoOrdenacao = "desc" as DirecaoOrdenacao;
-    return [...notasFiltradas].sort((a, b) => {
-      let valA: string | number = a[campoOrdenacao];
-      let valB: string | number = b[campoOrdenacao];
-
-      if (campoOrdenacao === "emissao") {
-        const parseData = (d: string) => {
-          const [dia, mes, ano] = d.split("/").map(Number);
-          return Date.UTC(ano || 0, (mes || 1) - 1, dia || 1);
-        };
-        valA = parseData(a.emissao);
-        valB = parseData(b.emissao);
-      } else if (typeof valA === "string") {
-        valA = valA.toLowerCase();
-        valB = String(valB).toLowerCase();
-      }
-
-      if (valA < valB) return direcaoOrdenacao === "asc" ? -1 : 1;
-      if (valA > valB) return direcaoOrdenacao === "asc" ? 1 : -1;
-      return 0;
-    });
-  }, [notasFiltradas]);
-
   // Resumo dos filtros aplicados
   const resumoBusca = useMemo(() => {
     let faturamento = 0;
@@ -260,14 +214,6 @@ export function VendasView({
   }, [notasFiltradas]);
 
 
-
-  function expandirTodas() {
-    setDetalheTodos(true);
-  }
-
-  function recolherTodas() {
-    setDetalheTodos(false);
-  }
 
   function limparTodosFiltros() {
     setBuscaVenda("");
@@ -330,6 +276,7 @@ export function VendasView({
     filtroMargem !== "todas";
 
   const filtrosAtivos = [
+    ...(filtroEmpresa !== "todos" ? [{rotulo: "Empresa", valor: empresas.find(e => e.id === filtroEmpresa)?.razaoSocial ?? filtroEmpresa, onRemover: () => setFiltroEmpresa("todos")}] : []),
     ...(buscaVenda.trim() ? [{ rotulo: "Busca", valor: buscaVenda.trim(), onRemover: () => setBuscaVenda("") }] : []),
     ...(filtroVendedor !== "todos"
       ? [{ rotulo: "Vendedor", valor: filtroVendedor, onRemover: () => setFiltroVendedor("todos") }]
@@ -382,7 +329,7 @@ export function VendasView({
             loading={loading}
           />
         }
-        aviso={`${formatarNumero(notasFiltradas.length, 0)} de ${formatarNumero(notas.length, 0)} ${notas.length === 1 ? "nota" : "notas"}`}
+        aviso={loading ? "Consultando vendas..." : erro ? undefined : `${formatarNumero(notasFiltradas.length, 0)} de ${formatarNumero(notas.length, 0)} notas`}
       />
 
       {erro ? (
@@ -395,38 +342,17 @@ export function VendasView({
       ) : null}
 
       {/* Tabela Principal de Vendas */}
-      <Card className="shadow-2xs">
+      <Card className="min-w-0 border-0 shadow-none">
         <CardHeader className="pb-2">
           <div className="flex flex-col gap-2">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               {/* Botões de Ação e Exportação */}
               <div className="no-print flex flex-wrap items-center gap-2">
-                <Button
-                  onClick={expandirTodas}
-                  size="sm"
-                  variant="outline"
-                  className="h-8 gap-1.5 text-xs font-semibold"
-                  title="Expandir todas as notas da página"
-                >
-                  <Maximize2 className="size-3.5" />
-                  Expandir todas
-                </Button>
-                <Button
-                  onClick={recolherTodas}
-                  size="sm"
-                  variant="outline"
-                  className="h-8 gap-1.5 text-xs font-semibold"
-                  title="Recolher todas as notas"
-                >
-                  <Minimize2 className="size-3.5" />
-                  Recolher todas
-                </Button>
-
                 <ExportDropdown
                   onExportarPdf={() => handleExportarPdf("download")}
                   onExportarCsv={() => exportarCsv(notasFiltradas.flatMap((nota) => nota.itens))}
                   onImprimir={() => handleExportarPdf("imprimir")}
-                  disabled={loading || vendas.length === 0}
+                  disabled={loading || !!erro || notasFiltradas.length === 0}
                   label="Exportar"
                 />
               </div>
@@ -453,7 +379,7 @@ export function VendasView({
                       setFiltroEmpresa(v);
                     }}
                   >
-                    <SelectTrigger className="h-9 w-full text-xs font-semibold">
+                    <SelectTrigger className="min-h-11 w-full text-base sm:min-h-9 sm:text-xs font-semibold">
                       <SelectValue placeholder="Empresa" />
                     </SelectTrigger>
                     <SelectContent>
@@ -479,7 +405,7 @@ export function VendasView({
                       setFiltroVendedor(v);
                     }}
                   >
-                    <SelectTrigger className="h-9 w-full text-xs">
+                    <SelectTrigger className="min-h-11 w-full text-base sm:min-h-9 sm:text-xs">
                       <SelectValue placeholder="Vendedor" />
                     </SelectTrigger>
                     <SelectContent>
@@ -503,7 +429,7 @@ export function VendasView({
                       setFiltroDepartamento(d);
                     }}
                   >
-                    <SelectTrigger className="h-9 w-full text-xs">
+                    <SelectTrigger className="min-h-11 w-full text-base sm:min-h-9 sm:text-xs">
                       <SelectValue placeholder="Departamento" />
                     </SelectTrigger>
                     <SelectContent>
@@ -527,7 +453,7 @@ export function VendasView({
                       setFiltroFormaPagto(fp);
                     }}
                   >
-                    <SelectTrigger className="h-9 w-full text-xs">
+                    <SelectTrigger className="min-h-11 w-full text-base sm:min-h-9 sm:text-xs">
                       <SelectValue placeholder="Forma Pagto" />
                     </SelectTrigger>
                     <SelectContent>
@@ -550,7 +476,7 @@ export function VendasView({
                       setFiltroModelo(modelo);
                     }}
                   >
-                    <SelectTrigger className="h-9 w-full text-xs">
+                    <SelectTrigger className="min-h-11 w-full text-base sm:min-h-9 sm:text-xs">
                       <SelectValue placeholder="Modelo fiscal" />
                     </SelectTrigger>
                     <SelectContent>
@@ -572,7 +498,7 @@ export function VendasView({
                     setFiltroMargem(valor as FiltroMargem);
                   }}
                 >
-                  <SelectTrigger className="h-9 w-full text-xs">
+                  <SelectTrigger className="min-h-11 w-full text-base sm:min-h-9 sm:text-xs">
                     <SelectValue placeholder="Margem" />
                   </SelectTrigger>
                   <SelectContent>
@@ -587,31 +513,6 @@ export function VendasView({
 
               </FiltrosPopover>
 
-              {/* Seletor de Densidade */}
-              <div className="ml-auto flex items-center gap-0.5 rounded-lg bg-muted/40 p-0.5">
-                <Button
-                  variant={densidade === "confortavel" ? "secondary" : "ghost"}
-                  aria-pressed={densidade === "confortavel"}
-                  size="sm"
-                  onClick={() => setDensidade("confortavel")}
-                  className="h-7 px-2 text-[11px] gap-1 font-semibold"
-                  title="Exibição Confortável"
-                >
-                  <LayoutList className="size-3" />
-                  <span className="hidden md:inline">Confortável</span>
-                </Button>
-                <Button
-                  variant={densidade === "compacto" ? "secondary" : "ghost"}
-                  aria-pressed={densidade === "compacto"}
-                  size="sm"
-                  onClick={() => setDensidade("compacto")}
-                  className="h-7 px-2 text-[11px] gap-1 font-semibold"
-                  title="Exibição Compacta"
-                >
-                  <AlignJustify className="size-3" />
-                  <span className="hidden md:inline">Compacto</span>
-                </Button>
-              </div>
             </DataFilterBar>
 
             <FiltrosAtivos filtros={filtrosAtivos} />
@@ -619,8 +520,8 @@ export function VendasView({
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex flex-col gap-3 py-4">
-              <div className="grid grid-cols-4 gap-3">
+            <div className="flex flex-col gap-3 py-4" aria-busy="true">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <Skeleton key={i} className="h-14 rounded-lg" />
                 ))}
@@ -629,7 +530,7 @@ export function VendasView({
                 <Skeleton key={i} className="h-10 w-full rounded-md" />
               ))}
             </div>
-          ) : vendas.length > 0 ? (
+          ) : !erro && vendas.length > 0 ? (
             <>
               {/* Resumo Consolidado dos Filtros Aplicados */}
               <div className="no-print mb-4">
@@ -661,8 +562,8 @@ export function VendasView({
                     },
                     {
                       rotulo: "Lucro bruto",
-                      valor: formatarMoeda(resumoBusca.lucroBruto),
-                      detalhe: "só itens com custo",
+                      valor: resumoBusca.coberturaCusto > 0 ? formatarMoeda(resumoBusca.lucroBruto) : "—",
+                      detalhe: resumoBusca.coberturaCusto > 0 ? "só itens com custo" : "custos não informados",
                       definicao:
                         "Receita dos itens com custo de reposição informado menos esse custo. Itens sem custo ficam fora.",
                     },
@@ -685,13 +586,15 @@ export function VendasView({
 
               <div className="no-print min-w-0">
                 <ReportTable<VendaAgrupada>
-                  key={detalheTodos ? "aberto" : "fechado"}
                   label="notas filtradas"
                   caption="Notas fiscais emitidas"
-                  data={notasOrdenadas}
+                  data={notasFiltradas}
+                  ordenacaoInicial={{ id: "emissao", descending: true }}
+                  controlesTabela
                   rowKey={(nota) => nota.id}
                   showExport={false}
-                  modoDetalhe={detalheTodos ? "aberto" : "fechado"}
+                  detalhePrimeiraColuna
+                  stickyFirst
                   detalheEm="drawer"
                   tituloDetalhe={(nota) => `NF ${nota.numero}`}
                   metaDetalhe={(nota) => (
@@ -738,7 +641,7 @@ export function VendasView({
                       id: "emissao",
                       header: <>Emissão</>,
                       kind: "date",
-                      value: (nota) => nota.emissao,
+                      value: (nota) => /^\d{2}\/\d{2}\/\d{4}$/.test(nota.emissao) ? nota.emissao.split("/").reverse().join("-") : nota.emissao,
                       cell: (nota) => (
                         <span className="font-mono text-xs text-muted-foreground">
                           {formatarDataBr(nota.emissao)}
@@ -886,8 +789,7 @@ function exportarCsv(vendas: VendaProduto[]) {
 
 function TabelaItens({ itens }: { itens: VendaProduto[] }) {
   return (
-    <div className="overflow-x-auto rounded-md border bg-background shadow-xs">
-      <table className="w-full min-w-[1100px] text-xs">
+    <ReportTableFrame label="Itens da nota fiscal">
         <thead className="border-b bg-muted/40 text-left font-bold text-muted-foreground">
           <tr>
             <th className="p-2.5 font-semibold">Código</th>
@@ -948,7 +850,6 @@ function TabelaItens({ itens }: { itens: VendaProduto[] }) {
             );
           })}
         </tbody>
-      </table>
-    </div>
+    </ReportTableFrame>
   );
 }
