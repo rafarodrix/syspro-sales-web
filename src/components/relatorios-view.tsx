@@ -940,88 +940,6 @@ export function RelatoriosView({
       );
     }
 
-    if (abaAtiva === "curva-abc" && comparacaoDisponivel) {
-      return (
-        <ReportDiagnostics
-          tema="mudança de mix"
-          metricas={[
-            {
-              label: "Itens",
-              value: formatarNumero(relatorioABC.itens.length, 0),
-              detail: "Produtos com venda no período",
-            },
-            {
-              label: "Concentração Top 20",
-              value: formatarPercentual(concentracaoProdutosTop20?.percentualTop ?? 0, 1),
-              detail: "Participação dos 20 maiores na métrica da curva",
-            },
-            ...(mudancaMix
-              ? [
-                  {
-                    label: "Renovação do Top 10",
-                    value: formatarPercentual(
-                      mudancaMix.renovacaoPercentual,
-                      1,
-                    ),
-                    detail: `${mudancaMix.itensNovosNoTop} novos entre os ${mudancaMix.itensAtuais} atuais`,
-                  },
-                ]
-              : []),
-            {
-              label: "Classe A perdendo participação",
-              value: formatarNumero(classeAEmQueda.length, 0),
-              detail:
-                classeAEmQueda[0]
-                  ? `${classeAEmQueda[0].produto}: ${formatarNumero(
-                      classeAEmQueda[0].diferencaPp,
-                      1,
-                    )} p.p.`
-                  : "Nenhuma perda comparável",
-              attention: classeAEmQueda.length > 0,
-            },
-          ]}
-          crescimento={contribuicaoAtiva?.crescimento ?? []}
-          queda={contribuicaoAtiva?.queda ?? []}
-        />
-      );
-    }
-
-    if (abaAtiva === "financeiro" && relatorioFinanceiro.formasPagamento.length) {
-      const lider = relatorioFinanceiro.formasPagamento[0];
-      const modeloLider = relatorioFinanceiro.modelosDocumento[0];
-      return (
-        <ReportDiagnostics
-          tema="recebimento"
-          metricas={[
-            {
-              label: `Líder: ${lider.nome}`,
-              value: formatarPercentual(lider.percentual, 1),
-              detail: `${formatarMoeda(lider.total)} em ${formatarNumero(lider.pedidos, 0)} pedidos`,
-            },
-            {
-              label: "Formas de pagamento",
-              value: formatarNumero(relatorioFinanceiro.formasPagamento.length, 0),
-              detail: "Distintas no período",
-            },
-            {
-              label: "Ticket médio (líder)",
-              value: formatarMoeda(lider.ticketMedio),
-              detail: "Média por pedido na forma líder",
-            },
-            ...(modeloLider
-              ? [
-                  {
-                    label: `Modelo: ${modeloLider.nome}`,
-                    value: formatarPercentual(modeloLider.percentual, 1),
-                    detail: `${formatarMoeda(modeloLider.total)} faturados`,
-                  },
-                ]
-              : []),
-          ]}
-        />
-      );
-    }
-
     if (abaAtiva === "financeiro" && relatorioFinanceiro.formasPagamento.length) {
       const lider = relatorioFinanceiro.formasPagamento[0];
       const modeloLider = relatorioFinanceiro.modelosDocumento[0];
@@ -1267,7 +1185,7 @@ export function RelatoriosView({
                   </section>
                 ) : null}
 
-                <section aria-labelledby="resultados-relatorio" className="min-w-0 space-y-3 rounded-lg border border-linha bg-card p-3 sm:p-4">
+                <section aria-labelledby="resultados-relatorio" className="min-w-0 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 id="resultados-relatorio" className="titulo-secao">Resultados</h2>
                   {consultadoEm ? (
@@ -1326,6 +1244,10 @@ export function RelatoriosView({
                         : null
                     }
                     concentracaoTop20={concentracaoProdutosTop20}
+                    comparacaoDisponivel={comparacaoDisponivel}
+                    mudancaMix={mudancaMix}
+                    classeAEmQueda={classeAEmQueda}
+                    contribuicao={contribuicaoAtiva}
                   />
                 )}
 
@@ -1420,12 +1342,7 @@ export function RelatoriosView({
 
                 </section>
 
-                {abaAtiva !== "margens" && diagnosticoRelatorio && (
-                  <section aria-labelledby="diagnostico-relatorio" className="min-w-0 space-y-2">
-                    <h2 id="diagnostico-relatorio" className="titulo-secao">Indicadores complementares</h2>
-                    {diagnosticoRelatorio}
-                  </section>
-                )}
+                {diagnosticoRelatorio}
               </>
             )}
         {GUIAS_RELATORIOS[abaAtiva] && (
