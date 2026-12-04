@@ -15,7 +15,7 @@ export function ThemeProvider({children,inicial,usuarioId}:{children:React.React
    const root=document.documentElement;
    root.classList.toggle("dark",escuro);root.classList.toggle("light",!escuro);
    root.style.colorScheme=escuro?"dark":"light";
-   const cor=getComputedStyle(root).backgroundColor;
+   const cor=getComputedStyle(document.body).backgroundColor;
    const meta=document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
    meta.forEach(m=>{m.content=cor;});
   };

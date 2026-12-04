@@ -20,7 +20,7 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET" || request.mode !== "navigate" || new URL(request.url).origin !== self.location.origin) return;
   event.respondWith((async () => {
-    try { return await fetch(request); }
+    try { return await fetch(request, {cache:"no-store"}); }
     catch {
       const cached = await (await caches.open(CACHE)).match(OFFLINE);
       return cached || new Response("Sem conexão. Tente novamente quando a rede voltar.", {status:503,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});

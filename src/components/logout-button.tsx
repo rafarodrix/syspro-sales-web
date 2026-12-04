@@ -19,6 +19,7 @@ export function useLogout() {
       const { error } = await authClient.signOut();
       if (error) { toast.error("Não foi possível encerrar a sessão."); return; }
       limparCacheSessao();
+      document.cookie = "syspro_empresa_ativa=; path=/; max-age=0; SameSite=Lax";
       window.location.replace("/login");
     } catch {
       toast.error("Não foi possível confirmar o encerramento da sessão.");
