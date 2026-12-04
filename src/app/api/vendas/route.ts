@@ -88,6 +88,7 @@ async function handleVendas(request: NextRequest) {
       dtInicial,
       dtFinal,
       forcarAtualizacao,
+      signal: request.signal,
     });
 
     const isConsolidado = empresaId === "todas" || empresaId.includes(",");
