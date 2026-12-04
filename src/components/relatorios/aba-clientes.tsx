@@ -282,6 +282,7 @@ export function AbaClientes({
             rowKey={(cli) => cli.nome}
             label="clientes"
             caption="Ranking de clientes"
+              hiddenColumnIds={["praca","dias-compra","produtosDistintos","descontos","lucroBruto","coberturaCusto","acumulado"]}
             exportObservacoes="Classe e participação calculadas sobre toda a carteira do período. Dias com compra excluem consumidor genérico. Clientes agrupados pelo nome. Acumulado segue o ranking original de faturamento."
             columns={[
               {
