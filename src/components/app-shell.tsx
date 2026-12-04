@@ -16,10 +16,11 @@ import {
   LogOut,
 } from "lucide-react";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { useTheme } from "next-themes";
+import { Moon, Sun, Monitor, Palette } from "lucide-react";
 import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
 import { useLogout } from "@/components/logout-button";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { BuildUpdateNotice, ConnectionStatus, InstallGuide } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
@@ -66,6 +67,7 @@ export function AppShell({
   empresaSelecionada,
   children,
 }: AppShellProps) {
+  const { theme, setTheme } = useTheme();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const abaAtiva = searchParams.get("aba") || "curva-abc";
@@ -262,6 +264,16 @@ export function AppShell({
             ))}
           </>}
           <DropdownMenuSeparator />
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger className="min-h-11 sm:min-h-9"><Palette aria-hidden />Aparência</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+                <DropdownMenuRadioItem value="light" className="min-h-11 sm:min-h-9"><Sun aria-hidden />Claro</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="dark" className="min-h-11 sm:min-h-9"><Moon aria-hidden />Escuro</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="system" className="min-h-11 sm:min-h-9"><Monitor aria-hidden />Sistema</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
           <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={() => { if (mobile) setMobileOpen(false); setSenhaAberta(true); }}><KeyRound aria-hidden />Alterar senha</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" className="min-h-11 sm:min-h-9" disabled={saindo} onSelect={() => { void sair(); }}><LogOut aria-hidden />{saindo ? "Saindo..." : "Sair"}</DropdownMenuItem>
         </DropdownMenuContent>
@@ -387,7 +399,7 @@ export function AppShell({
 
           </div>
 
-          {/* Lado Direito: Command Palette + Seletor Multi-Empresa + Tema + Perfil */}
+          {/* Lado Direito: Pesquisa e seleção de empresas */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <div className="hidden sm:block shrink-0">
             <CommandPalette userRole={userRole} />
@@ -402,11 +414,7 @@ export function AppShell({
               </div>
             )}
 
-            <div className="h-4 w-px bg-border/60 hidden sm:block shrink-0" />
 
-            <div className="shrink-0">
-              <ThemeToggle variant="switch" />
-            </div>
 
 
           </div>
