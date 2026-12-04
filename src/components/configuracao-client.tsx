@@ -10,6 +10,7 @@ import {
   Edit2,
   Save,
 } from "lucide-react";
+import { agruparServidores } from "@/lib/servidor-syspro";
 import { Drawer } from "@/components/ui/drawer";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { Button } from "@/components/ui/button";
@@ -313,6 +314,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
     router.refresh();
   }
 
+  const servidores = agruparServidores(empresas);
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
   const digitos = termo.replace(/\D/g, "");
   const filtradas = empresas.filter(e => (statusFiltro === "todas" || e.ativa === (statusFiltro === "ativas")) && (!termo || e.razaoSocial.toLocaleLowerCase("pt-BR").includes(termo) || e.empresaCodigo.toLowerCase().includes(termo) || (digitos.length > 0 && /^[\d.\/-]+$/.test(termo) && e.cnpj.replace(/\D/g, "").includes(digitos))));
@@ -323,6 +325,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
         <Button className="min-h-11" onClick={() => setCadastroAberto(true)}><Plus className="size-4" /> Nova empresa</Button>
       </div>
       <MetricsStrip itens={[
+        { rotulo: "Servidores cadastrados", valor: String(servidores.length) },
         { rotulo: "Empresas cadastradas", valor: String(empresas.length) },
         { rotulo: "Ativas", valor: String(empresas.filter(e => e.ativa).length) },
         { rotulo: "Inativas", valor: String(empresas.filter(e => !e.ativa).length) },
@@ -457,6 +460,26 @@ export function ConfiguracaoClient({ empresas }: Props) {
       </Drawer>
 
 
+      <section aria-labelledby="servidores-title" className="min-w-0 space-y-2">
+        <h2 id="servidores-title" className="titulo-secao">Servidores Syspro</h2>
+        <p className="text-xs text-muted-foreground">Inventário por endereço e modo de integração. O teste por filial continua individual até validar a equivalência das credenciais.</p>
+        <ul className="divide-y divide-linha">
+          {servidores.map(({chave,empresas: filiais}) => (
+            <li key={chave} className="flex flex-wrap items-start justify-between gap-2 py-3">
+              <div className="min-w-0 flex-1 basis-48">
+                <p className="break-all text-sm font-medium">{filiais[0].sysproBaseUrl || "Endereço não informado"}</p>
+                <p className="text-xs text-muted-foreground">{filiais[0].sysproUseIis ? "IIS" : "Direto"} · {filiais.length} {filiais.length === 1 ? "empresa" : "empresas"} · {filiais.filter(f => f.ativa).length} ativas</p>
+              </div>
+              <Button variant="ghost" className="min-h-11" onClick={() => {
+                setBusca(filiais[0].razaoSocial);
+                setStatusFiltro("todas");
+                document.getElementById("busca-empresa")?.focus();
+              }}>Localizar filial</Button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       {/* Lista de Empresas e Diagnóstico de Conexão */}
       <Card className="border-0 shadow-none min-w-0">
         <CardHeader className="pb-3">
@@ -535,7 +558,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                             title="Clique para ativar/desativar"
                           >
                             {empresa.ativa ? (
-                              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[11px]">
+                              <Badge className="bg-positivo/10 text-positivo border-transparent text-xs">
                                 Ativa
                               </Badge>
                             ) : (
@@ -617,7 +640,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
       </Card>
 
       {/* Dialog de Edição de Empresa & Conexão */}
-      <Dialog open={Boolean(empresaParaEditar)} onOpenChange={(open) => !open && setEmpresaParaEditar(null)}>
+      <Dialog open={Boolean(empresaParaEditar)} onOpenChange={(open) => { if (!open && !salvandoEdicao) { setEmpresaParaEditar(null); setEditToken(""); setRemoverToken(false); } }}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">
@@ -682,7 +705,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
               <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={removerToken} onChange={(e) => { setRemoverToken(e.target.checked); setEditToken(""); }} className="size-4 accent-primary" /> Remover credencial do servidor</label>
               <p className="text-xs text-muted-foreground">Deixe o campo vazio para manter a credencial do servidor atual. Ao mudar de servidor, a credencial anterior não será transferida. Substituir ou remover o token afeta todas as filiais do servidor de destino.</p>
             </div>
-            <div className="rounded-lg border bg-muted/20 p-3">
+            <div className="space-y-3 border-t border-linha pt-4">
               <p className="mb-3 text-xs font-semibold text-foreground">Parâmetros de cobertura</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <CampoDias id="criticoEditar" rotulo="Crítico abaixo de" valor={editCoberturaCritica} onChange={setEditCoberturaCritica} />
