@@ -174,6 +174,7 @@ export function RelatoriosView({
     vendas,
     vendasAnteriores,
     comparacaoDisponivel,
+    comparando,
     consultadoEm,
     erro,
     loading,
@@ -1082,7 +1083,7 @@ export function RelatoriosView({
       await consultarVendas({
         empresaId,
         periodo: proximoPeriodo,
-        periodoAnterior: proximoAnterior,
+        periodoAnterior: abaAtiva === "margens" ? null : proximoAnterior,
         forcarAtualizacao: true,
       });
       setPeriodoAnterior(proximoAnterior);
@@ -1200,7 +1201,7 @@ export function RelatoriosView({
                 Alterações pendentes. Clique em Consultar para aplicar.
               </p>
             ) : null}
-            {abaAtiva !== "margens" && !comparacaoDisponivel && !loading && !erro ? (
+            {abaAtiva !== "margens" && !comparacaoDisponivel && !comparando && !loading && !erro ? (
               <p className="text-[11px] text-muted-foreground" role="status">
                 Comparativo indisponível neste recorte — os números do período
                 atual seguem válidos.
@@ -1209,6 +1210,7 @@ export function RelatoriosView({
             
         </div>
 
+        {comparando && !loading && !erro && <p role="status" className="text-xs text-muted-foreground">Carregando comparativo. Os resultados atuais já estão disponíveis.</p>}
         {erro ? (
           <FeedbackState
             variant="error"
