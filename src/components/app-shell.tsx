@@ -19,7 +19,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  Menu,
+  Ellipsis,
   X,
   ShieldCheck,
 } from "lucide-react";
@@ -269,7 +269,7 @@ export function AppShell({
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
+    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
       {/* ========================================================= */}
       {/* 1. SIDEBAR DESKTOP RETRÁTIL (Fixa na Viewport com Scroll Interno) */}
       {/* ========================================================= */}
@@ -391,7 +391,7 @@ export function AppShell({
           <div
             aria-label="Navegação principal"
             aria-modal="true"
-            className="relative flex w-72 flex-col bg-card border-r border-border p-4 shadow-2xl animate-in slide-in-from-left duration-200"
+            className="relative mt-auto flex max-h-[85dvh] w-full flex-col rounded-t-2xl bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg animate-in slide-in-from-bottom duration-200"
             id="mobile-navigation"
             role="dialog"
           >
@@ -464,24 +464,13 @@ export function AppShell({
       {/* ========================================================= */}
       <div className="flex flex-1 flex-col min-w-0 h-full overflow-hidden">
         {/* Topbar Executiva com Layout Flex Protegido contra Colisões */}
-        <header className="shrink-0 flex h-16 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
+        <header className="shrink-0 flex min-h-14 lg:h-16 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
-            <Button
-              ref={abrirMenuRef}
-              aria-controls={mobileOpen ? "mobile-navigation" : undefined}
-              aria-expanded={mobileOpen}
-              aria-label="Abrir menu"
-              variant="outline"
-              size="icon"
-              className="shrink-0 lg:hidden"
-              onClick={() => setMobileOpen(true)}
-            >
-              <Menu className="size-4" />
-            </Button>
+            <span className="font-semibold text-primary lg:hidden">Syspro</span>
 
             {/* Breadcrumb Elegante com Truncate */}
-            <div className="flex items-center gap-1.5 sm:gap-2 text-xs min-w-0 truncate">
+            <div className="hidden lg:flex items-center gap-2 text-xs min-w-0 truncate">
               <span className="font-semibold text-muted-foreground hidden md:inline shrink-0">
                 {breadcrumb.secao}
               </span>
@@ -495,7 +484,7 @@ export function AppShell({
 
           {/* Lado Direito: Command Palette + Seletor Multi-Empresa + Tema + Perfil */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <div className="shrink-0">
+            <div className="hidden sm:block shrink-0">
             <CommandPalette userRole={userRole} />
             </div>
 
@@ -522,7 +511,7 @@ export function AppShell({
         </header>
 
         {/* Área de Visualização do Conteúdo */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 flex flex-col justify-between">
+        <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 flex flex-col justify-between">
           <div className="w-full min-w-0 flex-1">
             {children}
           </div>
@@ -535,6 +524,26 @@ export function AppShell({
             </div>
           </footer>
         </main>
+        <nav aria-label="Navegação rápida" className="no-print flex shrink-0 items-stretch justify-around border-t border-linha bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
+          {linksGerais.filter(item => ["/dashboard", "/vendas", "/estoque"].includes(item.href)).map(({href,label,icon:Icone}) => (
+            <Link key={href} href={criarLinkComEmpresa(href)} aria-current={pathname === href ? "page" : undefined}
+              className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname === href ? "font-semibold text-primary" : "text-muted-foreground"}`}>
+              <Icone aria-hidden className="size-5" strokeWidth={pathname === href ? 2.5 : 1.75} />
+              {href === "/dashboard" ? "Início" : label}
+            </Link>
+          ))}
+          {podeVerAlgumRelatorio && (
+            <Link href={criarLinkComEmpresa(destinoRelatorios)} aria-current={pathname.startsWith("/relatorios") ? "location" : undefined}
+              className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname.startsWith("/relatorios") ? "font-semibold text-primary" : "text-muted-foreground"}`}>
+              <BarChart3 aria-hidden className="size-5" /> Análises
+            </Link>
+          )}
+          <button ref={abrirMenuRef} type="button" aria-expanded={mobileOpen} aria-haspopup="dialog"
+            aria-controls={mobileOpen ? "mobile-navigation" : undefined} onClick={() => setMobileOpen(true)}
+            className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs text-muted-foreground">
+            <Ellipsis aria-hidden className="size-5" /> Mais
+          </button>
+        </nav>
       </div>
     </div>
   );
