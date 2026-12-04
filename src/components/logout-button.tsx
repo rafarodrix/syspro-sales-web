@@ -7,7 +7,7 @@ import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 
-export function LogOutButton({ compacto = false }: { compacto?: boolean }) {
+export function useLogout() {
   const enviando = useRef(false);
   const [loading, setLoading] = useState(false);
 
@@ -25,6 +25,11 @@ export function LogOutButton({ compacto = false }: { compacto?: boolean }) {
     } finally { enviando.current = false; setLoading(false); }
   }
 
+  return { loading, sair: handleLogout };
+}
+
+export function LogOutButton({ compacto = false }: { compacto?: boolean }) {
+  const { loading, sair: handleLogout } = useLogout();
   if (compacto) {
     return (
       <Button

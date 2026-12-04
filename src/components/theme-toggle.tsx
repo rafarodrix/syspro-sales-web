@@ -1,11 +1,12 @@
 "use client";
 
-import { MoonIcon, SunIcon } from "lucide-react";
+import { Monitor, MoonIcon, SunIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 
 export function ThemeToggle({ variant = "switch" }: { variant?: "icon" | "switch" }) {
-  const { resolvedTheme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
 
   if (variant === "icon") {
@@ -23,21 +24,15 @@ export function ThemeToggle({ variant = "switch" }: { variant?: "icon" | "switch
   }
 
   return (
-    <button
-      aria-label={isDark ? "Ativar tema claro" : "Ativar tema escuro"}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-muted/60 px-2 py-1 text-muted-foreground transition-colors hover:bg-muted sm:min-h-9 sm:px-2 focus-visible:outline-2 focus-visible:outline-primary"
-      onClick={() => setTheme(isDark ? "light" : "dark")}
-      type="button"
-    >
-      <SunIcon className={`size-3.5 ${!isDark ? "text-foreground" : "opacity-60"}`} />
-      <span className="relative flex h-4 w-7 items-center rounded-full bg-primary/20 transition-colors">
-        <span
-          className={`inline-block size-3 rounded-full bg-primary transition-transform ${
-            isDark ? "translate-x-3.5" : "translate-x-0.5"
-          }`}
-        />
-      </span>
-      <MoonIcon className={`size-3.5 ${isDark ? "text-foreground" : "opacity-60"}`} />
-    </button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" aria-label="Aparência">{isDark ? <MoonIcon /> : <SunIcon />}</Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-40">
+        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+          <DropdownMenuRadioItem value="light"><SunIcon />Claro</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark"><MoonIcon />Escuro</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system"><Monitor />Sistema</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

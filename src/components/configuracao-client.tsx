@@ -8,19 +8,16 @@ import {
   Plus,
   Trash2,
   Edit2,
+  Ellipsis,
 } from "lucide-react";
 import { agruparServidores } from "@/lib/servidor-syspro";
 import { executarMutacaoAdministrativa } from "@/lib/admin-request";
 import { Drawer } from "@/components/ui/drawer";
-import { MetricsStrip } from "@/components/analytics/metrics-strip";
+import { ReportTable } from "@/components/relatorios/report-table";
+import { DataFilterBar } from "@/components/data-filter-bar";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -31,7 +28,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
 
 export interface EmpresaRow {
   id: string;
@@ -85,6 +81,8 @@ export function ConfiguracaoClient({ empresas }: Props) {
   const router = useRouter();
   const [cadastroAberto, setCadastroAberto] = useState(false);
   const [busca, setBusca] = useState("");
+  const [visao, setVisao] = useState<"empresas" | "servidores">("empresas");
+  const [diagnosticoId, setDiagnosticoId] = useState<string | null>(null);
   const [statusFiltro, setStatusFiltro] = useState("todas");
   const testeEmCurso = useRef(false);
 
@@ -252,17 +250,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
   const digitos = termo.replace(/\D/g, "");
   const filtradas = empresas.filter(e => (statusFiltro === "todas" || e.ativa === (statusFiltro === "ativas")) && (!termo || e.razaoSocial.toLocaleLowerCase("pt-BR").includes(termo) || e.empresaCodigo.toLowerCase().includes(termo) || (digitos.length > 0 && /^[\d.\/-]+$/.test(termo) && e.cnpj.replace(/\D/g, "").includes(digitos))));
   return (
-    <div className="space-y-6">
-      {/* Resumo Corporativo Multi-Empresa */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button className="min-h-11" onClick={() => abrirFormulario()}><Plus className="size-4" /> Nova empresa</Button>
-      </div>
-      <MetricsStrip itens={[
-        { rotulo: "Servidores cadastrados", valor: String(servidores.length) },
-        { rotulo: "Empresas cadastradas", valor: String(empresas.length) },
-        { rotulo: "Ativas", valor: String(empresas.filter(e => e.ativa).length) },
-        { rotulo: "Inativas", valor: String(empresas.filter(e => !e.ativa).length) },
-      ]} />
+    <div className="min-w-0 space-y-4">
       <Drawer aberto={cadastroAberto} onOpenChange={open => { if (!open) fecharFormulario(); }} titulo={empresaParaEditar ? "Editar empresa" : "Nova empresa"} largura="640px" meta="Identificação, integração e estoque">
         <form onSubmit={salvarEmpresa} aria-busy={salvando} className="space-y-6 p-4 sm:p-6">
           <fieldset disabled={salvando} className="min-w-0 space-y-6">
@@ -283,7 +271,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                 {empresaParaEditar && <p className="text-xs text-muted-foreground">{empresaParaEditar.tokenConfigurado ? "Credencial configurada. O valor não é exibido." : "Nenhuma credencial configurada."}</p>}
                 <Input id="empresa-token" type="password" autoComplete="new-password" maxLength={200} disabled={salvando || removerToken} value={token} onChange={e => setToken(e.target.value)} placeholder="Novo token (opcional)" />
                 {empresaParaEditar && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={removerToken} onChange={e => {setRemoverToken(e.target.checked);setToken("");}} className="size-4 accent-primary" /> Remover credencial do servidor</label>}
-                <p className="text-xs text-muted-foreground">O campo vazio mantém a credencial da origem atual ou utiliza a do servidor de destino, se houver. A credencial anterior não é transferida. Substituir ou remover afeta as filiais da mesma origem e modo de conexão.</p>
+                <p className="text-xs text-muted-foreground">Em branco: mantém o token da origem ou usa o do destino. Alterar ou remover afeta todas as filiais da mesma origem e modo.</p>
               </div>
             </section>
             <section aria-labelledby="empresa-estoque" className="space-y-3 border-t border-linha pt-4">
@@ -295,7 +283,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                 <CampoDias id="empresa-excesso" rotulo="Excesso acima de" valor={coberturaExcesso} onChange={setCoberturaExcesso} />
                 <CampoDias id="empresa-compra" rotulo="Alvo inicial de compras" valor={coberturaCompra} onChange={setCoberturaCompra} />
               </div>
-              <div className="space-y-2"><Label htmlFor="empresa-grupo">Grupo(s) de estoque</Label><Input id="empresa-grupo" value={grupoEstoquePadrao} onChange={e => setGrupoEstoquePadrao(e.target.value.toUpperCase())} placeholder="GERAL (1);GERAL (2)" /><p className="text-xs text-muted-foreground">GERAL soma os depósitos do grupo. Informe GERAL (2) para um depósito específico. Separe múltiplos grupos por ponto e vírgula.</p></div>
+              <div className="space-y-2"><Label htmlFor="empresa-grupo">Grupo(s) de estoque</Label><Input id="empresa-grupo" value={grupoEstoquePadrao} onChange={e => setGrupoEstoquePadrao(e.target.value.toUpperCase())} placeholder="GERAL (1);GERAL (2)" /><p className="text-xs text-muted-foreground">GERAL: todos os depósitos. GERAL (2): depósito específico. Separe grupos por ponto e vírgula.</p></div>
             </section>
           </fieldset>
           <div className="flex flex-wrap justify-end gap-2 border-t border-linha pt-4"><Button type="button" variant="outline" disabled={salvando} onClick={fecharFormulario}>Cancelar</Button><Button type="submit" disabled={salvando}>{salvando ? "Salvando..." : "Salvar empresa"}</Button></div>
@@ -303,184 +291,32 @@ export function ConfiguracaoClient({ empresas }: Props) {
       </Drawer>
 
 
-      <section aria-labelledby="servidores-title" className="min-w-0 space-y-2">
-        <h2 id="servidores-title" className="titulo-secao">Servidores Syspro</h2>
-        <p className="text-xs text-muted-foreground">Inventário por endereço e modo de integração. O teste por filial continua individual até validar a equivalência das credenciais.</p>
-        <ul className="divide-y divide-linha">
-          {servidores.map(({chave,empresas: filiais}) => (
-            <li key={chave} className="flex flex-wrap items-start justify-between gap-2 py-3">
-              <div className="min-w-0 flex-1 basis-48">
-                <p className="break-all text-sm font-medium">{filiais[0].sysproBaseUrl || "Endereço não informado"}</p>
-                <p className="text-xs text-muted-foreground">{filiais[0].sysproUseIis ? "IIS" : "Direto"} · {filiais.length} {filiais.length === 1 ? "empresa" : "empresas"} · {filiais.filter(f => f.ativa).length} ativas</p>
-              </div>
-              <Button variant="ghost" className="min-h-11" onClick={() => {
-                setBusca(filiais[0].razaoSocial);
-                setStatusFiltro("todas");
-                document.getElementById("busca-empresa")?.focus();
-              }}>Localizar filial</Button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Lista de Empresas e Diagnóstico de Conexão */}
-      <Card className="border-0 shadow-none min-w-0">
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="text-base font-bold text-foreground">
-                Empresas e integrações
-              </CardTitle>
-              <CardDescription className="text-xs">
-                {filtradas.length} de {empresas.length} empresas. O diagnóstico é pontual, não monitoramento contínuo.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="flex flex-wrap items-end gap-3 px-3 pb-3">
-            <div className="min-w-0 flex-1 basis-48 space-y-1"><Label htmlFor="busca-empresa">Buscar empresa</Label><Input id="busca-empresa" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome, CNPJ ou código" /></div>
-            <div className="space-y-1"><Label htmlFor="status-empresa">Situação cadastral</Label><select id="status-empresa" className="min-h-11 rounded-md border bg-background px-3 text-sm" value={statusFiltro} onChange={e => setStatusFiltro(e.target.value)}><option value="todas">Todas</option><option value="ativas">Ativas</option><option value="inativas">Inativas</option></select></div>
-          </div>
-          <div className="min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela de empresas">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-y border-border/80 bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                  <th className="px-4 py-3">Empresa / Razão Social</th>
-                  <th className="px-4 py-3">CNPJ</th>
-                  <th className="px-4 py-3">Cód. Syspro</th>
-                  <th className="px-4 py-3">Servidor Syspro (URL)</th>
-                  <th className="px-4 py-3">Modo</th>
-                  <th className="px-4 py-3">Cobertura</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {filtradas.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-8 text-center text-muted-foreground">
-                      {empresas.length ? "Nenhuma empresa corresponde aos filtros." : "Nenhuma empresa cadastrada."}
-                    </td>
-                  </tr>
-                ) : (
-                  filtradas.map((empresa) => {
-                    const teste = resultadoTestePorEmpresa[empresa.id];
-                    const isTestando = empresaTestandoId === empresa.id;
-
-                    return (
-                      <tr key={empresa.id} className="hover:bg-muted/40 transition-colors">
-                        <td className="px-4 py-3 font-semibold text-foreground">
-                          {empresa.razaoSocial}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-muted-foreground">
-                          {formatarCnpj(empresa.cnpj)}
-                        </td>
-                        <td className="px-4 py-3 font-mono font-bold text-foreground">
-                          {empresa.empresaCodigo}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-muted-foreground truncate max-w-[200px]" title={empresa.sysproBaseUrl}>
-                          {empresa.sysproBaseUrl || "Não configurado"}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge variant="outline" className="text-[11px] font-mono">
-                            {empresa.sysproUseIis ? "IIS" : "Direto"}
-                          </Badge>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-muted-foreground">
-                          {empresa.coberturaCriticaDias}/{empresa.coberturaAtencaoDias}/{empresa.coberturaExcessoDias} dias
-                          <span className="block">Compra: {empresa.coberturaCompraDias} dias</span>
-                          <span className="block" title="Grupos de estoque desta empresa (só dela)">
-                            Estoque: {empresa.grupoEstoquePadrao || "GERAL"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <button
-                            onClick={() => alternarAtiva(empresa)}
-                            className="cursor-pointer transition-opacity hover:opacity-80"
-                            title="Clique para ativar/desativar"
-                          >
-                            {empresa.ativa ? (
-                              <Badge className="bg-positivo/10 text-positivo border-transparent text-xs">
-                                Ativa
-                              </Badge>
-                            ) : (
-                              <Badge variant="secondary" className="text-[11px]">
-                                Inativa
-                              </Badge>
-                            )}
-                          </button>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {/* Botão de Testar Conexão Desta Empresa */}
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() =>
-                                testarConexaoEmpresa({
-                                  id: empresa.id,
-
-                                })
-                              }
-                              disabled={empresaTestandoId !== null}
-                              className="h-11 sm:h-8 px-2 text-xs font-medium gap-1"
-                              title="Testar Conexão do Servidor Syspro desta Empresa"
-                            >
-                              <Activity className={`size-3.5 ${isTestando ? "animate-spin text-primary" : "text-muted-foreground"}`} />
-                              <span>{isTestando ? "Testando..." : "Testar"}</span>
-                            </Button>
-
-                            {/* Botão Editar */}
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => abrirFormulario(empresa)}
-                              className="size-11 sm:size-8 text-muted-foreground hover:text-foreground"
-                              title="Editar Configurações da Empresa"
-                            >
-                              <Edit2 className="size-3.5" />
-                            </Button>
-
-                            {/* Botão Excluir */}
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => setEmpresaParaExcluir(empresa)}
-                              className="size-11 sm:size-8 text-muted-foreground hover:text-destructive"
-                              title="Excluir Empresa"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </Button>
-                          </div>
-
-                          {/* Feedback de Teste em Linha */}
-                          {!teste && <p className="mt-1 text-xs text-muted-foreground">Não testada nesta sessão</p>}
-                          {teste && (
-                            <div className="mt-1 text-[11px] font-mono text-right">
-                              {teste.ok ? (
-                                <span className="text-positivo font-semibold">
-                                  Conexão confirmada {teste.latencyMs !== undefined ? `(${teste.latencyMs} ms)` : ""}
-                                </span>
-                              ) : (
-                                <span className="text-destructive font-semibold" title={teste.error}>
-                                  {teste.error || "Falha no teste"} {teste.status ? `(HTTP ${teste.status})` : ""}
-                                </span>
-                              )}
-                              {teste.verificadoEm && <p className="text-muted-foreground">{new Date(teste.verificadoEm).toLocaleTimeString("pt-BR")}</p>}
-                              {teste.sugestao && <p className="max-w-64 whitespace-normal text-muted-foreground">{teste.sugestao}</p>}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant={visao === "empresas" ? "secondary" : "ghost"} aria-pressed={visao === "empresas"} onClick={() => setVisao("empresas")}>Empresas ({empresas.length})</Button>
+        <Button variant={visao === "servidores" ? "secondary" : "ghost"} aria-pressed={visao === "servidores"} onClick={() => setVisao("servidores")}>Servidores ({servidores.length})</Button>
+      </div>
+      {visao === "empresas" ? <>
+        <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Nome, CNPJ ou código" temFiltrosAtivos={Boolean(busca.trim()) || statusFiltro !== "todas"} onLimpar={() => { setBusca(""); setStatusFiltro("todas"); }}>
+          <select aria-label="Situação cadastral" className="min-h-11 rounded-md border bg-background px-3 text-sm sm:min-h-9" value={statusFiltro} onChange={e => setStatusFiltro(e.target.value)}><option value="todas">Todas</option><option value="ativas">Ativas</option><option value="inativas">Inativas</option></select>
+          <Button className="min-h-11 sm:min-h-9" onClick={() => abrirFormulario()}><Plus className="size-4" /> Nova empresa</Button>
+        </DataFilterBar>
+        <ReportTable label="empresas"  data={filtradas} rowKey={e => e.id} showExport={false} ordenacaoInicial={{ id: "empresa", descending: false }}
+          columns={[
+            { id: "empresa", header: "Empresa", kind: "name", value: e => e.razaoSocial, cell: e => <div><span className="block font-medium">{e.razaoSocial}</span><span className="block num text-xs text-muted-foreground">{formatarCnpj(e.cnpj)} · cód. {e.empresaCodigo}</span></div> },
+            { id: "servidor", header: "Servidor", kind: "name", value: e => e.sysproBaseUrl, cell: e => <div><span className="block max-w-64 truncate" title={e.sysproBaseUrl}>{e.sysproBaseUrl || "Não configurado"}</span><span className="text-xs text-muted-foreground">{e.sysproUseIis ? "IIS" : "Direto"} · {e.tokenConfigurado ? "Token configurado" : "Sem token"}</span></div> },
+            { id: "status", header: "Status", kind: "name", value: e => e.ativa ? "Ativa" : "Inativa", cell: e => <span className={e.ativa ? "text-positivo" : "text-muted-foreground"}>{e.ativa ? "Ativa" : "Inativa"}</span> },
+            { id: "diagnostico", header: "Conexão", kind: "name", cell: e => { const teste = resultadoTestePorEmpresa[e.id]; return <span className={teste ? teste.ok ? "text-positivo" : "text-negativo" : "text-muted-foreground"}>{empresaTestandoId === e.id ? "Testando..." : teste ? teste.ok ? "Confirmada" : "Falhou" : "Não testada"}</span>; } },
+            { id: "acoes", header: "Ações", cell: e => <div className="flex justify-end"><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 sm:size-9" aria-label={`Ações de ${e.razaoSocial}`}><Ellipsis /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-52"><DropdownMenuItem onSelect={() => abrirFormulario(e)}><Edit2 />Editar</DropdownMenuItem><DropdownMenuItem disabled={empresaTestandoId !== null} onSelect={() => { setDiagnosticoId(e.id); void testarConexaoEmpresa(e); }}><Activity />Testar conexão</DropdownMenuItem><DropdownMenuItem disabled={empresaTestandoId !== null} onSelect={() => void alternarAtiva(e)}>{e.ativa ? "Desativar" : "Ativar"}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setEmpresaParaExcluir(e)}><Trash2 />Excluir</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
+          ]}
+        />
+      </> : <ReportTable label="servidores"  data={servidores} rowKey={s => s.chave} showExport={false} columns={[
+        { id: "servidor", header: "Servidor", kind: "name", value: s => s.empresas[0].sysproBaseUrl, cell: s => <span className="break-all">{s.empresas[0].sysproBaseUrl || "Não configurado"}</span> },
+        { id: "modo", header: "Modo", kind: "name", value: s => s.empresas[0].sysproUseIis ? "IIS" : "Direto", cell: s => s.empresas[0].sysproUseIis ? "IIS" : "Direto" },
+        { id: "filiais", header: "Filiais", kind: "number", value: s => s.empresas.length, cell: s => s.empresas.length },
+      ]} detalhePrimeiraColuna detalheEm="drawer" tituloDetalhe={s => s.empresas[0].sysproBaseUrl || "Servidor"} renderDetalhe={s => <div className="divide-y divide-linha">{s.empresas.map(e => <div key={e.id} className="flex items-center justify-between gap-2 py-3"><span className="text-sm">{e.razaoSocial}</span><Button variant="ghost" onClick={() => { setBusca(e.razaoSocial); setStatusFiltro("todas"); setVisao("empresas"); }}>Ver empresa</Button></div>)}</div>} />}
+      <Drawer aberto={Boolean(diagnosticoId)} onOpenChange={open => { if (!open) setDiagnosticoId(null); }} titulo="Diagnóstico de conexão" meta={empresas.find(e => e.id === diagnosticoId)?.razaoSocial}>
+        <div className="space-y-3 p-4">{diagnosticoId && (empresaTestandoId === diagnosticoId ? <p role="status">Testando conexão...</p> : resultadoTestePorEmpresa[diagnosticoId] ? <><p className="font-medium">{resultadoTestePorEmpresa[diagnosticoId].ok ? "Conexão confirmada" : "Falha na conexão"}</p><p className="text-sm text-muted-foreground">{resultadoTestePorEmpresa[diagnosticoId].mensagem || resultadoTestePorEmpresa[diagnosticoId].error}</p><p className="text-sm">{resultadoTestePorEmpresa[diagnosticoId].latencyMs !== undefined ? `${resultadoTestePorEmpresa[diagnosticoId].latencyMs} ms` : ""}</p><p className="text-sm text-muted-foreground">{resultadoTestePorEmpresa[diagnosticoId].sugestao}</p></> : null)}</div>
+      </Drawer>
 
       {/* Modal de Confirmação de Exclusão */}
       <Dialog open={Boolean(empresaParaExcluir)} onOpenChange={(open) => !open && setEmpresaParaExcluir(null)}>

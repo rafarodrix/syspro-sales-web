@@ -12,13 +12,15 @@ import {
   ChevronRight,
   ChevronDown,
   Ellipsis,
-  ShieldCheck,
+  KeyRound,
+  LogOut,
 } from "lucide-react";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { useTheme } from "next-themes";
+import { Moon, Sun, Monitor, Palette } from "lucide-react";
 import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
-import { LogOutButton } from "@/components/logout-button";
-import { Badge } from "@/components/ui/badge";
+import { useLogout } from "@/components/logout-button";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { BuildUpdateNotice, ConnectionStatus, InstallGuide } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
@@ -65,10 +67,13 @@ export function AppShell({
   empresaSelecionada,
   children,
 }: AppShellProps) {
+  const { theme, setTheme } = useTheme();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const abaAtiva = searchParams.get("aba") || "curva-abc";
 
+  const [senhaAberta, setSenhaAberta] = useState(false);
+  const { loading: saindo, sair } = useLogout();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [relatoriosOpen, setRelatoriosOpen] = useState(true);
@@ -76,7 +81,8 @@ export function AppShell({
 
   // Carregar preferência salva
   useEffect(() => {
-    const saved = localStorage.getItem("syspro_sidebar_collapsed");
+    let saved: string | null;
+    try { saved = localStorage.getItem("syspro_sidebar_collapsed"); } catch { return; }
     if (saved === null) return;
     const frame = requestAnimationFrame(() => setCollapsed(saved === "true"));
     return () => cancelAnimationFrame(frame);
@@ -85,7 +91,7 @@ export function AppShell({
   function toggleCollapse() {
     const next = !collapsed;
     setCollapsed(next);
-    localStorage.setItem("syspro_sidebar_collapsed", String(next));
+    try { localStorage.setItem("syspro_sidebar_collapsed", String(next)); } catch { /* Preference storage may be unavailable. */ }
   }
 
   // Determinar breadcrumb da página atual
@@ -108,7 +114,7 @@ export function AppShell({
     if (pathname.startsWith("/financeiro/pagar")) return { secao: "Financeiro", pagina: "Contas a pagar" };
     if (pathname.startsWith("/financeiro/receber")) return { secao: "Financeiro", pagina: "Contas a receber" };
     if (pathname.startsWith("/producao")) return { secao: "Geral", pagina: "Produção" };
-    return { secao: "Syspro ERP", pagina: "Visão Geral" };
+    return { secao: "Reports", pagina: "Visão Geral" };
   }, [pathname, abaAtiva]);
 
   const podeVerDashboard = temPermissao(userRole, "dashboard:visualizar");
@@ -231,24 +237,53 @@ export function AppShell({
     );
   }
 
-  function renderAdmin(mobile = false) {
-    if (!linksAdmin.length) return null;
-    const compacto = collapsed && !mobile;
+  function renderConta(mobile = false) {
     return (
-      <nav aria-label="Administração" className="space-y-1">
-        {!compacto && <span className="block px-2.5 text-[length:var(--texto-2xs)] font-semibold uppercase tracking-wide text-muted-foreground">Administração</span>}
-        {linksAdmin.map(({href,label,icone:Icone}) => (
-          <Link prefetch={false} key={href} href={href} aria-current={pathname === href ? "page" : undefined} aria-label={label} title={label}
-            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs ${mobile ? "min-h-11" : ""} ${compacto ? "justify-center" : ""} ${pathname === href ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>
-            <Icone className="size-4 shrink-0" aria-hidden />{!compacto && <span>{label}</span>}
-          </Link>
-        ))}
-      </nav>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" className={`min-h-12 w-full justify-start gap-2.5 rounded-lg px-2 ${collapsed && !mobile ? "justify-center px-0" : ""}`} aria-label={`Menu da conta de ${userName}`}>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">{extrairIniciais(userName)}</span>
+            {(!collapsed || mobile) && <>
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-xs font-semibold">{userName}</span>
+                <span className="block truncate text-[11px] font-normal text-muted-foreground">{perfilLabel}</span>
+              </span>
+              <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </>}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start" className="w-60 max-w-[calc(100vw-2rem)]">
+          <DropdownMenuLabel className="break-words">{userName}<span className="block font-normal">{perfilLabel}</span></DropdownMenuLabel>
+          {linksAdmin.length > 0 && <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Administração</DropdownMenuLabel>
+            {linksAdmin.map(({href,label,icone:Icone}) => (
+              <DropdownMenuItem key={href} asChild className="min-h-11 sm:min-h-9">
+                <Link prefetch={false} href={href} aria-current={pathname === href ? "page" : undefined} onClick={() => { if (mobile) setMobileOpen(false); }}><Icone aria-hidden />{label}</Link>
+              </DropdownMenuItem>
+            ))}
+          </>}
+          <DropdownMenuSeparator />
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger className="min-h-11 sm:min-h-9"><Palette aria-hidden />Aparência</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+                <DropdownMenuRadioItem value="light" className="min-h-11 sm:min-h-9"><Sun aria-hidden />Claro</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="dark" className="min-h-11 sm:min-h-9"><Moon aria-hidden />Escuro</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="system" className="min-h-11 sm:min-h-9"><Monitor aria-hidden />Sistema</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={() => { if (mobile) setMobileOpen(false); setSenhaAberta(true); }}><KeyRound aria-hidden />Alterar senha</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" className="min-h-11 sm:min-h-9" disabled={saindo} onSelect={() => { void sair(); }}><LogOut aria-hidden />{saindo ? "Saindo..." : "Sair"}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     );
   }
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
+      <AlterarSenhaDialog aberto={senhaAberta} onOpenChange={setSenhaAberta} semGatilho />
       {/* ========================================================= */}
       {/* 1. SIDEBAR DESKTOP RETRÁTIL (Fixa na Viewport com Scroll Interno) */}
       {/* ========================================================= */}
@@ -257,20 +292,21 @@ export function AppShell({
           collapsed ? "w-[70px]" : "w-64"
         }`}
       >
-        {/* Topo da Sidebar: Logo Oficial Trilink com Tag Syspro ERP */}
+        {/* Identidade do produto Reports */}
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-border/60 px-3.5">
           <Link prefetch={false}
             href={criarLinkComEmpresa(destinoInicial)}
+            aria-label="Reports — início"
             className={`flex items-center gap-2.5 transition-opacity hover:opacity-90 overflow-hidden ${
               collapsed ? "justify-center w-full" : ""
             }`}
           >
             {collapsed ? (
               <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground font-semibold text-sm">
-                T
+                R
               </div>
             ) : (
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex min-w-0 flex-col items-start gap-1">
                 <Image
                   src="/logo-escura.png"
                   alt="Trilink"
@@ -287,12 +323,7 @@ export function AppShell({
                   style={{ width: "auto" }}
                   className="h-6 w-auto hidden dark:block object-contain shrink-0"
                 />
-                <Badge
-                  variant="outline"
-                  className="text-[11px] font-mono font-bold tracking-tight uppercase px-1.5 py-0 bg-muted/60 border-border/80 text-primary shrink-0"
-                >
-                  Syspro ERP
-                </Badge>
+                <span className="text-sm font-semibold tracking-tight text-foreground">Reports</span>
               </div>
             )}
           </Link>
@@ -303,40 +334,11 @@ export function AppShell({
           {renderLinksGerais()}
 
           {renderRelatorios()}
-          {renderAdmin()}
         </div>
 
         {/* Rodapé da Sidebar: Perfil + Botão Colapsar */}
         <div className="border-t border-border/60 p-3 space-y-2">
-          {/* Card do Usuário */}
-          <div
-            className={`flex items-center gap-2.5 rounded-xl bg-muted/40 p-2 ${
-              collapsed ? "justify-center" : ""
-            }`}
-          >
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 font-mono text-xs font-bold text-primary">
-              {extrairIniciais(userName)}
-            </div>
-            {!collapsed && (
-              <div className="flex flex-1 flex-col min-w-0 leading-tight">
-                <span className="truncate text-xs font-semibold text-foreground" title={userName}>
-                  {userName.split(" ")[0]}
-                </span>
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  {perfilLabel}
-                </span>
-              </div>
-            )}
-            {!collapsed && <AlterarSenhaDialog compacto />}
-            {!collapsed && <LogOutButton compacto />}
-          </div>
-
-          {collapsed ? (
-            <div className="flex justify-center gap-1">
-              <AlterarSenhaDialog compacto />
-              <LogOutButton compacto />
-            </div>
-          ) : null}
+          {renderConta()}
 
           {/* Botão de Colapsar / Expandir */}
           <Button
@@ -361,23 +363,15 @@ export function AppShell({
       <Drawer aberto={mobileOpen} onOpenChange={(open) => {
         setMobileOpen(open);
         if (!open) requestAnimationFrame(() => abrirMenuRef.current?.focus());
-      }} titulo="Menu" meta={perfilLabel}>
+      }} titulo="Menu" meta="Navegação e conta">
         <div className="space-y-4 p-4" onClick={(event) => {
           if ((event.target as HTMLElement).closest("a")) setMobileOpen(false);
         }}>
           {renderLinksGerais(true)}
           {renderRelatorios(true)}
-          {renderAdmin(true)}
           <div className="border-t border-linha pt-3">
-            <div className="mb-3 flex items-center gap-2">
-              <span className="flex size-9 items-center justify-center rounded-full bg-muted font-semibold">{extrairIniciais(userName)}</span>
-              <span className="min-w-0 break-words text-sm font-medium">{userName}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <AlterarSenhaDialog compacto />
-              <LogOutButton />
-              <InstallGuide />
-            </div>
+            {renderConta(true)}
+            <InstallGuide />
           </div>
         </div>
       </Drawer>
@@ -390,7 +384,7 @@ export function AppShell({
         <header className="shrink-0 flex min-h-14 lg:h-16 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
-            <span className="font-semibold text-primary lg:hidden">Syspro</span>
+            <span className="font-semibold text-primary lg:hidden">Reports</span>
 
             {/* Breadcrumb Elegante com Truncate */}
             <div className="hidden lg:flex items-center gap-2 text-xs min-w-0 truncate">
@@ -405,7 +399,7 @@ export function AppShell({
 
           </div>
 
-          {/* Lado Direito: Command Palette + Seletor Multi-Empresa + Tema + Perfil */}
+          {/* Lado Direito: Pesquisa e seleção de empresas */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <div className="hidden sm:block shrink-0">
             <CommandPalette userRole={userRole} />
@@ -420,16 +414,9 @@ export function AppShell({
               </div>
             )}
 
-            <div className="h-4 w-px bg-border/60 hidden sm:block shrink-0" />
 
-            <div className="shrink-0">
-              <ThemeToggle variant="switch" />
-            </div>
 
-            <div className="hidden lg:flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground shrink-0">
-              <ShieldCheck className="size-3.5 text-primary shrink-0" />
-              <span className="max-w-52 truncate" title={perfilLabel}>{perfilLabel}</span>
-            </div>
+
           </div>
         </header>
         <ConnectionStatus />

@@ -13,8 +13,8 @@ export default async function ConfiguracoesPage() {
 
   return (
     <NavApp>
-      <div className="space-y-6">
-        <PageHeader titulo="Configurações" meta="Empresas, integrações Syspro e parâmetros de estoque." />
+      <div className="min-w-0 space-y-4">
+        <PageHeader titulo="Configurações" />
         <ConfiguracaoClient
           empresas={empresas.map((e) => ({
             id: e.id,

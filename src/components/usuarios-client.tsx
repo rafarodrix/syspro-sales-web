@@ -3,37 +3,15 @@
 import { useRef, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  Users,
-  Search,
-  X,
-  Plus,
-  Trash2,
-  Edit2,
-  Crown,
-  Briefcase,
-  UserCheck,
-} from "lucide-react";
+import { Plus, Trash2, Edit2, Ellipsis, Building2 } from "lucide-react";
 import { executarMutacaoAdministrativa } from "@/lib/admin-request";
 import { Drawer } from "@/components/ui/drawer";
-import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { ReportTable } from "@/components/relatorios/report-table";
+import { DataFilterBar } from "@/components/data-filter-bar";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -42,7 +20,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
 import { obterPerfisAcesso, PERFIS_ORDENADOS, type PerfilAcesso } from "@/lib/role-permissions";
 
 interface UsuarioRow {
@@ -108,13 +85,13 @@ function SeletorPerfis({
             />
             <span className="min-w-0">
               <span className="block text-xs font-semibold">{perfil.nome}</span>
-              <span className="block text-[11px] leading-snug text-muted-foreground">{perfil.descricao}</span>
+              
             </span>
           </label>
         );
       })}
       <p className="text-[11px] text-muted-foreground sm:col-span-2">
-        É possível combinar perfis. Administrador já inclui todos os acessos e fica exclusivo.
+        Administrador inclui todos os acessos. Os demais perfis podem ser combinados.
       </p>
     </fieldset>
   );
@@ -124,6 +101,11 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
   const router = useRouter();
   const [cadastroAberto, setCadastroAberto] = useState(false);
   const [busca, setBusca] = useState("");
+  const [buscaEmpresa, setBuscaEmpresa] = useState("");
+  const [usuarioAcessoId, setUsuarioAcessoId] = useState<string | null>(null);
+  const usuarioAcesso = usuarios.find(u => u.id === usuarioAcessoId);
+  const acessoEmCurso = useRef(false);
+  const [alterandoAcesso, setAlterandoAcesso] = useState(false);
 
   const [usuarioParaEditar, setUsuarioParaEditar] = useState<UsuarioRow | null>(null);
   const [name, setName] = useState("");
@@ -212,32 +194,20 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
     router.refresh();
   }
 
-  async function liberarEmpresa(userId: string, empresaId: string) {
-    const res = await executarMutacaoAdministrativa("/api/usuarios/liberar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, empresaId }),
-    });
-    if (!res.ok) {
-      toast.error(res.error ?? "Erro ao liberar empresa");
-      return;
-    }
-    toast.success("Empresa liberada para o usuário");
-    router.refresh();
-  }
-
-  async function removerEmpresa(userId: string, empresaId: string) {
-    const res = await executarMutacaoAdministrativa("/api/usuarios/liberar", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, empresaId }),
-    });
-    if (!res.ok) {
-      toast.error(res.error ?? "Erro ao remover empresa");
-      return;
-    }
-    toast.success("Acesso à empresa revogado");
-    router.refresh();
+  async function alterarAcesso(userId: string, empresaId: string, conceder: boolean) {
+    if (acessoEmCurso.current) return;
+    acessoEmCurso.current = true;
+    setAlterandoAcesso(true);
+    try {
+      const res = await executarMutacaoAdministrativa("/api/usuarios/liberar", {
+        method: conceder ? "POST" : "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, empresaId }),
+      });
+      if (!res.ok) { toast.error(res.error ?? "Não foi possível alterar o acesso."); return; }
+      toast.success(conceder ? "Acesso concedido." : "Acesso revogado.");
+      router.refresh();
+    } finally { acessoEmCurso.current = false; setAlterandoAcesso(false); }
   }
 
   const usuariosFiltrados = useMemo(() => {
@@ -257,21 +227,8 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
     );
   }, [usuarios, busca]);
 
-  const totaisPorPerfil = useMemo(() => Object.fromEntries(
-    PERFIS_ORDENADOS.map((perfil) => [
-      perfil.id,
-      usuarios.filter((u) => obterPerfisAcesso(u.role).includes(perfil.id)).length,
-    ]),
-  ) as Record<PerfilAcesso, number>, [usuarios]);
-
   return (
-    <div className="space-y-6">
-      {/* Resumo de Usuários e Permissões */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button className="min-h-11" onClick={abrirCadastro}><Plus className="size-4" /> Novo usuário</Button>
-      </div>
-      <MetricsStrip itens={[{ rotulo: "Usuários cadastrados", valor: String(usuarios.length) }, ...PERFIS_ORDENADOS.map(perfil => ({ rotulo: perfil.nome, valor: String(totaisPorPerfil[perfil.id]) }))]} />
-      <p className="text-xs text-muted-foreground">Um usuário pode possuir mais de um perfil.</p>
+    <div className="min-w-0 space-y-4">
       <Drawer aberto={cadastroAberto} onOpenChange={open => { if (!open) fecharCadastro(); }} titulo={usuarioParaEditar ? "Editar usuário" : "Novo usuário"} largura="640px" meta="Identificação e perfis de acesso">
         <form onSubmit={salvarUsuario} aria-busy={salvando} className="space-y-5 p-4 sm:p-6">
           <fieldset disabled={salvando} className="grid min-w-0 gap-4 sm:grid-cols-2">
@@ -285,197 +242,34 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
       </Drawer>
 
 
-      {/* Tabela de Usuários */}
-      <Card className="border-0 shadow-none min-w-0">
-        <CardHeader className="pb-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <Users className="size-5 text-primary" />
-                <CardTitle className="text-lg font-bold">
-                  Usuários e Permissões
-                </CardTitle>
-              </div>
-              <CardDescription className="text-xs">
-                {usuarios.length} usuário(s) cadastrado(s). Gerencie perfis, empresas e credenciais.
-              </CardDescription>
-            </div>
-
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Pesquisar por nome, e-mail, perfil..."
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                className="h-11 sm:h-9 w-full rounded-md border bg-background pl-8 pr-8 text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-primary"
-              />
-              {busca && (
-                <button
-                  onClick={() => setBusca("")}
-                  className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="size-4" />
-                </button>
-              )}
-            </div>
+      <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Nome, e-mail, perfil ou empresa" temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
+        <Button className="min-h-11 sm:min-h-9" onClick={abrirCadastro}><Plus className="size-4" /> Novo usuário</Button>
+      </DataFilterBar>
+      <ReportTable
+        label="usuários"
+                data={usuariosFiltrados}
+        rowKey={u => u.id}
+        showExport={false}
+        ordenacaoInicial={{ id: "usuario", descending: false }}
+        columns={[
+          { id: "usuario", header: "Usuário", kind: "name", value: u => u.name, cell: u => <div className="min-w-0"><span className="block font-medium">{u.name}</span><span className="block break-all text-xs text-muted-foreground">{u.email}</span></div> },
+          { id: "perfil", header: "Perfis", kind: "name", value: u => obterPerfisAcesso(u.role).map(id => PERFIS_ORDENADOS.find(p => p.id === id)?.nome ?? id).join(", "), cell: u => <span className="text-xs">{obterPerfisAcesso(u.role).map(id => PERFIS_ORDENADOS.find(p => p.id === id)?.nome ?? id).join(", ") || "Perfil inválido"}</span> },
+          { id: "empresas", header: "Empresas", kind: "number", value: u => u.empresas.length, cell: u => <span className={u.empresas.length === 0 && !obterPerfisAcesso(u.role).includes("admin") ? "text-atencao" : ""}>{obterPerfisAcesso(u.role).includes("admin") ? "Todas" : u.empresas.length ? `${u.empresas.length} vinculada(s)` : "Sem acesso"}</span> },
+          { id: "acoes", header: "Ações", cell: u => <div className="flex justify-end"><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 sm:size-9" aria-label={`Ações de ${u.name}`}><Ellipsis /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-48"><DropdownMenuItem onSelect={() => abrirEdicao(u)}><Edit2 />Editar</DropdownMenuItem>{!obterPerfisAcesso(u.role).includes("admin") && <DropdownMenuItem onSelect={() => { setBuscaEmpresa(""); setUsuarioAcessoId(u.id); }}><Building2 />Acesso às empresas</DropdownMenuItem>}<DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setUsuarioParaExcluir(u)}><Trash2 />Excluir</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
+        ]}
+      />
+      <Drawer aberto={Boolean(usuarioAcesso)} onOpenChange={open => { if (!open && !acessoEmCurso.current) setUsuarioAcessoId(null); }} titulo="Acesso às empresas" meta={usuarioAcesso?.name} largura="520px">
+        {usuarioAcesso && <div className="space-y-3 p-4 sm:p-6">
+          <DataFilterBar busca={buscaEmpresa} onBuscaChange={setBuscaEmpresa} placeholder="Pesquisar empresa ou CNPJ"><span className="text-xs text-muted-foreground">{usuarioAcesso.empresas.length} vinculada(s)</span></DataFilterBar>
+          <div className="divide-y divide-linha">
+            {empresas.filter(e => `${e.razaoSocial} ${e.cnpj}`.toLowerCase().includes(buscaEmpresa.trim().toLowerCase())).map(e => {
+              const vinculado = usuarioAcesso.empresas.some(ue => ue.empresaId === e.id);
+              return <label key={e.id} className="flex min-h-12 items-center gap-3 py-2"><input type="checkbox" className="size-4 accent-primary" checked={vinculado} disabled={alterandoAcesso} onChange={() => void alterarAcesso(usuarioAcesso.id, e.id, !vinculado)} /><span className="min-w-0"><span className="block text-sm font-medium">{e.razaoSocial}</span><span className="block text-xs text-muted-foreground">{e.cnpj}</span></span></label>;
+            })}
           </div>
-        </CardHeader>
-        <CardContent>
-          <div className="min-w-0 overflow-x-auto rounded-md border-y border-linha" tabIndex={0} role="region" aria-label="Tabela de usuários">
-            <table className="w-full min-w-[560px] text-xs">
-              <thead>
-                <tr className="border-b bg-muted/40 text-left font-bold text-muted-foreground">
-                  <th className="p-3">Usuário</th>
-                  <th className="p-3">Perfil de Acesso</th>
-                  <th className="p-3">Empresas Liberadas</th>
-                  <th className="p-3 text-right">Liberar Empresa</th>
-                  <th className="p-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {usuariosFiltrados.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="p-6 text-center text-muted-foreground">
-                      Nenhum usuário encontrado.
-                    </td>
-                  </tr>
-                ) : (
-                  usuariosFiltrados.map((u) => {
-                    const perfis = obterPerfisAcesso(u.role);
-                    const isAdmin = perfis.includes("admin");
-                    const empresasDisponiveis = empresas.filter(
-                      (e) => !u.empresas.some((ue) => ue.empresaId === e.id),
-                    );
-
-                    return (
-                      <tr key={u.id} className="border-b last:border-0 hover:bg-muted/20">
-                        <td className="p-3">
-                          <div className="font-semibold text-foreground text-sm">
-                            {u.name}
-                          </div>
-                          <div className="font-mono text-muted-foreground text-xs">
-                            {u.email}
-                          </div>
-                        </td>
-
-                        <td className="p-3">
-                          <div className="flex flex-wrap gap-1.5">
-                            {perfis.length > 0 ? perfis.map((perfilId) => {
-                              const perfil = PERFIS_ORDENADOS.find((item) => item.id === perfilId);
-                              return (
-                                <Badge
-                                  key={perfilId}
-                                  variant={perfilId === "admin" ? "default" : "outline"}
-                                  className="gap-1 text-[11px] font-bold"
-                                >
-                                  {perfilId === "admin" ? <Crown className="size-3" /> :
-                                    perfilId === "gerente" || perfilId === "supervisor" ? <Briefcase className="size-3" /> :
-                                      <UserCheck className="size-3" />}
-                                  {perfil?.nome ?? perfilId}
-                                </Badge>
-                              );
-                            }) : <Badge variant="destructive">Perfil inválido</Badge>}
-                          </div>
-                        </td>
-
-                        <td className="p-3">
-                          {isAdmin ? (
-                            <span className="text-muted-foreground italic">
-                              Acesso irrestrito a todas as empresas ativas.
-                            </span>
-                          ) : u.empresas.length === 0 ? (
-                            <span className="text-amber-600 dark:text-amber-400 font-medium">
-                              Nenhum CNPJ liberado (sem acesso a dados).
-                            </span>
-                          ) : (
-                            <div className="flex flex-wrap gap-1.5">
-                              {u.empresas.map((e) => (
-                                <Badge
-                                  key={e.empresaId}
-                                  variant="outline"
-                                  className="gap-1 bg-background text-[11px] font-medium"
-                                >
-                                  <span>{e.razaoSocial}</span>
-                                  <button
-                                    onClick={() => removerEmpresa(u.id, e.empresaId)}
-                                    className="ml-1 text-muted-foreground hover:text-destructive"
-                                    title={`Remover acesso a ${e.razaoSocial}`}
-                                  >
-                                    <X className="size-3" />
-                                  </button>
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="p-3 text-right">
-                          {!isAdmin && (
-                            <div className="flex justify-end">
-                              <div className="w-44">
-                                <Select
-                                  onValueChange={(empresaId) =>
-                                    liberarEmpresa(u.id, empresaId)
-                                  }
-                                >
-                                  <SelectTrigger className="h-8 text-xs">
-                                    <SelectValue placeholder="+ Liberar CNPJ" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {empresasDisponiveis.length === 0 ? (
-                                      <div className="p-2 text-center text-xs text-muted-foreground">
-                                        Todas as empresas liberadas
-                                      </div>
-                                    ) : (
-                                      empresasDisponiveis.map((e) => (
-                                        <SelectItem key={e.id} value={e.id}>
-                                          {e.razaoSocial} ({e.cnpj})
-                                        </SelectItem>
-                                      ))
-                                    )}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="p-3 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => abrirEdicao(u)}
-                              className="h-8 gap-1 text-xs"
-                              title="Editar dados e perfil do usuário"
-                            >
-                              <Edit2 className="size-3" />
-                              Editar
-                            </Button>
-                            <Button
-                              size="icon-sm"
-                              variant="ghost"
-                              onClick={() => setUsuarioParaExcluir(u)}
-                              className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                              title="Excluir usuário"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Diálogo de Edição de Usuário */}
-
+          <p className="text-xs text-muted-foreground">Alterações de acesso encerram as sessões do usuário.</p>
+        </div>}
+      </Drawer>
 
       {/* Diálogo de Confirmação de Exclusão */}
       <Dialog

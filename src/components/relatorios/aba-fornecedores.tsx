@@ -7,7 +7,8 @@ import { FeedbackState } from "@/components/feedback-state";
 import { ReportBarraVisao, ReportVisaoProvider } from "@/components/relatorios/report-barra";
 import { ReportTable } from "@/components/relatorios/report-table";
 import { ReportViewSelector } from "@/components/relatorios/report-view-toggle";
-import { Badge } from "@/components/ui/badge";
+import { DataFilterBar } from "@/components/data-filter-bar";
+import { ReportDiagnostics } from "./report-diagnostics";
 import { exportarParaCSV } from "@/lib/exportar-csv";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import {
@@ -22,12 +23,6 @@ import type { Periodo } from "@/components/date-range-filter";
 import type { VendaComEmpresa, VendaProduto } from "@/lib/syspro-api";
 
 type VisaoFornecedor = "carteira" | "itens";
-
-const CORES_CLASSE: Record<ClasseFornecedor, string> = {
-  A: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  B: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  C: "border-border bg-muted text-muted-foreground",
-};
 
 const PONTO_CLASSE: Record<ClasseFornecedor, string> = {
   A: "bg-positivo",
@@ -164,15 +159,9 @@ export function AbaFornecedores({
 
         {visao === "carteira" ? (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <input
-                value={busca}
-                onChange={(evento) => setBusca(evento.target.value)}
-                placeholder="Filtrar por fornecedor..."
-                className="min-h-11 w-full rounded-md border bg-background px-2.5 text-base sm:min-h-9 sm:text-xs sm:w-72"
-                aria-label="Filtrar fornecedores"
-              />
-            </div>
+            <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
+              {null}
+            </DataFilterBar>
             <ReportTable
               label="carteira de fornecedores"
               caption="Carteira completa de fornecedores"
@@ -334,18 +323,9 @@ export function AbaFornecedores({
 
         {visao === "itens" ? (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <input
-                value={busca}
-                onChange={(evento) => setBusca(evento.target.value)}
-                placeholder="Filtrar por produto, código ou fornecedor..."
-                className="min-h-11 w-full rounded-md border bg-background px-2.5 text-base sm:min-h-9 sm:text-xs sm:w-96"
-                aria-label="Filtrar itens"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                {formatarNumero(itensFiltrados.length, 0)} de {formatarNumero(itensLista.length, 0)} itens
-              </p>
-            </div>
+            <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por produto, código ou fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
+              {null}
+            </DataFilterBar>
             <ReportTable
               label="itens por fornecedor"
               caption="Itens vendidos por fornecedor"
@@ -449,8 +429,14 @@ export function AbaFornecedores({
             />
           </div>
         ) : null}
-
-
+        <ReportDiagnostics tema="Carteira de fornecedores · período completo, antes dos filtros" metricas={[
+          { label: "Fornecedores identificados", value: formatarNumero(resumo.fornecedoresAtivos, 0), detail: "Fornecedores com vendas no período" },
+          { label: "Concentração Top 5", value: formatarPercentual(resumo.participacaoTop5, 1), detail: "Participação dos cinco maiores fornecedores" },
+          { label: "Índice de concentração (HHI)", value: formatarNumero(resumo.concentracaoHhi, 0), detail: rotuloConcentracao(resumo.concentracaoHhi) },
+          { label: "Fornecedores classe A", value: formatarNumero(fornecedoresClasseA, 0), detail: "Classificação ABC da carteira" },
+          { label: "Fornecedores com margem negativa", value: formatarNumero(fornecedoresMargemNegativa, 0), attention: fornecedoresMargemNegativa > 0 },
+          { label: "Itens sem fornecedor", value: formatarNumero(resumo.itensSemFornecedor, 0), attention: resumo.itensSemFornecedor > 0 },
+        ]} />
       </div>
     </ReportVisaoProvider>
   );
@@ -482,7 +468,7 @@ function DetalheProdutos({ lista }: { lista: ProdutoDoFornecedor[] }) {
               <td className="num py-1 text-right">{formatarNumero(produto.quantidade, 2)}</td>
               <td className="num py-1 text-right">{formatarMoeda(produto.venda)}</td>
               <td className={`num py-1 text-right ${produto.lucro < 0 ? "text-negativo" : ""}`}>
-                {produto.margem === null ? "—" : `${formatarNumero(produto.margem * 100, 1)}%`}
+                {produto.margem === null ? "—" : formatarPercentual(produto.margem, 1)}
               </td>
             </tr>
           ))}

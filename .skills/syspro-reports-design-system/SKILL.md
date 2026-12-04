@@ -7,7 +7,7 @@ description: Use when building or changing UI in SysproERP Reports (layout, tabl
 
 Fonte de verdade: **`docs/design-system.md`**. Esta skill é o resumo executável; se divergir, o doc vence e o doc deve ser atualizado.
 
-Referência de **arquitetura visual**: Design System do AutoCar (mesma stack). Identidade continua **Syspro** — não copiar cores, CSS ou bibliotecas do AutoCar.
+Referência de **arquitetura visual**: Design System do AutoCar (mesma stack). Identidade é **Trilink Reports** — não copiar cores, CSS ou bibliotecas do AutoCar.
 
 ## Antes de criar componente
 
@@ -77,3 +77,7 @@ Antes de mudar navegação, PWA ou troca de empresa, consulte a seção Web-firs
 ## Separação de relatórios
 
 Usar a organização da Análise de Compras: consulta/contexto → indicadores → resultados (filtros, tabela, totais e paginação) → diagnósticos → GlossarioRelatorio independente e recolhido. Não agrupar interpretação e definições dentro do card da tabela. Reutilizar ReportTable, ReportDiagnostics e MetricsStrip; preservar fórmulas e definições. Verificar o padrão no documento oficial e homologar visualmente.
+
+Identidade: Trilink / Reports; Syspro ERP é fonte. Administração no dropdown da conta condicionado às permissões, sem perfil duplicado na topbar. Filtros e seletores em faixas independentes antes da tabela. Consolidar dependência, concentração e diagnósticos em uma única seção Outros indicadores por visão; glossário separado.
+
+Preferências de aparência (claro, escuro, sistema) no menu da conta; login oferece as mesmas opções. Cadastros administrativos: listagem compacta com busca e ação de inclusão, menu por linha, formulário e vínculos em Drawer. Separar empresas e inventário de servidores em visões, sem KPIs decorativos. Manter alertas de impacto de credenciais e revogação de acessos.

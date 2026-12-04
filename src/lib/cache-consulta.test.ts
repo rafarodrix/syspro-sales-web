@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   chaveConsulta,
+  MAX_ENTRADAS_CACHE,
   definirUsuarioDoCache,
   executarDeduplicado,
   gravarCache,
@@ -29,6 +30,21 @@ describe("cache de consulta", () => {
     expect(lerCache<{ total: number }>("k", 5_000, 4_000)?.dados).toEqual({ total: 10 });
     expect(lerCache("k", 5_000, 7_000)).toBeNull();
     expect(tamanhoCache()).toBe(0);
+  });
+
+  it("limita entradas e preserva as consultadas recentemente", () => {
+    for (let i = 0; i < MAX_ENTRADAS_CACHE; i++) gravarCache(String(i), i, 1000);
+    expect(lerCache("0", 5000, 2000)?.dados).toBe(0);
+    gravarCache("nova", 99, 2000);
+    expect(tamanhoCache()).toBe(MAX_ENTRADAS_CACHE);
+    expect(lerCache("1", 5000, 2000)).toBeNull();
+    expect(lerCache("0", 5000, 2000)?.dados).toBe(0);
+  });
+
+  it("remove entradas expiradas durante a gravação", () => {
+    gravarCache("antiga", 1, 1000);
+    gravarCache("nova", 2, 400000);
+    expect(tamanhoCache()).toBe(1);
   });
 
   it("deduplica chamadas simultâneas e guarda o resultado", async () => {

@@ -9,16 +9,16 @@ export default async function UsuariosPage() {
 
   const [usuarios, empresas] = await Promise.all([
     prisma.user.findMany({
-      include: { empresas: { include: { empresa: true } } },
+      select: { id: true, name: true, email: true, role: true, emailVerified: true, empresas: { select: { empresaId: true, empresa: { select: { cnpj: true, razaoSocial: true } } } } },
       orderBy: { name: "asc" },
     }),
-    prisma.empresa.findMany({ orderBy: { razaoSocial: "asc" } }),
+    prisma.empresa.findMany({ select: { id: true, cnpj: true, razaoSocial: true }, orderBy: { razaoSocial: "asc" } }),
   ]);
 
   return (
     <NavApp>
-      <div className="space-y-6">
-        <PageHeader titulo="Usuários" meta="Contas, perfis e acesso às empresas." />
+      <div className="min-w-0 space-y-4">
+        <PageHeader titulo="Usuários" />
         <UsuariosClient
           usuarios={usuarios.map((u) => ({
             id: u.id,

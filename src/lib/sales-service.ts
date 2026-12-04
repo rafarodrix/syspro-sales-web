@@ -1,5 +1,5 @@
 import { aguardarConsulta } from "@/lib/consulta-compartilhada";
-import { consultarVendas, type VendaComEmpresa } from "@/lib/syspro-api";
+import { consultarVendas, type VendaComEmpresa, type VendaProduto } from "@/lib/syspro-api";
 import { dataInputParaSyspro } from "@/lib/vendas";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
@@ -23,7 +23,8 @@ interface CacheEntry {
   data: VendaComEmpresa[];
 }
 
-const MAX_CACHE_ENTRIES = 100;
+const MAX_CACHE_ENTRIES = 24;
+const MAX_CACHE_ROWS = 200_000;
 const vendasCache = new Map<string, CacheEntry>();
 const vendasEmAndamento = new Map<string, Promise<VendaComEmpresa[]>>();
 let cacheGeneration = 0;
@@ -37,13 +38,12 @@ function limparCacheExpirado() {
     }
   }
 
-  // Se ainda ultrapassar o limite, remove as entradas mais antigas (LRU simples)
-  if (vendasCache.size > MAX_CACHE_ENTRIES) {
-    const chaves = Array.from(vendasCache.keys());
-    const excesso = chaves.slice(0, vendasCache.size - MAX_CACHE_ENTRIES);
-    for (const k of excesso) {
-      vendasCache.delete(k);
-    }
+  let linhas = 0;
+  for (const entrada of vendasCache.values()) linhas += entrada.data.length;
+  for (const [chave, entrada] of vendasCache) {
+    if (vendasCache.size <= MAX_CACHE_ENTRIES && linhas <= MAX_CACHE_ROWS) break;
+    vendasCache.delete(chave);
+    linhas -= entrada.data.length;
   }
 }
 
@@ -138,6 +138,24 @@ export async function obterVendas({
   const dtFimNormalizada = dtFinal.includes("-") ? dataInputParaSyspro(dtFinal) : dtFinal;
   const geracaoRequisicao = cacheGeneration;
 
+  // Compartilhamento restrito a esta consulta autorizada: não persistir linhas
+  // brutas de outras filiais nem compartilhar credenciais entre requisições.
+  const consultasPorServidor = new Map<string, Promise<VendaProduto[]>>();
+  function consultarServidor(config: { baseUrl: string; useIis: boolean; token: string | null }) {
+    const chave = JSON.stringify([config.baseUrl.replace(/\/+$/, ""), config.useIis, config.token]);
+    const existente = consultasPorServidor.get(chave);
+    if (existente) return existente;
+    const consulta = consultarSysproAdaptativamente(
+      { inicial: dtIniNormalizada, final: dtFimNormalizada },
+      janela => executarConsultaSyspro(config.baseUrl, () => consultarVendas(config, {
+        dtInicial: janela.inicial,
+        dtFinal: janela.final,
+      })),
+    );
+    consultasPorServidor.set(chave, consulta);
+    return consulta;
+  }
+
   const consultarEmpresa = async (emp: EmpresaInfo): Promise<VendaComEmpresa[]> => {
     signal?.throwIfAborted();
     if (geracaoRequisicao !== cacheGeneration) throw new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente.");
@@ -148,6 +166,8 @@ export async function obterVendas({
     const emCache = vendasCache.get(cacheKey);
 
     if (!forcarAtualizacao && emCache && Date.now() - emCache.timestamp < CACHE_TTL_MS) {
+      vendasCache.delete(cacheKey);
+      vendasCache.set(cacheKey, emCache);
       registrarEvento("sales_cache_hit", { empresaId: emp.id });
       return emCache.data;
     }
@@ -172,13 +192,7 @@ export async function obterVendas({
           token: emp.sysproToken ?? null,
         };
 
-        const dados = await consultarSysproAdaptativamente(
-          { inicial: dtIniNormalizada, final: dtFimNormalizada },
-          (janela) => executarConsultaSyspro(config.baseUrl, () => consultarVendas(config, {
-            dtInicial: janela.inicial,
-            dtFinal: janela.final,
-          })),
-        );
+        const dados = await consultarServidor(config);
 
         const filtradas: VendaComEmpresa[] = dados
           .filter((v) => mesmaEmpresaCodigo(v.empresa_codigo, emp.empresaCodigo))
@@ -202,7 +216,7 @@ export async function obterVendas({
     }).then(dados => {
       if (geracao !== cacheGeneration) throw new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente.");
       if (vendasEmAndamento.get(cacheKey) === consulta) {
-        vendasCache.set(cacheKey, { timestamp: Date.now(), data: dados });
+        if (dados.length <= MAX_CACHE_ROWS) vendasCache.set(cacheKey, { timestamp: Date.now(), data: dados });
         limparCacheExpirado();
       }
       return dados;

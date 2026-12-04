@@ -9,6 +9,7 @@
  */
 
 export const TTL_CONSULTA_PADRAO = 5 * 60 * 1000;
+export const MAX_ENTRADAS_CACHE = 12;
 
 interface EntradaCache {
   dados: unknown;
@@ -62,11 +63,22 @@ export function lerCache<T>(chave: string, ttlMs = TTL_CONSULTA_PADRAO, agora = 
     cache.delete(chave);
     return null;
   }
+  cache.delete(chave);
+  cache.set(chave, entrada);
   return { dados: entrada.dados as T, em: entrada.em };
 }
 
 export function gravarCache<T>(chave: string, dados: T, agora = Date.now()): void {
+  for (const [id, entrada] of cache) {
+    if (agora - entrada.em > TTL_CONSULTA_PADRAO) cache.delete(id);
+  }
+  cache.delete(chave);
   cache.set(chave, { dados, em: agora });
+  while (cache.size > MAX_ENTRADAS_CACHE) {
+    const antiga = cache.keys().next();
+    if (antiga.done) break;
+    cache.delete(antiga.value);
+  }
 }
 
 /** Requisição em andamento para a mesma chave (dedupe de chamadas simultâneas). */

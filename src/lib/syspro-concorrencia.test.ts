@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { executarConsultaSyspro } from "./syspro-concorrencia";
+import { executarConsultaSyspro, LIMITE_GLOBAL_SYSPRO } from "./syspro-concorrencia";
 
 function gate() {
   let release!: () => void;
@@ -18,6 +18,20 @@ describe("concorrência Syspro", () => {
     g.release();
     await Promise.all([a,b,c]);
     expect(tarefa).toHaveBeenCalledTimes(3);
+  });
+
+  it("limita consultas simultâneas mesmo entre origens distintas", async () => {
+    const g = gate();
+    const tarefa = vi.fn(() => g.promise);
+    const consultas = Array.from({ length: LIMITE_GLOBAL_SYSPRO + 3 }, (_, i) =>
+      executarConsultaSyspro(`https://erp-global-${i}.test`, tarefa));
+    try {
+      expect(tarefa).toHaveBeenCalledTimes(LIMITE_GLOBAL_SYSPRO);
+    } finally {
+      g.release();
+      await Promise.all(consultas);
+    }
+    expect(tarefa).toHaveBeenCalledTimes(LIMITE_GLOBAL_SYSPRO + 3);
   });
 
   it("remove consulta cancelada antes de ocupar uma vaga", async () => {
