@@ -10,6 +10,8 @@ import {
   Edit2,
   Save,
 } from "lucide-react";
+import { Drawer } from "@/components/ui/drawer";
+import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -86,6 +88,7 @@ function limitesCoberturaValidos(critico: number, atencao: number, excesso: numb
 
 export function ConfiguracaoClient({ empresas }: Props) {
   const router = useRouter();
+  const [cadastroAberto, setCadastroAberto] = useState(false);
 
   // Cadastro de Nova Empresa
   const [cnpj, setCnpj] = useState("");
@@ -204,6 +207,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
     setCoberturaAtencao(15);
     setCoberturaExcesso(90);
     setCoberturaCompra(30);
+    setCadastroAberto(false);
     router.refresh();
   }
 
@@ -301,54 +305,17 @@ export function ConfiguracaoClient({ empresas }: Props) {
   return (
     <div className="space-y-6">
       {/* Resumo Corporativo Multi-Empresa */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Card className="bg-card/80 p-3.5 shadow-2xs">
-          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            Empresas Cadastradas
-          </span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-extrabold text-foreground">{empresas.length}</span>
-            <span className="text-[11px] text-muted-foreground">instâncias</span>
-          </div>
-        </Card>
-
-        <Card className="bg-card/80 p-3.5 shadow-2xs">
-          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            Empresas Ativas
-          </span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-extrabold text-emerald-500">
-              {empresas.filter((e) => e.ativa).length}
-            </span>
-            <span className="text-[11px] text-muted-foreground">sincronizando</span>
-          </div>
-        </Card>
-
-        <Card className="bg-card/80 p-3.5 shadow-2xs">
-          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            Arquitetura Multi-Tenant
-          </span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-mono text-sm font-extrabold text-primary">Isolada por Empresa</span>
-          </div>
-        </Card>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button className="min-h-11" onClick={() => setCadastroAberto(true)}><Plus className="size-4" /> Nova empresa</Button>
       </div>
-
-      {/* Cadastrar Nova Empresa */}
-      <Card className="shadow-2xs">
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <Plus className="size-5 text-primary" />
-            <CardTitle className="text-base font-bold text-foreground">
-              Cadastrar Nova Empresa & Conexão Syspro
-            </CardTitle>
-          </div>
-          <CardDescription className="text-xs">
-            Cada cliente/empresa pode ter seu próprio servidor Syspro ERP dedicado com URL e rota independente.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <MetricsStrip itens={[
+        { rotulo: "Empresas cadastradas", valor: String(empresas.length) },
+        { rotulo: "Ativas", valor: String(empresas.filter(e => e.ativa).length) },
+        { rotulo: "Inativas", valor: String(empresas.filter(e => !e.ativa).length) },
+      ]} />
+      <Drawer aberto={cadastroAberto} onOpenChange={open => { if (!adicionando) { setCadastroAberto(open); if (!open) setToken(""); } }} titulo="Nova empresa" largura="640px" meta="Identificação, integração e estoque">
+        <div className="space-y-4 p-4 sm:p-6">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="cnpjNovo" className="text-xs font-semibold">
                 CNPJ
@@ -358,7 +325,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                 value={cnpj}
                 onChange={(e) => setCnpj(formatarCnpj(e.target.value))}
                 placeholder="00.000.000/0000-00"
-                className="text-xs font-mono"
+                className="text-base sm:text-sm font-mono"
               />
             </div>
             <div className="space-y-1">
@@ -370,7 +337,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                 value={razao}
                 onChange={(e) => setRazao(e.target.value)}
                 placeholder="Ex: Matriz Distribuidora"
-                className="text-xs"
+                className="text-base sm:text-sm"
               />
             </div>
             <div className="space-y-1">
@@ -382,7 +349,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                 value={codigo}
                 onChange={(e) => setCodigo(e.target.value)}
                 placeholder="Ex: 1 ou 2"
-                className="text-xs font-mono"
+                className="text-base sm:text-sm font-mono"
               />
             </div>
             <div className="space-y-1">
@@ -394,13 +361,13 @@ export function ConfiguracaoClient({ empresas }: Props) {
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
                 placeholder="http://localhost:8080"
-                className="text-xs font-mono"
+                className="text-base sm:text-sm font-mono"
               />
             </div>
             <div className="space-y-1">
               <Label className="text-xs font-semibold">Modo IIS</Label>
               <Select value={useIis} onValueChange={setUseIis}>
-                <SelectTrigger className="text-xs">
+                <SelectTrigger className="text-base sm:text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -420,7 +387,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 placeholder="Bearer exigido pelo SysproServer (deixe vazio se não usar)"
-                className="text-xs font-mono"
+                className="text-base sm:text-sm font-mono"
               />
               <p className="text-[11px] text-muted-foreground">
                 O token é do servidor Syspro: vale para todas as filiais cadastradas com a mesma URL.
@@ -428,14 +395,14 @@ export function ConfiguracaoClient({ empresas }: Props) {
             </div>
           </div>
 
-          <div className="rounded-lg border bg-muted/20 p-3">
+          <div className="space-y-3 border-t border-linha pt-4">
             <div className="mb-3">
               <p className="text-xs font-semibold text-foreground">Parâmetros de cobertura</p>
               <p className="text-[11px] text-muted-foreground">
                 Limites usados nas análises de estoque e como alvo inicial de compras.
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 ">
               <CampoDias id="criticoNovo" rotulo="Crítico abaixo de" valor={coberturaCritica} onChange={setCoberturaCritica} />
               <CampoDias id="atencaoNovo" rotulo="Atenção abaixo de" valor={coberturaAtencao} onChange={setCoberturaAtencao} />
               <CampoDias id="excessoNovo" rotulo="Excesso acima de" valor={coberturaExcesso} onChange={setCoberturaExcesso} />
@@ -451,7 +418,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                 value={grupoEstoquePadrao}
                 onChange={(e) => setGrupoEstoquePadrao(e.target.value.toUpperCase())}
                 placeholder="GERAL  ou  GERAL (1);GERAL (2)"
-                className="text-xs font-mono"
+                className="text-base sm:text-sm font-mono"
               />
               <p className="text-[11px] text-muted-foreground">
                 Define quais grupos do Kardex entram no saldo. Use só o grupo para somar
@@ -466,16 +433,18 @@ export function ConfiguracaoClient({ empresas }: Props) {
           <Button
             onClick={adicionarEmpresa}
             disabled={adicionando}
-            className="font-semibold gap-1.5 shadow-xs"
+            className="min-h-11 w-full gap-1.5"
           >
             <Plus className="size-4" />
             {adicionando ? "Cadastrando..." : "Cadastrar Empresa"}
           </Button>
-        </CardContent>
-      </Card>
+
+        </div>
+      </Drawer>
+
 
       {/* Lista de Empresas e Diagnóstico de Conexão */}
-      <Card className="shadow-2xs">
+      <Card className="border-0 shadow-none min-w-0">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <div>
@@ -489,7 +458,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          <div className="min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela de empresas">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-y border-border/80 bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
