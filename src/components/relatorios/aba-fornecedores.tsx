@@ -349,6 +349,7 @@ export function AbaFornecedores({
             <ReportTable
               label="itens por fornecedor"
               caption="Itens vendidos por fornecedor"
+              hiddenColumnIds={["custoAquisicao"]}
               data={itensFiltrados}
               rowKey={(item) => `${item.fornecedor}-${item.codigo}`}
               stickyFirst
