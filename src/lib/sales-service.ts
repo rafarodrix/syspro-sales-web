@@ -139,7 +139,8 @@ export async function obterVendas({
 
   const consultarEmpresa = async (emp: EmpresaInfo): Promise<VendaComEmpresa[]> => {
     signal?.throwIfAborted();
-    if (!emp.sysproBaseUrl) return [];
+    const baseUrl = emp.sysproBaseUrl?.trim();
+    if (!baseUrl) throw new SalesIntegrationError(`A filial ${emp.razaoSocial} não possui servidor Syspro configurado. A consulta não foi consolidada para evitar totais incompletos.`);
 
     const cacheKey = `${emp.id}_${dtIniNormalizada}_${dtFimNormalizada}`;
     const emCache = vendasCache.get(cacheKey);
@@ -164,7 +165,7 @@ export async function obterVendas({
     }, async () => {
       try {
         const config = {
-          baseUrl: emp.sysproBaseUrl || "http://localhost:8080",
+          baseUrl,
           useIis: emp.sysproUseIis === true,
           token: emp.sysproToken ?? null,
         };
