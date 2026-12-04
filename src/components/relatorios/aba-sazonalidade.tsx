@@ -162,10 +162,10 @@ function colunasFinanceiras<T extends ItemSazonalidadeBase>(): ReportColumn<T>[]
       className: "px-2",
       header: <>Lucro</>,
       kind: "currency",
-      value: (linha) => linha.lucroBruto,
+      value: (linha) => linha.coberturaCusto > 0 ? linha.lucroBruto : null,
       cell: (linha) => (
         <span className={linha.lucroBruto < 0 ? "font-medium text-negativo" : ""}>
-          {formatarMoeda(linha.lucroBruto)}
+          {linha.coberturaCusto > 0 ? formatarMoeda(linha.lucroBruto) : "—"}
         </span>
       ),
     },
@@ -174,8 +174,9 @@ function colunasFinanceiras<T extends ItemSazonalidadeBase>(): ReportColumn<T>[]
       className: "px-2",
       header: <span title="Lucro sobre o valor líquido dos itens com custo">Margem</span>,
       kind: "percent",
-      value: (linha) => linha.margemBruta,
+      value: (linha) => linha.faturamentoComCusto > 0 ? linha.margemBruta : null,
       cell: (linha) => {
+        if (linha.faturamentoComCusto <= 0) return <span title="Sem receita com custo válido">—</span>;
         const cobertura = linha.coberturaCusto;
         const parcial = cobertura < 95;
         return (
@@ -218,7 +219,7 @@ function resumoSazonalidade<T extends ItemSazonalidadeBase>(linhas: T[], label: 
       },
       { rotulo: "Líquido", valor: formatarMoeda(liquido) },
       { rotulo: "Custo repos.", valor: formatarMoeda(custo) },
-      { rotulo: "Lucro", valor: formatarMoeda(lucro) },
+      { rotulo: "Lucro", valor: comCusto > 0 ? formatarMoeda(lucro) : "—" },
       {
         rotulo: "Margem",
         valor: comCusto > 0 ? formatarPercentual((lucro / comCusto) * 100, 1) : "—",
@@ -307,6 +308,7 @@ function TabelaEvolucao({
   return (
     <ReportTable
       caption={mensal ? "Evolução mensal" : "Evolução diária"}
+      hiddenColumnIds={["valorBruto","descontos","acrescimos","comercial","custoReposicao"]}
       data={itens}
       rowKey={(item) => item.periodo}
       resumo={(linhas) =>
