@@ -1,5 +1,5 @@
 import { aguardarConsulta } from "@/lib/consulta-compartilhada";
-import { consultarVendas, type VendaComEmpresa } from "@/lib/syspro-api";
+import { consultarVendas, type VendaComEmpresa, type VendaProduto } from "@/lib/syspro-api";
 import { dataInputParaSyspro } from "@/lib/vendas";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
@@ -138,6 +138,24 @@ export async function obterVendas({
   const dtFimNormalizada = dtFinal.includes("-") ? dataInputParaSyspro(dtFinal) : dtFinal;
   const geracaoRequisicao = cacheGeneration;
 
+  // Compartilhamento restrito a esta consulta autorizada: não persistir linhas
+  // brutas de outras filiais nem compartilhar credenciais entre requisições.
+  const consultasPorServidor = new Map<string, Promise<VendaProduto[]>>();
+  function consultarServidor(config: { baseUrl: string; useIis: boolean; token: string | null }) {
+    const chave = JSON.stringify([config.baseUrl.replace(/\/+$/, ""), config.useIis, config.token]);
+    const existente = consultasPorServidor.get(chave);
+    if (existente) return existente;
+    const consulta = consultarSysproAdaptativamente(
+      { inicial: dtIniNormalizada, final: dtFimNormalizada },
+      janela => executarConsultaSyspro(config.baseUrl, () => consultarVendas(config, {
+        dtInicial: janela.inicial,
+        dtFinal: janela.final,
+      })),
+    );
+    consultasPorServidor.set(chave, consulta);
+    return consulta;
+  }
+
   const consultarEmpresa = async (emp: EmpresaInfo): Promise<VendaComEmpresa[]> => {
     signal?.throwIfAborted();
     if (geracaoRequisicao !== cacheGeneration) throw new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente.");
@@ -174,13 +192,7 @@ export async function obterVendas({
           token: emp.sysproToken ?? null,
         };
 
-        const dados = await consultarSysproAdaptativamente(
-          { inicial: dtIniNormalizada, final: dtFimNormalizada },
-          (janela) => executarConsultaSyspro(config.baseUrl, () => consultarVendas(config, {
-            dtInicial: janela.inicial,
-            dtFinal: janela.final,
-          })),
-        );
+        const dados = await consultarServidor(config);
 
         const filtradas: VendaComEmpresa[] = dados
           .filter((v) => mesmaEmpresaCodigo(v.empresa_codigo, emp.empresaCodigo))
