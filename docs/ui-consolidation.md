@@ -38,3 +38,14 @@ Inventariar rotas e permissões a partir do catálogo real de navegação e arqu
 5. Remover legado comprovado e homologar integralmente; registrar aprendizados no Core.
 
 Status inicial: branch fix/report-ui-pagination contém correções de paginação e composição de Compras, ainda sem reprodução de navegador. Sync, auditoria integral, testes, build e cobertura de rotas permanecem pendentes. A matriz é critério de aceite, não evidência executada.
+
+## Evolução REP02–REP03
+- Hook de paginação local delega ao motor compartilhado, preservando tamanhos positivos personalizados e reset ao alterar tamanho.
+- Preferência de ordenação salva exige coluna com função de valor; identidade estável e isolamento de tabelas standalone ainda exigem inventário e testes.
+- Testes de limites adicionados; execução, inventário completo de consumidores e homologação de navegador pendentes. Não constitui aprovação de merge.
+
+## REP03–REP07 — rodada de infraestrutura
+- Preferência standalone usa identidade autenticada e ID explícito; chaves antigas compartilhadas não são migradas, pois não há prova de proprietário. ReportContext mantém escopo existente e prioriza ID explícito quando fornecido. Migração dos consumidores de títulos pendente.
+- Restauração inclui tamanho, ordenação, densidade e colunas; controles de preferência bloqueados durante carregamento. Validar troca de conta e hidratação em navegador.
+- CSV: serialização pura reutilizada pelo download, com testes de conteúdo. ExportarVisao rejeita coleção vazia, dimensão divergente e valor numérico não finito. Testes PDF e execução de todos os gates pendentes.
+- globals.css já declara cores completas OKLCH; auditoria dos consumidores e catálogo de paletas ainda pendentes. Provider next-themes permanece único.

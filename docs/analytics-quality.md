@@ -3,7 +3,7 @@
 Engineering Core is the normative source for shared visual architecture, quality, accessibility and evidence. The analytics-reporting profile specializes it. docs/design-system.md owns local brand, tokens and product-specific implementation; historical decisions are retained as evidence, not competing standards. Resolve conflicts through an explicit migration decision; preserve business semantics and authorization. Reuse PageHeader, SearchToolbar, ReportTable, MetricsStrip, FeedbackState and ExportDropdown; do not create competing components. Preserve Radix, Recharts and the existing Next.js / Prisma / SQLite architecture. The browser never calls the Syspro API directly.
 
 ## Source audit
-The configuration tools/engineering/source-audit.json targets src and existing semantic tokens. No exclusions. It requires a reviewed and pinned Engineering Core revision exposing audit-source; the currently pinned 57aa157 revision has not been upgraded in this change. After central release and consumer sync, execute:
+The configuration tools/engineering/source-audit.json targets src and existing semantic tokens. No exclusions. It requires a reviewed and pinned Engineering Core revision exposing audit-source; the pinned revision is 7307e58; execution remains pending. After central release and consumer sync, execute:
 
 ```sh
 node tools/engineering/node_modules/@engineering-core/toolkit/bin/engineering.mjs audit-source tools/engineering/source-audit.json
@@ -23,3 +23,12 @@ Record findings and correct violations in their owning components; do not suppre
 2. Run source audit and inventory component usages, then fix tokens and duplicate implementations.
 3. Inventory every route and view, compare against the common composition contract, then migrate all affected consumers by component family; pilot only to verify the shared change.
 4. Remove unused components only after reference and behavioral verification.
+
+## Analytics Core 7307e58 adoption
+Recharts remains the selected library; existing SVG/HTML renderers are inventoried (`sales-charts`, `pie-chart-card`, `ranking-card`, `analytics/grafico`). Consolidation requires behavior parity and synthetic benchmarks; do not replace renderers without evidence. Initial change adds an equivalent accessible trend table, linear interpolation for shared charts, theme-aware tooltip text, and awaits PDF generation before reporting success. No comparison period is declared in dashboard PDF context when comparison is unavailable. Remaining gates: metric contract catalog, server aggregation feasibility, applied filter drill-down parity, missing/partial coverage, renderer benchmark at 30/365/1000/10000/50000 points, browser accessibility and export reconciliation. No tests or benchmark executed in this remote edit.
+
+## ANA01–ANA08 — primeira rodada de contratos
+Catálogo inicial de quatro métricas e tipos de observação/cobertura em analytics-contract.ts; não substitui cálculos vigentes. A política de ticket sem denominador ainda precisa migrar do zero legado para ausência. Comparação diária não preenche com zero dias sem correspondente anterior. Drill-down do dashboard inclui período aplicado, empresa e filtro permitido; cidade não tem consumidor comprovado e fica sem link. Validar destinos, autorização e reconciliação no navegador. Benchmark de renderização e contraste computado ainda não executados. Não inferir cobertura completa de uma resposta bem-sucedida.
+
+## Rodada integrada ANA01–ANA08
+Catálogo inicial ampliado com rentabilidade e compras/estoque; metadata não substitui motor. Contrato diário declara cobertura desconhecida. Ticket sem denominador e comparação de lucro com cobertura não completa são suprimidos no KPI; motor diário legado permanece pendente. Tabela acessível compartilhada para gráficos e rankings; tooltip compartilhado em Recharts. Renderizadores SVG não removidos sem benchmark/paridade. Testes e auditoria de navegador pendentes.

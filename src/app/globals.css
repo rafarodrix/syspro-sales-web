@@ -85,6 +85,11 @@
   --color-borda-forte: var(--borda-forte);
   --color-texto-2: var(--texto-2);
   --color-sucesso: var(--sucesso);
+  --color-informacao: var(--informacao);
+  --color-sucesso-suave: var(--sucesso-suave);
+  --color-alerta-suave: var(--alerta-suave);
+  --color-erro-suave: var(--erro-suave);
+  --color-informacao-suave: var(--informacao-suave);
   --color-alerta: var(--alerta);
   --color-erro: var(--erro);
   --color-positivo: var(--positivo);
@@ -117,7 +122,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+:root, [data-preview-mode="light"], [data-preview-mode="dark"] {
   --font-app: var(--font-inter, "Inter"), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-geist-mono: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --background: oklch(0.99 0 0);
@@ -144,11 +149,12 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   /* Semântica de resultado: neutro para dado, verde favorável, vermelho alerta. */
+  --informacao: oklch(0.46 0.12 240);
   --positivo: oklch(0.48 0.12 155);
   --negativo: oklch(0.56 0.19 25);
   --atencao: oklch(0.49 0.11 70);
   --linha: oklch(0.91 0 0);
-  --dominio-comercial: var(--primary);
+  --dominio-comercial: oklch(0.488 0.243 264.376);
   --dominio-financeiro: oklch(0.46 0.12 285);
   --dominio-estoque: oklch(0.48 0.10 220);
   --dominio-compras: oklch(0.48 0.12 65);
@@ -177,6 +183,10 @@
   --sucesso: var(--positivo);
   --alerta: var(--atencao);
   --erro: var(--negativo);
+  --sucesso-suave: color-mix(in oklab, var(--sucesso) 10%, var(--card));
+  --alerta-suave: color-mix(in oklab, var(--alerta) 10%, var(--card));
+  --erro-suave: color-mix(in oklab, var(--erro) 10%, var(--card));
+  --informacao-suave: color-mix(in oklab, var(--informacao) 10%, var(--card));
 
   /* Raio fixo (não escala com --radius): 8 / 10 / 14 */
   --raio-sm: 8px;
@@ -200,7 +210,7 @@
   --espaco-6: 32px;
 }
 
-.dark {
+html.dark, [data-preview-mode="dark"] {
   --background: oklch(0.135 0.008 260);
   --foreground: oklch(0.95 0.005 260);
   --card: oklch(0.200 0.010 260);
@@ -232,11 +242,16 @@
   --sucesso: var(--positivo);
   --alerta: var(--atencao);
   --erro: var(--negativo);
+  --sucesso-suave: color-mix(in oklab, var(--sucesso) 10%, var(--card));
+  --alerta-suave: color-mix(in oklab, var(--alerta) 10%, var(--card));
+  --erro-suave: color-mix(in oklab, var(--erro) 10%, var(--card));
+  --informacao-suave: color-mix(in oklab, var(--informacao) 10%, var(--card));
   --borda-forte: color-mix(in oklab, var(--border) 60%, var(--foreground) 10%);
   --dominio-financeiro: oklch(0.77 0.12 285);
   --dominio-estoque: oklch(0.76 0.10 220);
   --dominio-compras: oklch(0.79 0.12 65);
   --dominio-producao: oklch(0.77 0.10 320);
+  --informacao: oklch(0.78 0.10 240);
   --positivo: oklch(0.76 0.15 155);
   --negativo: oklch(0.72 0.17 25);
   --atencao: oklch(0.8 0.14 80);
@@ -367,4 +382,38 @@
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
   }
+}
+
+/* Institutional accent only; semantic status and domain colors remain independent. */
+html[data-palette="indigo"], [data-preview-palette="indigo"] {
+  --primary: oklch(0.45 0.20 277);
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+}
+html.dark[data-palette="indigo"], [data-preview-mode="dark"][data-preview-palette="indigo"] {
+  --primary: oklch(0.76 0.13 277);
+}
+
+html[data-palette="emerald"], [data-preview-palette="emerald"] {
+  --primary: oklch(0.44 0.12 155);
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+}
+html.dark[data-palette="emerald"], [data-preview-mode="dark"][data-preview-palette="emerald"] {
+  --primary: oklch(0.76 0.14 155);
+}
+
+html[data-palette="graphite"], [data-preview-palette="graphite"] {
+  --primary: oklch(0.40 0.02 260);
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+}
+html.dark[data-palette="graphite"], [data-preview-mode="dark"][data-preview-palette="graphite"] {
+  --primary: oklch(0.76 0.02 260);
 }

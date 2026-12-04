@@ -1,0 +1,47 @@
+/** Metadata only: existing vendas.ts and metricas-negocio.ts own formulas. */
+export type PeriodoAnalitico = { inicial: string; final: string };
+export type Cobertura = "complete" | "partial" | "unknown";
+export type Observacao = { status: "observed"; value: number } | { status: "missing" | "unavailable"; value: null };
+export type SerieAnalitica = {
+  metricId: string;
+  formulaVersion: string;
+  scope: { empresaId: string };
+  periodo: PeriodoAnalitico;
+  timezone: string;
+  coverage: Cobertura;
+  points: Array<{ at: string } & Observacao>;
+};
+export const METRICAS = {
+  faturamento: { id: "faturamento", unit: "BRL", grain: "dia", formulaVersion: "1", definition: "Soma do valorItem no recorte de vendas autorizado.", source: "vendas.ts:resumoVendas/dadosPorMetrica" },
+  notas: { id: "notas", unit: "documentos", grain: "dia", formulaVersion: "1", definition: "Contagem de chaves distintas de nota.", source: "vendas.ts:chaveDaNota" },
+  ticket: { id: "ticket", unit: "BRL/documento", grain: "dia", formulaVersion: "1", definition: "Faturamento dividido pela contagem de notas; sem denominador não há ticket definido.", source: "vendas.ts:resumoVendas/dadosPorMetrica" },
+  itens: { id: "itens", unit: "quantidade em unidades de venda", grain: "dia", formulaVersion: "1", definition: "Soma das quantidades dos itens; unidades heterogêneas não equivalem a uma medida física homogênea.", source: "vendas.ts:dadosPorMetrica" },
+  lucroBruto: {"id":"lucroBruto","unit":"BRL","grain":"recorte","formulaVersion":"1","definition":"Receita com custo válido menos custo de reposição convertido.","source":"vendas.ts:resumirMargens"},
+  margemBruta: {"id":"margemBruta","unit":"%","grain":"recorte","formulaVersion":"1","definition":"Lucro bruto dividido pela receita com custo válido; não é média de margens.","source":"vendas.ts:finalizarRentabilidade"},
+  coberturaCusto: {"id":"coberturaCusto","unit":"%","grain":"recorte","formulaVersion":"1","definition":"Receita com custo válido dividida pela receita do recorte.","source":"vendas.ts:finalizarRentabilidade"},
+  demandaLiquida: {"id":"demandaLiquida","unit":"unidade do produto","grain":"produto","formulaVersion":"1","definition":"Máximo entre zero e quantidade vendida menos devolvida.","source":"metricas-negocio.ts:calcularDemandaLiquida"},
+  estoqueAtual: {"id":"estoqueAtual","unit":"unidade do produto","grain":"produto","formulaVersion":"1","definition":"Último saldo de cada depósito no grupo configurado, somado.","source":"relatorio-compras.ts:montarRelatorioCompras"},
+  coberturaDias: {"id":"coberturaDias","unit":"dias","grain":"produto","formulaVersion":"1","definition":"Saldo não negativo dividido pela demanda média diária sobre dias base.","source":"metricas-negocio.ts:calcularCoberturaEstoque"},
+  valorVendaLiquida: {"id":"valorVendaLiquida","unit":"BRL","grain":"produto","formulaVersion":"1","definition":"Valor vendido menos valor devolvido.","source":"relatorio-compras.ts:montarRelatorioCompras"},
+} as const;
+export function observacao(valor: number | null | undefined): Observacao {
+  return typeof valor === "number" && Number.isFinite(valor) ? { status: "observed", value: valor } : { status: "unavailable", value: null };
+}
+const FILTROS = ["busca", "departamento", "vendedor", "formaPagamento"] as const;
+export function linkDetalheVendas(empresaId: string, periodo: PeriodoAnalitico | undefined, filtro: string, valor: string): string | undefined {
+  if (!empresaId || !periodo || !FILTROS.some(f => f === filtro)) return undefined;
+  return "/vendas?" + new URLSearchParams({ empresa: empresaId, periodoInicial: periodo.inicial, periodoFinal: periodo.final, [filtro]: valor }).toString();
+}
+
+export function razaoObservada(numerador: number, denominador: number): number | null {
+  if (!Number.isFinite(numerador) || !Number.isFinite(denominador) || denominador <= 0) return null;
+  const resultado = numerador / denominador;
+  return Number.isFinite(resultado) ? resultado : null;
+}
+export function coberturaRentabilidade(cobertura: number, receitaComCusto: number): Cobertura {
+  if (!Number.isFinite(cobertura) || !Number.isFinite(receitaComCusto) || receitaComCusto <= 0 || cobertura <= 0 || cobertura > 100) return "unknown";
+  return cobertura === 100 ? "complete" : "partial";
+}
+export function serieDiaria(metrica: "faturamento" | "notas" | "ticket" | "itens", empresaId: string, periodo: PeriodoAnalitico, pontos: readonly { data: string; total: number | null }[]): SerieAnalitica {
+  return { metricId: metrica, formulaVersion: METRICAS[metrica].formulaVersion, scope: { empresaId }, periodo, timezone: "America/Sao_Paulo", coverage: "unknown", points: pontos.map(p => ({ at: p.data, ...observacao(p.total) })) };
+}

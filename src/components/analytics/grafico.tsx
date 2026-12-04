@@ -16,7 +16,8 @@ import {
   YAxis,
 } from "recharts";
 
-import { formatarMoeda } from "@/lib/formatters";
+import { formatarValorGrafico, tooltipStyle } from "@/lib/chart-format";
+import { ChartDataTable } from "./chart-data-table";
 
 export type TomGrafico = "neutro" | "positivo" | "negativo";
 
@@ -48,8 +49,9 @@ export function Sparkline({
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={serie} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
           <Area
-            type="monotone"
+            type="linear"
             dataKey="valor"
+            connectNulls={false}
             stroke="currentColor"
             strokeWidth={1.5}
             fill="currentColor"
@@ -89,10 +91,10 @@ export function GraficoLinha({
 }) {
   if (dados.length === 0) return null;
   const formatar = (valor: number) =>
-    formato === "moeda" ? formatarMoeda(valor) : new Intl.NumberFormat("pt-BR").format(valor);
+    formatarValorGrafico(valor, formato);
 
   return (
-    <div className={`w-full ${classeTom(tom)}`} style={{ height: altura }}>
+    <div className="space-y-2"><div className={`w-full ${classeTom(tom)}`} style={{ height: altura }}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={dados}
@@ -122,18 +124,12 @@ export function GraficoLinha({
           />
           <Tooltip
             cursor={{ stroke: "var(--linha)" }}
-            contentStyle={{
-              background: "var(--popover)",
-              border: "1px solid var(--linha)",
-              borderRadius: "var(--radius-md)",
-              fontSize: 12,
-              boxShadow: "none",
-            }}
+            contentStyle={tooltipStyle}
             labelStyle={{ color: "var(--muted-foreground)", fontSize: 11 }}
-            formatter={(valor) => [formatar(Number(valor)), rotulo]}
+            formatter={(valor) => [formatarValorGrafico(valor, formato), rotulo]}
           />
           <Line
-            type="monotone"
+            type="linear"
             dataKey="valor"
             stroke="currentColor"
             strokeWidth={1.75}
@@ -144,6 +140,7 @@ export function GraficoLinha({
         </LineChart>
       </ResponsiveContainer>
     </div>
+    <ChartDataTable titulo={rotulo} colunas={["Categoria", rotulo]} linhas={dados.map((p,i)=>({id:String(i),cells:[onPontoSelecionado ? <button type="button" className="min-h-11 text-primary underline" onClick={()=>onPontoSelecionado(p)}>{p.rotulo}</button>:p.rotulo,formatar(p.valor)]}))}/></div>
   );
 }
 
@@ -166,10 +163,10 @@ export function GraficoBarras({
 }) {
   if (dados.length === 0) return null;
   const formatar = (valor: number) =>
-    formato === "moeda" ? formatarMoeda(valor) : new Intl.NumberFormat("pt-BR").format(valor);
+    formatarValorGrafico(valor, formato);
 
   return (
-    <div className="w-full" style={{ height: altura }}>
+    <div className="space-y-2"><div className="w-full" style={{ height: altura }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={dados} layout="vertical" margin={{ top: 4, right: 76, bottom: 0, left: 0 }}>
           <CartesianGrid horizontal={false} stroke="var(--linha)" />
@@ -190,15 +187,9 @@ export function GraficoBarras({
           />
           <Tooltip
             cursor={{ fill: "var(--muted)", opacity: 0.25 }}
-            contentStyle={{
-              background: "var(--popover)",
-              border: "1px solid var(--linha)",
-              borderRadius: "var(--radius-md)",
-              fontSize: 12,
-              boxShadow: "none",
-            }}
+            contentStyle={tooltipStyle}
             labelStyle={{ color: "var(--muted-foreground)", fontSize: 11 }}
-            formatter={(valor) => [formatar(Number(valor)), rotulo]}
+            formatter={(valor) => [formatarValorGrafico(valor, formato), rotulo]}
           />
           <Bar
             dataKey="valor"
@@ -219,11 +210,12 @@ export function GraficoBarras({
               position="right"
               className="num"
               style={{ fontSize: 10.5, fill: "var(--muted-foreground)" }}
-              formatter={(valor) => formatar(Number(valor))}
+              formatter={(valor) => formatarValorGrafico(valor, formato)}
             />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>
+    <ChartDataTable titulo={rotulo} colunas={["Categoria", rotulo]} linhas={dados.map((p,i)=>({id:String(i),cells:[onBarraSelecionada ? <button type="button" className="min-h-11 text-primary underline" onClick={()=>onBarraSelecionada(i)}>{p.rotulo}</button>:p.rotulo,formatar(p.valor)]}))}/></div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { coberturaRentabilidade, razaoObservada } from "@/lib/analytics-contract";
 import { useMemo, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
@@ -177,10 +178,10 @@ export function DashboardView({
 
   const variacaoTicket = useMemo(
     () =>
-      resumoAnterior
+      resumoAnterior && resumo.notas > 0 && resumoAnterior.notas > 0
         ? calcularVariacao(resumo.ticketMedio, resumoAnterior.ticketMedio)
         : null,
-    [resumo.ticketMedio, resumoAnterior],
+    [resumo.ticketMedio, resumo.notas, resumoAnterior],
   );
 
   const variacaoClientes = useMemo(
@@ -204,10 +205,10 @@ export function DashboardView({
 
   const variacaoLucroBruto = useMemo(
     () =>
-      resumoAnterior && resumo.faturamentoComCusto > 0 && resumoAnterior.faturamentoComCusto > 0
+      resumoAnterior && coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" && coberturaRentabilidade(resumoAnterior.coberturaCusto, resumoAnterior.faturamentoComCusto) === "complete"
         ? calcularVariacao(resumo.lucroBruto, resumoAnterior.lucroBruto)
         : null,
-    [resumo.lucroBruto, resumo.faturamentoComCusto, resumoAnterior],
+    [resumo.lucroBruto, resumo.faturamentoComCusto, resumo.coberturaCusto, resumoAnterior],
   );
 
   const serieDaMetrica = useMemo(
@@ -344,18 +345,19 @@ export function DashboardView({
     }
   }
 
-  function handleExportarPdf(modo: "download" | "imprimir" = "download") {
+  async function handleExportarPdf(modo: "download" | "imprimir" = "download") {
     if (vendas.length === 0) {
       toast.error("Não há dados para exportar no período selecionado.");
       return;
     }
-    exportarPdfDashboard({
+    try {
+    await exportarPdfDashboard({
       contexto: {
         empresaNome: empresaId === "todas" ? "Todas as Empresas (Consolidado)" : (empresaAtual?.razaoSocial ?? "Empresa Selecionada"),
         cnpj: empresaId === "todas" ? undefined : empresaAtual?.cnpj,
         periodo: periodoConsultado,
-        periodoComparacao: periodoAnterior,
-        modoComparacao: rotuloModoComparacao(modoConsultado),
+        periodoComparacao: comparacaoDisponivel ? periodoAnterior : undefined,
+        modoComparacao: comparacaoDisponivel ? rotuloModoComparacao(modoConsultado) : undefined,
       },
       resumo,
       topProdutos,
@@ -365,7 +367,10 @@ export function DashboardView({
     if (modo === "download") {
       toast.success("Relatório PDF do Dashboard gerado com sucesso!");
     } else {
-      toast.success("Preparando documento para impressão...");
+      toast.success("Documento preparado para impressão.");
+    }
+    } catch {
+      toast.error("Não foi possível gerar o PDF do dashboard. Tente novamente.");
     }
   }
 
@@ -520,10 +525,10 @@ export function DashboardView({
             <KpiCard
               titulo="Ticket médio"
               unidade="R$"
-              valor={formatarNumero(resumo.ticketMedio, 2)}
+              valor={razaoObservada(resumo.faturamento, resumo.notas) === null ? "—" : formatarNumero(resumo.ticketMedio, 2)}
               variacao={variacaoTicket?.texto}
               valorAnterior={
-                resumoAnterior ? formatarMoeda(resumoAnterior.ticketMedio) : undefined
+                resumoAnterior && resumoAnterior.notas > 0 ? formatarMoeda(resumoAnterior.ticketMedio) : undefined
               }
               periodoComparado={periodoAnteriorFormatado}
               tendenciaPositiva={variacaoTicket?.positivo}
@@ -567,7 +572,7 @@ export function DashboardView({
               titulo="Lucro Bruto"
               valor={resumo.faturamentoComCusto > 0 ? formatarMoeda(resumo.lucroBruto) : "—"}
               subtitulo={resumo.faturamentoComCusto > 0
-                ? `Margem ${formatarPercentual(resumo.margemBruta, 1)} · cobertura ${formatarPercentual(resumo.coberturaCusto, 1)}`
+                ? `${coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" ? "" : "Base parcial ou não confirmada · "}Margem ${formatarPercentual(resumo.margemBruta, 1)} · cobertura ${formatarPercentual(resumo.coberturaCusto, 1)}`
                 : "Custos de reposição não informados"}
               variacao={variacaoLucroBruto?.texto}
               valorAnterior={resumoAnterior?.faturamentoComCusto
@@ -804,6 +809,7 @@ export function DashboardView({
               <GraficoProdutos
                 dados={topProdutos}
                 empresaId={empresaId}
+                periodo={periodoConsultado}
                 rotuloMetrica={metricaTopProdutos === "lucro" ? "lucro bruto" : "faturamento"}
               />
             </CardContent>
@@ -817,6 +823,7 @@ export function DashboardView({
             itens={resumo.porDepartamento}
             titulo="Departamentos"
             empresaId={empresaId}
+                periodo={periodoConsultado}
             drilldownParam="departamento"
           />
         </div>
@@ -828,6 +835,7 @@ export function DashboardView({
             itens={resumo.porVendedor}
             titulo="Vendedores"
             empresaId={empresaId}
+                periodo={periodoConsultado}
             drilldownParam="vendedor"
           />
         </div>
@@ -839,6 +847,7 @@ export function DashboardView({
             itens={resumo.porFormaPagamento}
             titulo="Formas de Pagamento"
             empresaId={empresaId}
+                periodo={periodoConsultado}
             drilldownParam="formaPagamento"
           />
         </div>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
+import { carregarAparencia } from "@/lib/appearance-server";
 import "./globals.css";
 
 const inter = Inter({
@@ -23,15 +24,16 @@ export const viewport: Viewport = {
   themeColor: [{ media: "(prefers-color-scheme: light)", color: "#fafafa" }, { media: "(prefers-color-scheme: dark)", color: "#080d15" }],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { usuarioId, aparencia } = await carregarAparencia();
   return (
-    <html lang="pt-BR" suppressHydrationWarning data-scroll-behavior="smooth">
+    <html lang="pt-BR" data-palette={aparencia.paleta} suppressHydrationWarning data-scroll-behavior="smooth">
       <body className={`min-h-dvh bg-background font-sans antialiased ${inter.variable}`}>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+        <ThemeProvider key={usuarioId ?? "guest"} usuarioId={usuarioId} inicial={aparencia} attribute="class" defaultTheme="system" enableSystem>
           {children}
           <Toaster richColors position="top-center" />
         </ThemeProvider>

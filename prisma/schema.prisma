@@ -22,6 +22,8 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  appearanceMode String @default("system")
+
   sessions Session[]
   accounts Account[]
   empresas UserEmpresa[]
@@ -108,4 +110,9 @@ model UserEmpresa {
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
   @@unique([userId, empresaId])
+}
+
+model SystemSettings {
+  id String @id
+  appearancePalette String @default("blue")
 }

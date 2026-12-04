@@ -35,3 +35,6 @@ Este documento registra as decisões de interface aplicadas ao dashboard para qu
 - `src/components/dashboard-view.tsx`: composição da visão executiva.
 
 Antes de criar um novo componente, verificar se uma variante desses componentes resolve o caso. Isso evita cópia de markup e mantém a experiência consistente entre Dashboard, Vendas e Relatórios.
+
+## Contrato central atualizado
+Aplicar as referências analytics e analytics-dashboard do Engineering Core 7307e58 e o perfil analytics-reporting. Cada painel deve responder uma pergunta, declarar unidade, granularidade, cobertura e fonte, manter alternativa tabular acessível e preservar filtros aplicados no drill-down. Não usar interpolação suavizada para inventar extremos; comparação indisponível não equivale a zero. Manter Recharts e avaliar migração dos SVGs existentes somente com paridade e benchmark. Não duplicar motor analítico nem usar amostra de exibição em totais/exportação. Consultar docs/analytics-quality.md para gates pendentes.

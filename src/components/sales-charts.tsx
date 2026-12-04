@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
 import type { PontoFaturamento, ProdutoRankeado } from "@/lib/vendas";
 import {
   formatarMoeda,
@@ -10,6 +11,8 @@ import {
   formatarK,
   formatarDataVisual,
 } from "@/lib/formatters";
+import { ChartDataTable } from "@/components/analytics/chart-data-table";
+import { formatarValorGrafico } from "@/lib/chart-format";
 import { Badge } from "@/components/ui/badge";
 
 type FormatoDoGrafico = "moeda" | "numero";
@@ -104,7 +107,7 @@ export function GraficoFaturamento({
   return (
     <div
       className="flex flex-col gap-3.5"
-      aria-label="Evolução diária de vendas"
+      aria-label={rotuloMetrica ?? "Evolução diária de vendas"}
     >
       <div className="relative flex h-72 w-full pt-2">
         {/* Y Axis Labels */}
@@ -173,7 +176,7 @@ export function GraficoFaturamento({
                 stroke="var(--primary)"
                 strokeWidth="2.4"
                 vectorEffect="non-scaling-stroke"
-                className="transition-all duration-300"
+                className="motion-safe:transition-all motion-safe:duration-300"
               />
             )}
 
@@ -228,7 +231,7 @@ export function GraficoFaturamento({
                     cx={p.x}
                     cy={p.y}
                     r={isHovered ? "2.8" : "1.6"}
-                    className="fill-background stroke-primary transition-all duration-200"
+                    className="fill-background stroke-primary motion-safe:transition-all motion-safe:duration-200"
                     strokeWidth={isHovered ? "1.8" : "1"}
                     vectorEffect="non-scaling-stroke"
                   />
@@ -286,6 +289,7 @@ export function GraficoFaturamento({
         </div>
       </div>
 
+      <ChartDataTable titulo={rotuloMetrica ?? "Evolução de vendas"} colunas={temComparacao ? ["Data","Atual","Anterior"] : ["Data","Atual"]} linhas={dados.map(item=>({id:item.data,cells:[formatarDataVisual(item.data),formatarValorGrafico(item.total,formato),...(temComparacao?[formatarValorGrafico(item.totalAnterior,formato)]:[])]}))}/>
       {/* X Axis Ticks */}
       <div className="flex justify-between gap-1 pl-16 pr-1 text-xs num text-muted-foreground">
         {dateTicks.map((tick) => (
@@ -319,10 +323,12 @@ export function GraficoFaturamento({
 export function GraficoProdutos({
   dados,
   empresaId,
+  periodo,
   rotuloMetrica = "faturamento",
 }: {
   dados: ProdutoRankeado[];
   empresaId?: string;
+  periodo?: PeriodoAnalitico;
   rotuloMetrica?: string;
 }) {
   if (!dados.length) return <EstadoVazio />;
@@ -349,7 +355,7 @@ export function GraficoProdutos({
       <div className="flex flex-col gap-3 py-1">
         {dados.map((item, index) => {
           const href = empresaId
-            ? `/vendas?empresa=${empresaId}&busca=${encodeURIComponent(item.produto)}`
+            ? linkDetalheVendas(empresaId, periodo, "busca", item.produto)
             : undefined;
 
           const content = (

@@ -1,17 +1,15 @@
 "use client";
-
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import { useAppearance } from "@/components/theme-provider";
 import { DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 
-/** Opções de aparência compartilhadas pelo login e pela conta autenticada. */
 export function ThemeMenuItems() {
-  const { theme, setTheme } = useTheme();
+  const { modo, setModo, pronta } = useAppearance();
   return (
-    <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-      <DropdownMenuRadioItem value="light"><Sun aria-hidden />Claro</DropdownMenuRadioItem>
-      <DropdownMenuRadioItem value="dark"><Moon aria-hidden />Escuro</DropdownMenuRadioItem>
-      <DropdownMenuRadioItem value="system"><Monitor aria-hidden />Sistema</DropdownMenuRadioItem>
+    <DropdownMenuRadioGroup value={modo} onValueChange={setModo}>
+      <DropdownMenuRadioItem disabled={!pronta} value="light"><Sun aria-hidden />Claro</DropdownMenuRadioItem>
+      <DropdownMenuRadioItem disabled={!pronta} value="dark"><Moon aria-hidden />Escuro</DropdownMenuRadioItem>
+      <DropdownMenuRadioItem disabled={!pronta} value="system"><Monitor aria-hidden />Sistema</DropdownMenuRadioItem>
     </DropdownMenuRadioGroup>
   );
 }

@@ -26,3 +26,22 @@ test("permite mostrar e ocultar a senha", async ({page}) => {
   await page.getByRole("button",{name:"Ocultar senha"}).click();
   await expect(campo).toHaveAttribute("type","password");
 });
+
+for (const mode of ["Claro", "Escuro", "Sistema"] as const) {
+  test("modo pessoal do visitante: " + mode, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Aparência" }).click();
+    await expect(page.getByRole("menuitemradio")).toHaveCount(3);
+    await page.getByRole("menuitemradio", { name: mode, exact: true }).click();
+    const html = page.locator("html");
+    const expected = mode === "Claro" ? /\blight\b/ : /\bdark\b/;
+    await expect(html).toHaveClass(expected);
+    await page.reload();
+    await expect(html).toHaveClass(expected);
+    if (mode === "Sistema") {
+      await page.emulateMedia({ colorScheme: "light" });
+      await expect(html).toHaveClass(/\blight\b/);
+    }
+  });
+}

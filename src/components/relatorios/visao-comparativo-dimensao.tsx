@@ -185,9 +185,9 @@ export function VisaoComparativoDimensao({
               <span
                 className={
                   linha.variacaoParticipacao > 0
-                    ? "font-mono text-emerald-700 dark:text-emerald-400"
+                    ? "font-mono text-positivo"
                     : linha.variacaoParticipacao < 0
-                      ? "font-mono text-rose-700 dark:text-rose-400"
+                      ? "font-mono text-negativo"
                       : "font-mono text-muted-foreground"
                 }
               >

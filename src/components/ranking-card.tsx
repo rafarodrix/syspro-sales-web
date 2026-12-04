@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { ChartDataTable } from "@/components/analytics/chart-data-table";
+import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
 import { ChevronRight, Layers, Users, Tag } from "lucide-react";
 import type { ItemRankeado } from "@/lib/vendas";
 import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
@@ -25,12 +27,14 @@ export function RankingCard({
   descricao,
   itens,
   empresaId,
+  periodo,
   drilldownParam,
 }: {
   titulo: string;
   descricao: string;
   itens: ItemRankeado[];
   empresaId?: string;
+  periodo?: PeriodoAnalitico;
   drilldownParam?: "departamento" | "vendedor" | "formaPagamento" | "cidade";
 }) {
   const principais = itens.slice(0, 5);
@@ -67,7 +71,7 @@ export function RankingCard({
             {principais.map((item, index) => {
               const href =
                 drilldownParam && empresaId
-                  ? `/vendas?empresa=${empresaId}&${drilldownParam}=${encodeURIComponent(item.nome)}`
+                  ? linkDetalheVendas(empresaId, periodo, drilldownParam, item.nome)
                   : undefined;
 
               const content = (
@@ -135,6 +139,7 @@ export function RankingCard({
             Sem dados para o período.
           </div>
         )}
+        {itens.length > 0 && <ChartDataTable titulo={titulo} colunas={["Categoria","Valor (R$)"]} linhas={itens.map((item,i)=>({id:String(i),cells:[item.nome,formatarMoeda(item.total)]}))}/>}
       </CardContent>
     </Card>
   );
