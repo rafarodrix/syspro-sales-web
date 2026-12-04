@@ -8,7 +8,7 @@ interface DataFilterBarProps {
   busca: string;
   onBuscaChange: (valor: string) => void;
   placeholder: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   onLimpar?: () => void;
   temFiltrosAtivos?: boolean;
 }
@@ -27,9 +27,10 @@ export function DataFilterBar({
       <div className="relative min-w-0 flex-1 basis-full sm:basis-64">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
+          type="search"
           value={busca}
           onChange={(evento) => onBuscaChange(evento.target.value)}
-          className="min-h-11 pl-9 pr-12 text-base sm:min-h-9 sm:text-xs"
+          className="min-h-11 pl-9 pr-12 text-base sm:min-h-9 sm:text-xs [&::-webkit-search-cancel-button]:appearance-none"
           aria-label={placeholder}
           placeholder={placeholder}
         />
@@ -41,7 +42,7 @@ export function DataFilterBar({
             title="Limpar busca"
             aria-label="Limpar busca"
           >
-            <X className="size-4" />
+            <X className="size-4" aria-hidden />
           </button>
         )}
       </div>

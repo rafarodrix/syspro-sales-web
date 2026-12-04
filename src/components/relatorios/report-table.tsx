@@ -21,6 +21,7 @@ import { useBarraRelatorio } from "./report-barra";
 import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -231,18 +232,18 @@ export function ReportTable<T>({
     header = false,
   ) {
     return cn(
-      "px-3 py-2 tabular-nums",
+      "px-2 py-2 tabular-nums sm:px-2.5",
       column.kind === "name"
-        ? "min-w-32 max-w-44 sm:min-w-56 sm:max-w-72 whitespace-normal text-left"
+        ? "min-w-32 max-w-56 sm:min-w-40 sm:max-w-64 whitespace-normal break-words text-left"
         : column.kind === "month"
           ? "min-w-14 text-center"
           : column.kind === "currency"
-            ? "min-w-36 text-right whitespace-nowrap"
+            ? "min-w-28 text-right whitespace-nowrap"
             : column.kind === "percent"
-              ? "min-w-28 text-right whitespace-nowrap"
+              ? "min-w-20 text-right whitespace-nowrap"
               : column.kind === "date"
               ? "min-w-28 whitespace-nowrap"
-              : "min-w-24 text-right",
+              : "min-w-20 text-right",
       column.className,
       stickyFirst &&
         index === 0 &&
@@ -263,7 +264,8 @@ export function ReportTable<T>({
             contexto={report.contexto}
             colunas={visibleColumns.map((column) => headerText(column.header))}
             observacoes={exportObservacoes}
-            linhas={sorted.map((row) =>
+            quantidade={sorted.length}
+            obterLinhas={() => sorted.map((row) =>
               visibleColumns.map((column) => {
                 if (column.exportValue) return column.exportValue(row);
                 const value = column.value!(row);
@@ -282,34 +284,33 @@ export function ReportTable<T>({
             )}
           /> : null}
           {temControles ? <>
-            <details className="relative min-w-0 sm:w-auto">
-              <summary aria-label="Selecionar colunas" className="flex min-h-11 sm:min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
-                <Columns3 className="size-3.5" /> <span>Colunas</span>
-              </summary>
-              <div className="relative mt-1 max-h-[60dvh] w-full overflow-y-auto space-y-1 rounded-md border bg-popover p-2 sm:absolute sm:right-0 sm:z-30 sm:w-56 sm:max-w-[calc(100vw-2rem)] sm:shadow-md">
-                <div className="flex items-center justify-between gap-2 border-b border-linha pb-2">
-                  <span className="text-xs text-muted-foreground">{visibleColumns.length} de {columns.length}</span>
-                  <Button type="button" variant="ghost" size="sm" className="min-h-11 text-xs sm:min-h-8" onClick={() => setVisibleColumnIds(visibilidadePadrao)}>Restaurar padrão</Button>
-                </div>
-                {columns.map((column) => {
-                  const checked = visibleColumns.some((item) => item.id === column.id);
-                  return <label key={column.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs sm:min-h-8 hover:bg-muted">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={checked && visibleColumns.length === 1}
-                      onChange={() => setVisibleColumnIds((current) => {
-                        const idsValidos = (chaveCarregada === identidadePreferencia ? current : visibilidadePadrao).filter(id => columns.some(item => item.id === id));
-                        const base = idsValidos.length ? idsValidos : columns.map(item => item.id);
-                        if (base.includes(column.id)) return base.length === 1 ? base : base.filter((id) => id !== column.id);
-                        return [...base, column.id];
-                      })}
-                    />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Selecionar colunas">
+                  <Columns3 className="size-3.5" aria-hidden /> Colunas
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw_-_2rem)]">
+                <DropdownMenuLabel>{visibleColumns.length} de {columns.length} colunas</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); }}>
+                  Restaurar padrão
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {columns.map(column => {
+                  const checked = visibleColumns.some(item => item.id === column.id);
+                  return <DropdownMenuCheckboxItem key={column.id} checked={checked} disabled={checked && visibleColumns.length === 1}
+                    onSelect={evento => evento.preventDefault()}
+                    onCheckedChange={marcado => setVisibleColumnIds(current => {
+                      const idsValidos = (chaveCarregada === identidadePreferencia ? current : visibilidadePadrao).filter(id => columns.some(item => item.id === id));
+                      const base = idsValidos.length ? idsValidos : columns.map(item => item.id);
+                      if (marcado) return [...new Set([...base, column.id])];
+                      return base.length <= 1 ? base : base.filter(id => id !== column.id);
+                    })}>
                     {headerText(column.header)}
-                  </label>;
+                  </DropdownMenuCheckboxItem>;
                 })}
-              </div>
-            </details>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               type="button"
               variant="outline"
@@ -355,7 +356,7 @@ export function ReportTable<T>({
                 {column.value ? (
                   <button
                     type="button"
-                    className="min-h-11 w-full cursor-pointer text-inherit sm:min-h-0 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
+                    className="min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
                     onClick={() => {
                       setSort({
                         id: column.id,
@@ -389,28 +390,18 @@ export function ReportTable<T>({
           {rows.length ? (
             rows.map((row, rowIndex) => {
               const chave = rowKey(row, rowIndex);
-              const aberta = detalhesAbertos[chave] ?? (modoDetalhe === "aberto");
+              const aberta = Object.hasOwn(detalhesAbertos, chave) ? detalhesAbertos[chave] : modoDetalhe === "aberto";
               const emDrawer = detalheEm === "drawer";
-              const abrir = () => (emDrawer ? setChaveDrawer(chave) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !(atual[chave] ?? (modoDetalhe === "aberto")) })));
+              const abrir = () => (emDrawer ? setChaveDrawer(chave) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !(Object.hasOwn(atual, chave) ? atual[chave] : modoDetalhe === "aberto") })));
               return (
               <Fragment key={chave}>
               <TableRow
                 className={emDrawer && renderDetalhe ? "cursor-pointer transition-colors duration-150" : undefined}
                 onClick={emDrawer && renderDetalhe ? (evento) => {
-                  if ((evento.target as HTMLElement).closest?.("button, a, input, select, textarea, [role=button]")) return;
+                  if (evento.target instanceof Element && evento.target.closest("button, a, input, select, textarea, [role=button]")) return;
                   abrir();
                 } : undefined}
-                tabIndex={emDrawer && renderDetalhe ? 0 : undefined}
-                onKeyDown={
-                  emDrawer && renderDetalhe
-                    ? (evento) => {
-                        if (evento.target === evento.currentTarget && (evento.key === "Enter" || evento.key === " ")) {
-                          evento.preventDefault();
-                          abrir();
-                        }
-                      }
-                    : undefined
-                }
+
               >
                 {renderDetalhe && detalhePrimeiraColuna ? (
                   <TableCell className={cn("w-12 px-1 sm:w-8", stickyFirst && "sticky left-0 z-10 bg-background")}>
@@ -428,7 +419,7 @@ export function ReportTable<T>({
                         abrir();
                       }}
                     >
-                      <ChevronDown className={cn("size-3.5 transition-transform", aberta && "rotate-180")} />
+                      <ChevronDown className={cn("size-3.5 motion-safe:transition-transform", aberta && "rotate-180")} />
                     </Button>
                   </TableCell>
                 ) : null}
@@ -479,7 +470,7 @@ export function ReportTable<T>({
         (() => {
           const r = resumo(sorted);
           return (
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2 rounded-md bg-muted/25 px-3 py-2 text-xs">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2 border-b border-linha px-2 py-2 text-xs">
               <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                 Total do recorte
               </span>

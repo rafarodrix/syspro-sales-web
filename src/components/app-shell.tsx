@@ -16,11 +16,11 @@ import {
   LogOut,
 } from "lucide-react";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
-import { useTheme } from "next-themes";
-import { Moon, Sun, Monitor, Palette } from "lucide-react";
+import { Palette } from "lucide-react";
+import { ThemeMenuItems } from "@/components/theme-menu-items";
 import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
 import { useLogout } from "@/components/logout-button";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { BuildUpdateNotice, ConnectionStatus, InstallGuide } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
@@ -54,7 +54,7 @@ function corDominio(href: string) {
 }
 
 function extrairIniciais(nome: string): string {
-  if (!nome) return "US";
+  if (!nome.trim()) return "US";
   const partes = nome.trim().split(" ").filter(Boolean);
   if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
   return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
@@ -67,7 +67,6 @@ export function AppShell({
   empresaSelecionada,
   children,
 }: AppShellProps) {
-  const { theme, setTheme } = useTheme();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const abaAtiva = searchParams.get("aba") || "curva-abc";
@@ -110,7 +109,7 @@ export function AppShell({
       return { secao: "Relatórios", pagina: relatorio ? relatorio.label : "Central de Relatórios" };
     }
     if (pathname.startsWith("/usuarios")) return { secao: "Administração", pagina: "Gestão de Usuários" };
-    if (pathname.startsWith("/configuracoes")) return { secao: "Administração", pagina: "Configurações da API" };
+    if (pathname.startsWith("/configuracoes")) return { secao: "Administração", pagina: "Configurações" };
     if (pathname.startsWith("/financeiro/pagar")) return { secao: "Financeiro", pagina: "Contas a pagar" };
     if (pathname.startsWith("/financeiro/receber")) return { secao: "Financeiro", pagina: "Contas a receber" };
     if (pathname.startsWith("/producao")) return { secao: "Geral", pagina: "Produção" };
@@ -241,9 +240,9 @@ export function AppShell({
     return (
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className={`min-h-12 w-full justify-start gap-2.5 rounded-lg px-2 ${collapsed && !mobile ? "justify-center px-0" : ""}`} aria-label={`Menu da conta de ${userName}`}>
+          <Button variant="ghost" className={mobile ? "size-11 shrink-0 rounded-full p-0" : `min-h-12 w-full justify-start gap-2.5 rounded-lg px-2 ${collapsed ? "justify-center px-0" : ""}`} aria-label={`Menu da conta de ${userName}`}>
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">{extrairIniciais(userName)}</span>
-            {(!collapsed || mobile) && <>
+            {!collapsed && !mobile && <>
               <span className="min-w-0 flex-1 text-left">
                 <span className="block truncate text-xs font-semibold">{userName}</span>
                 <span className="block truncate text-[11px] font-normal text-muted-foreground">{perfilLabel}</span>
@@ -252,7 +251,7 @@ export function AppShell({
             </>}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent side="top" align="start" className="w-60 max-w-[calc(100vw-2rem)]">
+        <DropdownMenuContent side={mobile ? "bottom" : "top"} align={mobile ? "end" : "start"} className="w-60 max-w-[calc(100vw-2rem)]">
           <DropdownMenuLabel className="break-words">{userName}<span className="block font-normal">{perfilLabel}</span></DropdownMenuLabel>
           {linksAdmin.length > 0 && <>
             <DropdownMenuSeparator />
@@ -267,11 +266,7 @@ export function AppShell({
           <DropdownMenuSub>
             <DropdownMenuSubTrigger className="min-h-11 sm:min-h-9"><Palette aria-hidden />Aparência</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-                <DropdownMenuRadioItem value="light" className="min-h-11 sm:min-h-9"><Sun aria-hidden />Claro</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="dark" className="min-h-11 sm:min-h-9"><Moon aria-hidden />Escuro</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="system" className="min-h-11 sm:min-h-9"><Monitor aria-hidden />Sistema</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
+              <ThemeMenuItems />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={() => { if (mobile) setMobileOpen(false); setSenhaAberta(true); }}><KeyRound aria-hidden />Alterar senha</DropdownMenuItem>
@@ -282,13 +277,13 @@ export function AppShell({
   }
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
+    <div className="app-shell flex h-dvh w-full overflow-hidden bg-background text-foreground">
       <AlterarSenhaDialog aberto={senhaAberta} onOpenChange={setSenhaAberta} semGatilho />
       {/* ========================================================= */}
       {/* 1. SIDEBAR DESKTOP RETRÁTIL (Fixa na Viewport com Scroll Interno) */}
       {/* ========================================================= */}
       <aside
-        className={`hidden lg:flex flex-col h-full border-r border-border/60 bg-[var(--superficie-baixa)] transition-all duration-150 ease-out select-none shrink-0 ${
+        className={`hidden lg:flex flex-col h-full border-r border-border/60 bg-[var(--superficie-baixa)] motion-safe:transition-[width] duration-150 ease-out select-none shrink-0 ${
           collapsed ? "w-[70px]" : "w-64"
         }`}
       >
@@ -363,14 +358,13 @@ export function AppShell({
       <Drawer aberto={mobileOpen} onOpenChange={(open) => {
         setMobileOpen(open);
         if (!open) requestAnimationFrame(() => abrirMenuRef.current?.focus());
-      }} titulo="Menu" meta="Navegação e conta">
+      }} titulo="Menu">
         <div className="space-y-4 p-4" onClick={(event) => {
-          if ((event.target as HTMLElement).closest("a")) setMobileOpen(false);
+          if (event.target instanceof Element && event.target.closest("a")) setMobileOpen(false);
         }}>
           {renderLinksGerais(true)}
           {renderRelatorios(true)}
           <div className="border-t border-linha pt-3">
-            {renderConta(true)}
             <InstallGuide />
           </div>
         </div>
@@ -379,7 +373,7 @@ export function AppShell({
       {/* ========================================================= */}
       {/* 3. CONTEÚDO PRINCIPAL + TOPBAR EXECUTIVA ANTI-SOBREPOSIÇÃO */}
       {/* ========================================================= */}
-      <div className="flex flex-1 flex-col min-w-0 h-full overflow-hidden">
+      <div className="app-shell-content flex flex-1 flex-col min-w-0 h-full overflow-hidden">
         {/* Topbar Executiva com Layout Flex Protegido contra Colisões */}
         <header className="shrink-0 flex min-h-14 lg:h-16 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
@@ -400,7 +394,7 @@ export function AppShell({
           </div>
 
           {/* Lado Direito: Pesquisa e seleção de empresas */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 shrink">
             <div className="hidden sm:block shrink-0">
             <CommandPalette userRole={userRole} />
             </div>
@@ -413,25 +407,21 @@ export function AppShell({
                 />
               </div>
             )}
-
-
-
-
+            <div className="lg:hidden shrink-0">{renderConta(true)}</div>
           </div>
         </header>
         <ConnectionStatus />
         <BuildUpdateNotice />
 
         {/* Área de Visualização do Conteúdo */}
-        <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-8 flex flex-col justify-between">
+        <main className="app-shell-main min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 pb-4 lg:pb-8 flex flex-col justify-between">
           <div className="w-full min-w-0 flex-1">
             {children}
           </div>
 
           {/* Rodapé discreto de contexto */}
-          <footer className="mt-12 border-t border-border/60 pt-6 pb-2 text-xs text-muted-foreground">
-            <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-              <span>Dados exibidos conforme as permissões do usuário.</span>
+          <footer className="mt-8 border-t border-linha pt-3 text-xs text-muted-foreground">
+            <div className="flex justify-end">
               <span className="text-[11px]">Trilink Software{process.env.NEXT_PUBLIC_REPORTS_BUILD_ID && process.env.NEXT_PUBLIC_REPORTS_BUILD_ID !== "development" ? ` · Build ${process.env.NEXT_PUBLIC_REPORTS_BUILD_ID.slice(0, 8)}` : ""}</span>
             </div>
           </footer>
