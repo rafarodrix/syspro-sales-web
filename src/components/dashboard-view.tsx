@@ -44,6 +44,7 @@ import { toast } from "sonner";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -357,72 +358,40 @@ export function DashboardView({
         />}
       />
 
-      {/* Filtros executivos: mesmo padrão visual da Central de Relatórios. */}
-      <Card className="no-print shadow-none">
-        <CardContent className="space-y-3 p-3 sm:p-3.5">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
-            <section
-              className="min-w-0 flex-1"
-              aria-label="Período"
-            >
-              <div className="mb-2 text-xs font-semibold">Período</div>
-              <DateRangeFilter
-                value={periodo}
-                onChange={setPeriodo}
-                onConsultar={consultar}
-                loading={loading}
-                compact
-                persistirCookie={false}
-              />
+      <SearchToolbar
+        filtros={
+          <div className="flex min-w-0 flex-wrap items-end gap-3">
+            <section className="min-w-0" aria-label="Período">
+              <div className="mb-1 text-xs font-medium">Período</div>
+              <DateRangeFilter value={periodo} onChange={setPeriodo}
+                onConsultar={consultar} loading={loading} compact persistirCookie={false} />
             </section>
-
-            <section
-              className="min-w-0"
-              aria-label="Comparação"
-            >
-              <div className="mb-2 text-xs font-semibold">Comparação</div>
-              <ComparacaoPeriodo
-                periodo={periodo}
-                modo={modoComparacao}
-                personalizado={comparacaoPersonalizada}
-                onModo={setModoComparacao}
-                onPersonalizado={setComparacaoPersonalizada}
-                loading={loading}
-              />
+            <section className="min-w-0" aria-label="Comparação">
+              <div className="mb-1 text-xs font-medium">Comparação</div>
+              <ComparacaoPeriodo periodo={periodo} modo={modoComparacao}
+                personalizado={comparacaoPersonalizada} onModo={setModoComparacao}
+                onPersonalizado={setComparacaoPersonalizada} loading={loading} />
             </section>
-
-            <Button
-              size="sm"
-              className="shrink-0"
-              disabled={loading || !!erroPeriodo(periodo)}
-              onClick={() => consultar()}
-            >
-              {loading ? "Consultando..." : "Consultar"}
-            </Button>
           </div>
-
-          {periodo.inicial !== periodoConsultado.inicial ||
+        }
+        acoes={
+          <Button size="sm" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>
+            {loading ? "Consultando..." : "Consultar"}
+          </Button>
+        }
+        aviso={periodo.inicial !== periodoConsultado.inicial ||
           periodo.final !== periodoConsultado.final ||
           modoComparacao !== modoConsultado ||
           (modoComparacao === "personalizado" &&
             (comparacaoPersonalizada.inicial !== periodoAnterior.inicial ||
-              comparacaoPersonalizada.final !== periodoAnterior.final)) ? (
-            <p role="status" className="text-xs text-muted-foreground">
-              Alterações pendentes. Clique em Consultar para aplicar.
-            </p>
-          ) : null}
-
-          {!comparacaoDisponivel && (
-            <p
-              className="text-xs text-atencao"
-              role="status"
-            >
-              Comparação indisponível. Os indicadores atuais seguem disponíveis;
-              tente consultar novamente.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+              comparacaoPersonalizada.final !== periodoAnterior.final))
+          ? <span role="status">Alterações pendentes. Clique em Consultar.</span> : null}
+      />
+      {!comparacaoDisponivel && (
+        <p className="text-xs text-atencao" role="status">
+          Comparação indisponível. Os indicadores atuais seguem disponíveis; tente consultar novamente.
+        </p>
+      )}
 
       {erro ? (
         <FeedbackState
