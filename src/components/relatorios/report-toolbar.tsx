@@ -12,8 +12,8 @@ export function ReportToolbar({
 }) {
   return (
     <div className="no-print flex flex-wrap items-center justify-between gap-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">{acoes}</div>
-      <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{children}</div>
+      {acoes ? <div className="flex min-w-0 flex-wrap items-center gap-2">{acoes}</div> : null}
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">{children}</div>
     </div>
   );
 }
@@ -29,13 +29,13 @@ export function ReportFilters({
 }) {
   return (
     <details className="rounded-lg bg-muted/25 p-2 text-xs">
-      <summary className="cursor-pointer font-medium">
+      <summary className="min-h-11 cursor-pointer font-medium sm:min-h-8">
         Filtros{count ? ` (${count})` : ""}
       </summary>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {children}
         {count && onClear ? (
-          <Button size="sm" variant="ghost" onClick={onClear}>
+          <Button size="sm" variant="ghost" className="min-h-11 sm:min-h-8" onClick={onClear}>
             Limpar filtros
           </Button>
         ) : null}
