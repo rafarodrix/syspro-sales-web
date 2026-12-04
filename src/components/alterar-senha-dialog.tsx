@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 
@@ -31,6 +31,7 @@ export function AlterarSenhaDialog({ compacto = false }: { compacto?: boolean })
   const [confirmacao, setConfirmacao] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const enviando = useRef(false);
 
   function limpar() {
     setAtual("");
@@ -42,33 +43,40 @@ export function AlterarSenhaDialog({ compacto = false }: { compacto?: boolean })
 
   async function salvar(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (enviando.current) return;
     setErro(null);
 
     const validacao = validarTrocaSenha({ atual, nova, confirmacao });
     if (!validacao.ok) return setErro(validacao.erro);
 
+    enviando.current = true;
     setSalvando(true);
-    const { error } = await authClient.changePassword({
-      currentPassword: atual,
-      newPassword: nova,
-      revokeOtherSessions: true,
-    });
-    setSalvando(false);
-
-    if (error) {
-      setErro(mensagemErroSenha(error.code, error.message));
-      return;
+    try {
+      const { error } = await authClient.changePassword({
+        currentPassword: atual,
+        newPassword: nova,
+        revokeOtherSessions: true,
+      });
+      if (error) {
+        setErro(mensagemErroSenha(error.code, error.message));
+        return;
+      }
+      toast.success("Senha alterada. As outras sessões foram encerradas.");
+      setAberto(false);
+      limpar();
+    } catch {
+      setErro("Não foi possível conectar ao servidor. Tente novamente.");
+    } finally {
+      enviando.current = false;
+      setSalvando(false);
     }
-
-    toast.success("Senha alterada. As outras sessões foram encerradas.");
-    setAberto(false);
-    limpar();
   }
 
   return (
     <Dialog
       open={aberto}
       onOpenChange={(valor) => {
+        if (enviando.current) return;
         setAberto(valor);
         if (!valor) limpar();
       }}
@@ -77,7 +85,7 @@ export function AlterarSenhaDialog({ compacto = false }: { compacto?: boolean })
         <Button
           variant={compacto ? "ghost" : "outline"}
           size={compacto ? "icon" : "sm"}
-          className={compacto ? "size-8 shrink-0 text-muted-foreground hover:text-foreground" : undefined}
+          className={compacto ? "size-11 sm:size-8 shrink-0 text-muted-foreground hover:text-foreground" : undefined}
           title="Alterar minha senha"
           aria-label="Alterar minha senha"
         >
@@ -94,7 +102,7 @@ export function AlterarSenhaDialog({ compacto = false }: { compacto?: boolean })
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={salvar} className="space-y-3">
+        <form onSubmit={salvar} aria-busy={salvando} className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="senha-atual">Senha atual</Label>
             <Input
@@ -103,6 +111,7 @@ export function AlterarSenhaDialog({ compacto = false }: { compacto?: boolean })
               autoComplete="current-password"
               value={atual}
               onChange={(evento) => setAtual(evento.target.value)}
+              disabled={salvando}
               required
             />
           </div>
@@ -115,6 +124,7 @@ export function AlterarSenhaDialog({ compacto = false }: { compacto?: boolean })
               minLength={SENHA_MINIMA}
               value={nova}
               onChange={(evento) => setNova(evento.target.value)}
+              disabled={salvando}
               required
             />
             <p className="text-[11px] text-muted-foreground">Mínimo de {SENHA_MINIMA} caracteres.</p>
@@ -128,6 +138,7 @@ export function AlterarSenhaDialog({ compacto = false }: { compacto?: boolean })
               minLength={SENHA_MINIMA}
               value={confirmacao}
               onChange={(evento) => setConfirmacao(evento.target.value)}
+              disabled={salvando}
               required
             />
           </div>
