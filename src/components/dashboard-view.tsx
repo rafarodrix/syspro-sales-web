@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   Building2Icon,
@@ -110,6 +110,8 @@ export function DashboardView({
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo>(initialPeriod ?? periodoMesAtual());
   const [comparacaoDisponivel, setComparacaoDisponivel] = useState(initialComparacaoDisponivel);
   const [loading, setLoading] = useState(false);
+  const consultaAtiva = useRef<AbortController | null>(null);
+  useEffect(() => () => consultaAtiva.current?.abort(), []);
   const [vendas, setVendas] = useState<(VendaProduto | VendaComEmpresa)[]>(initialVendas);
   const [vendasAnteriores, setVendasAnteriores] = useState<(VendaProduto | VendaComEmpresa)[]>(
     initialVendasAnteriores,
@@ -255,6 +257,9 @@ export function DashboardView({
       toast.error(erroDatas ?? "Selecione uma empresa");
       return;
     }
+    consultaAtiva.current?.abort();
+    const controller = new AbortController();
+    consultaAtiva.current = controller;
     setLoading(true);
     setErro(null);
 
@@ -265,13 +270,14 @@ export function DashboardView({
         comparacaoPersonalizada,
       );
       const [dadosAtual, comparacao] = await Promise.all([
-        buscarVendasApi(empresaId, periodoDaConsulta),
-        buscarVendasApi(empresaId, ant).then(
+        buscarVendasApi(empresaId, periodoDaConsulta, { signal: controller.signal }),
+        buscarVendasApi(empresaId, ant, { signal: controller.signal }).then(
           (dados) => ({ dados, disponivel: true }),
           () => ({ dados: [] as (VendaProduto | VendaComEmpresa)[], disponivel: false }),
         ),
       ]);
 
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setVendas(dadosAtual);
       setVendasAnteriores(comparacao.dados);
       setComparacaoDisponivel(comparacao.disponivel);
@@ -302,12 +308,16 @@ export function DashboardView({
       );
       toast.success("Dashboard atualizado com sucesso!");
     } catch (causa) {
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       const mensagem =
         causa instanceof Error ? causa.message : "Erro ao carregar o dashboard.";
       setErro(mensagem);
       toast.error(mensagem);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted && consultaAtiva.current === controller) {
+        consultaAtiva.current = null;
+        setLoading(false);
+      }
     }
   }
 
