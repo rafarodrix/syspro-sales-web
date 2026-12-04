@@ -9,7 +9,6 @@ import {
   ShoppingCart,
   UsersRound,
   Package,
-  Award,
   Percent,
 } from "lucide-react";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
@@ -439,7 +438,7 @@ export function DashboardView({
       {comparando ? <p role="status" className="text-xs text-muted-foreground">Carregando comparação com o período anterior...</p> : null}
       {!erro && !comparando && !comparacaoDisponivel && (
         <p className="text-xs text-atencao" role="status">
-          Comparação indisponível. Os indicadores atuais seguem disponíveis; tente consultar novamente.
+          Comparativo indisponível. Os dados atuais permanecem válidos.
         </p>
       )}
 
@@ -456,7 +455,7 @@ export function DashboardView({
         <FeedbackState
           variant="empty"
           title="Nenhuma venda encontrada neste período"
-          description="Ajuste as datas ou selecione outra empresa para visualizar os indicadores e gráficos."
+          description="Altere o período ou a empresa."
           onRetry={() => consultar()}
           retryLabel="Consultar novamente"
         />
@@ -473,8 +472,9 @@ export function DashboardView({
       ) : null}
 
       {/* Linha de KPIs Executivos */}
-      {!erro && <section
-        className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6"
+      {!erro && (loading || vendas.length > 0) && <section
+        aria-busy={loading}
+        className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3 2xl:grid-cols-6"
         aria-label="Indicadores principais"
       >
         {loading ? (
@@ -654,16 +654,8 @@ export function DashboardView({
 
         {/* Destaques do Período & Performance */}
         <Card className="min-w-0 border-0 shadow-none xl:col-span-4 flex flex-col">
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-2">
-              <Award className="size-4 text-primary" />
-              <CardTitle className="text-base font-bold text-foreground">
-                Destaques do Período
-              </CardTitle>
-            </div>
-            <CardDescription className="text-xs">
-              O que mais contribuiu para as vendas.
-            </CardDescription>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-foreground">Destaques do período</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col divide-y divide-linha p-0">
             {destaques.melhorDia ? (
@@ -691,7 +683,7 @@ export function DashboardView({
                   Maior Pedido / NF
                 </span>
                 <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
-                  <span className="font-semibold text-foreground text-xs truncate max-w-[150px]" title={destaques.maiorVenda.cliente}>
+                  <span className="min-w-0 flex-1 break-words font-medium text-foreground text-xs" title={destaques.maiorVenda.cliente}>
                     {destaques.maiorVenda.cliente}
                   </span>
                   <span className="num font-semibold text-foreground text-sm">
@@ -723,7 +715,7 @@ export function DashboardView({
               </div>
             ) : null}
 
-            {!destaques.melhorDia && !destaques.maiorVenda && (
+            {!destaques.melhorDia && !destaques.maiorVenda && !destaques.topVendedor && (
               <div className="py-8 text-center text-xs text-muted-foreground">
                 Sem destaques para o período.
               </div>
@@ -740,25 +732,22 @@ export function DashboardView({
               <div className="flex items-center gap-2">
                 <Building2Icon className="size-4 text-primary" />
                 <CardTitle className="text-base font-bold text-foreground">
-                  Participação por Empresa no Faturamento
+                  Participação por empresa
                 </CardTitle>
               </div>
               <Badge variant="outline" className="text-[11px] font-mono">
                 {rankingPorEmpresa.length} unidades
               </Badge>
             </div>
-            <CardDescription className="text-xs">
-              Volume financeiro e representatividade percentual de cada unidade no período.
-            </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="divide-y divide-linha">
               {rankingPorEmpresa.map((emp) => (
                 <Link
                   key={emp.id}
                   prefetch={false}
                   href={`/vendas?${new URLSearchParams({empresa:emp.id,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final})}`}
-                  className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/30 p-3 hover:bg-muted/50 transition-colors group cursor-pointer"
+                  className="group flex min-w-0 flex-col gap-2 px-1 py-3 hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-bold text-xs text-foreground group-hover:text-primary transition-colors break-words min-w-0">
@@ -779,7 +768,7 @@ export function DashboardView({
                   {/* Barra de Progresso Visual */}
                   {emp.percentual >= 0 && emp.percentual <= 100 && rankingPorEmpresa.every(item => item.percentual >= 0 && item.percentual <= 100) && <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
-                      className="h-full rounded-full bg-primary transition-all duration-500"
+                      className="h-full rounded-full bg-primary motion-safe:transition-[width] duration-150"
                       style={{ width: `${Math.min(100, Math.max(0, emp.percentual))}%` }}
                     />
                   </div>}
@@ -791,14 +780,14 @@ export function DashboardView({
       )}
 
       {/* Linha de Rankings e Top Produtos com Drill-Down Clicável */}
-      <section className="grid gap-4 lg:grid-cols-12">
+      <section className="grid min-w-0 gap-4 lg:grid-cols-12">
         {/* Top Produtos */}
-        <div className="lg:col-span-6 flex flex-col">
+        <div className="min-w-0 lg:col-span-6 flex flex-col">
           <Card className="border-0 shadow-none h-full flex flex-col justify-between">
             <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-base font-bold text-foreground">
-                  Top Produtos por {metricaTopProdutos === "lucro" ? "Lucro" : "Faturamento"}
+                  Produtos em destaque
                 </CardTitle>
                 <FiltroRelatorio
                   rotulo="Métrica dos produtos"
@@ -810,9 +799,6 @@ export function DashboardView({
                   ]}
                 />
               </div>
-              <CardDescription className="text-xs">
-                Produtos com maior {metricaTopProdutos === "lucro" ? "contribuição ao lucro" : "volume financeiro vendido"} no período.
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <GraficoProdutos
@@ -838,7 +824,7 @@ export function DashboardView({
         {/* Vendedores */}
         <div className="lg:col-span-6 flex flex-col">
           <RankingCard
-            descricao="Vendas por vendedor."
+            descricao="Participação no faturamento."
             itens={resumo.porVendedor}
             titulo="Vendedores"
             empresaId={empresaId}
