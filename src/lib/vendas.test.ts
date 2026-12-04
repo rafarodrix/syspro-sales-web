@@ -608,3 +608,10 @@ describe("desconto nas dimensões consolidadas", () => {
     expect(modelosDocumento[0].descontoConcedido).toBe(40);
   });
 });
+
+describe("comparação com períodos desiguais", () => {
+  it("não inventa zero fora do período anterior, mas preserva zero observado no recorte consultado", () => {
+    const serie = dadosPorMetricaComparativa([], [], "faturamento", { inicial: "2026-12-01", final: "2026-12-03" }, { inicial: "2026-11-01", final: "2026-11-02" });
+    expect(serie.map(p => p.totalAnterior)).toEqual([0, 0, undefined]);
+  });
+});

@@ -50,6 +50,7 @@ export function Sparkline({
           <Area
             type="linear"
             dataKey="valor"
+            connectNulls={false}
             stroke="currentColor"
             strokeWidth={1.5}
             fill="currentColor"
@@ -131,7 +132,7 @@ export function GraficoLinha({
               boxShadow: "none",
             }}
             labelStyle={{ color: "var(--muted-foreground)", fontSize: 11 }}
-            formatter={(valor) => [formatar(Number(valor)), rotulo]}
+            formatter={(valor) => [valor == null || !Number.isFinite(Number(valor)) ? "Indisponível" : formatar(Number(valor)), rotulo]}
           />
           <Line
             type="linear"
@@ -199,7 +200,7 @@ export function GraficoBarras({
               boxShadow: "none",
             }}
             labelStyle={{ color: "var(--muted-foreground)", fontSize: 11 }}
-            formatter={(valor) => [formatar(Number(valor)), rotulo]}
+            formatter={(valor) => [valor == null || !Number.isFinite(Number(valor)) ? "Indisponível" : formatar(Number(valor)), rotulo]}
           />
           <Bar
             dataKey="valor"

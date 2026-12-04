@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
 import { ChevronRight, Layers, Users, Tag } from "lucide-react";
 import type { ItemRankeado } from "@/lib/vendas";
 import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
@@ -25,12 +26,14 @@ export function RankingCard({
   descricao,
   itens,
   empresaId,
+  periodo,
   drilldownParam,
 }: {
   titulo: string;
   descricao: string;
   itens: ItemRankeado[];
   empresaId?: string;
+  periodo?: PeriodoAnalitico;
   drilldownParam?: "departamento" | "vendedor" | "formaPagamento" | "cidade";
 }) {
   const principais = itens.slice(0, 5);
@@ -67,7 +70,7 @@ export function RankingCard({
             {principais.map((item, index) => {
               const href =
                 drilldownParam && empresaId
-                  ? `/vendas?empresa=${empresaId}&${drilldownParam}=${encodeURIComponent(item.nome)}`
+                  ? linkDetalheVendas(empresaId, periodo, drilldownParam, item.nome)
                   : undefined;
 
               const content = (

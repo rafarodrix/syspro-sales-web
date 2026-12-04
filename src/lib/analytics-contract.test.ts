@@ -1,0 +1,17 @@
+import { describe, expect, it } from "vitest";
+import { linkDetalheVendas, observacao, METRICAS } from "./analytics-contract";
+describe("contratos analíticos", () => {
+  it("distingue zero observado de ausência", () => {
+    expect(observacao(0)).toEqual({ status: "observed", value: 0 });
+    expect(observacao(undefined)).toEqual({ status: "unavailable", value: null });
+    expect(observacao(NaN)).toEqual({ status: "unavailable", value: null });
+  });
+  it("mantém escopo e período aplicado no detalhe", () => {
+    const url = linkDetalheVendas("A", { inicial: "2026-11-01", final: "2026-11-30" }, "vendedor", "A & B");
+    const params = new URL(url!, "https://example.test").searchParams;
+    expect(Object.fromEntries(params)).toEqual({ empresa: "A", periodoInicial: "2026-11-01", periodoFinal: "2026-11-30", vendedor: "A & B" });
+    expect(linkDetalheVendas("A", undefined, "vendedor", "B")).toBeUndefined();
+    expect(linkDetalheVendas("A", { inicial: "2026-11-01", final: "2026-11-30" }, "empresa", "B")).toBeUndefined();
+  });
+  it("identifica métricas sem duplicar IDs", () => expect(new Set(Object.values(METRICAS).map(m => m.id)).size).toBe(4));
+});

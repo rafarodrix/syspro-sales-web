@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
 import type { PontoFaturamento, ProdutoRankeado } from "@/lib/vendas";
 import {
   formatarMoeda,
@@ -333,10 +334,12 @@ export function GraficoFaturamento({
 export function GraficoProdutos({
   dados,
   empresaId,
+  periodo,
   rotuloMetrica = "faturamento",
 }: {
   dados: ProdutoRankeado[];
   empresaId?: string;
+  periodo?: PeriodoAnalitico;
   rotuloMetrica?: string;
 }) {
   if (!dados.length) return <EstadoVazio />;
@@ -363,7 +366,7 @@ export function GraficoProdutos({
       <div className="flex flex-col gap-3 py-1">
         {dados.map((item, index) => {
           const href = empresaId
-            ? `/vendas?empresa=${empresaId}&busca=${encodeURIComponent(item.produto)}`
+            ? linkDetalheVendas(empresaId, periodo, "busca", item.produto)
             : undefined;
 
           const content = (

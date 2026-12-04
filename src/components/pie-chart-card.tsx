@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
 import { CreditCard } from "lucide-react";
 import type { ItemRankeado } from "@/lib/vendas";
 import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
@@ -20,6 +21,7 @@ interface PieChartCardProps {
   descricao: string;
   itens: ItemRankeado[];
   empresaId?: string;
+  periodo?: PeriodoAnalitico;
   drilldownParam?: string;
 }
 
@@ -28,6 +30,7 @@ export function PieChartCard({
   descricao,
   itens,
   empresaId,
+  periodo,
   drilldownParam = "formaPagamento",
 }: PieChartCardProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -206,7 +209,7 @@ export function PieChartCard({
                 const isHovered = hoveredIndex === index;
                 const href =
                   item.nome !== "Outros" && empresaId
-                    ? `/vendas?empresa=${empresaId}&${drilldownParam}=${encodeURIComponent(item.nome)}`
+                    ? linkDetalheVendas(empresaId, periodo, drilldownParam, item.nome)
                     : undefined;
 
                 const content = (

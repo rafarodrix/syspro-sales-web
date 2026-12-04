@@ -808,6 +808,7 @@ export function DashboardView({
               <GraficoProdutos
                 dados={topProdutos}
                 empresaId={empresaId}
+                periodo={periodoConsultado}
                 rotuloMetrica={metricaTopProdutos === "lucro" ? "lucro bruto" : "faturamento"}
               />
             </CardContent>
@@ -821,6 +822,7 @@ export function DashboardView({
             itens={resumo.porDepartamento}
             titulo="Departamentos"
             empresaId={empresaId}
+                periodo={periodoConsultado}
             drilldownParam="departamento"
           />
         </div>
@@ -832,6 +834,7 @@ export function DashboardView({
             itens={resumo.porVendedor}
             titulo="Vendedores"
             empresaId={empresaId}
+                periodo={periodoConsultado}
             drilldownParam="vendedor"
           />
         </div>
@@ -843,6 +846,7 @@ export function DashboardView({
             itens={resumo.porFormaPagamento}
             titulo="Formas de Pagamento"
             empresaId={empresaId}
+                periodo={periodoConsultado}
             drilldownParam="formaPagamento"
           />
         </div>

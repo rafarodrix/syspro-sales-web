@@ -1852,7 +1852,7 @@ export function dadosPorMetricaComparativa(
       : null;
     return {
       ...pt,
-      totalAnterior: diaRelativo === null ? 0 : (anterioresPorDiaRelativo.get(diaRelativo) ?? 0),
+      totalAnterior: diaRelativo === null ? undefined : anterioresPorDiaRelativo.get(diaRelativo),
     };
   });
 }
