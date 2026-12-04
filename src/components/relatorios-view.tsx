@@ -987,10 +987,7 @@ export function RelatoriosView({
     driversVendedores,
     relatorioDeptos,
     relatorioGeografico,
-    mudancaMix,
-    classeAEmQueda,
-    relatorioABC,
-    concentracaoProdutosTop20,
+    relatorioUFs,
     relatorioFinanceiro,
   ]);
 
@@ -1171,7 +1168,7 @@ export function RelatoriosView({
                     compacto
                     comparacaoDisponivel={comparacaoDisponivel}
                     mostrarClientes={abaAtiva === "clientes"}
-                    itensExtra={indicadoresContextuais}
+                    itensExtra={abaAtiva === "curva-abc" ? [] : indicadoresContextuais}
                   />
                   </section>
                 )}
