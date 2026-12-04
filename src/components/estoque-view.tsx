@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FeedbackState } from "@/components/feedback-state";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { FiltrosPopover } from "@/components/ui/filtros-popover";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
@@ -12,7 +12,7 @@ import { DateRangeFilter, periodoMesAtual, type Periodo } from "@/components/dat
 import { ExportDropdown } from "@/components/export-dropdown";
 import { ReportTable, type ReportColumn } from "@/components/relatorios/report-table";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SecaoTitulo } from "@/components/relatorios/ui/secao-titulo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -64,7 +64,7 @@ const colunasMovimento: ReportColumn<MovimentoKardexPublico>[] = [
     cell: (item) => (
       <>
         <p className="text-xs font-medium">{item.produtoDescricao || "Produto sem descrição"}</p>
-        <p className="font-mono text-[11px] text-muted-foreground">
+        <p className="font-mono text-[length:var(--texto-xs)] text-muted-foreground">
           {item.produtoCodigoAuxiliar || "Sem código auxiliar"}
         </p>
       </>
@@ -85,7 +85,7 @@ const colunasMovimento: ReportColumn<MovimentoKardexPublico>[] = [
     cell: (item) => (
       <div className="flex flex-col items-start gap-1">
         <Badge variant="outline">{item.grupoDocumento || "Sem grupo"}</Badge>
-        <span className="text-[11px] text-muted-foreground">{item.classificacao.rotulo}</span>
+        <span className="text-[length:var(--texto-xs)] text-muted-foreground">{item.classificacao.rotulo}</span>
       </div>
     ),
   },
@@ -295,7 +295,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo="Kardex por Produto"
@@ -308,8 +308,8 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
             />
           }
         />
-        <div className="space-y-4">
-          <div className="max-w-sm space-y-1.5">
+        <SearchToolbar filtros={<>
+          <div className="w-full max-w-sm space-y-1.5">
             <Label htmlFor="estoque-codigo-auxiliar">Código auxiliar do produto</Label>
             <Input
               id="estoque-codigo-auxiliar"
@@ -332,11 +332,11 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
             semLimiteDias
             consultaDesabilitada={!codigoAuxiliar.trim()}
           />
-        </div>
+        </>} />
       </div>
 
       {erro && <FeedbackState variant="error" title="Não foi possível consultar o Kardex" description={erro} onRetry={() => consultar()} />}
-      {loading && <section aria-busy="true" className="space-y-3"><p role="status" className="text-sm text-muted-foreground">Consultando movimentações...</p><Skeleton className="h-20" /><Skeleton className="h-48" /></section>}
+      {loading && <FeedbackState variant="loading" title="Consultando movimentações" />}
       {!loading && !erro && consultado && periodoConsultado && (codigoAuxiliar.trim() !== codigoConsultado || periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Alterações pendentes. Os dados exibidos correspondem à última consulta concluída.</p>}
       {!loading && !erro && !consultado && <FeedbackState variant="empty" title="Consulte um produto" description="Informe o código auxiliar e o período para visualizar as movimentações." />}
 
@@ -418,29 +418,18 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
                 const entradas = itens.filter((item) => item.direcao === "entrada").length;
                 const saidas = itens.filter((item) => item.direcao === "saida").length;
                 return (
-                  <Card key={grupo} className="min-w-0 border-0 shadow-none">
-                    <CardHeader className="gap-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <CardTitle className="text-base">Estoque: {grupo}</CardTitle>
-                        {grupo === grupoPadrao ? <Badge>Grupo padrão</Badge> : null}
-                      </div>
-                      <CardDescription>
-                        {formatarNumero(itens.length, 0)} movimento(s) · {formatarNumero(entradas, 0)} entrada(s) · {formatarNumero(saidas, 0)} saída(s)
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                      <div className="px-3 pb-3">
+                  <section key={grupo} className="flex min-w-0 flex-col gap-3">
+                    <SecaoTitulo titulo={`Estoque: ${grupo}`} descricao={`${formatarNumero(itens.length, 0)} movimentos · ${formatarNumero(entradas, 0)} entradas · ${formatarNumero(saidas, 0)} saídas`} acao={grupo === grupoPadrao ? <Badge>Grupo padrão</Badge> : undefined} />
                         <ReportTable<MovimentoKardexPublico>
                           label={`movimentos do estoque ${grupo}`}
-                          caption={`Kardex do grupo de estoque ${grupo}`}
+                          preferenceId={`kardex:${empresaAtual?.id ?? "sem-empresa"}:${grupo}`}
+                          controlesTabela
                           data={itens}
                           rowKey={(item, index) => `${grupo}-${item.documento}-${item.dataMovimento}-${item.produtoCodigoAuxiliar}-${index}`}
                           showExport={false}
                           columns={colunasMovimento}
                         />
-                      </div>
-                    </CardContent>
-                  </Card>
+                  </section>
                 );
               })}
             </div>
