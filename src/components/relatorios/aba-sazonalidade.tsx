@@ -243,6 +243,7 @@ function TabelaSazonalidade({
   return (
     <ReportTable
       caption={`Sazonalidade por ${rotulo.toLowerCase()}`}
+              hiddenColumnIds={["valorBruto","descontos","acrescimos","comercial","custoReposicao"]}
       data={itens}
       rowKey={(item) => item.rotulo}
       resumo={(linhas) =>
