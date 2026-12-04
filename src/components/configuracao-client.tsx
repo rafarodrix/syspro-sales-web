@@ -45,7 +45,7 @@ export interface EmpresaRow {
   ativa: boolean;
   sysproBaseUrl: string;
   sysproUseIis: boolean;
-  sysproToken: string;
+  tokenConfigurado: boolean;
   coberturaCriticaDias: number;
   coberturaAtencaoDias: number;
   coberturaExcessoDias: number;
@@ -109,6 +109,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
   const [editBaseUrl, setEditBaseUrl] = useState("");
   const [editUseIis, setEditUseIis] = useState("false");
   const [editToken, setEditToken] = useState("");
+  const [removerToken, setRemoverToken] = useState(false);
   const [editAtiva, setEditAtiva] = useState(true);
   const [editCoberturaCritica, setEditCoberturaCritica] = useState(7);
   const [editCoberturaAtencao, setEditCoberturaAtencao] = useState(15);
@@ -124,16 +125,14 @@ export function ConfiguracaoClient({ empresas }: Props) {
   const [empresaTestandoId, setEmpresaTestandoId] = useState<string | null>(null);
   const [resultadoTestePorEmpresa, setResultadoTestePorEmpresa] = useState<Record<string, TesteResultado>>({});
 
-  async function testarConexaoEmpresa(empresa: { id: string; baseUrl: string; useIis: boolean; token?: string }) {
+  async function testarConexaoEmpresa(empresa: { id: string }) {
     setEmpresaTestandoId(empresa.id);
     try {
       const res = await fetch("/api/configuracao/testar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          baseUrl: empresa.baseUrl,
-          useIis: empresa.useIis,
-          token: empresa.token ?? "",
+          empresaId: empresa.id,
         }),
       });
       const data: TesteResultado = await res.json();
@@ -184,6 +183,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
         coberturaAtencaoDias: coberturaAtencao,
         coberturaExcessoDias: coberturaExcesso,
         coberturaCompraDias: coberturaCompra,
+        grupoEstoquePadrao: grupoEstoquePadrao.trim() || "GERAL",
       }),
     });
     setAdicionando(false);
@@ -198,6 +198,8 @@ export function ConfiguracaoClient({ empresas }: Props) {
     setCodigo("");
     setBaseUrl("http://localhost:8080");
     setUseIis("false");
+    setToken("");
+    setGrupoEstoquePadrao("GERAL");
     setCoberturaCritica(7);
     setCoberturaAtencao(15);
     setCoberturaExcesso(90);
@@ -212,7 +214,8 @@ export function ConfiguracaoClient({ empresas }: Props) {
     setEditCodigo(empresa.empresaCodigo);
     setEditBaseUrl(empresa.sysproBaseUrl || "http://localhost:8080");
     setEditUseIis(empresa.sysproUseIis ? "true" : "false");
-    setEditToken(empresa.sysproToken ?? "");
+    setEditToken("");
+    setRemoverToken(false);
     setEditAtiva(empresa.ativa);
     setEditCoberturaCritica(empresa.coberturaCriticaDias);
     setEditCoberturaAtencao(empresa.coberturaAtencaoDias);
@@ -243,7 +246,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
         empresaCodigo: editCodigo.trim(),
         sysproBaseUrl: editBaseUrl.trim(),
         sysproUseIis: editUseIis === "true",
-        sysproToken: editToken.trim(),
+        ...(removerToken ? { sysproToken: "" } : editToken.trim() ? { sysproToken: editToken.trim() } : {}),
         ativa: editAtiva,
         coberturaCriticaDias: editCoberturaCritica,
         coberturaAtencaoDias: editCoberturaAtencao,
@@ -260,6 +263,8 @@ export function ConfiguracaoClient({ empresas }: Props) {
     }
     toast.success("Empresa atualizada com sucesso!");
     setEmpresaParaEditar(null);
+    setEditToken("");
+    setRemoverToken(false);
     router.refresh();
   }
 
@@ -410,6 +415,8 @@ export function ConfiguracaoClient({ empresas }: Props) {
               </Label>
               <Input
                 id="tokenNovo"
+                type="password"
+                autoComplete="new-password"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 placeholder="Bearer exigido pelo SysproServer (deixe vazio se não usar)"
@@ -560,13 +567,11 @@ export function ConfiguracaoClient({ empresas }: Props) {
                               onClick={() =>
                                 testarConexaoEmpresa({
                                   id: empresa.id,
-                                  baseUrl: empresa.sysproBaseUrl || "http://localhost:8080",
-                                  useIis: empresa.sysproUseIis,
-                                  token: empresa.sysproToken,
+
                                 })
                               }
                               disabled={isTestando}
-                              className="h-7 px-2 text-[11px] font-semibold gap-1"
+                              className="h-11 sm:h-8 px-2 text-xs font-medium gap-1"
                               title="Testar Conexão do Servidor Syspro desta Empresa"
                             >
                               <Activity className={`size-3.5 ${isTestando ? "animate-spin text-primary" : "text-emerald-500"}`} />
@@ -578,7 +583,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                               size="icon"
                               variant="ghost"
                               onClick={() => abrirEdicao(empresa)}
-                              className="size-7 text-muted-foreground hover:text-foreground"
+                              className="size-11 sm:size-8 text-muted-foreground hover:text-foreground"
                               title="Editar Configurações da Empresa"
                             >
                               <Edit2 className="size-3.5" />
@@ -589,7 +594,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
                               size="icon"
                               variant="ghost"
                               onClick={() => setEmpresaParaExcluir(empresa)}
-                              className="size-7 text-muted-foreground hover:text-destructive"
+                              className="size-11 sm:size-8 text-muted-foreground hover:text-destructive"
                               title="Excluir Empresa"
                             >
                               <Trash2 className="size-3.5" />
@@ -623,7 +628,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
 
       {/* Dialog de Edição de Empresa & Conexão */}
       <Dialog open={Boolean(empresaParaEditar)} onOpenChange={(open) => !open && setEmpresaParaEditar(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">
               Editar Empresa & Conexão Syspro
@@ -680,16 +685,12 @@ export function ConfiguracaoClient({ empresas }: Props) {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-semibold">Token da API Syspro</Label>
-              <Input
-                value={editToken}
-                onChange={(e) => setEditToken(e.target.value)}
-                placeholder="Bearer exigido pelo SysproServer (deixe vazio se não usar)"
-                className="text-xs font-mono"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                O token é do servidor Syspro: ao salvar, ele passa a valer para todas as filiais da mesma URL.
-              </p>
+              <Label htmlFor="editToken" className="text-xs font-semibold">Token da API Syspro</Label>
+              <p className="text-xs text-muted-foreground">{empresaParaEditar?.tokenConfigurado ? "Credencial configurada. O valor armazenado não é exibido." : "Nenhuma credencial configurada."}</p>
+              <Input id="editToken" type="password" autoComplete="new-password" value={editToken} disabled={removerToken}
+                onChange={(e) => setEditToken(e.target.value)} placeholder="Novo token (opcional)" className="text-base sm:text-sm font-mono" />
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={removerToken} onChange={(e) => { setRemoverToken(e.target.checked); setEditToken(""); }} className="size-4 accent-primary" /> Remover credencial do servidor</label>
+              <p className="text-xs text-muted-foreground">Deixe o campo vazio para manter a credencial do servidor atual. Ao mudar de servidor, a credencial anterior não será transferida. Substituir ou remover o token afeta todas as filiais do servidor de destino.</p>
             </div>
             <div className="rounded-lg border bg-muted/20 p-3">
               <p className="mb-3 text-xs font-semibold text-foreground">Parâmetros de cobertura</p>
