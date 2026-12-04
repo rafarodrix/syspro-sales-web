@@ -17,7 +17,7 @@ export function ActionMetricCard({
       <span className="break-words text-[length:var(--texto-xs)] font-medium uppercase tracking-wide text-muted-foreground">
         {titulo}
       </span>
-      <span className="num mt-1.5 break-words text-[length:var(--texto-xl)] font-semibold leading-tight tracking-tight text-foreground">
+      <span className="num mt-1.5 whitespace-nowrap text-[length:clamp(1rem,1.05vw,1.375rem)] font-semibold leading-tight tracking-tight text-foreground">
         {valor}
       </span>
       <span className="mt-2 text-[length:var(--texto-xs)] leading-snug text-muted-foreground">{descricao}</span>
