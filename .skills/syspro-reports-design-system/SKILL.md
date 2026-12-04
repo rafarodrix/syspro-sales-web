@@ -77,3 +77,5 @@ Antes de mudar navegação, PWA ou troca de empresa, consulte a seção Web-firs
 ## Separação de relatórios
 
 Usar a organização da Análise de Compras: consulta/contexto → indicadores → resultados (filtros, tabela, totais e paginação) → diagnósticos → GlossarioRelatorio independente e recolhido. Não agrupar interpretação e definições dentro do card da tabela. Reutilizar ReportTable, ReportDiagnostics e MetricsStrip; preservar fórmulas e definições. Verificar o padrão no documento oficial e homologar visualmente.
+
+Identidade: Trilink / Reports; Syspro ERP é fonte. Administração no dropdown da conta condicionado às permissões, sem perfil duplicado na topbar. Filtros e seletores em faixas independentes antes da tabela. Consolidar dependência, concentração e diagnósticos em uma única seção Outros indicadores por visão; glossário separado.
