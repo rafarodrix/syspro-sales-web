@@ -24,6 +24,7 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
   const [busca, setBusca] = useState("");
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const emTroca = useRef(false);
+  const inicioTroca = useRef<{ inicio: number; alvo: string } | null>(null);
   const atual = empresaSelecionada || empresas[0]?.id || "";
   const idsAtuais = atual === "todas" ? empresas.map(e => e.id) : atual.split(",").filter(Boolean);
   const nome = atual === "todas" || idsAtuais.length > 1
@@ -31,8 +32,15 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
     : empresas.find(e => e.id === atual)?.razaoSocial ?? "Empresa";
 
   useEffect(() => {
-    if (!pendente) emTroca.current = false;
-  }, [pendente]);
+    if (!pendente) {
+      emTroca.current = false;
+      const troca = inicioTroca.current;
+      if (troca) {
+        performance.measure("reports:company-switch", { start: troca.inicio, end: performance.now(), detail: { success: atual === troca.alvo } });
+        inicioTroca.current = null;
+      }
+    }
+  }, [pendente, atual]);
 
   useEffect(() => {
     if (!atual) return;
@@ -54,6 +62,7 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
       return;
     }
     emTroca.current = true;
+    inicioTroca.current = { inicio: performance.now(), alvo };
     setAberto(false);
     const params = new URLSearchParams(searchParams.toString());
     params.set("empresa", alvo);
