@@ -16,11 +16,11 @@ import {
   LogOut,
 } from "lucide-react";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
-import { useTheme } from "next-themes";
-import { Moon, Sun, Monitor, Palette } from "lucide-react";
+import { Palette } from "lucide-react";
+import { ThemeMenuItems } from "@/components/theme-menu-items";
 import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
 import { useLogout } from "@/components/logout-button";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { BuildUpdateNotice, ConnectionStatus, InstallGuide } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
@@ -67,7 +67,6 @@ export function AppShell({
   empresaSelecionada,
   children,
 }: AppShellProps) {
-  const { theme, setTheme } = useTheme();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const abaAtiva = searchParams.get("aba") || "curva-abc";
@@ -267,11 +266,7 @@ export function AppShell({
           <DropdownMenuSub>
             <DropdownMenuSubTrigger className="min-h-11 sm:min-h-9"><Palette aria-hidden />Aparência</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-                <DropdownMenuRadioItem value="light" className="min-h-11 sm:min-h-9"><Sun aria-hidden />Claro</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="dark" className="min-h-11 sm:min-h-9"><Moon aria-hidden />Escuro</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="system" className="min-h-11 sm:min-h-9"><Monitor aria-hidden />Sistema</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
+              <ThemeMenuItems />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={() => { if (mobile) setMobileOpen(false); setSenhaAberta(true); }}><KeyRound aria-hidden />Alterar senha</DropdownMenuItem>
