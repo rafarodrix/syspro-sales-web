@@ -110,6 +110,7 @@ export function DashboardView({
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo>(initialPeriod ?? periodoMesAtual());
   const [comparacaoDisponivel, setComparacaoDisponivel] = useState(initialComparacaoDisponivel);
   const [loading, setLoading] = useState(false);
+  const [comparando, setComparando] = useState(false);
   const consultaAtiva = useRef<AbortController | null>(null);
   useEffect(() => () => consultaAtiva.current?.abort(), []);
   const [vendas, setVendas] = useState<(VendaProduto | VendaComEmpresa)[]>(initialVendas);
@@ -261,6 +262,7 @@ export function DashboardView({
     const controller = new AbortController();
     consultaAtiva.current = controller;
     setLoading(true);
+    setComparando(false);
     setErro(null);
 
     try {
@@ -269,18 +271,13 @@ export function DashboardView({
         modoComparacao,
         comparacaoPersonalizada,
       );
-      const [dadosAtual, comparacao] = await Promise.all([
-        buscarVendasApi(empresaId, periodoDaConsulta, { signal: controller.signal }),
-        buscarVendasApi(empresaId, ant, { signal: controller.signal }).then(
-          (dados) => ({ dados, disponivel: true }),
-          () => ({ dados: [] as (VendaProduto | VendaComEmpresa)[], disponivel: false }),
-        ),
-      ]);
-
+      const dadosAtual = await buscarVendasApi(empresaId, periodoDaConsulta, { signal: controller.signal });
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setVendas(dadosAtual);
-      setVendasAnteriores(comparacao.dados);
-      setComparacaoDisponivel(comparacao.disponivel);
+      setVendasAnteriores([]);
+      setComparacaoDisponivel(false);
+      setComparando(true);
+      setLoading(false);
       setPeriodoConsultado(periodoDaConsulta);
       setPeriodoAnterior(ant);
       setModoConsultado(modoComparacao);
@@ -306,7 +303,16 @@ export function DashboardView({
       setUltimaAtualizacao(
         agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
       );
-      toast.success("Dashboard atualizado com sucesso!");
+      try {
+        const anterior = await buscarVendasApi(empresaId, ant, { signal: controller.signal });
+        if (controller.signal.aborted || consultaAtiva.current !== controller) return;
+        setVendasAnteriores(anterior);
+        setComparacaoDisponivel(true);
+      } catch {
+        if (controller.signal.aborted || consultaAtiva.current !== controller) return;
+        setComparacaoDisponivel(false);
+      }
+      toast.success("Dashboard atualizado!");
     } catch (causa) {
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       const mensagem =
@@ -317,6 +323,7 @@ export function DashboardView({
       if (!controller.signal.aborted && consultaAtiva.current === controller) {
         consultaAtiva.current = null;
         setLoading(false);
+        setComparando(false);
       }
     }
   }
@@ -385,7 +392,7 @@ export function DashboardView({
         acoes={<ExportDropdown
           onExportarPdf={() => handleExportarPdf("download")}
           onImprimir={() => handleExportarPdf("imprimir")}
-          disabled={loading || vendas.length === 0}
+          disabled={loading || comparando || vendas.length === 0}
           label="Exportar"
         />}
       />
@@ -412,7 +419,8 @@ export function DashboardView({
           }}>{loading ? "Consultando..." : "Aplicar filtros"}</Button>
         </div>
       </Drawer>
-      {!comparacaoDisponivel && (
+      {comparando ? <p role="status" className="text-xs text-muted-foreground">Carregando comparação com o período anterior...</p> : null}
+      {!comparando && !comparacaoDisponivel && (
         <p className="text-xs text-atencao" role="status">
           Comparação indisponível. Os indicadores atuais seguem disponíveis; tente consultar novamente.
         </p>
@@ -437,7 +445,7 @@ export function DashboardView({
         />
       ) : null}
 
-      {!loading && !erro && alertasGerenciais.length > 0 ? (
+      {!loading && !comparando && !erro && comparacaoDisponivel && alertasGerenciais.length > 0 ? (
         <DashboardAlerts
           alertas={alertasGerenciais}
           empresaId={empresaId}
