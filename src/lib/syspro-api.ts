@@ -171,7 +171,7 @@ async function request<T>(
   const url = `${baseUrl}${buildPath(config, rota)}?${params.toString()}`;
 
   const res = await fetch(url, {
-    signal: signal ?? AbortSignal.timeout(30_000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000),
     headers: {
       Accept: "application/json",
       ...(config.token?.trim() ? { Authorization: `Bearer ${config.token.trim()}` } : {}),
