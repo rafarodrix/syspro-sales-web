@@ -26,6 +26,7 @@ export function TablePagination({
   className = "",
 }: TablePaginationProps) {
   const totalPaginas = Math.max(1, Math.ceil(totalItens / itensPorPagina));
+  const pagina = Math.max(1, Math.min(paginaAtual, totalPaginas));
 
   if (totalItens <= 0) return null;
 
@@ -46,7 +47,7 @@ export function TablePagination({
             onPaginaChange(1);
           }}
           aria-label="Registros por página"
-          className="min-h-11 sm:min-h-8 rounded-md border border-border bg-background px-2 font-medium text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary cursor-pointer text-xs"
+          className="min-h-11 sm:min-h-8 rounded-md border border-border bg-background px-2 font-medium text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary cursor-pointer text-base md:text-xs"
         >
           {opcoesItensPorPagina.map((op) => (
             <option key={op} value={op}>
@@ -55,28 +56,28 @@ export function TablePagination({
           ))}
         </select>
         <span aria-live="polite">
-          <strong className="text-foreground num">{formatarNumero((paginaAtual - 1) * itensPorPagina + 1, 0)}–{formatarNumero(Math.min(paginaAtual * itensPorPagina, totalItens), 0)}</strong> de {formatarNumero(totalItens, 0)} {labelItens}
+          <strong className="text-foreground num">{formatarNumero((pagina - 1) * itensPorPagina + 1, 0)}–{formatarNumero(Math.min(pagina * itensPorPagina, totalItens), 0)}</strong> de {formatarNumero(totalItens, 0)} {labelItens}
         </span>
       </div>
 
       {/* Navegação de Páginas */}
-      {totalPaginas > 1 ? <div className="flex min-w-0 flex-wrap items-center gap-1 sm:ml-auto">
+      {totalPaginas > 1 ? <div className="flex w-full min-w-0 items-center justify-between gap-2 sm:ml-auto sm:w-auto sm:justify-end">
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon-sm"
           onClick={() => onPaginaChange(1)}
-          disabled={paginaAtual <= 1}
+          disabled={pagina <= 1}
           title="Primeira página"
           aria-label="Primeira página"
-          className="size-11 sm:size-8"
+          className="hidden size-11 sm:inline-flex sm:size-8"
         >
           <ChevronsLeft className="size-3.5" />
         </Button>
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon-sm"
-          onClick={() => onPaginaChange(Math.max(1, paginaAtual - 1))}
-          disabled={paginaAtual <= 1}
+          onClick={() => onPaginaChange(Math.max(1, pagina - 1))}
+          disabled={pagina <= 1}
           title="Página anterior"
           aria-label="Página anterior"
           className="size-11 sm:size-8"
@@ -84,15 +85,15 @@ export function TablePagination({
           <ChevronLeft className="size-3.5" />
         </Button>
 
-        <span className="px-2 num font-medium text-foreground text-xs select-none">
-          Página {paginaAtual} de {totalPaginas}
+        <span aria-label={`Página ${pagina} de ${totalPaginas}`} className="px-2 num font-medium text-foreground text-xs select-none">
+          {pagina} / {totalPaginas}
         </span>
 
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon-sm"
-          onClick={() => onPaginaChange(Math.min(totalPaginas, paginaAtual + 1))}
-          disabled={paginaAtual >= totalPaginas}
+          onClick={() => onPaginaChange(Math.min(totalPaginas, pagina + 1))}
+          disabled={pagina >= totalPaginas}
           title="Próxima página"
           aria-label="Próxima página"
           className="size-11 sm:size-8"
@@ -100,13 +101,13 @@ export function TablePagination({
           <ChevronRight className="size-3.5" />
         </Button>
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon-sm"
           onClick={() => onPaginaChange(totalPaginas)}
-          disabled={paginaAtual >= totalPaginas}
+          disabled={pagina >= totalPaginas}
           title="Última página"
           aria-label="Última página"
-          className="size-11 sm:size-8"
+          className="hidden size-11 sm:inline-flex sm:size-8"
         >
           <ChevronsRight className="size-3.5" />
         </Button>
