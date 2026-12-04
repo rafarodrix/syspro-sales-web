@@ -22,7 +22,7 @@ export default async function ConfiguracoesPage() {
             razaoSocial: e.razaoSocial,
             empresaCodigo: e.empresaCodigo,
             ativa: e.ativa,
-            sysproBaseUrl: e.sysproBaseUrl || "http://localhost:8080",
+            sysproBaseUrl: e.sysproBaseUrl ?? "",
             sysproUseIis: e.sysproUseIis,
             tokenConfigurado: Boolean(e.sysproToken?.trim()),
             coberturaCriticaDias: e.coberturaCriticaDias,
