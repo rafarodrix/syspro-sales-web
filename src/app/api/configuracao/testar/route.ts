@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/database";
 import { NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, validarJson } from "@/lib/api-route";
 import { dataInputParaSyspro, dataParaInput } from "@/lib/vendas";
@@ -14,7 +15,13 @@ export async function POST(request: Request) {
   try {
     const json = await validarJson(request, configuracaoTesteSchema, "Configuração inválida.");
     if (!json.ok) return json.response;
-    const { baseUrl, useIis, token } = json.value;
+    let config: { baseUrl: string; useIis: boolean; token?: string };
+    if ("empresaId" in json.value) {
+      const empresa = await prisma.empresa.findUnique({ where: { id: json.value.empresaId }, select: { sysproBaseUrl: true, sysproUseIis: true, sysproToken: true } });
+      if (!empresa?.sysproBaseUrl) return NextResponse.json({ error: "Empresa ou servidor não encontrado." }, { status: 404 });
+      config = { baseUrl: empresa.sysproBaseUrl, useIis: Boolean(empresa.sysproUseIis), token: empresa.sysproToken ?? undefined };
+    } else config = json.value;
+    const { baseUrl, useIis, token } = config;
 
     let sanitizedBase: string;
     try {
@@ -98,9 +105,9 @@ export async function POST(request: Request) {
       registrosRetornados: registros,
       mensagem: `Conexão bem sucedida! ${registros} registros nos últimos 7 dias.`,
     });
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Erro desconhecido ao testar conexão." },
+      { error: "Erro ao testar conexão." },
       { status: 500 },
     );
   }
