@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useRef, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -10,11 +10,9 @@ import {
   Plus,
   Trash2,
   Edit2,
-  Save,
   Crown,
   Briefcase,
   UserCheck,
-  KeyRound,
 } from "lucide-react";
 import { executarMutacaoAdministrativa } from "@/lib/admin-request";
 import { Drawer } from "@/components/ui/drawer";
@@ -127,104 +125,77 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
   const [cadastroAberto, setCadastroAberto] = useState(false);
   const [busca, setBusca] = useState("");
 
-  // Criação
+  const [usuarioParaEditar, setUsuarioParaEditar] = useState<UsuarioRow | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [roles, setRoles] = useState<PerfilAcesso[]>(["vendas"]);
-  const [criando, setCriando] = useState(false);
-
-  // Edição
-  const [usuarioParaEditar, setUsuarioParaEditar] = useState<UsuarioRow | null>(null);
-  const [editNome, setEditNome] = useState("");
-  const [editEmail, setEditEmail] = useState("");
-  const [editRoles, setEditRoles] = useState<PerfilAcesso[]>(["vendas"]);
-  const [editPassword, setEditPassword] = useState("");
-  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const envio = useRef(false);
 
   // Exclusão
   const [usuarioParaExcluir, setUsuarioParaExcluir] = useState<UsuarioRow | null>(null);
 
-  function abrirEdicao(u: UsuarioRow) {
-    const perfis = obterPerfisAcesso(u.role);
-    if (perfis.length === 0) {
-      toast.error("Este usuário possui um perfil inválido. Execute a normalização de perfis.");
-      return;
-    }
-    setUsuarioParaEditar(u);
-    setEditNome(u.name);
-    setEditEmail(u.email);
-    setEditRoles(perfis);
-    setEditPassword("");
-  }
-
-  async function salvarEdicao() {
-    if (!usuarioParaEditar || !editNome.trim() || !editEmail.trim()) {
-      toast.error("Preencha nome e e-mail");
-      return;
-    }
-    if (editPassword && editPassword.length < 12) {
-      toast.error("A nova senha deve ter no minimo 12 caracteres");
-      return;
-    }
-
-    if (salvandoEdicao) return;
-    setSalvandoEdicao(true);
-    const res = await executarMutacaoAdministrativa("/api/usuarios", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: usuarioParaEditar.id,
-        name: editNome.trim(),
-        email: editEmail.trim(),
-        roles: editRoles,
-        password: editPassword || undefined,
-      }),
-    });
-    setSalvandoEdicao(false);
-    if (!res.ok) {
-      toast.error(res.error ?? "Erro ao salvar alterações do usuário");
-      return;
-    }
-    toast.success("Usuário atualizado com sucesso!");
+  function abrirCadastro() {
     setUsuarioParaEditar(null);
-    setEditPassword("");
-    router.refresh();
-  }
-
-  async function criarUsuario() {
-    if (!name.trim() || !email.trim() || !password.trim()) {
-      toast.error("Preencha nome, e-mail e senha");
-      return;
-    }
-    if (password.length < 12) {
-      toast.error("A senha deve ter no minimo 12 caracteres");
-      return;
-    }
-    if (criando) return;
-    setCriando(true);
-    const res = await executarMutacaoAdministrativa("/api/usuarios", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: name.trim(),
-        email: email.trim(),
-        password,
-        roles,
-      }),
-    });
-    setCriando(false);
-    if (!res.ok) {
-      toast.error(res.error ?? "Erro ao criar usuário");
-      return;
-    }
-    toast.success("Usuário criado com sucesso!");
     setName("");
     setEmail("");
     setPassword("");
     setRoles(["vendas"]);
+    setCadastroAberto(true);
+  }
+
+  function abrirEdicao(u: UsuarioRow) {
+    const perfis = obterPerfisAcesso(u.role);
+    if (!perfis.length) {
+      toast.error("Este usuário possui um perfil inválido.");
+      return;
+    }
+    setUsuarioParaEditar(u);
+    setName(u.name);
+    setEmail(u.email);
+    setRoles(perfis);
+    setPassword("");
+    setCadastroAberto(true);
+  }
+
+  function fecharCadastro() {
+    if (envio.current) return;
     setCadastroAberto(false);
-    router.refresh();
+    setPassword("");
+    setUsuarioParaEditar(null);
+  }
+
+  async function salvarUsuario(evento: React.FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (envio.current) return;
+    const editando = usuarioParaEditar !== null;
+    if (!name.trim() || !email.trim() || (!editando && !password)) {
+      toast.error("Preencha os campos obrigatórios.");
+      return;
+    }
+    if ((!editando || password) && password.length < 12) {
+      toast.error("A senha deve ter no mínimo 12 caracteres.");
+      return;
+    }
+    envio.current = true;
+    setSalvando(true);
+    try {
+      const res = await executarMutacaoAdministrativa("/api/usuarios", {
+        method: editando ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...(editando ? {id: usuarioParaEditar?.id} : {}), name: name.trim(), email: email.trim(), roles, ...(password ? {password} : {}) }),
+      });
+      if (!res.ok) { toast.error(res.error ?? "Não foi possível salvar o usuário."); return; }
+      toast.success(editando ? "Usuário atualizado." : "Usuário cadastrado.");
+      setCadastroAberto(false);
+      setPassword("");
+      setUsuarioParaEditar(null);
+      router.refresh();
+    } finally {
+      envio.current = false;
+      setSalvando(false);
+    }
   }
 
   async function confirmarExclusao() {
@@ -297,65 +268,20 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
     <div className="space-y-6">
       {/* Resumo de Usuários e Permissões */}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button className="min-h-11" onClick={() => setCadastroAberto(true)}><Plus className="size-4" /> Novo usuário</Button>
+        <Button className="min-h-11" onClick={abrirCadastro}><Plus className="size-4" /> Novo usuário</Button>
       </div>
       <MetricsStrip itens={[{ rotulo: "Usuários cadastrados", valor: String(usuarios.length) }, ...PERFIS_ORDENADOS.map(perfil => ({ rotulo: perfil.nome, valor: String(totaisPorPerfil[perfil.id]) }))]} />
       <p className="text-xs text-muted-foreground">Um usuário pode possuir mais de um perfil.</p>
-      <Drawer aberto={cadastroAberto} onOpenChange={open => { if (!criando) { setCadastroAberto(open); if (!open) setPassword(""); } }} titulo="Novo usuário" largura="640px" meta="Identificação e perfis de acesso">
-        <div className="space-y-4 p-4 sm:p-6">
-          <div className="grid gap-3 sm:grid-cols-2 ">
-            <div className="space-y-1">
-              <Label htmlFor="nome" className="text-xs font-semibold">
-                Nome Completo
-              </Label>
-              <Input
-                id="nome"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ex: João da Silva"
-                className="text-base sm:text-sm"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="email" className="text-xs font-semibold">
-                E-mail de Acesso
-              </Label>
-              <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="joao@empresa.com.br"
-                className="text-base sm:text-sm"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="senha" className="text-xs font-semibold">
-                Senha Inicial
-              </Label>
-              <Input
-                id="senha"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimo 12 caracteres"
-                className="text-base sm:text-sm"
-              />
-            </div>
-            <div className="sm:col-span-2 ">
-              <SeletorPerfis value={roles} onChange={setRoles} idPrefix="novo-perfil" />
-            </div>
-          </div>
-          <Button
-            onClick={criarUsuario}
-            disabled={criando}
-            className="min-h-11 w-full gap-1.5"
-          >
-            <Plus className="size-4" />
-            {criando ? "Criando usuário..." : "Cadastrar Usuário"}
-          </Button>
-
-        </div>
+      <Drawer aberto={cadastroAberto} onOpenChange={open => { if (!open) fecharCadastro(); }} titulo={usuarioParaEditar ? "Editar usuário" : "Novo usuário"} largura="640px" meta="Identificação e perfis de acesso">
+        <form onSubmit={salvarUsuario} aria-busy={salvando} className="space-y-5 p-4 sm:p-6">
+          <fieldset disabled={salvando} className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <div className="space-y-2"><Label htmlFor="nome">Nome completo</Label><Input id="nome" required value={name} onChange={e => setName(e.target.value)} autoComplete="off" /></div>
+            <div className="space-y-2"><Label htmlFor="email">E-mail de acesso</Label><Input id="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="off" /></div>
+            <div className="space-y-2 sm:col-span-2"><Label htmlFor="senha">{usuarioParaEditar ? "Nova senha (opcional)" : "Senha inicial"}</Label><Input id="senha" type="password" minLength={12} required={!usuarioParaEditar} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} /><p className="text-xs text-muted-foreground">{usuarioParaEditar ? "Deixe em branco para manter a senha atual." : "Mínimo de 12 caracteres."}</p></div>
+            <div className="sm:col-span-2"><SeletorPerfis value={roles} onChange={setRoles} idPrefix="usuario-perfil" /></div>
+          </fieldset>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-linha pt-4"><Button type="button" variant="outline" disabled={salvando} onClick={fecharCadastro}>Cancelar</Button><Button type="submit" disabled={salvando}>{salvando ? "Salvando..." : "Salvar usuário"}</Button></div>
+        </form>
       </Drawer>
 
 
@@ -549,78 +475,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
       </Card>
 
       {/* Diálogo de Edição de Usuário */}
-      <Dialog
-        open={Boolean(usuarioParaEditar)}
-        onOpenChange={(open) => !open && setUsuarioParaEditar(null)}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Editar Usuário</DialogTitle>
-            <DialogDescription>
-              Altere o nome, e-mail, perfil de acesso ou redefina a senha do usuário.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-2 text-xs">
-            <div className="space-y-1">
-              <Label htmlFor="editNome" className="text-xs font-semibold">
-                Nome Completo
-              </Label>
-              <Input
-                id="editNome"
-                value={editNome}
-                onChange={(e) => setEditNome(e.target.value)}
-                className="text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="editEmail" className="text-xs font-semibold">
-                E-mail
-              </Label>
-              <Input
-                id="editEmail"
-                type="email"
-                value={editEmail}
-                onChange={(e) => setEditEmail(e.target.value)}
-                className="text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <SeletorPerfis value={editRoles} onChange={setEditRoles} idPrefix="editar-perfil" />
-            </div>
-            <div className="space-y-1 border-t pt-2">
-              <Label htmlFor="editPassword" className="text-xs font-semibold flex items-center gap-1">
-                <KeyRound className="size-3 text-muted-foreground" />
-                Redefinir Senha (opcional)
-              </Label>
-              <Input
-                id="editPassword"
-                type="password"
-                placeholder="Deixe em branco para manter a senha atual"
-                value={editPassword}
-                onChange={(e) => setEditPassword(e.target.value)}
-                className="text-xs"
-              />
-            </div>
-          </div>
-          <DialogFooter className="gap-2 sm:justify-end">
-            <Button
-              variant="outline"
-              onClick={() => setUsuarioParaEditar(null)}
-              disabled={salvandoEdicao}
-            >
-              Cancelar
-            </Button>
-            <Button
-              onClick={salvarEdicao}
-              disabled={salvandoEdicao}
-              className="gap-1.5 font-semibold"
-            >
-              <Save className="size-3.5" />
-              {salvandoEdicao ? "Salvando..." : "Salvar Alterações"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+
 
       {/* Diálogo de Confirmação de Exclusão */}
       <Dialog
