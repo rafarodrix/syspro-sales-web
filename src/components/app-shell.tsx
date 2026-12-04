@@ -20,7 +20,6 @@ import {
   ChevronRight,
   ChevronDown,
   Ellipsis,
-  X,
   ShieldCheck,
 } from "lucide-react";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
@@ -29,6 +28,7 @@ import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
 import { LogOutButton } from "@/components/logout-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Drawer } from "@/components/ui/drawer";
 import { CommandPalette } from "@/components/command-palette";
 import { relatoriosVendas } from "@/lib/navigation";
 import { nomesPerfis, temPermissao } from "@/lib/role-permissions";
@@ -70,7 +70,6 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [relatoriosOpen, setRelatoriosOpen] = useState(true);
-  const fecharMenuRef = useRef<HTMLButtonElement>(null);
   const abrirMenuRef = useRef<HTMLButtonElement>(null);
 
   // Carregar preferência salva
@@ -86,22 +85,6 @@ export function AppShell({
     setCollapsed(next);
     localStorage.setItem("syspro_sidebar_collapsed", String(next));
   }
-
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const overflowAnterior = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    fecharMenuRef.current?.focus();
-    const fecharComEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileOpen(false);
-    };
-    document.addEventListener("keydown", fecharComEscape);
-    return () => {
-      document.body.style.overflow = overflowAnterior;
-      document.removeEventListener("keydown", fecharComEscape);
-      abrirMenuRef.current?.focus();
-    };
-  }, [mobileOpen]);
 
   // Determinar breadcrumb da página atual
   const breadcrumb = useMemo(() => {
@@ -378,86 +361,28 @@ export function AppShell({
       {/* ========================================================= */}
       {/* 2. DRAWER MOBILE (Para Celulares e Tablets) */}
       {/* ========================================================= */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          {/* Overlay escuro */}
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs animate-in fade-in"
-            onClick={() => setMobileOpen(false)}
-          />
-
-          {/* Gaveta */}
-          <div
-            aria-label="Navegação principal"
-            aria-modal="true"
-            className="relative mt-auto flex max-h-[85dvh] w-full flex-col rounded-t-2xl bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg animate-in slide-in-from-bottom duration-200"
-            id="mobile-navigation"
-            role="dialog"
-          >
-            <div className="flex items-center justify-between border-b pb-3">
-              <div className="flex items-center gap-2">
-                <Image
-                  src="/logo-escura.png"
-                  alt="Trilink"
-                  width={256}
-                  height={72}
-                  style={{ width: "auto" }}
-                  className="h-6 w-auto block dark:hidden object-contain"
-                />
-                <Image
-                  src="/logo-clara.png"
-                  alt="Trilink"
-                  width={256}
-                  height={73}
-                  style={{ width: "auto" }}
-                  className="h-6 w-auto hidden dark:block object-contain"
-                />
-                <Badge
-                  variant="outline"
-                  className="text-[11px] font-mono font-bold tracking-tight uppercase px-1.5 py-0 bg-muted/60 border-border/80 text-primary shrink-0"
-                >
-                  Syspro ERP
-                </Badge>
-              </div>
-              <Button
-                ref={fecharMenuRef}
-                aria-label="Fechar menu"
-                variant="ghost"
-                size="icon"
-                onClick={() => setMobileOpen(false)}
-              >
-                <X className="size-4" />
-              </Button>
+      <Drawer aberto={mobileOpen} onOpenChange={(open) => {
+        setMobileOpen(open);
+        if (!open) requestAnimationFrame(() => abrirMenuRef.current?.focus());
+      }} titulo="Menu" meta={perfilLabel}>
+        <div className="space-y-4 p-4" onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a")) setMobileOpen(false);
+        }}>
+          {renderLinksGerais(true)}
+          {renderRelatorios(true)}
+          {renderAdmin(true)}
+          <div className="border-t border-linha pt-3">
+            <div className="mb-3 flex items-center gap-2">
+              <span className="flex size-9 items-center justify-center rounded-full bg-muted font-semibold">{extrairIniciais(userName)}</span>
+              <span className="min-w-0 break-words text-sm font-medium">{userName}</span>
             </div>
-
-            <div
-              className="flex-1 overflow-y-auto py-4 space-y-4"
-              onClick={(event) => {
-                if ((event.target as HTMLElement).closest("a")) setMobileOpen(false);
-              }}
-            >
-              {renderLinksGerais(true)}
-
-              {renderRelatorios(true)}
-              {renderAdmin(true)}
-            </div>
-
-            <div className="border-t pt-3 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-semibold">
-                <div className="flex size-7 items-center justify-center rounded-full bg-primary/20 text-primary font-bold">
-                  {extrairIniciais(userName)}
-                </div>
-                <span>{userName}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <AlterarSenhaDialog compacto />
-                <LogOutButton />
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <AlterarSenhaDialog compacto />
+              <LogOutButton />
             </div>
           </div>
         </div>
-      )}
+      </Drawer>
 
       {/* ========================================================= */}
       {/* 3. CONTEÚDO PRINCIPAL + TOPBAR EXECUTIVA ANTI-SOBREPOSIÇÃO */}
@@ -539,7 +464,7 @@ export function AppShell({
             </Link>
           )}
           <button ref={abrirMenuRef} type="button" aria-expanded={mobileOpen} aria-haspopup="dialog"
-            aria-controls={mobileOpen ? "mobile-navigation" : undefined} onClick={() => setMobileOpen(true)}
+            onClick={() => setMobileOpen(true)}
             className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs text-muted-foreground">
             <Ellipsis aria-hidden className="size-5" /> Mais
           </button>
