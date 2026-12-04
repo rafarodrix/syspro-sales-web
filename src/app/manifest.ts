@@ -1,0 +1,17 @@
+import type { MetadataRoute } from "next";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    id: "/",
+    name: "Syspro ERP Reports",
+    short_name: "Syspro",
+    description: "Vendas e indicadores do Syspro ERP",
+    lang: "pt-BR",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    background_color: "#fafafa",
+    theme_color: "#2454b0",
+    icons: [{ src: "/reports-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+  };
+}
