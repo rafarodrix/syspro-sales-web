@@ -71,4 +71,28 @@ describe("cache de consulta", () => {
     expect(lerCache("k")).toBeNull();
     expect(tamanhoCache()).toBe(0);
   });
+  it("não repovoa o cache após troca de usuário nem remove a consulta nova", async () => {
+    definirUsuarioDoCache("usuario-a");
+    let concluirA!: (valor: string) => void;
+    const antiga = executarDeduplicado("k", () => new Promise<string>(resolve => { concluirA = resolve; }));
+    definirUsuarioDoCache("usuario-b");
+    let concluirB!: (valor: string) => void;
+    const nova = executarDeduplicado("k", () => new Promise<string>(resolve => { concluirB = resolve; }));
+    concluirA("dados A");
+    await antiga;
+    expect(lerCache("k")).toBeNull();
+    expect(vooAtual("k")).toBe(nova);
+    concluirB("dados B");
+    await nova;
+    expect(lerCache("k")?.dados).toBe("dados B");
+  });
+
+  it("descarta resposta pendente ao invalidar a chave", async () => {
+    let concluir!: (valor: string) => void;
+    const consulta = executarDeduplicado("k", () => new Promise<string>(resolve => { concluir = resolve; }));
+    invalidarCache("k");
+    concluir("obsoleto");
+    await consulta;
+    expect(lerCache("k")).toBeNull();
+  });
 });
