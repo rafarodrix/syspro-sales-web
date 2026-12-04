@@ -1,9 +1,12 @@
+import { registrarEvento } from "@/lib/observability";
+
 type Fila = { ativos: number; espera: Array<() => void> };
 const filas = new Map<string, Fila>();
 const LIMITE = 2;
 const MAX_ESPERA = 32;
 
 export async function executarConsultaSyspro<T>(baseUrl: string, tarefa: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  const inicio = performance.now();
   signal?.throwIfAborted();
   const chave = new URL(baseUrl).origin;
   const fila = filas.get(chave) ?? { ativos: 0, espera: [] };
@@ -11,7 +14,10 @@ export async function executarConsultaSyspro<T>(baseUrl: string, tarefa: () => P
   if (fila.ativos < LIMITE) {
     fila.ativos++;
   } else {
-    if (fila.espera.length >= MAX_ESPERA) throw new Error("Fila de consultas Syspro ocupada.");
+    if (fila.espera.length >= MAX_ESPERA) {
+      registrarEvento("syspro_queue_full", { ativos: fila.ativos, espera: fila.espera.length });
+      throw new Error("Fila de consultas Syspro ocupada.");
+    }
     await new Promise<void>((resolve, reject) => {
       const cancelar = () => {
         const i = fila.espera.indexOf(iniciar);
@@ -27,6 +33,7 @@ export async function executarConsultaSyspro<T>(baseUrl: string, tarefa: () => P
     });
   }
   try {
+    registrarEvento("syspro_queue_acquired", { waitMs: Math.round(performance.now() - inicio), ativos: fila.ativos, espera: fila.espera.length });
     signal?.throwIfAborted();
     return await tarefa();
   } finally {
