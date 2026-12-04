@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Truck } from "lucide-react";
 import { toast } from "sonner";
 import { erroPeriodo } from "@/lib/periodo";
 import { PageHeader } from "@/components/ui/page-header";
@@ -21,7 +20,7 @@ import {
   type Periodo,
 } from "@/components/date-range-filter";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import { exportarParaCSV } from "@/lib/exportar-csv";
 import {
@@ -104,8 +103,8 @@ function CelulaHoraEtapa({ hora, etapa }: { hora: string | null; etapa: Etapa })
         : "text-positivo";
   return (
     <span className="flex flex-col leading-tight">
-      <span className="font-mono text-[11px]">{horaCurta(hora)}</span>
-      <span className={`text-[11px] ${cor}`} title={`Limite de ${etapa.limite} min`}>
+      <span className="font-mono text-[length:var(--texto-xs)]">{horaCurta(hora)}</span>
+      <span className={`text-[length:var(--texto-xs)] ${cor}`} title={`Limite de ${etapa.limite} min`}>
         {etapa.minutos === null ? "—" : `${formatarDuracaoMinutos(etapa.minutos)}${etapa.emAndamento ? "…" : ""}`}
       </span>
     </span>
@@ -303,17 +302,7 @@ export function EntregasView({
           titulo="Análise de Entrega"
           meta="Cada etapa do DAV: separação 15 min · saída 30 min · fechamento 50 min (provisório)"
         />
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 flex-1">
-            <DateRangeFilter
-              value={periodo}
-              onChange={setPeriodo}
-              onConsultar={consultar}
-              loading={loading}
-            />
-          </div>
-
-        </div>
+        <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
       {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Alterações pendentes. Dados da última consulta: {periodoConsultado.inicial} a {periodoConsultado.final}.</p>}
@@ -408,20 +397,17 @@ export function EntregasView({
         </section>
       ) : null}
 
-      <Card className="min-w-0 overflow-visible border-0 shadow-none">
-        <CardHeader className="sticky top-0 z-20 rounded-t-xl border-b border-border/60 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
+      <section className="flex min-w-0 flex-col gap-3" aria-label="Resultados de entrega">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <CardTitle>
-                  {status === "aberto" ? "Pedidos em aberto" : "Pedidos do período"}
-                </CardTitle>
+
                 {totalLancamento > 0 && status !== "lancamento" ? (
                   <button
                     type="button"
                     onClick={() => setStatus("lancamento")}
                     title="Documentos ainda sem número: não são pedido e ficam fora do fluxo até serem efetivados"
-                    className="rounded-full bg-atencao/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-atencao transition-colors hover:bg-atencao/25"
+                    className="rounded-full bg-atencao/15 px-2 py-0.5 text-[length:var(--texto-xs)] font-semibold uppercase tracking-wide text-atencao transition-colors hover:bg-atencao/25"
                   >
                     {totalLancamento} em lançamento
                   </button>
@@ -477,19 +463,14 @@ export function EntregasView({
               onChange={(valor) => setApenasEstourados(valor === "estourados")}
             />
           </DataFilterBar>
-        </CardHeader>
-        <CardContent className="p-0">
+
           {loading ? (
-            <div className="flex flex-col gap-3 p-6">
-              <div className="h-10 w-full animate-pulse rounded bg-muted" />
-              <div className="h-10 w-full animate-pulse rounded bg-muted" />
-              <div className="h-10 w-full animate-pulse rounded bg-muted" />
-            </div>
-          ) : linhasFiltradas.length > 0 ? (
-            <div className="px-3 pb-3">
+            <FeedbackState variant="loading" title="Consultando pedidos" description="Aguarde a conclusão da consulta." />
+          ) : !erro && periodoConsultado && linhasFiltradas.length > 0 ? (
               <ReportTable<LinhaPedido>
                 label="pedidos"
                 caption="Pedidos e entregas"
+                preferenceId={`entregas-pedidos:${empresaId}`}
                 data={linhasFiltradas}
                 rowKey={(linha) => `${linha.dataVenda}-${linha.numero}`}
                 showExport={false}
@@ -509,7 +490,7 @@ export function EntregasView({
                     className: "w-16 whitespace-nowrap",
                     value: (linha) => linha.dataVenda,
                     cell: (linha) => (
-                      <span className="font-mono text-[11px] text-muted-foreground" title={linha.dataVenda.split("-").reverse().join("/")}>
+                      <span className="font-mono text-[length:var(--texto-xs)] text-muted-foreground" title={linha.dataVenda.split("-").reverse().join("/")}>
                         {dataCurta(linha.dataVenda)}
                       </span>
                     ),
@@ -522,18 +503,18 @@ export function EntregasView({
                     value: (linha) => linha.numero,
                     cell: (linha) => (
                       <span className="flex items-center gap-1">
-                        <span className="font-mono text-[11px] font-semibold">
+                        <span className="font-mono text-[length:var(--texto-xs)] font-semibold">
                           {emLancamento(linha) ? "—" : linha.numero}
                         </span>
                         {emLancamento(linha) ? (
                           <span
-                            className="rounded bg-atencao/15 px-1 text-[11px] font-semibold uppercase text-atencao"
+                            className="rounded bg-atencao/15 px-1 text-[length:var(--texto-xs)] font-semibold uppercase text-atencao"
                             title="Número ainda não gerado: pedido em lançamento (ou cancelado antes de virar pedido)"
                           >
                             lanç
                           </span>
                         ) : tipoDocumento(linha) === "orcamento" ? (
-                          <span className="rounded bg-muted px-1 text-[11px] font-semibold uppercase text-muted-foreground">
+                          <span className="rounded bg-muted px-1 text-[length:var(--texto-xs)] font-semibold uppercase text-muted-foreground">
                             orç
                           </span>
                         ) : null}
@@ -554,7 +535,7 @@ export function EntregasView({
                     kind: "number",
                     className: "w-14 whitespace-nowrap",
                     value: (linha) => linha.horaVenda ?? "",
-                    cell: (linha) => <span className="font-mono text-[11px]">{horaCurta(linha.horaVenda)}</span>,
+                    cell: (linha) => <span className="font-mono text-[length:var(--texto-xs)]">{horaCurta(linha.horaVenda)}</span>,
                   },
                   {
                     id: "separado",
@@ -587,7 +568,7 @@ export function EntregasView({
                     className: "w-14 whitespace-nowrap",
                     value: (linha) => linha.totalExpedicao.minutos,
                     cell: (linha) => (
-                      <span className="font-mono text-[11px] text-muted-foreground">
+                      <span className="font-mono text-[length:var(--texto-xs)] text-muted-foreground">
                         {formatarDuracaoMinutos(linha.totalExpedicao.minutos)}
                       </span>
                     ),
@@ -621,8 +602,7 @@ export function EntregasView({
                       : undefined,
                 })}
               />
-            </div>
-          ) : !erro && periodoConsultado ? (
+          ) : erro ? null : periodoConsultado ? (
             <FeedbackState
               variant="empty"
               title="Nenhum pedido encontrado"
@@ -635,8 +615,7 @@ export function EntregasView({
               description="Use Consultar para carregar os pedidos do Syspro."
             />
           )}
-        </CardContent>
-      </Card>
+      </section>
 
       <GlossarioRelatorio
         itens={GUIAS_RELATORIOS.entregas.glossario ?? []}

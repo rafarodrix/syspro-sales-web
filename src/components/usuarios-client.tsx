@@ -230,7 +230,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
   return (
     <div className="min-w-0 space-y-4">
       <Drawer aberto={cadastroAberto} onOpenChange={open => { if (!open) fecharCadastro(); }} titulo={usuarioParaEditar ? "Editar usuário" : "Novo usuário"} largura="640px" meta="Identificação e perfis de acesso">
-        <form onSubmit={salvarUsuario} aria-busy={salvando} className="space-y-5 p-4 sm:p-6">
+        <form onSubmit={salvarUsuario} aria-busy={salvando} className="min-w-0 space-y-6 p-4 sm:p-6">
           <fieldset disabled={salvando} className="grid min-w-0 gap-4 sm:grid-cols-2">
             <div className="space-y-2"><Label htmlFor="nome">Nome completo</Label><Input id="nome" required value={name} onChange={e => setName(e.target.value)} autoComplete="off" /></div>
             <div className="space-y-2"><Label htmlFor="email">E-mail de acesso</Label><Input id="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="off" /></div>
@@ -243,11 +243,12 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
 
 
       <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Nome, e-mail, perfil ou empresa" temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
-        <Button className="min-h-11 sm:min-h-9" onClick={abrirCadastro}><Plus className="size-4" /> Novo usuário</Button>
+        <Button type="button" className="min-h-11 sm:min-h-9" onClick={abrirCadastro}><Plus className="size-4" /> Novo usuário</Button>
       </DataFilterBar>
       <ReportTable
         label="usuários"
-                data={usuariosFiltrados}
+        preferenceId="admin-usuarios"
+        data={usuariosFiltrados}
         rowKey={u => u.id}
         showExport={false}
         ordenacaoInicial={{ id: "usuario", descending: false }}

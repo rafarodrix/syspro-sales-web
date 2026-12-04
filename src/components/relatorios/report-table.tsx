@@ -11,6 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TablePagination } from "@/components/table-pagination";
+import { paginarRegistros, tamanhoPaginaValido, TAMANHO_PAGINA_PADRAO } from "@/lib/pagination";
 import { TableEmptyState } from "@/components/table-empty-state";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
@@ -69,6 +70,7 @@ export function ReportTable<T>({
   rowKey,
   label = "registros",
   caption,
+  preferenceId,
   stickyFirst = false,
   pagination = true,
   showExport = true,
@@ -92,6 +94,8 @@ export function ReportTable<T>({
   rowKey: (row: T, index: number) => string;
   label?: string;
   caption?: string;
+  /** Identidade estável para tabelas fora de ReportContext. */
+  preferenceId?: string;
   stickyFirst?: boolean;
   pagination?: boolean;
   showExport?: boolean;
@@ -132,15 +136,15 @@ export function ReportTable<T>({
     ordenacaoInicial,
   );
   const [page, setPage] = useState(1);
-  const [size, setSize] = useState(25);
+  const [size, setSize] = useState(TAMANHO_PAGINA_PADRAO);
   const [density, setDensity] = useState<"compacta" | "confortavel">("confortavel");
   const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>(() => columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id));
   const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
   const preferenceKey = report
     ? `syspro:report-table:v3:${report.preferenceScope}:${caption ?? label}`
-    : null;
+    : preferenceId ? `syspro:report-table:v3:standalone:${preferenceId}` : null;
   const columnIdsKey = JSON.stringify(columns.map((column) => column.id));
-  const identidadePreferencia = JSON.stringify([preferenceKey, caption ?? label, columnIdsKey, hiddenColumnIds]);
+  const identidadePreferencia = JSON.stringify([preferenceKey, caption ?? label, columnIdsKey, [...hiddenColumnIds].sort()]);
   const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
   const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
 
@@ -157,7 +161,7 @@ export function ReportTable<T>({
           hiddenColumnIds?: string[];
         } | null;
         setSort(saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id) ? saved.sort : ordenacaoInicial);
-        setSize([15, 25, 50, 100].includes(saved?.size ?? 0) ? saved!.size! : 25);
+        setSize(tamanhoPaginaValido(saved?.size));
         setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
         setPage(1);
         setChaveDrawer(null);
@@ -169,7 +173,7 @@ export function ReportTable<T>({
         setVisibleColumnIds(visiveis.length ? visiveis : columns.map(column => column.id));
       } catch {
         setSort(ordenacaoInicial);
-        setSize(25);
+        setSize(TAMANHO_PAGINA_PADRAO);
         setDensity("confortavel");
         setPage(1);
         setChaveDrawer(null);
@@ -221,10 +225,9 @@ export function ReportTable<T>({
       return sort.descending ? -result : result;
     });
   }, [data, columns, sort]);
-  const safePage = Math.min(page, Math.max(1, Math.ceil(data.length / size)));
-  const rows = pagination
-    ? sorted.slice((safePage - 1) * size, safePage * size)
-    : sorted;
+  const recorte = paginarRegistros(sorted, page, size);
+  const safePage = recorte.pagina;
+  const rows = pagination ? recorte.registros : sorted;
   const linhaDrawer = chaveDrawer === null ? undefined : rows.find((row,index) => rowKey(row,index) === chaveDrawer);
   function classes(
     column: ReportColumn<T>,
@@ -356,7 +359,7 @@ export function ReportTable<T>({
                 {column.value ? (
                   <button
                     type="button"
-                    className="min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
+                    className="report-table-sort min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
                     onClick={() => {
                       setSort({
                         id: column.id,
@@ -369,7 +372,7 @@ export function ReportTable<T>({
                     {column.header}
                     <span
                       aria-hidden="true"
-                      className="ml-1 text-muted-foreground"
+                      className="report-table-sort-icon ml-1 text-muted-foreground"
                     >
                       {sort?.id === column.id
                         ? sort.descending
@@ -505,9 +508,9 @@ export function ReportTable<T>({
           totalItens={data.length}
           itensPorPagina={size}
           onPaginaChange={setPage}
+          disabled={chaveCarregada !== identidadePreferencia}
           onItensPorPaginaChange={(value) => {
-            setSize(value);
-            setPage(1);
+            setSize(tamanhoPaginaValido(value));
           }}
           labelItens={label}
         />

@@ -14,6 +14,7 @@ import { agruparServidores } from "@/lib/servidor-syspro";
 import { executarMutacaoAdministrativa } from "@/lib/admin-request";
 import { Drawer } from "@/components/ui/drawer";
 import { ReportTable } from "@/components/relatorios/report-table";
+import { FiltroRelatorio } from "@/components/relatorios/filtro-relatorio";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
@@ -252,7 +253,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
   return (
     <div className="min-w-0 space-y-4">
       <Drawer aberto={cadastroAberto} onOpenChange={open => { if (!open) fecharFormulario(); }} titulo={empresaParaEditar ? "Editar empresa" : "Nova empresa"} largura="640px" meta="Identificação, integração e estoque">
-        <form onSubmit={salvarEmpresa} aria-busy={salvando} className="space-y-6 p-4 sm:p-6">
+        <form onSubmit={salvarEmpresa} aria-busy={salvando} className="min-w-0 space-y-6 p-4 sm:p-6">
           <fieldset disabled={salvando} className="min-w-0 space-y-6">
             <section aria-labelledby="empresa-identificacao" className="space-y-3">
               <h3 id="empresa-identificacao" className="titulo-secao">Identificação</h3>
@@ -297,10 +298,10 @@ export function ConfiguracaoClient({ empresas }: Props) {
       </div>
       {visao === "empresas" ? <>
         <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Nome, CNPJ ou código" temFiltrosAtivos={Boolean(busca.trim()) || statusFiltro !== "todas"} onLimpar={() => { setBusca(""); setStatusFiltro("todas"); }}>
-          <select aria-label="Situação cadastral" className="min-h-11 rounded-md border bg-background px-3 text-sm sm:min-h-9" value={statusFiltro} onChange={e => setStatusFiltro(e.target.value)}><option value="todas">Todas</option><option value="ativas">Ativas</option><option value="inativas">Inativas</option></select>
-          <Button className="min-h-11 sm:min-h-9" onClick={() => abrirFormulario()}><Plus className="size-4" /> Nova empresa</Button>
+          <FiltroRelatorio rotulo="Situação cadastral" valor={statusFiltro} onChange={setStatusFiltro} opcoes={[{ valor: "todas", rotulo: "Todas" }, { valor: "ativas", rotulo: "Ativas" }, { valor: "inativas", rotulo: "Inativas" }]} />
+          <Button type="button" className="min-h-11 sm:min-h-9" onClick={() => abrirFormulario()}><Plus className="size-4" /> Nova empresa</Button>
         </DataFilterBar>
-        <ReportTable label="empresas"  data={filtradas} rowKey={e => e.id} showExport={false} ordenacaoInicial={{ id: "empresa", descending: false }}
+        <ReportTable label="empresas" preferenceId="admin-empresas" data={filtradas} rowKey={e => e.id} showExport={false} ordenacaoInicial={{ id: "empresa", descending: false }}
           columns={[
             { id: "empresa", header: "Empresa", kind: "name", value: e => e.razaoSocial, cell: e => <div><span className="block font-medium">{e.razaoSocial}</span><span className="block num text-xs text-muted-foreground">{formatarCnpj(e.cnpj)} · cód. {e.empresaCodigo}</span></div> },
             { id: "servidor", header: "Servidor", kind: "name", value: e => e.sysproBaseUrl, cell: e => <div><span className="block max-w-64 truncate" title={e.sysproBaseUrl}>{e.sysproBaseUrl || "Não configurado"}</span><span className="text-xs text-muted-foreground">{e.sysproUseIis ? "IIS" : "Direto"} · {e.tokenConfigurado ? "Token configurado" : "Sem token"}</span></div> },
@@ -309,7 +310,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
             { id: "acoes", header: "Ações", cell: e => <div className="flex justify-end"><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 sm:size-9" aria-label={`Ações de ${e.razaoSocial}`}><Ellipsis /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-52"><DropdownMenuItem onSelect={() => abrirFormulario(e)}><Edit2 />Editar</DropdownMenuItem><DropdownMenuItem disabled={empresaTestandoId !== null} onSelect={() => { setDiagnosticoId(e.id); void testarConexaoEmpresa(e); }}><Activity />Testar conexão</DropdownMenuItem><DropdownMenuItem disabled={empresaTestandoId !== null} onSelect={() => void alternarAtiva(e)}>{e.ativa ? "Desativar" : "Ativar"}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setEmpresaParaExcluir(e)}><Trash2 />Excluir</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
           ]}
         />
-      </> : <ReportTable label="servidores"  data={servidores} rowKey={s => s.chave} showExport={false} columns={[
+      </> : <ReportTable label="servidores" preferenceId="admin-servidores" data={servidores} rowKey={s => s.chave} showExport={false} columns={[
         { id: "servidor", header: "Servidor", kind: "name", value: s => s.empresas[0].sysproBaseUrl, cell: s => <span className="break-all">{s.empresas[0].sysproBaseUrl || "Não configurado"}</span> },
         { id: "modo", header: "Modo", kind: "name", value: s => s.empresas[0].sysproUseIis ? "IIS" : "Direto", cell: s => s.empresas[0].sysproUseIis ? "IIS" : "Direto" },
         { id: "filiais", header: "Filiais", kind: "number", value: s => s.empresas.length, cell: s => s.empresas.length },

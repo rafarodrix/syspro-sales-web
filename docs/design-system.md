@@ -1,5 +1,9 @@
 # Design System — SysproERP Reports (Trilink)
 
+## Governança vigente — Engineering Core
+
+Engineering Core (engineering-quality e analytics-reporting) define a arquitetura visual transversal, acessibilidade, padrões de composição e evidências. Este documento preserva identidade Trilink Reports, tokens executáveis, componentes locais e contratos analíticos. As decisões históricas abaixo são inventário de evolução, não uma autoridade concorrente. Não copiar CSS de outros produtos, não substituir componentes por estética, não impor a mesma tela a fluxos distintos. Resolver divergências explicitamente e registrar aprendizado central. Consulte docs/analytics-quality.md e docs/ui-consolidation.md.
+
 Documento oficial de UI/UX do **SysproERP Reports**. Referência de **arquitetura visual**: Design System do AutoCar (mesma stack: Next 16, React 19, Tailwind 4, shadcn/Radix, Recharts, Motion). **Identidade visual: Syspro** — copiamos padrões e disciplina, não cores nem CSS.
 
 > Regra de ouro: este documento manda. Componente novo que divergir daqui precisa atualizar este arquivo primeiro.

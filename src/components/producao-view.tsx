@@ -1,17 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Factory } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DateRangeFilter, periodoMesAtual, type Periodo } from "@/components/date-range-filter";
 import { ExportDropdown } from "@/components/export-dropdown";
 import { FeedbackState } from "@/components/feedback-state";
 import { ReportTable } from "@/components/relatorios/report-table";
 import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { dataInputParaSyspro, formatarDataInputParaBR } from "@/lib/vendas";
 import { formatarNumero } from "@/lib/formatters";
 import { exportarParaCSV } from "@/lib/exportar-csv";
@@ -88,31 +86,13 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo="Produção"
           meta="Previsto x produzido por produto e operador (rota producao do Syspro)"
         />
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 flex-1">
-            <DateRangeFilter
-              value={periodo}
-              onChange={setPeriodo}
-              onConsultar={consultar}
-              loading={loading}
-              compact
-            />
-          </div>
-          <Button
-            size="sm"
-            className="h-11 w-full shrink-0 sm:h-9 sm:w-auto"
-            disabled={loading}
-            onClick={() => consultar()}
-          >
-            {loading ? "Consultando..." : "Consultar"}
-          </Button>
-        </div>
+        <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
       {erro ? (
@@ -125,10 +105,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
       ) : null}
 
       {loading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-64 w-full" />
-        </div>
+        <FeedbackState variant="loading" title="Consultando produção" />
       ) : dados ? (
         <>
           <MetricsStrip
@@ -167,6 +144,8 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
           <ReportTable<ProducaoNormalizada>
             label="registros"
             caption="Produção no período"
+            preferenceId={`producao:${empresaId}`}
+            controlesTabela
             data={dados.itens}
             rowKey={(item, indice) => `${item.data ?? "sd"}-${item.codigo}-${indice}`}
             showExport={false}
@@ -240,7 +219,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
             ]}
           />
         </>
-      ) : null}
+      ) : !erro ? <FeedbackState variant="empty" title="Consulte a produção" description="Selecione o período e consulte os registros." /> : null}
     </div>
   );
 }

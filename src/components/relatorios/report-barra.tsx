@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { createContext, useContext, useState, type ReactNode } from "react";
 
 interface BarraRelatorioContexto {
@@ -48,17 +49,9 @@ export function ReportBarraVisao({
   const contexto = useBarraRelatorio();
 
   return (
-    <div
-      className={
-        className ??
-        "no-print flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-linha pb-3"
-      }
-    >
-      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">{children}</div>
-      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 empty:hidden sm:ml-auto sm:w-auto sm:justify-end">
-        {controlesDireita}
-        <div ref={contexto?.definirSlot} className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden" />
-      </div>
-    </div>
+    <SearchToolbar rotulo="Controles da visão" className={className} filtros={children} acoes={<>
+      {controlesDireita}
+      <div ref={contexto?.definirSlot} className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden" />
+    </>} />
   );
 }

@@ -52,7 +52,6 @@ import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { MetricsStripItem } from "@/components/analytics/metrics-strip";
 import {
   formatarMoeda,
@@ -72,7 +71,7 @@ import {
 import { ComparacaoPeriodo } from "./relatorios/comparacao-periodo";
 import { ReportDiagnostics } from "./relatorios/report-diagnostics";
 
-const carregandoAba = () => <Skeleton className="h-72 w-full rounded-xl" />;
+const carregandoAba = () => <FeedbackState variant="loading" title="Carregando visão" />;
 const AbaCurvaABC = dynamic(() => import("./relatorios/aba-curva-abc").then((modulo) => modulo.AbaCurvaABC), { loading: carregandoAba });
 const AbaClientes = dynamic(() => import("./relatorios/aba-clientes").then((modulo) => modulo.AbaClientes), { loading: carregandoAba });
 const AbaFornecedores = dynamic(
@@ -1088,7 +1087,7 @@ export function RelatoriosView({
           <DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} compact persistirCookie={false} />
           {abaAtiva !== "margens" && <ComparacaoPeriodo periodo={periodo} modo={modoComparacao} personalizado={comparacaoPersonalizada} onModo={setModoComparacao} onPersonalizado={setComparacaoPersonalizada} loading={loading} />}
         </>}
-        acoes={<Button size="sm" className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>{loading ? "Consultando..." : "Consultar"}</Button>}
+        acoes={<Button type="button" size="sm" className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>{loading ? "Consultando..." : "Consultar"}</Button>}
         />
         <div className="space-y-1 empty:hidden">
             {periodo.inicial !== periodoConsultado.inicial ||
@@ -1102,7 +1101,7 @@ export function RelatoriosView({
               </p>
             ) : null}
             {abaAtiva !== "margens" && !comparacaoDisponivel && !comparando && !loading && !erro ? (
-              <p className="text-[11px] text-muted-foreground" role="status">
+              <p className="text-[length:var(--texto-xs)] text-muted-foreground" role="status">
                 Comparativo indisponível neste recorte — os números do período
                 atual seguem válidos.
               </p>
@@ -1121,10 +1120,7 @@ export function RelatoriosView({
         ) : null}
 
         {loading ? (
-              <div className="space-y-3 py-4">
-                <Skeleton className="h-12 w-full rounded-lg" />
-                <Skeleton className="h-48 w-full rounded-lg" />
-              </div>
+              <FeedbackState variant="loading" title="Consultando relatórios" />
             ) : erro ? null : abaAtiva !== "margens" && vendas.length === 0 &&
               !(
                 abaAtiva === "clientes" &&
@@ -1168,7 +1164,7 @@ export function RelatoriosView({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 id="resultados-relatorio" className="titulo-secao">Resultados</h2>
                   {consultadoEm ? (
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-[length:var(--texto-xs)] text-muted-foreground">
                       Atualizado às {consultadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
                     </span>
                   ) : null}

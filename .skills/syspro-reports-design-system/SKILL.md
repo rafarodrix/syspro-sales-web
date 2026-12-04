@@ -5,9 +5,9 @@ description: Use when building or changing UI in SysproERP Reports (layout, tabl
 
 # Design System — SysproERP Reports
 
-Fonte de verdade: **`docs/design-system.md`**. Esta skill é o resumo executável; se divergir, o doc vence e o doc deve ser atualizado.
+Referência normativa transversal: **Engineering Core**, especialmente engineering-quality e o perfil analytics-reporting. `docs/design-system.md` define a identidade e a implementação local. Esta skill orienta a adoção; divergências históricas exigem decisão explícita de migração, sem descartar conhecimento ou semântica de negócio.
 
-Referência de **arquitetura visual**: Design System do AutoCar (mesma stack). Identidade é **Trilink Reports** — não copiar cores, CSS ou bibliotecas do AutoCar.
+Referência de **arquitetura visual**: Engineering Core. Aprendizados do AutoCar e demais consumidores são incorporados por governança central. Identidade é **Trilink Reports** — não copiar cores, CSS ou bibliotecas do AutoCar.
 
 ## Antes de criar componente
 
@@ -35,7 +35,7 @@ Se falta um papel novo (ex.: `PageHeader`), crie **um** componente em `component
 ## Regras que não se negociam
 
 1. **Sem KPI duplicado**: a página já mostra Faturamento/Pedidos/Ticket/Margem; aba não repete.
-2. **Gráfico só em dashboard** — relatório é tabular.
+2. **Gráficos orientados a uma pergunta analítica**; não duplicar a tabela nem adicionar gráfico decorativo.
 3. **Máx. 8 colunas visíveis** por padrão; resto em *Colunas* (`hiddenColumnIds`).
 4. **Chevron de detalhe à esquerda** (`detalhePrimeiraColuna`) em tabela larga; nunca na última coluna.
 5. **Sem totalizador próprio** — rodapé é o do `ReportTable`.
@@ -76,7 +76,7 @@ Antes de mudar navegação, PWA ou troca de empresa, consulte a seção Web-firs
 
 ## Separação de relatórios
 
-Usar a organização da Análise de Compras: consulta/contexto → indicadores → resultados (filtros, tabela, totais e paginação) → diagnósticos → GlossarioRelatorio independente e recolhido. Não agrupar interpretação e definições dentro do card da tabela. Reutilizar ReportTable, ReportDiagnostics e MetricsStrip; preservar fórmulas e definições. Verificar o padrão no documento oficial e homologar visualmente.
+Adotar o contrato analítico do Engineering Core em todas as visões (Compras é referência histórica, não autoridade independente): consulta/contexto → indicadores → resultados (filtros, tabela, totais e paginação) → diagnósticos → GlossarioRelatorio independente e recolhido. Não agrupar interpretação e definições dentro do card da tabela. Reutilizar ReportTable, ReportDiagnostics e MetricsStrip; preservar fórmulas e definições. Verificar o padrão no documento oficial e homologar visualmente.
 
 Identidade: Trilink / Reports; Syspro ERP é fonte. Administração no dropdown da conta condicionado às permissões, sem perfil duplicado na topbar. Filtros e seletores em faixas independentes antes da tabela. Consolidar dependência, concentração e diagnósticos em uma única seção Outros indicadores por visão; glossário separado.
 

@@ -295,6 +295,14 @@
     margin: 0 !important;
   }
 
+  th .report-table-sort {
+    display: inline !important;
+    min-height: 0 !important;
+    color: inherit !important;
+  }
+  th .report-table-sort-icon { display: none !important; }
+  table th, table td { color: #000000 !important; background: #ffffff !important; position: static !important; }
+
   .shadow-xs,
   .shadow-sm,
   .shadow-md {

@@ -5,6 +5,12 @@ const rotas = [
   "/vendas",
   "/relatorios",
   "/relatorios/entregas",
+  "/relatorios/compras",
+  "/estoque",
+  "/producao",
+  "/financeiro/pagar",
+  "/financeiro/receber",
+  ...["departamentos", "clientes", "margens", "fornecedores", "sazonalidade", "vendedores", "geografico", "financeiro"].map(aba => `/relatorios?aba=${aba}`),
   "/usuarios",
   "/configuracoes",
 ];
@@ -59,9 +65,14 @@ for (const rota of rotas) {
       await expect(novo).toBeFocused();
     }
     if (rota === "/configuracoes") {
-      await expect(page.getByLabel("Buscar empresa")).toBeVisible();
-      await page.getByLabel("Situação cadastral").selectOption("inativas");
-      await page.getByLabel("Situação cadastral").selectOption("todas");
+      await expect(page.getByLabel("Nome, CNPJ ou código")).toBeVisible();
+      const situacao = page.getByRole("combobox", { name: "Situação cadastral" });
+      await situacao.click();
+      await page.getByRole("option", { name: "Inativas", exact: true }).click();
+      await expect(situacao).toHaveText("Inativas");
+      await situacao.click();
+      await page.getByRole("option", { name: "Todas", exact: true }).click();
+      await expect(situacao).toHaveText("Todas");
       const nova = page.getByRole("button", {name:"Nova empresa",exact:true});
       await nova.click();
       const cadastro = page.getByRole("dialog", {name:"Nova empresa",exact:true});

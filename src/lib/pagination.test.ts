@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { calcularPaginacao, OPCOES_PAGINACAO, paginarRegistros, tamanhoPaginaValido } from "./pagination";
+
+describe("paginação compartilhada", () => {
+  const dados = Array.from({ length: 123 }, (_, i) => i + 1);
+  it.each(OPCOES_PAGINACAO)("renderiza %i registros sem modificar a coleção de exportação", tamanho => {
+    const resultado = paginarRegistros(dados, 1, tamanho);
+    expect(resultado.registros).toEqual(dados.slice(0, tamanho));
+    expect(resultado.fim).toBe(tamanho);
+    expect(resultado.totalPaginas).toBe(Math.ceil(123 / tamanho));
+    expect(dados).toHaveLength(123);
+    expect(tamanhoPaginaValido(tamanho)).toBe(tamanho);
+  });
+  it("limita a última página e mantém intervalo correto após filtro", () => {
+    expect(paginarRegistros(dados, 99, 50).registros).toEqual(dados.slice(100));
+    expect(paginarRegistros(dados.slice(0, 6), 3, 5)).toMatchObject({ pagina: 2, inicio: 5, fim: 6, registros: [6] });
+  });
+  it("trata recorte vazio e preferências inválidas", () => {
+    expect(calcularPaginacao(0, 9, 0)).toMatchObject({ pagina: 1, totalPaginas: 1, inicio: 0, fim: 0, tamanho: 25 });
+    for (const value of [null, undefined, 0, -1, 999, "50", NaN]) expect(tamanhoPaginaValido(value)).toBe(25);
+  });
+});
