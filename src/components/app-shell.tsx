@@ -282,7 +282,7 @@ export function AppShell({
   }
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
+    <div className="app-shell flex h-dvh w-full overflow-hidden bg-background text-foreground">
       <AlterarSenhaDialog aberto={senhaAberta} onOpenChange={setSenhaAberta} semGatilho />
       {/* ========================================================= */}
       {/* 1. SIDEBAR DESKTOP RETRÁTIL (Fixa na Viewport com Scroll Interno) */}
@@ -378,7 +378,7 @@ export function AppShell({
       {/* ========================================================= */}
       {/* 3. CONTEÚDO PRINCIPAL + TOPBAR EXECUTIVA ANTI-SOBREPOSIÇÃO */}
       {/* ========================================================= */}
-      <div className="flex flex-1 flex-col min-w-0 h-full overflow-hidden">
+      <div className="app-shell-content flex flex-1 flex-col min-w-0 h-full overflow-hidden">
         {/* Topbar Executiva com Layout Flex Protegido contra Colisões */}
         <header className="shrink-0 flex min-h-14 lg:h-16 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
@@ -419,7 +419,7 @@ export function AppShell({
         <BuildUpdateNotice />
 
         {/* Área de Visualização do Conteúdo */}
-        <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 pb-4 lg:pb-8 flex flex-col justify-between">
+        <main className="app-shell-main min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 pb-4 lg:pb-8 flex flex-col justify-between">
           <div className="w-full min-w-0 flex-1">
             {children}
           </div>
