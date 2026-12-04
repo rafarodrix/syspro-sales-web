@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { erroPeriodo } from "@/lib/periodo";
 import { PageHeader } from "@/components/ui/page-header";
@@ -135,9 +135,9 @@ export function EntregasView({
   const [hoje, setHoje] = useState<string>(() => dataLocalIso());
 
   const consultaAtiva = useRef<AbortController | null>(null);
-  useEffect(() => () => { consultaAtiva.current?.abort(); consultaAtiva.current = null; }, [empresaId]);
+  const periodoInicial = useRef(periodo);
 
-  async function consultar(proximoPeriodo: Periodo = periodo) {
+  const executarConsulta = useCallback(async (proximoPeriodo: Periodo, silenciosa = false) => {
     if (!empresaId) {
       toast.error("Selecione uma empresa.");
       return;
@@ -182,7 +182,7 @@ export function EntregasView({
       setPeriodoConsultado({ ...proximoPeriodo });
       setHoje(dataLocalIso(agora));
       salvarPeriodoCookie(proximoPeriodo);
-      toast.success(`${montadas.length} pedido(s) no período.`);
+      if (!silenciosa) toast.success(`${montadas.length} pedido(s) no período.`);
     } catch (causa) {
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setPeriodoConsultado(null);
@@ -193,6 +193,16 @@ export function EntregasView({
     } finally {
       if (consultaAtiva.current === controller) { consultaAtiva.current = null; setLoading(false); }
     }
+  }, [empresaId]);
+
+  useEffect(() => {
+    // Schedule once per mounted company; Strict Mode cleanup cancels the initial scheduled call.
+    const timer = setTimeout(() => { if (empresaId) void executarConsulta(periodoInicial.current, true); }, 0);
+    return () => { clearTimeout(timer); consultaAtiva.current?.abort(); consultaAtiva.current = null; };
+  }, [empresaId, executarConsulta]);
+
+  function consultar(proximoPeriodo: Periodo = periodo) {
+    return executarConsulta(proximoPeriodo);
   }
 
   const linhasFiltradas = useMemo(() => {
