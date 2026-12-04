@@ -12,7 +12,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 
 const CORES_PALETA = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--muted-foreground)"];
 
@@ -133,18 +132,21 @@ export function PieChartCard({
               {titulo}
             </CardTitle>
           </div>
-          <Badge variant="secondary" className="text-[11px] font-semibold">
-            Mix de Pagamento
-          </Badge>
         </div>
         <CardDescription className="text-xs">{descricao}</CardDescription>
       </CardHeader>
 
       <CardContent>
         {fatias.length === 0 ? (
-          <div className="py-12 text-center text-xs text-muted-foreground">
-            Não há distribuição de pagamentos válida para este período.
-          </div>
+          itens.length ? (
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground">Os valores não formam uma distribuição percentual válida. Confira os valores individuais.</p>
+              <dl className="divide-y divide-linha">{itens.map(item => (
+                <div key={item.nome} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><dt className="min-w-0 break-words">{item.nome}</dt><dd className="num font-medium">{formatarMoeda(item.total)}</dd></div>
+              ))}</dl>
+              <div className="flex flex-wrap justify-between gap-2 border-t border-linha pt-3 text-sm font-medium"><span>Total declarado</span><span className="num">{formatarMoeda(totalFaturamento)}</span></div>
+            </div>
+          ) : <div className="py-8 text-center text-xs text-muted-foreground">Nenhum pagamento declarado no período.</div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-12 sm:items-center">
             {/* Gráfico Donut Interativo (Bklit Style) */}
@@ -171,7 +173,7 @@ export function PieChartCard({
                       key={`${fatia.nome}-${index}`}
                       d={path}
                       fill={fatia.cor}
-                      className="cursor-pointer transition-all duration-300 hover:opacity-95"
+                      className="motion-safe:transition-all motion-safe:duration-300"
                       
                       onMouseEnter={() => setHoveredIndex(index)}
                       onMouseLeave={() => setHoveredIndex(null)}
@@ -185,12 +187,12 @@ export function PieChartCard({
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground truncate max-w-[110px]">
                   {activeItem ? activeItem.nome : "Total Declarado"}
                 </span>
-                <span className="font-mono text-xs sm:text-sm font-extrabold text-foreground truncate max-w-[120px]">
+                <span className="num text-xs sm:text-sm font-semibold text-foreground truncate max-w-[120px]">
                   {activeItem
                     ? formatarMoeda(activeItem.total)
                     : formatarMoeda(totalFaturamento)}
                 </span>
-                <span className="font-mono text-[11px] font-bold text-primary">
+                <span className="num text-xs font-medium text-muted-foreground">
                   {activeItem
                     ? formatarPercentual(activeItem.percentual, 1)
                     : "100%"}
@@ -242,7 +244,7 @@ export function PieChartCard({
                 );
 
                 return href ? (
-                  <Link prefetch={false} key={item.nome} href={href} onFocus={() => setHoveredIndex(index)} onBlur={() => setHoveredIndex(null)}>
+                  <Link prefetch={false} key={item.nome} href={href} className="rounded-md focus-visible:outline-2 focus-visible:outline-primary" onFocus={() => setHoveredIndex(index)} onBlur={() => setHoveredIndex(null)}>
                     {content}
                   </Link>
                 ) : (
