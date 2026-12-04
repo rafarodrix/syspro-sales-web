@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { formatarNumero } from "@/lib/formatters";
 
-export const OPCOES_PAGINACAO = [5, 15, 25, 50, 100] as const;
+import { calcularPaginacao, OPCOES_PAGINACAO } from "@/lib/pagination";
 
 export interface TablePaginationProps {
   paginaAtual: number;
@@ -27,11 +27,10 @@ export function TablePagination({
   opcoesItensPorPagina = [...OPCOES_PAGINACAO],
   className = "",
 }: TablePaginationProps) {
-  const totalPaginas = Math.max(1, Math.ceil(totalItens / itensPorPagina));
-  const pagina = Math.max(1, Math.min(paginaAtual, totalPaginas));
+  const { pagina, totalPaginas, tamanho, inicio, fim } = calcularPaginacao(totalItens, paginaAtual, itensPorPagina);
 
   if (totalItens <= 0) return null;
-  const opcoes = [...new Set([...opcoesItensPorPagina, itensPorPagina])].sort((a, b) => a - b);
+  const opcoes = [...new Set([...opcoesItensPorPagina.filter(opcao => Number.isSafeInteger(opcao) && opcao > 0), tamanho])].sort((a, b) => a - b);
 
 
   return (
@@ -44,10 +43,10 @@ export function TablePagination({
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="text-muted-foreground">Por página</span>
         <select
-          value={itensPorPagina}
+          value={tamanho}
           onChange={(e) => {
             const valor = Number(e.target.value);
-            if (opcoes.includes(valor) && valor !== itensPorPagina) {
+            if (opcoes.includes(valor) && valor !== tamanho) {
               onItensPorPaginaChange(valor);
               onPaginaChange(1);
             }
@@ -62,7 +61,7 @@ export function TablePagination({
           ))}
         </select>
         <span aria-live="polite">
-          <strong className="text-foreground num">{formatarNumero((pagina - 1) * itensPorPagina + 1, 0)}–{formatarNumero(Math.min(pagina * itensPorPagina, totalItens), 0)}</strong> de {formatarNumero(totalItens, 0)} {labelItens}
+          <strong className="text-foreground num">{formatarNumero(inicio + 1, 0)}–{formatarNumero(fim, 0)}</strong> de {formatarNumero(totalItens, 0)} {labelItens}
         </span>
       </div>
 
