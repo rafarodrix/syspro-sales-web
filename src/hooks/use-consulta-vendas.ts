@@ -21,6 +21,7 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
   const [vendasAnteriores, setVendasAnteriores] = useState<Venda[]>(initialVendasAnteriores);
   const [erro, setErro] = useState<string | null>(initialError ?? null);
   const [loading, setLoading] = useState(false);
+  const [comparando, setComparando] = useState(false);
   const [comparacaoDisponivel, setComparacaoDisponivel] = useState(initialComparacaoDisponivel);
   const [consultadoEm, setConsultadoEm] = useState<Date | null>(() =>
     initialVendas.length > 0 ? new Date() : null,
@@ -47,24 +48,32 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
     abortController.current = controller;
     setLoading(true);
     setErro(null);
+    setComparacaoDisponivel(false);
+    setVendasAnteriores([]);
+    setComparando(Boolean(periodoAnterior));
+    let atualConcluido = false;
+    const vigente = () => !controller.signal.aborted && idAtual === consultaId.current;
     try {
-      const [dadosAtuais, comparacao] = await Promise.all([
-        buscarVendasApi(empresaId, periodo, { forcarAtualizacao, signal: controller.signal }),
-        periodoAnterior?.inicial && periodoAnterior?.final
-          ? buscarVendasApi(empresaId, periodoAnterior, { forcarAtualizacao, signal: controller.signal }).then(
-              (dados) => ({ dados, disponivel: true }),
-              () => ({ dados: [] as Venda[], disponivel: false }),
-            )
-          : Promise.resolve({ dados: [] as Venda[], disponivel: false }),
-      ]);
-
+      const dadosAtuais = await buscarVendasApi(empresaId, periodo, { forcarAtualizacao, signal: controller.signal });
       controller.signal.throwIfAborted();
       if (idAtual !== consultaId.current) throw new DOMException("Consulta substituída.", "AbortError");
       setVendas(dadosAtuais);
-      setVendasAnteriores(comparacao.dados);
-      setComparacaoDisponivel(comparacao.disponivel);
+
       setConsultadoEm(new Date());
       salvarPeriodoCookie(periodo);
+      atualConcluido = true;
+      if (periodoAnterior) {
+        void buscarVendasApi(empresaId, periodoAnterior, { forcarAtualizacao, signal: controller.signal })
+          .then(dados => {
+            if (!vigente()) return;
+            setVendasAnteriores(dados);
+            setComparacaoDisponivel(true);
+          })
+          .catch(() => { if (vigente()) setComparacaoDisponivel(false); })
+          .finally(() => {
+            if (vigente()) { setComparando(false); abortController.current = null; }
+          });
+      }
       return dadosAtuais;
     } catch (causa) {
       if (controller.signal.aborted || idAtual !== consultaId.current) throw new DOMException("Consulta substituída.", "AbortError");
@@ -72,9 +81,12 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
       if (idAtual === consultaId.current) setErro(mensagem);
       throw new Error(mensagem, { cause: causa });
     } finally {
-      if (idAtual === consultaId.current) { abortController.current = null; setLoading(false); }
+      if (vigente()) {
+        setLoading(false);
+        if (!atualConcluido || !periodoAnterior) { setComparando(false); abortController.current = null; }
+      }
     }
   }, []);
 
-  return { vendas, vendasAnteriores, comparacaoDisponivel, consultadoEm, erro, loading, consultar };
+  return { vendas, vendasAnteriores, comparacaoDisponivel, comparando, consultadoEm, erro, loading, consultar };
 }

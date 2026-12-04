@@ -6,8 +6,8 @@ import { mesmoServidor, tokenDoServidor } from "@/lib/servidor-syspro";
 import { empresaCreateSchema, empresaUpdateSchema, limitesEstoqueEmpresaSchema } from "@/lib/validations";
 
 /** O token pertence ao servidor Syspro: todas as filiais da mesma origem o compartilham. */
-async function filiaisDoServidor(origem: { baseUrl?: string | null; useIis?: boolean | null }) {
-  const todas = await prisma.empresa.findMany({
+async function filiaisDoServidor(tx: Pick<typeof prisma, "empresa">, origem: { baseUrl?: string | null; useIis?: boolean | null }) {
+  const todas = await tx.empresa.findMany({
     select: { id: true, sysproBaseUrl: true, sysproUseIis: true, sysproToken: true },
   });
   return todas.filter((empresa) =>
@@ -39,29 +39,32 @@ export async function POST(request: NextRequest) {
   } = json.value;
 
   try {
-    const irmaos = await filiaisDoServidor({ baseUrl: sysproBaseUrl, useIis: sysproUseIis });
-    const tokenServidor = tokenDoServidor(sysproToken, irmaos);
-    const empresa = await prisma.empresa.create({
-      data: {
-        cnpj,
-        razaoSocial,
-        empresaCodigo,
-        sysproBaseUrl,
-        sysproUseIis,
-        sysproToken: tokenServidor,
-        coberturaCriticaDias,
-        coberturaAtencaoDias,
-        coberturaExcessoDias,
-        coberturaCompraDias,
-        grupoEstoquePadrao,
-      },
-    });
-    if (tokenServidor && irmaos.length > 0) {
-      await prisma.empresa.updateMany({
-        where: { id: { in: irmaos.map((item) => item.id) } },
-        data: { sysproToken: tokenServidor },
+    const empresa = await prisma.$transaction(async tx => {
+      const irmaos = await filiaisDoServidor(tx, { baseUrl: sysproBaseUrl, useIis: sysproUseIis });
+      const tokenServidor = tokenDoServidor(sysproToken, irmaos);
+      const criada = await tx.empresa.create({
+        data: {
+          cnpj,
+          razaoSocial,
+          empresaCodigo,
+          sysproBaseUrl,
+          sysproUseIis,
+          sysproToken: tokenServidor,
+          coberturaCriticaDias,
+          coberturaAtencaoDias,
+          coberturaExcessoDias,
+          coberturaCompraDias,
+          grupoEstoquePadrao,
+        },
       });
-    }
+      if (tokenServidor && irmaos.length > 0) {
+        await tx.empresa.updateMany({
+          where: { id: { in: irmaos.map((item) => item.id) } },
+          data: { sysproToken: tokenServidor },
+        });
+      }
+      return criada;
+    });
     limparCacheVendas();
     return NextResponse.json({ empresa: { id: empresa.id } }, { status: 201 });
   } catch (error) {
@@ -97,79 +100,82 @@ export async function PATCH(request: NextRequest) {
     grupoEstoquePadrao,
   } = json.value;
 
-  const existente = await prisma.empresa.findUnique({ where: { id } });
-  if (!existente) {
-    return NextResponse.json({ error: "Empresa não encontrada." }, { status: 404 });
-  }
-
-  const limites = limitesEstoqueEmpresaSchema.safeParse({
-    coberturaCriticaDias: coberturaCriticaDias ?? existente.coberturaCriticaDias,
-    coberturaAtencaoDias: coberturaAtencaoDias ?? existente.coberturaAtencaoDias,
-    coberturaExcessoDias: coberturaExcessoDias ?? existente.coberturaExcessoDias,
-    coberturaCompraDias: coberturaCompraDias ?? existente.coberturaCompraDias,
-  });
-  if (!limites.success) {
-    return NextResponse.json(
-      { error: limites.error.issues[0]?.message ?? "Limites de estoque inválidos." },
-      { status: 400 },
-    );
-  }
-
-  // CNPJ duplicado em outra empresa?
-  if (cnpj && cnpj !== existente.cnpj) {
-    const duplicado = await prisma.empresa.findFirst({
-      where: { cnpj, id: { not: id } },
-    });
-    if (duplicado) {
-      return NextResponse.json(
-        { error: "Já existe outra filial cadastrada com este CNPJ." },
-        { status: 409 },
-      );
-    }
-  }
-
   try {
-    // O token vale para o servidor: ao salvar aqui, replica nas outras filiais
-    // da mesma origem para não deixar uma filial autenticada e outra não.
-    const tokenInformado = sysproToken !== undefined;
-    
-    const origemFinal = {
-      baseUrl: sysproBaseUrl ?? existente.sysproBaseUrl,
-      useIis: sysproUseIis ?? existente.sysproUseIis,
-    };
-    const irmaos = (await filiaisDoServidor(origemFinal)).filter((item) => item.id !== id);
+    const resultado = await prisma.$transaction(async tx => {
+      const existente = await tx.empresa.findUnique({ where: { id } });
+      if (!existente) {
+        return NextResponse.json({ error: "Empresa não encontrada." }, { status: 404 });
+      }
 
-    const mudouServidor = !mesmoServidor({ baseUrl: existente.sysproBaseUrl, useIis: existente.sysproUseIis }, origemFinal);
-    const tokenServidor = tokenInformado ? (String(sysproToken ?? "").trim() || null) : mudouServidor ? tokenDoServidor(null, irmaos) : existente.sysproToken;
-
-    await prisma.empresa.update({
-      where: { id },
-      data: {
-        ...(cnpj ? { cnpj } : {}),
-        ...(razaoSocial !== undefined ? { razaoSocial } : {}),
-        ...(empresaCodigo !== undefined ? { empresaCodigo } : {}),
-        ...(ativa !== undefined ? { ativa } : {}),
-        ...(sysproBaseUrl !== undefined ? { sysproBaseUrl } : {}),
-        ...(sysproUseIis !== undefined ? { sysproUseIis } : {}),
-        sysproToken: tokenServidor,
-        ...(coberturaCriticaDias !== undefined ? { coberturaCriticaDias } : {}),
-        ...(coberturaAtencaoDias !== undefined ? { coberturaAtencaoDias } : {}),
-        ...(coberturaExcessoDias !== undefined ? { coberturaExcessoDias } : {}),
-        ...(coberturaCompraDias !== undefined ? { coberturaCompraDias } : {}),
-        ...(grupoEstoquePadrao !== undefined ? { grupoEstoquePadrao } : {}),
-      },
-    });
-
-    // Limpar o token também precisa valer para o servidor inteiro.
-    if (tokenInformado && irmaos.length > 0) {
-      await prisma.empresa.updateMany({
-        where: { id: { in: irmaos.map((item) => item.id) } },
-        data: { sysproToken: tokenServidor },
+      const limites = limitesEstoqueEmpresaSchema.safeParse({
+        coberturaCriticaDias: coberturaCriticaDias ?? existente.coberturaCriticaDias,
+        coberturaAtencaoDias: coberturaAtencaoDias ?? existente.coberturaAtencaoDias,
+        coberturaExcessoDias: coberturaExcessoDias ?? existente.coberturaExcessoDias,
+        coberturaCompraDias: coberturaCompraDias ?? existente.coberturaCompraDias,
       });
-    }
+      if (!limites.success) {
+        return NextResponse.json(
+          { error: limites.error.issues[0]?.message ?? "Limites de estoque inválidos." },
+          { status: 400 },
+        );
+      }
 
-    limparCacheVendas();
-    return NextResponse.json({ ok: true });
+      // CNPJ duplicado em outra empresa?
+      if (cnpj && cnpj !== existente.cnpj) {
+        const duplicado = await tx.empresa.findFirst({
+          where: { cnpj, id: { not: id } },
+        });
+        if (duplicado) {
+          return NextResponse.json(
+            { error: "Já existe outra filial cadastrada com este CNPJ." },
+            { status: 409 },
+          );
+        }
+      }
+
+      // O token vale para o servidor: ao salvar aqui, replica nas outras filiais
+      // da mesma origem para não deixar uma filial autenticada e outra não.
+      const tokenInformado = sysproToken !== undefined;
+    
+      const origemFinal = {
+        baseUrl: sysproBaseUrl ?? existente.sysproBaseUrl,
+        useIis: sysproUseIis ?? existente.sysproUseIis,
+      };
+      const irmaos = (await filiaisDoServidor(tx, origemFinal)).filter((item) => item.id !== id);
+
+      const mudouServidor = !mesmoServidor({ baseUrl: existente.sysproBaseUrl, useIis: existente.sysproUseIis }, origemFinal);
+      const tokenServidor = tokenInformado ? (String(sysproToken ?? "").trim() || null) : mudouServidor ? tokenDoServidor(null, irmaos) : existente.sysproToken;
+
+      await tx.empresa.update({
+        where: { id },
+        data: {
+          ...(cnpj ? { cnpj } : {}),
+          ...(razaoSocial !== undefined ? { razaoSocial } : {}),
+          ...(empresaCodigo !== undefined ? { empresaCodigo } : {}),
+          ...(ativa !== undefined ? { ativa } : {}),
+          ...(sysproBaseUrl !== undefined ? { sysproBaseUrl } : {}),
+          ...(sysproUseIis !== undefined ? { sysproUseIis } : {}),
+          sysproToken: tokenServidor,
+          ...(coberturaCriticaDias !== undefined ? { coberturaCriticaDias } : {}),
+          ...(coberturaAtencaoDias !== undefined ? { coberturaAtencaoDias } : {}),
+          ...(coberturaExcessoDias !== undefined ? { coberturaExcessoDias } : {}),
+          ...(coberturaCompraDias !== undefined ? { coberturaCompraDias } : {}),
+          ...(grupoEstoquePadrao !== undefined ? { grupoEstoquePadrao } : {}),
+        },
+      });
+
+      // Limpar o token também precisa valer para o servidor inteiro.
+      if (tokenInformado && irmaos.length > 0) {
+        await tx.empresa.updateMany({
+          where: { id: { in: irmaos.map((item) => item.id) } },
+          data: { sysproToken: tokenServidor },
+        });
+      }
+
+      return NextResponse.json({ ok: true });
+    });
+    if (resultado.ok) limparCacheVendas();
+    return resultado;
   } catch {
     return NextResponse.json({ error: "Erro ao atualizar empresa." }, { status: 500 });
   }

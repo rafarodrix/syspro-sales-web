@@ -19,7 +19,8 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   trustedOrigins: originsConfiaveis(),
-  session: { cookieCache: { enabled: true, maxAge: 5 * 60 } },
+  // Authorization changes and session revocations must take effect on the next server request.
+  session: { cookieCache: { enabled: false } },
   user: {
     additionalFields: {
       role: { type: "string", defaultValue: "vendas", required: false, input: false },

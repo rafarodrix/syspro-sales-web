@@ -53,6 +53,21 @@ describe("métricas compartilhadas de negócio", () => {
     expect(margem.custoInconsistente).toBeUndefined();
   });
 
+  it.each(["42.5156", "42,5156", 42.5156])("preserva custo decimal %s na margem de vendas", (custo) => {
+    const item = {
+      produto_un: "UNID",
+      produto_qtde: "2",
+      produto_vlr_item: "100.00",
+      produto_vlr_total_item: "200.00",
+      produto_vlr_total_liquido: "200.00",
+      produto_vlr_custo_reposicao: custo,
+    } as unknown as VendaProduto;
+    const margem = calcularMargemItem(item);
+    expect(margem.custoTotal).toBeCloseTo(85.0312);
+    expect(margem.lucro).toBeCloseTo(114.9688);
+    expect(margem.margemPercentual).toBeCloseTo(57.4844);
+  });
+
   it("separa bruto, comercial e líquido informado", () => {
     expect(valorBrutoItem(venda)).toBe(100);
     expect(valorComercialItem(venda)).toBe(96);

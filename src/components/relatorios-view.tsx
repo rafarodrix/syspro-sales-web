@@ -174,6 +174,7 @@ export function RelatoriosView({
     vendas,
     vendasAnteriores,
     comparacaoDisponivel,
+    comparando,
     consultadoEm,
     erro,
     loading,
@@ -352,7 +353,7 @@ export function RelatoriosView({
   const rotuloEmpresa = modoConsolidado
     ? `Consolidado (${empresasSelecionadas.length} empresas)`
     : (empresaAtual?.razaoSocial ?? "Empresa Selecionada");
-  const consolidacaoEmpresas = useMemo(() => analiseEmpresas(vendas), [vendas]);
+  const consolidacaoEmpresas = useMemo(() => modoConsolidado ? analiseEmpresas(vendas) : [], [modoConsolidado, vendas]);
 
   // Cálculos analíticos otimizados com Lazy Memoization por aba ativa
   const relatorioABC = useMemo(() => {
@@ -456,7 +457,7 @@ export function RelatoriosView({
   );
 
   // O fator de embalagem é resolvido por produto; a âncora vem do conjunto.
-  const fatorDeEmbalagem = useMemo(() => criarResolverFatores(vendas), [vendas]);
+  const fatorDeEmbalagem = useMemo(() => abaAtiva === "sazonalidade" ? criarResolverFatores(vendas) : undefined, [abaAtiva, vendas]);
 
   const relatorioSazonalidade = useMemo(() => {
     if (abaAtiva !== "sazonalidade") {
@@ -563,19 +564,19 @@ export function RelatoriosView({
 
   const vendedoresEmQueda = useMemo(() => {
     if (abaAtiva !== "vendedores" || !comparacaoDisponivel) return [];
-    return analiseDriversVendedores(vendas, vendasAnteriores)
+    return driversVendedores
       .filter((item) => item.diferencaFaturamento < 0)
       .map((item) => item.vendedor);
-  }, [abaAtiva, comparacaoDisponivel, vendas, vendasAnteriores]);
+  }, [abaAtiva, comparacaoDisponivel, driversVendedores]);
 
   const deptosAnteriores = useMemo(
-    () => (comparacaoDisponivel ? analiseDepartamentos(vendasAnteriores) : []),
-    [comparacaoDisponivel, vendasAnteriores],
+    () => (abaAtiva === "departamentos" && comparacaoDisponivel ? analiseDepartamentos(vendasAnteriores) : []),
+    [abaAtiva, comparacaoDisponivel, vendasAnteriores],
   );
 
   const ufsAnteriores = useMemo(
-    () => (comparacaoDisponivel ? analiseUFs(vendasAnteriores) : []),
-    [comparacaoDisponivel, vendasAnteriores],
+    () => (abaAtiva === "geografico" && comparacaoDisponivel ? analiseUFs(vendasAnteriores) : []),
+    [abaAtiva, comparacaoDisponivel, vendasAnteriores],
   );
 
   const indicadoresContextuais = useMemo<MetricsStripItem[]>(() => {
@@ -1082,7 +1083,7 @@ export function RelatoriosView({
       await consultarVendas({
         empresaId,
         periodo: proximoPeriodo,
-        periodoAnterior: proximoAnterior,
+        periodoAnterior: abaAtiva === "margens" ? null : proximoAnterior,
         forcarAtualizacao: true,
       });
       setPeriodoAnterior(proximoAnterior);
@@ -1200,7 +1201,7 @@ export function RelatoriosView({
                 Alterações pendentes. Clique em Consultar para aplicar.
               </p>
             ) : null}
-            {abaAtiva !== "margens" && !comparacaoDisponivel && !loading && !erro ? (
+            {abaAtiva !== "margens" && !comparacaoDisponivel && !comparando && !loading && !erro ? (
               <p className="text-[11px] text-muted-foreground" role="status">
                 Comparativo indisponível neste recorte — os números do período
                 atual seguem válidos.
@@ -1209,6 +1210,7 @@ export function RelatoriosView({
             
         </div>
 
+        {comparando && !loading && !erro && <p role="status" className="text-xs text-muted-foreground">Carregando comparativo. Os resultados atuais já estão disponíveis.</p>}
         {erro ? (
           <FeedbackState
             variant="error"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useRef, useEffect } from "react";
+import { useState, useTransition, useRef, useEffect, useMemo } from "react";
 import { Building2Icon, ChevronDown, Loader2 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
@@ -26,7 +26,8 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
   const emTroca = useRef(false);
   const inicioTroca = useRef<{ inicio: number; alvo: string } | null>(null);
   const atual = empresaSelecionada || empresas[0]?.id || "";
-  const idsAtuais = atual === "todas" ? empresas.map(e => e.id) : atual.split(",").filter(Boolean);
+  const idsAtuais = useMemo(() => atual === "todas" ? empresas.map(e => e.id) : atual.split(",").filter(Boolean), [atual, empresas]);
+  const selecionadosSet = useMemo(() => new Set(selecionados), [selecionados]);
   const nome = atual === "todas" || idsAtuais.length > 1
     ? `Consolidado (${idsAtuais.length})`
     : empresas.find(e => e.id === atual)?.razaoSocial ?? "Empresa";
@@ -54,10 +55,12 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
 
   function aplicar(ids: string[]) {
     if (emTroca.current || !ids.length) return;
-    const validos = empresas.filter(e => ids.includes(e.id)).map(e => e.id);
+    const solicitados = new Set(ids);
+    const validos = empresas.filter(e => solicitados.has(e.id)).map(e => e.id);
     if (validos.length !== ids.length) return;
     const alvo = validos.length === empresas.length ? "todas" : validos.join(",");
-    if (alvo === atual || (validos.length === idsAtuais.length && validos.every(id => idsAtuais.includes(id)))) {
+    const atuais = new Set(idsAtuais);
+    if (alvo === atual || (validos.length === idsAtuais.length && validos.every(id => atuais.has(id)))) {
       setAberto(false);
       return;
     }
@@ -66,7 +69,7 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
     setAberto(false);
     const params = new URLSearchParams(searchParams.toString());
     params.set("empresa", alvo);
-    startTransition(() => router.push(`${pathname}?${params.toString()}`));
+    startTransition(() => router.push(`${pathname}?${params.toString()}`, { scroll: false }));
   }
 
   if (empresas.length <= 1) return null;
@@ -76,7 +79,7 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
   return <Dialog open={aberto} onOpenChange={abrir}>
     <DialogTrigger asChild>
       <Button variant="outline" disabled={pendente} aria-busy={pendente} aria-label={pendente ? "Trocando empresa" : `Selecionar empresa: ${nome}`} title={nome} className="min-h-11 max-w-[48vw] gap-2 px-2 sm:min-h-9 sm:max-w-64">
-        {pendente ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden /> : <Building2Icon className="size-4 shrink-0 text-primary" aria-hidden />}
+        {pendente ? <Loader2 className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden /> : <Building2Icon className="size-4 shrink-0 text-primary" aria-hidden />}
         <span className="truncate">{pendente ? "Trocando..." : nome}</span>
         <ChevronDown className="size-3 shrink-0" aria-hidden />
       </Button>
@@ -93,7 +96,7 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
       <div className="max-h-[40dvh] overflow-y-auto divide-y divide-linha">
         {visiveis.map(emp => <div key={emp.id} className="flex items-center gap-2 py-2">
           <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
-            <input type="checkbox" checked={selecionados.includes(emp.id)} onChange={e => setSelecionados(prev => e.target.checked ? [...prev, emp.id] : prev.filter(id => id !== emp.id))} className="size-5 shrink-0 accent-primary" />
+            <input type="checkbox" checked={selecionadosSet.has(emp.id)} onChange={e => setSelecionados(prev => e.target.checked ? [...prev, emp.id] : prev.filter(id => id !== emp.id))} className="size-5 shrink-0 accent-primary" />
             <span className="min-w-0 break-words"><span className="block font-medium">{emp.razaoSocial}</span><span className="block text-xs text-muted-foreground">{emp.cnpj}</span></span>
           </label>
           <Button variant="ghost" className="min-h-11 shrink-0" onClick={() => aplicar([emp.id])}>Apenas esta</Button>
