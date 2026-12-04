@@ -76,6 +76,7 @@ interface Props {
   initialVendasAnteriores?: (VendaProduto | VendaComEmpresa)[];
   initialComparacaoDisponivel?: boolean;
   initialError?: string;
+  carregarComparacaoInicial?: boolean;
 }
 
 import {
@@ -95,6 +96,7 @@ export function DashboardView({
   initialVendasAnteriores = [],
   initialComparacaoDisponivel = true,
   initialError,
+  carregarComparacaoInicial = false,
 }: Props) {
   const [empresaId, setEmpresaId] = useState(() => resolverEmpresaSelecionada(empresaInicial, empresas));
 
@@ -110,7 +112,7 @@ export function DashboardView({
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo>(initialPeriod ?? periodoMesAtual());
   const [comparacaoDisponivel, setComparacaoDisponivel] = useState(initialComparacaoDisponivel);
   const [loading, setLoading] = useState(false);
-  const [comparando, setComparando] = useState(false);
+  const [comparando, setComparando] = useState(carregarComparacaoInicial);
   const consultaAtiva = useRef<AbortController | null>(null);
   useEffect(() => () => consultaAtiva.current?.abort(), []);
   const [vendas, setVendas] = useState<(VendaProduto | VendaComEmpresa)[]>(initialVendas);
@@ -136,6 +138,28 @@ export function DashboardView({
       resolverComparacao(initialPeriod ?? periodoMesAtual(), "mes-anterior"),
   );
   const [ultimaAtualizacao, setUltimaAtualizacao] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!carregarComparacaoInicial || !empresaInicial || !initialPeriodoAnterior) return;
+    const controller = new AbortController();
+    consultaAtiva.current = controller;
+    buscarVendasApi(empresaInicial, initialPeriodoAnterior, { signal: controller.signal })
+      .then(dados => {
+        if (controller.signal.aborted || consultaAtiva.current !== controller) return;
+        setVendasAnteriores(dados);
+        setComparacaoDisponivel(true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && consultaAtiva.current === controller) setComparacaoDisponivel(false);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted && consultaAtiva.current === controller) {
+          consultaAtiva.current = null;
+          setComparando(false);
+        }
+      });
+    return () => controller.abort();
+  }, [carregarComparacaoInicial, empresaInicial, initialPeriodoAnterior]);
 
   const resumo = useMemo(() => resumoVendas(vendas), [vendas]);
   const resumoAnterior = useMemo(
