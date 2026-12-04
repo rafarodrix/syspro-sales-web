@@ -310,7 +310,6 @@ export function EntregasView({
               onChange={setPeriodo}
               onConsultar={consultar}
               loading={loading}
-              compact
             />
           </div>
 
