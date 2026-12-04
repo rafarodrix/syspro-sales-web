@@ -3,6 +3,7 @@ import { dataInputParaSyspro } from "@/lib/vendas";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
 import { medirOperacao, registrarEvento } from "@/lib/observability";
+import { executarConsultaSyspro } from "@/lib/syspro-concorrencia";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 
 export interface EmpresaInfo {
@@ -127,6 +128,7 @@ export async function obterVendas({
     }
   }
 
+  signal?.throwIfAborted();
   limparCacheExpirado();
 
   const dtIniNormalizada = dtInicial.includes("-") ? dataInputParaSyspro(dtInicial) : dtInicial;
@@ -134,6 +136,7 @@ export async function obterVendas({
   const agora = Date.now();
 
   const consultarEmpresa = async (emp: EmpresaInfo): Promise<VendaComEmpresa[]> => {
+    signal?.throwIfAborted();
     if (!emp.sysproBaseUrl) return [];
 
     const cacheKey = `${emp.id}_${dtIniNormalizada}_${dtFimNormalizada}`;
@@ -145,7 +148,7 @@ export async function obterVendas({
     }
 
     const consultaEmAndamento = vendasEmAndamento.get(cacheKey);
-    if (!forcarAtualizacao && consultaEmAndamento) {
+    if (!signal && !forcarAtualizacao && consultaEmAndamento) {
       registrarEvento("sales_inflight_join", { empresaId: emp.id });
       return consultaEmAndamento;
     }
@@ -164,10 +167,10 @@ export async function obterVendas({
 
         const dados = await consultarSysproAdaptativamente(
           { inicial: dtIniNormalizada, final: dtFimNormalizada },
-          (janela) => consultarVendas(config, {
+          (janela) => executarConsultaSyspro(config.baseUrl, () => consultarVendas(config, {
             dtInicial: janela.inicial,
             dtFinal: janela.final,
-          }, signal),
+          }, signal), signal),
         );
 
         const filtradas: VendaComEmpresa[] = dados
@@ -179,9 +182,10 @@ export async function obterVendas({
             empresa_cnpj: emp.cnpj,
           }));
 
-        vendasCache.set(cacheKey, { timestamp: Date.now(), data: filtradas });
+        if (!signal && vendasEmAndamento.get(cacheKey) === consulta) vendasCache.set(cacheKey, { timestamp: Date.now(), data: filtradas });
         return filtradas;
       } catch (err) {
+        if (signal?.aborted) throw signal.reason;
         console.error(`[sales-service] Erro ao consultar vendas da empresa ${emp.id}:`, err);
         // 401 é configuração, não indisponibilidade: a mensagem precisa dizer isso.
         const status = (err as { status?: number } | null)?.status;
@@ -192,7 +196,7 @@ export async function obterVendas({
       }
     });
 
-    vendasEmAndamento.set(cacheKey, consulta);
+    if (!signal) vendasEmAndamento.set(cacheKey, consulta);
     try {
       return await consulta;
     } finally {
