@@ -159,6 +159,8 @@ export function ReportTable<T>({
         setSize([15, 25, 50, 100].includes(saved?.size ?? 0) ? saved!.size! : 25);
         setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
         setPage(1);
+        setChaveDrawer(null);
+        setDetalhesAbertos({});
         const escondidas = Array.isArray(saved?.hiddenColumnIds) ? saved.hiddenColumnIds.filter((id) =>
           columns.some((column) => column.id === id),
         ) : hiddenColumnIds;
@@ -169,6 +171,8 @@ export function ReportTable<T>({
         setSize(25);
         setDensity("confortavel");
         setPage(1);
+        setChaveDrawer(null);
+        setDetalhesAbertos({});
         setVisibleColumnIds(visibilidadePadrao);
       } finally {
         // Só libera a gravação depois de ler a preferência DESTA tabela; senão o
@@ -190,12 +194,10 @@ export function ReportTable<T>({
         sort,
         size,
         density,
-        hiddenColumnIds: columns
-          .filter((column) => !visibleColumnIds.includes(column.id))
-          .map((column) => column.id),
+        hiddenColumnIds: (JSON.parse(columnIdsKey) as string[]).filter(id => !visibleColumnIds.includes(id)),
       }),
     ); } catch { /* Preferências locais indisponíveis não impedem consulta. */ }
-  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columns]);
+  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columnIdsKey]);
 
   const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
   const selecionadas = columns.filter(column => idsAtuais.includes(column.id));
