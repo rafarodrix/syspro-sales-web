@@ -77,24 +77,24 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    const updated = await prisma.user.update({
-      where: { id },
-      data: dataToUpdate,
+    const hashedPassword = password ? await hashPassword(password) : null;
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data: dataToUpdate });
+      if (hashedPassword !== null) {
+        const contas = await tx.account.updateMany({
+          where: { userId: id, providerId: "credential" },
+          data: { password: hashedPassword },
+        });
+        if (contas.count !== 1) throw new Error("Conta de credencial inválida.");
+      }
+      if (hashedPassword !== null || dataToUpdate.role !== undefined || dataToUpdate.email !== undefined) {
+        await tx.session.deleteMany({ where: { userId: id } });
+      }
     });
-
-    // Se informou nova senha, atualiza o hash da conta
-    if (password && password.length >= 12) {
-      const hashedPassword = await hashPassword(password);
-      await prisma.account.updateMany({
-        where: { userId: id, providerId: "credential" },
-        data: { password: hashedPassword },
-      });
-    }
-
-    return NextResponse.json({ ok: true, user: updated });
+    return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Erro ao atualizar usuário." },
+      { error: "Erro ao atualizar usuário." },
       { status: 500 },
     );
   }
