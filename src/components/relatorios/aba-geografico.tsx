@@ -97,6 +97,7 @@ export function AbaGeografico({
       ) : visao === "uf" ? (
         <ReportTable
           caption="Resumo por UF"
+              hiddenColumnIds={["frete","lucroBruto"]}
           data={ufsFiltradas}
           rowKey={(item) => item.uf}
           columns={[
