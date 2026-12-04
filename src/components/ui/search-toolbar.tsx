@@ -12,25 +12,27 @@ export function SearchToolbar({
   acoes,
   aviso,
   className,
+  rotulo = "Consulta e filtros",
 }: {
   filtros: ReactNode;
   acoes?: ReactNode;
   /** Texto curto de estado: período aplicado, período pendente, última atualização. */
   aviso?: ReactNode;
   className?: string;
+  rotulo?: string;
 }) {
   return (
     <section
-      aria-label="Consulta e filtros"
+      aria-label={rotulo}
       className={
         className ??
         "no-print flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-linha pb-3"
       }
     >
-      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">{filtros}</div>
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1">{filtros}</div>
       {aviso || acoes ? <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
         {aviso ? (
-          <span className="text-[11px] text-muted-foreground">{aviso}</span>
+          <span className="text-[length:var(--texto-xs)] text-muted-foreground">{aviso}</span>
         ) : null}
         {acoes}
       </div> : null}
