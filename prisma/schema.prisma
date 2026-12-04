@@ -75,6 +75,20 @@ model Verification {
 // Domínio Trilink/Syspro
 // ============================================================
 
+// Configuração central da integração; credencial autenticada e cifrada.
+model SysproServer {
+  id                  String   @id @default(cuid())
+  nome                String
+  baseUrl             String
+  useIis              Boolean  @default(false)
+  tokenCifrado        String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  empresas            Empresa[]
+
+  @@unique([baseUrl, useIis])
+}
+
 // Empresas cadastradas no banco (relação CNPJ <-> empresa_codigo com sua própria conexão Syspro)
 model Empresa {
   id                   String   @id @default(cuid())
@@ -94,7 +108,12 @@ model Empresa {
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
+  // Relação temporariamente opcional até a migração e troca de todos os consumidores.
+  sysproServerId String?
+  sysproServer SysproServer? @relation(fields: [sysproServerId], references: [id], onDelete: Restrict)
   usuarios UserEmpresa[]
+
+  @@index([sysproServerId])
 }
 
 // CNPJs permitidos por usuário
