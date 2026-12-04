@@ -93,6 +93,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
   const [cadastroAberto, setCadastroAberto] = useState(false);
   const [busca, setBusca] = useState("");
   const [buscaEmpresa, setBuscaEmpresa] = useState("");
+  const [filtroVinculo, setFiltroVinculo] = useState<"todas" | "vinculadas" | "disponiveis">("todas");
   const [usuarioAcessoId, setUsuarioAcessoId] = useState<string | null>(null);
   const usuarioAcesso = usuarios.find(u => u.id === usuarioAcessoId);
   const acessoEmCurso = useRef(false);
@@ -244,14 +245,18 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
           { id: "usuario", header: "Usuário", kind: "name", value: u => u.name, cell: u => <div className="min-w-0"><span className="block font-medium">{u.name}</span><span className="block break-all text-xs text-muted-foreground">{u.email}</span></div> },
           { id: "perfil", header: "Perfis", kind: "name", value: u => obterPerfisAcesso(u.role).map(id => PERFIS_ORDENADOS.find(p => p.id === id)?.nome ?? id).join(", "), cell: u => <span className="text-xs">{obterPerfisAcesso(u.role).map(id => PERFIS_ORDENADOS.find(p => p.id === id)?.nome ?? id).join(", ") || "Perfil inválido"}</span> },
           { id: "empresas", header: "Empresas", kind: "number", value: u => u.empresas.length, cell: u => <span className={u.empresas.length === 0 && !obterPerfisAcesso(u.role).includes("admin") ? "text-atencao" : ""}>{obterPerfisAcesso(u.role).includes("admin") ? "Todas" : u.empresas.length ? `${u.empresas.length} vinculada(s)` : "Sem acesso"}</span> },
-          { id: "acoes", header: "Ações", cell: u => <div className="flex justify-end"><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 sm:size-9" aria-label={`Ações de ${u.name}`}><Ellipsis /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-48"><DropdownMenuItem onSelect={() => abrirEdicao(u)}><Edit2 />Editar</DropdownMenuItem>{!obterPerfisAcesso(u.role).includes("admin") && <DropdownMenuItem onSelect={() => { setBuscaEmpresa(""); setUsuarioAcessoId(u.id); }}><Building2 />Acesso às empresas</DropdownMenuItem>}<DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setUsuarioParaExcluir(u)}><Trash2 />Excluir</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
+          { id: "acoes", header: "Ações", cell: u => <div className="flex justify-end"><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 sm:size-9" aria-label={`Ações de ${u.name}`}><Ellipsis /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-48"><DropdownMenuItem onSelect={() => abrirEdicao(u)}><Edit2 />Editar</DropdownMenuItem>{!obterPerfisAcesso(u.role).includes("admin") && <DropdownMenuItem onSelect={() => { setBuscaEmpresa(""); setFiltroVinculo("todas"); setUsuarioAcessoId(u.id); }}><Building2 />Acesso às empresas</DropdownMenuItem>}<DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setUsuarioParaExcluir(u)}><Trash2 />Excluir</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
         ]}
       />
       <Drawer aberto={Boolean(usuarioAcesso)} onOpenChange={open => { if (!open && !acessoEmCurso.current) setUsuarioAcessoId(null); }} titulo="Acesso às empresas" meta={usuarioAcesso?.name} largura="520px">
         {usuarioAcesso && <div className="space-y-3 p-4 sm:p-6">
-          <DataFilterBar busca={buscaEmpresa} onBuscaChange={setBuscaEmpresa} placeholder="Pesquisar empresa ou CNPJ"><span className="text-xs text-muted-foreground">{usuarioAcesso.empresas.length} vinculada(s)</span></DataFilterBar>
+          <DataFilterBar busca={buscaEmpresa} onBuscaChange={setBuscaEmpresa} placeholder="Pesquisar empresa ou CNPJ"><select aria-label="Filtrar vínculos" value={filtroVinculo} onChange={e => setFiltroVinculo(e.target.value as typeof filtroVinculo)} className="min-h-11 rounded-md border bg-background px-3 text-sm"><option value="todas">Todas</option><option value="vinculadas">Vinculadas</option><option value="disponiveis">Disponíveis</option></select></DataFilterBar>
+          <p className="text-xs text-muted-foreground">{usuarioAcesso.empresas.length} vinculada(s)</p>
           <div className="divide-y divide-linha">
-            {empresas.filter(e => `${e.razaoSocial} ${e.cnpj}`.toLowerCase().includes(buscaEmpresa.trim().toLowerCase())).map(e => {
+            {empresas.filter(e => {
+              const vinculado = usuarioAcesso.empresas.some(ue => ue.empresaId === e.id);
+              return (filtroVinculo === "todas" || vinculado === (filtroVinculo === "vinculadas")) && `${e.razaoSocial} ${e.cnpj}`.toLowerCase().includes(buscaEmpresa.trim().toLowerCase());
+            }).map(e => {
               const vinculado = usuarioAcesso.empresas.some(ue => ue.empresaId === e.id);
               return <label key={e.id} className="flex min-h-12 items-center gap-3 py-2"><input type="checkbox" className="size-4 accent-primary" checked={vinculado} disabled={alterandoAcesso} onChange={() => void alterarAcesso(usuarioAcesso.id, e.id, !vinculado)} /><span className="min-w-0"><span className="block text-sm font-medium">{e.razaoSocial}</span><span className="block text-xs text-muted-foreground">{e.cnpj}</span></span></label>;
             })}
@@ -261,20 +266,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
       </Drawer>
 
       {/* Diálogo de Confirmação de Exclusão */}
-      <Dialog
-        open={Boolean(usuarioParaExcluir)}
-        onOpenChange={(open) => !open && setUsuarioParaExcluir(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirmar Exclusão de Usuário</DialogTitle>
-            <DialogDescription>
-              Tem certeza que deseja excluir o usuário{" "}
-              <strong>{usuarioParaExcluir?.name}</strong> ({usuarioParaExcluir?.email})?
-              Esta ação revogará todo o acesso dele ao sistema e removerá seus vínculos de empresas.
-            </DialogDescription>
-          </DialogHeader>
-          <ConfirmarExclusao aberto={Boolean(usuarioParaExcluir)} titulo="Excluir usuário" descricao={<>Excluir <strong>{usuarioParaExcluir?.name}</strong>? Os acessos e vínculos serão removidos.</>} onFechar={() => setUsuarioParaExcluir(null)} onConfirmar={confirmarExclusao} />
+      <ConfirmarExclusao aberto={Boolean(usuarioParaExcluir)} titulo="Excluir usuário" descricao={<>Excluir <strong>{usuarioParaExcluir?.name}</strong>? Os acessos e vínculos serão removidos.</>} onFechar={() => setUsuarioParaExcluir(null)} onConfirmar={confirmarExclusao} />
     </div>
   );
 }
