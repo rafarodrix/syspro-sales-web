@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Users,
-  UserPlus,
   Search,
   X,
   Plus,
@@ -17,6 +16,8 @@ import {
   UserCheck,
   KeyRound,
 } from "lucide-react";
+import { Drawer } from "@/components/ui/drawer";
+import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -122,6 +123,7 @@ function SeletorPerfis({
 
 export function UsuariosClient({ usuarios, empresas }: Props) {
   const router = useRouter();
+  const [cadastroAberto, setCadastroAberto] = useState(false);
   const [busca, setBusca] = useState("");
 
   // Criação
@@ -219,6 +221,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
     setEmail("");
     setPassword("");
     setRoles(["vendas"]);
+    setCadastroAberto(false);
     router.refresh();
   }
 
@@ -294,39 +297,14 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
   return (
     <div className="space-y-6">
       {/* Resumo de Usuários e Permissões */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-        <Card className="bg-card/80 p-3.5 shadow-2xs">
-          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Total de Usuários</span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-extrabold text-foreground">{usuarios.length}</span>
-            <span className="text-[11px] text-muted-foreground">contas ativas</span>
-          </div>
-        </Card>
-
-        {PERFIS_ORDENADOS.map((perfil) => (
-          <Card key={perfil.id} className="border-border/60 bg-card/80 p-3.5 shadow-2xs">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">{perfil.nome}</span>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-extrabold text-primary">{totaisPorPerfil[perfil.id]}</span>
-              <span className="text-[11px] text-muted-foreground">{perfil.descricao}</span>
-            </div>
-          </Card>
-        ))}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button className="min-h-11" onClick={() => setCadastroAberto(true)}><Plus className="size-4" /> Novo usuário</Button>
       </div>
-
-      {/* Cadastro de Novo Usuário */}
-      <Card className="shadow-2xs">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <UserPlus className="size-5 text-primary" />
-            <CardTitle className="text-lg font-bold">Cadastrar Novo Usuário</CardTitle>
-          </div>
-          <CardDescription className="text-xs">
-            Combine um ou mais perfis para liberar somente as áreas necessárias.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <MetricsStrip itens={[{ rotulo: "Usuários cadastrados", valor: String(usuarios.length) }, ...PERFIS_ORDENADOS.map(perfil => ({ rotulo: perfil.nome, valor: String(totaisPorPerfil[perfil.id]) }))]} />
+      <p className="text-xs text-muted-foreground">Um usuário pode possuir mais de um perfil.</p>
+      <Drawer aberto={cadastroAberto} onOpenChange={open => { if (!criando) { setCadastroAberto(open); if (!open) setPassword(""); } }} titulo="Novo usuário" largura="640px" meta="Identificação e perfis de acesso">
+        <div className="space-y-4 p-4 sm:p-6">
+          <div className="grid gap-3 sm:grid-cols-2 ">
             <div className="space-y-1">
               <Label htmlFor="nome" className="text-xs font-semibold">
                 Nome Completo
@@ -336,7 +314,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ex: João da Silva"
-                className="text-xs"
+                className="text-base sm:text-sm"
               />
             </div>
             <div className="space-y-1">
@@ -349,7 +327,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="joao@empresa.com.br"
-                className="text-xs"
+                className="text-base sm:text-sm"
               />
             </div>
             <div className="space-y-1">
@@ -362,26 +340,28 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimo 12 caracteres"
-                className="text-xs"
+                className="text-base sm:text-sm"
               />
             </div>
-            <div className="sm:col-span-2 lg:col-span-4">
+            <div className="sm:col-span-2 ">
               <SeletorPerfis value={roles} onChange={setRoles} idPrefix="novo-perfil" />
             </div>
           </div>
           <Button
             onClick={criarUsuario}
             disabled={criando}
-            className="font-semibold gap-1.5 shadow-xs"
+            className="min-h-11 w-full gap-1.5"
           >
             <Plus className="size-4" />
             {criando ? "Criando usuário..." : "Cadastrar Usuário"}
           </Button>
-        </CardContent>
-      </Card>
+
+        </div>
+      </Drawer>
+
 
       {/* Tabela de Usuários */}
-      <Card className="shadow-2xs">
+      <Card className="border-0 shadow-none min-w-0">
         <CardHeader className="pb-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -403,7 +383,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
                 placeholder="Pesquisar por nome, e-mail, perfil..."
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
-                className="h-9 w-full rounded-md border bg-background pl-8 pr-8 text-xs focus:outline-hidden focus:ring-2 focus:ring-primary"
+                className="h-11 sm:h-9 w-full rounded-md border bg-background pl-8 pr-8 text-base sm:text-sm focus:outline-hidden focus:ring-2 focus:ring-primary"
               />
               {busca && (
                 <button
@@ -417,7 +397,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto rounded-md border">
+          <div className="min-w-0 overflow-x-auto rounded-md border-y border-linha" tabIndex={0} role="region" aria-label="Tabela de usuários">
             <table className="w-full min-w-[560px] text-xs">
               <thead>
                 <tr className="border-b bg-muted/40 text-left font-bold text-muted-foreground">
