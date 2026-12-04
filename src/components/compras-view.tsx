@@ -22,7 +22,7 @@ import {
 } from "@/components/date-range-filter";
 import { FeedbackState } from "@/components/feedback-state";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { exportarParaCSV } from "@/lib/exportar-csv";
@@ -222,17 +222,7 @@ export function ComprasView({
           titulo="Análise de Compras"
           meta={`Cobertura alvo ${coberturaAlvoInicial} dias · Grupo de estoque ${grupoEstoquePadrao.includes(";") ? grupoEstoquePadrao.split(";").map((item) => item.trim()).join(" + ") : grupoEstoquePadrao}`}
         />
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 flex-1">
-            <DateRangeFilter
-              value={periodo}
-              onChange={setPeriodo}
-              onConsultar={consultar}
-              loading={loading}
-            />
-          </div>
-
-        </div>
+        <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
       {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Alterações pendentes. Dados da última consulta: {periodoConsultado.inicial} a {periodoConsultado.final}.</p>}
@@ -394,18 +384,15 @@ export function ComprasView({
           </DataFilterBar>
 
           {loading ? (
-            <div className="flex flex-col gap-3 p-6">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
+            <FeedbackState variant="loading" title="Consultando produtos" description="Combinando vendas, devoluções e movimentos de estoque." />
           ) : !erro && periodoConsultado && itensFiltrados.length > 0 ? (
             <>
 
                 <ReportTable<ItemRelatorioCompras>
                   label="produtos"
                   caption="Produtos para análise de compra"
-                  preferenceId="compras-produtos"
+                  preferenceId={`compras-produtos:${empresaId}`}
+                  hiddenColumnIds={["un", "marca", "vendas", "edv", "ruptura", "custoAquisicao", "custoReposicao", "estoqueAquisicao", "estoqueReposicao", "valorVendido", "valorDevolvido", "vendaLiquida", "margem", "curva"]}
                   data={itensFiltrados}
                   rowKey={(item) => `${item.produtoId ?? item.codigo}-${item.produto}`}
                   showExport={false}
