@@ -62,7 +62,7 @@ export function KpiCard({
 
           <div
             className={`num mt-1.5 break-words leading-tight tracking-tight text-foreground ${
-              destaque ? "text-[clamp(1.7rem,5vw,2.2rem)] font-semibold" : "text-[length:var(--texto-xl)] font-semibold"
+              destaque ? "text-[length:clamp(1.05rem,3.6vw,1.625rem)] font-semibold" : "text-[length:var(--texto-xl)] font-semibold"
             }`}
             title={unidade ? `${unidade} ${valor}` : valor}
           >
