@@ -1,5 +1,6 @@
 "use client";
 
+import { Visao360Charts } from "@/components/analytics/visao-360-charts";
 import { Visao360Dominios, type Acessos360 } from "@/components/visao-360-dominios";
 import { coberturaRentabilidade, razaoObservada } from "@/lib/analytics-contract";
 import { useMemo, useState, useEffect, useRef } from "react";
@@ -605,6 +606,7 @@ export function DashboardView({
 
 
 
+      {!loading && !erro && vendas.length > 0 && <Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado}/>}
       {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado,revisao360])} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360}/>}
       {!loading && !erro && vendas.length > 0 && <>
       <section className="grid min-w-0 gap-4 xl:grid-cols-12">

@@ -8,10 +8,13 @@ import { formatarMoeda, formatarNumero } from "@/lib/formatters";
 import { resumoCompras360, resumoEntregas360, link360 } from "@/lib/visao-360";
 import type { RelatorioCompras } from "@/lib/relatorio-compras";
 import type { PedidoSyspro } from "@/lib/pedidos";
-import type { ResumoTitulos } from "@/lib/titulos";
+import { faixasAging, type ResumoTitulos, type TituloNormalizado } from "@/lib/titulos";
+import { Distribuicao360 } from "@/components/analytics/visao-360-charts";
+import { cobertura360, type Barra360 } from "@/lib/visao-360-analytics";
+import { exportarParaCSV } from "@/lib/exportar-csv";
 type Periodo = { inicial:string;final:string };
 export type Acessos360 = {compras:boolean;entregas:boolean;financeiro:boolean;relatorios:boolean};
-type Resultado = {estado:"loading"|"error"|"ok"; itens?:MetricsStripItem[]; nota?:string; alertas?:string[]};
+type Resultado = {estado:"loading"|"error"|"ok"; itens?:MetricsStripItem[]; nota?:string; alertas?:string[]; distribuicao?:{titulo:string;dados:Barra360[];formato:"numero"|"moeda"}};
 type Dominio = {id:string;titulo:string;href:string;consulta:(signal:AbortSignal)=>Promise<Resultado>};
 async function post<T>(rota:string, body:object, signal:AbortSignal):Promise<T> {
   const res=await fetch(rota,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",signal});
@@ -22,7 +25,7 @@ const n=(v:number)=>formatarNumero(v,0);
 function Painel({dominio,resultado,repetir}:{dominio:Dominio;resultado:Resultado;repetir:()=>void}) {
  return <section className="min-w-0 space-y-2 border-t border-linha pt-3" aria-busy={resultado.estado==="loading"}>
   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="titulo-secao">{dominio.titulo}</h3><Link href={dominio.href} prefetch={false} className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline-offset-4 hover:underline">Ver relatório</Link></div>
-  {resultado.estado==="loading"?<><span role="status" className="sr-only">Consultando {dominio.titulo}</span><Skeleton className="h-20"/></>:resultado.estado==="error"?<div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">Dados indisponíveis nesta consulta.<Button variant="outline" size="sm" onClick={repetir}>Tentar novamente</Button></div>:<><MetricsStrip itens={resultado.itens??[]}/><p className="text-xs text-muted-foreground">{resultado.nota}</p></>}
+  {resultado.estado==="loading"?<><span role="status" className="sr-only">Consultando {dominio.titulo}</span><Skeleton className="h-20"/></>:resultado.estado==="error"?<div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">Dados indisponíveis nesta consulta.<Button variant="outline" size="sm" onClick={repetir}>Tentar novamente</Button></div>:<><MetricsStrip itens={resultado.itens??[]}/><p className="text-xs text-muted-foreground">{resultado.nota}</p>{resultado.distribuicao&&<Distribuicao360 {...resultado.distribuicao}/>}</>}
  </section>
 }
 export function Visao360Dominios({empresaId,periodo,acessos,alvoDias}:{empresaId:string;periodo:Periodo;acessos:Acessos360;alvoDias:number}) {
@@ -35,7 +38,7 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias}:{empresaId
   const rel=await post<RelatorioCompras>("/api/relatorios/compras",corpo,signal);
   if(!Array.isArray(rel.itens))throw new Error("Resposta inválida");
   const r=resumoCompras360(rel,alvoDias);
-  return {estado:"ok",nota:`Produtos movimentados no recorte; saldo consultado conforme análise de compras. ${r.avaliados} de ${r.produtos} com base de estoque; ${r.valorizados} com custo de aquisição. Não representa o estoque total.`,itens:[
+  return {estado:"ok",distribuicao:{titulo:"Classificação de cobertura",dados:cobertura360(rel.itens,alvoDias),formato:"numero"},nota:`Produtos movimentados no recorte; saldo consultado conforme análise de compras. ${r.avaliados} de ${r.produtos} com base de estoque; ${r.valorizados} com custo de aquisição. Não representa o estoque total.`,itens:[
    {rotulo:"Estoque valorizado no recorte",valor:r.capital===null?"—":formatarMoeda(r.capital)},
    {rotulo:"Rupturas",valor:r.avaliados?n(r.rupturas):"—",attention:r.rupturas>0},
    {rotulo:"Reposição prioritária",valor:r.avaliados?n(r.rupturas+r.criticos+r.abaixo):"—",detalhe:`Alvo de ${alvoDias} dias`},
@@ -55,11 +58,11 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias}:{empresaId
   ],alertas:r.atrasados>0?[`${r.atrasados} entregas em atraso`]:[]};
  }});
  if(acessos.financeiro)for(const categoria of ["receber","pagar"] as const)dominios.push({id:categoria,titulo:categoria==="receber"?"Contas a receber":"Contas a pagar",href:link360("/relatorios",empresaId,periodo,"financeiro"),consulta:async signal=>{
-  const dados=await post<{resumo:ResumoTitulos;empresaId:string;avisoEmpresa?:boolean}>("/api/financeiro/titulos",{...corpo,categoria,modo:"aberto"},signal);
-  if(dados.empresaId!==empresaId||!dados.resumo||dados.avisoEmpresa)throw new Error("Escopo financeiro não confirmado");
+  const dados=await post<{resumo:ResumoTitulos;itens:TituloNormalizado[];empresaId:string;avisoEmpresa?:boolean}>("/api/financeiro/titulos",{...corpo,categoria,modo:"aberto"},signal);
+  if(dados.empresaId!==empresaId||!dados.resumo||!Array.isArray(dados.itens)||dados.avisoEmpresa)throw new Error("Escopo financeiro não confirmado");
   const r=dados.resumo;
   if(![r.emAberto,r.vencido,r.aVencer].every(Number.isFinite))throw new Error("Resposta inválida");
-  return {estado:"ok",nota:"Títulos retornados na janela consultada, situação atual. Não é saldo total da carteira nem fluxo de caixa.",itens:[
+  return {estado:"ok",distribuicao:{titulo:"Aging do saldo em aberto",dados:faixasAging(dados.itens).map(f=>({rotulo:f.rotulo,valor:f.valor})),formato:"moeda"},nota:"Títulos retornados na janela consultada, situação atual. Não é saldo total da carteira nem fluxo de caixa.",itens:[
    {rotulo:"Em aberto",valor:formatarMoeda(r.emAberto)},
    {rotulo:"Vencido",valor:formatarMoeda(r.vencido),attention:r.vencido>0},
    {rotulo:"A vencer / sem vencimento",valor:formatarMoeda(r.aVencer)}
@@ -69,7 +72,7 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias}:{empresaId
  // Each domain owns its request lifecycle so retry never repeats healthy domains.
  if(!dominios.length)return null;
  if(!individual)return <p className="text-xs text-muted-foreground">Selecione uma empresa individual para consultar estoque, entregas e títulos financeiros.</p>;
- return <section aria-label="Visão integrada" className="space-y-4"><h2 className="titulo-secao">Visão integrada da empresa</h2>
+ return <section aria-label="Visão integrada" className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="titulo-secao">Visão integrada da empresa</h2><Button size="sm" variant="outline" disabled={dominios.some(d=>!resultados[d.id]||resultados[d.id].estado==="loading")} onClick={()=>exportarParaCSV("visao-360-dominios",["Empresa","Início","Fim","Domínio","Estado","Indicador","Valor exibido","Escopo"],dominios.flatMap(d=>{const r=resultados[d.id];return r?.estado==="ok"?(r.itens??[]).map(i=>[empresaId,periodo.inicial,periodo.final,d.titulo,"Disponível",i.rotulo,i.valor,r.nota]):[[empresaId,periodo.inicial,periodo.final,d.titulo,"Indisponível","","","Consulta sem resultado"]]}))}>Exportar domínios (CSV)</Button></div>
   {dominios.some(d=>resultados[d.id]?.alertas?.length)?<section aria-label="Pontos de atenção operacionais" className="space-y-1"><h3 className="text-sm font-medium">Pontos de atenção operacionais e financeiros</h3>{dominios.flatMap(d=>(resultados[d.id]?.alertas??[]).map(a=><Link key={d.id+a} href={d.href} prefetch={false} className="block min-h-11 py-2 text-sm text-atencao hover:underline">{a}</Link>))}</section>:null}
   <div className="grid min-w-0 gap-4 xl:grid-cols-2">{dominios.map(d=><ConsultaDominio key={d.id+":"+(tentativas[d.id]??0)} dominio={d} onResultado={r=>setResultados(prev=>({...prev,[d.id]:r}))} resultado={resultados[d.id]} repetir={()=>{setResultados(prev=>({...prev,[d.id]:{estado:"loading"}}));setTentativas(prev=>({...prev,[d.id]:(prev[d.id]??0)+1}));}}/>)}</div>
  </section>
