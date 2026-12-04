@@ -176,6 +176,7 @@ export function AbaFornecedores({
             <ReportTable
               label="carteira de fornecedores"
               caption="Carteira completa de fornecedores"
+              hiddenColumnIds={["custoAquisicao","vendaBruta","descontos","acrescimos","clientes"]}
               data={filtradas}
               rowKey={(linha) => linha.fornecedor}
               stickyFirst
