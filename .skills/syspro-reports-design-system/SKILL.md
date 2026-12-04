@@ -78,9 +78,9 @@ Antes de mudar navegação, PWA ou troca de empresa, consulte a seção Web-firs
 
 Adotar o contrato analítico do Engineering Core em todas as visões (Compras é referência histórica, não autoridade independente): consulta/contexto → indicadores → resultados (filtros, tabela, totais e paginação) → diagnósticos → GlossarioRelatorio independente e recolhido. Não agrupar interpretação e definições dentro do card da tabela. Reutilizar ReportTable, ReportDiagnostics e MetricsStrip; preservar fórmulas e definições. Verificar o padrão no documento oficial e homologar visualmente.
 
-Identidade: Trilink / Reports; Syspro ERP é fonte. Administração no dropdown da conta condicionado às permissões, sem perfil duplicado na topbar. Filtros e seletores em faixas independentes antes da tabela. Consolidar dependência, concentração e diagnósticos em uma única seção Outros indicadores por visão; glossário separado.
+Identidade: logo Trilink centralizado e ampliado; Syspro ERP identifica a fonte no cabeçalho e login. Administração no dropdown da conta condicionado às permissões, sem perfil duplicado na topbar. Filtros e seletores em faixas independentes antes da tabela. Consolidar dependência, concentração e diagnósticos em uma única seção Outros indicadores por visão; glossário separado.
 
 Preferências de aparência (claro, escuro, sistema) no menu da conta; login oferece as mesmas opções. Cadastros administrativos: listagem compacta com busca e ação de inclusão, menu por linha, formulário e vínculos em Drawer. Separar empresas e inventário de servidores em visões, sem KPIs decorativos. Manter alertas de impacto de credenciais e revogação de acessos.
 
 ## Aparência
-Menu pessoal e login: somente modo claro/escuro/sistema. Paleta institucional única por instalação em Configurações → Aparência, com autorização administrativa no servidor e prévia isolada. Não persistir paleta por usuário ou empresa; não duplicar provider. Consultar docs/design-system.md para contrato e gates.
+Menu pessoal e login: somente modo claro/escuro/sistema. Base de superfícies e acento primário independentes, institucionais e únicos por instalação em Configurações → Aparência, com autorização administrativa no servidor e prévia isolada. Não persistir paleta por usuário ou empresa; não duplicar provider. Consultar docs/design-system.md para contrato e gates.

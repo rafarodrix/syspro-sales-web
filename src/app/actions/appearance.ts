@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/database";
 import { temPermissao } from "@/lib/role-permissions";
-import { MODOS, PALETAS, COOKIE_MODO_VISITANTE, SYSTEM_SETTINGS_ID } from "@/lib/appearance";
+import { MODOS, PALETAS, BASES, COOKIE_MODO_VISITANTE, SYSTEM_SETTINGS_ID } from "@/lib/appearance";
 
 export async function salvarModo(modo: string, contaEsperada: string | null): Promise<boolean> {
   if (!MODOS.some(m => m === modo)) return false;
@@ -20,14 +20,14 @@ export async function salvarModo(modo: string, contaEsperada: string | null): Pr
   return true;
 }
 
-export async function salvarPaletaInstitucional(paleta: string): Promise<boolean> {
-  if (!PALETAS.some(p => p.id === paleta)) return false;
+export async function salvarAparenciaInstitucional(paleta: string, base: string): Promise<boolean> {
+  if (!PALETAS.some(p => p.id === paleta) || !BASES.some(b => b.id === base)) return false;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !temPermissao(session.user.role, "configuracoes:gerenciar")) return false;
   await prisma.systemSettings.upsert({
     where: { id: SYSTEM_SETTINGS_ID },
-    create: { id: SYSTEM_SETTINGS_ID, appearancePalette: paleta },
-    update: { appearancePalette: paleta },
+    create: { id: SYSTEM_SETTINGS_ID, appearancePalette: paleta, appearanceBase: base },
+    update: { appearancePalette: paleta, appearanceBase: base },
   });
   revalidatePath("/", "layout");
   return true;

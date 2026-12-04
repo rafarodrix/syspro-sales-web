@@ -113,7 +113,7 @@ export function AppShell({
     if (pathname.startsWith("/financeiro/pagar")) return { secao: "Financeiro", pagina: "Contas a pagar" };
     if (pathname.startsWith("/financeiro/receber")) return { secao: "Financeiro", pagina: "Contas a receber" };
     if (pathname.startsWith("/producao")) return { secao: "Geral", pagina: "Produção" };
-    return { secao: "Reports", pagina: "Visão Geral" };
+    return { secao: "Syspro ERP", pagina: "Visão Geral" };
   }, [pathname, abaAtiva]);
 
   const podeVerDashboard = temPermissao(userRole, "dashboard:visualizar");
@@ -287,28 +287,28 @@ export function AppShell({
           collapsed ? "w-[70px]" : "w-64"
         }`}
       >
-        {/* Identidade do produto Reports */}
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-border/60 px-3.5">
+        {/* Marca Trilink e origem dos dados */}
+        <div className="flex h-20 shrink-0 items-center justify-center border-b border-border/60 px-3.5">
           <Link prefetch={false}
             href={criarLinkComEmpresa(destinoInicial)}
-            aria-label="Reports — início"
+            aria-label="Trilink — início, dados Syspro ERP"
             className={`flex items-center gap-2.5 transition-opacity hover:opacity-90 overflow-hidden ${
-              collapsed ? "justify-center w-full" : ""
+              "justify-center w-full"
             }`}
           >
             {collapsed ? (
               <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground font-semibold text-sm">
-                R
+                T
               </div>
             ) : (
-              <div className="flex min-w-0 flex-col items-start gap-1">
+              <div className="flex min-w-0 flex-col items-center gap-1">
                 <Image
                   src="/logo-escura.png"
                   alt="Trilink"
                   width={256}
                   height={72}
                   style={{ width: "auto" }}
-                  className="h-6 w-auto block dark:hidden object-contain shrink-0"
+                  className="h-9 w-auto block dark:hidden object-contain shrink-0"
                 />
                 <Image
                   src="/logo-clara.png"
@@ -316,9 +316,9 @@ export function AppShell({
                   width={256}
                   height={73}
                   style={{ width: "auto" }}
-                  className="h-6 w-auto hidden dark:block object-contain shrink-0"
+                  className="h-9 w-auto hidden dark:block object-contain shrink-0"
                 />
-                <span className="text-sm font-semibold tracking-tight text-foreground">Reports</span>
+                <span className="text-xs font-medium text-muted-foreground">Syspro ERP</span>
               </div>
             )}
           </Link>
@@ -378,7 +378,7 @@ export function AppShell({
         <header className="shrink-0 flex min-h-14 lg:h-16 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
-            <span className="font-semibold text-primary lg:hidden">Reports</span>
+            <span className="truncate text-xs font-medium text-foreground lg:hidden">Syspro ERP</span>
 
             {/* Breadcrumb Elegante com Truncate */}
             <div className="hidden lg:flex items-center gap-2 text-xs min-w-0 truncate">

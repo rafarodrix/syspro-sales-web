@@ -47,9 +47,9 @@ function LoginForm() {
   return (
     <section aria-labelledby="login-title" className="w-full max-w-sm min-w-0">
       <div className="mb-8 space-y-3">
-        <Image src="/logo-escura.png" alt="Trilink Software" width={256} height={72} className="block h-9 w-auto object-contain dark:hidden" />
-        <Image src="/logo-clara.png" alt="Trilink Software" width={256} height={73} className="hidden h-9 w-auto object-contain dark:block" />
-        <p className="text-lg font-semibold tracking-tight text-foreground">Reports</p>
+        <Image src="/logo-escura.png" alt="Trilink Software" width={256} height={72} className="block mx-auto h-11 w-auto object-contain dark:hidden" />
+        <Image src="/logo-clara.png" alt="Trilink Software" width={256} height={73} className="hidden mx-auto h-11 w-auto object-contain dark:block" />
+        <p className="text-center text-sm font-medium text-muted-foreground">Syspro ERP</p>
         <h1 id="login-title" className="text-2xl font-semibold tracking-tight">Entrar</h1>
         <p className="text-sm text-muted-foreground">Acesse seus indicadores e relatórios.</p>
       </div>

@@ -234,7 +234,7 @@ html.dark, [data-preview-mode="dark"] {
   --chart-3: oklch(0.76 0.12 80);
   --chart-4: oklch(0.73 0.12 310);
   --chart-5: oklch(0.77 0.10 145);
-  --dominio-comercial: var(--primary);
+  --dominio-comercial: oklch(0.62 0.16 264);
   --borda-sutil: color-mix(in oklab, var(--foreground) 8%, transparent);
   --superficie: var(--card);
   --superficie-2: var(--muted);
@@ -416,4 +416,96 @@ html[data-palette="graphite"], [data-preview-palette="graphite"] {
 }
 html.dark[data-palette="graphite"], [data-preview-mode="dark"][data-preview-palette="graphite"] {
   --primary: oklch(0.76 0.02 260);
+}
+
+/* Base institucional independente do acento. Famílias inspiradas em Tailwind; tokens locais. */
+html[data-base="slate"], [data-preview-base="slate"] {
+  --background: oklch(0.984 0.003 247);
+  --card: oklch(1 0 0);
+  --popover: var(--card);
+  --muted: oklch(0.955 0.008 250);
+  --secondary: var(--muted);
+  --accent: var(--muted);
+  --border: oklch(0.91 0.015 255);
+  --input: var(--border);
+  --linha: var(--border);
+  --sidebar: oklch(0.965 0.006 250);
+  --superficie-baixa: var(--sidebar);
+  --sidebar-accent: var(--muted);
+  --sidebar-border: var(--border);
+}
+html.dark[data-base="slate"], [data-preview-mode="dark"][data-preview-base="slate"] {
+  --background: oklch(0.145 0.025 260);
+  --card: oklch(0.205 0.025 260);
+  --popover: var(--card);
+  --muted: oklch(0.25 0.028 260);
+  --secondary: var(--muted);
+  --accent: var(--muted);
+  --border: oklch(0.35 0.03 260);
+  --input: var(--border);
+  --linha: var(--border);
+  --sidebar: oklch(0.17 0.025 260);
+  --superficie-baixa: var(--sidebar);
+  --sidebar-accent: var(--muted);
+  --sidebar-border: var(--border);
+}
+html[data-base="zinc"], [data-preview-base="zinc"] {
+  --background: oklch(0.985 0 0);
+  --card: oklch(1 0 0);
+  --popover: var(--card);
+  --muted: oklch(0.95 0.004 286);
+  --secondary: var(--muted);
+  --accent: var(--muted);
+  --border: oklch(0.90 0.005 286);
+  --input: var(--border);
+  --linha: var(--border);
+  --sidebar: oklch(0.96 0.003 286);
+  --superficie-baixa: var(--sidebar);
+  --sidebar-accent: var(--muted);
+  --sidebar-border: var(--border);
+}
+html.dark[data-base="zinc"], [data-preview-mode="dark"][data-preview-base="zinc"] {
+  --background: oklch(0.145 0.005 286);
+  --card: oklch(0.205 0.006 286);
+  --popover: var(--card);
+  --muted: oklch(0.26 0.006 286);
+  --secondary: var(--muted);
+  --accent: var(--muted);
+  --border: oklch(0.35 0.01 286);
+  --input: var(--border);
+  --linha: var(--border);
+  --sidebar: oklch(0.17 0.005 286);
+  --superficie-baixa: var(--sidebar);
+  --sidebar-accent: var(--muted);
+  --sidebar-border: var(--border);
+}
+html[data-base="stone"], [data-preview-base="stone"] {
+  --background: oklch(0.985 0.001 106);
+  --card: oklch(1 0 0);
+  --popover: var(--card);
+  --muted: oklch(0.95 0.008 80);
+  --secondary: var(--muted);
+  --accent: var(--muted);
+  --border: oklch(0.90 0.012 80);
+  --input: var(--border);
+  --linha: var(--border);
+  --sidebar: oklch(0.965 0.007 80);
+  --superficie-baixa: var(--sidebar);
+  --sidebar-accent: var(--muted);
+  --sidebar-border: var(--border);
+}
+html.dark[data-base="stone"], [data-preview-mode="dark"][data-preview-base="stone"] {
+  --background: oklch(0.145 0.008 65);
+  --card: oklch(0.205 0.01 65);
+  --popover: var(--card);
+  --muted: oklch(0.26 0.012 65);
+  --secondary: var(--muted);
+  --accent: var(--muted);
+  --border: oklch(0.35 0.015 65);
+  --input: var(--border);
+  --linha: var(--border);
+  --sidebar: oklch(0.17 0.009 65);
+  --superficie-baixa: var(--sidebar);
+  --sidebar-accent: var(--muted);
+  --sidebar-border: var(--border);
 }
