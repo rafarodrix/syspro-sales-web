@@ -61,6 +61,14 @@ describe("permissões por perfil", () => {
     expect(temPermissao("desconhecido", "dashboard:visualizar")).toBe(false);
   });
 
+  it("rejeita propriedades herdadas como perfis", () => {
+    for (const role of ["constructor", "__proto__", "toString"]) {
+      expect(obterPerfilAcesso(role)).toBeNull();
+      expect(obterPerfisAcesso(role)).toEqual([]);
+      expect(temPermissao(role, "usuarios:gerenciar")).toBe(false);
+    }
+  });
+
   it("mantém o escopo global de empresas exclusivo do administrador", () => {
     expect(temAcessoTodasEmpresas("admin")).toBe(true);
     expect(temAcessoTodasEmpresas("gerente")).toBe(false);
