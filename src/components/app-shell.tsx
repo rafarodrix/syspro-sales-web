@@ -79,7 +79,8 @@ export function AppShell({
 
   // Carregar preferência salva
   useEffect(() => {
-    const saved = localStorage.getItem("syspro_sidebar_collapsed");
+    let saved: string | null;
+    try { saved = localStorage.getItem("syspro_sidebar_collapsed"); } catch { return; }
     if (saved === null) return;
     const frame = requestAnimationFrame(() => setCollapsed(saved === "true"));
     return () => cancelAnimationFrame(frame);
@@ -88,7 +89,7 @@ export function AppShell({
   function toggleCollapse() {
     const next = !collapsed;
     setCollapsed(next);
-    localStorage.setItem("syspro_sidebar_collapsed", String(next));
+    try { localStorage.setItem("syspro_sidebar_collapsed", String(next)); } catch { /* Preference storage may be unavailable. */ }
   }
 
   // Determinar breadcrumb da página atual
@@ -238,7 +239,7 @@ export function AppShell({
     return (
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className={`min-h-12 w-full justify-start gap-2.5 rounded-lg px-2 ${collapsed && !mobile ? "justify-center px-0" : ""}`} aria-label="Menu da conta">
+          <Button variant="ghost" className={`min-h-12 w-full justify-start gap-2.5 rounded-lg px-2 ${collapsed && !mobile ? "justify-center px-0" : ""}`} aria-label={`Menu da conta de ${userName}`}>
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">{extrairIniciais(userName)}</span>
             {(!collapsed || mobile) && <>
               <span className="min-w-0 flex-1 text-left">
@@ -283,6 +284,7 @@ export function AppShell({
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-border/60 px-3.5">
           <Link prefetch={false}
             href={criarLinkComEmpresa(destinoInicial)}
+            aria-label="Reports — início"
             className={`flex items-center gap-2.5 transition-opacity hover:opacity-90 overflow-hidden ${
               collapsed ? "justify-center w-full" : ""
             }`}
