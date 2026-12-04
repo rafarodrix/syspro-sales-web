@@ -24,5 +24,103 @@
     "chart-5"
   ],
   "forbidHslChannels": true,
-  "excludeFiles": []
+  "excludeFiles": [],
+  "ui": {
+    "fontSizesPx": [
+      10.5,
+      11.5,
+      12.5,
+      13.5,
+      16,
+      20,
+      22
+    ],
+    "primitiveGroups": [
+      {
+        "role": "feedback",
+        "components": [
+          "FeedbackState",
+          "TableEmptyState"
+        ]
+      },
+      {
+        "role": "query",
+        "components": [
+          "SearchToolbar",
+          "AnalysisQueryCard"
+        ]
+      },
+      {
+        "role": "metric",
+        "components": [
+          "MetricValue",
+          "KpiCard",
+          "MetricsStrip",
+          "ActionMetricCard"
+        ]
+      }
+    ]
+  },
+  "contrast": {
+    "themes": [
+      {
+        "id": "light",
+        "selector": ":root"
+      },
+      {
+        "id": "dark",
+        "selector": ".dark"
+      }
+    ],
+    "pairs": [
+      {
+        "id": "body",
+        "foreground": "--foreground",
+        "background": "--background",
+        "kind": "normal"
+      },
+      {
+        "id": "card",
+        "foreground": "--card-foreground",
+        "background": "--card",
+        "kind": "normal"
+      },
+      {
+        "id": "popover",
+        "foreground": "--popover-foreground",
+        "background": "--popover",
+        "kind": "normal"
+      },
+      {
+        "id": "muted",
+        "foreground": "--muted-foreground",
+        "background": "--muted",
+        "kind": "normal"
+      },
+      {
+        "id": "primary",
+        "foreground": "--primary-foreground",
+        "background": "--primary",
+        "kind": "normal"
+      },
+      {
+        "id": "positive",
+        "foreground": "--positivo",
+        "background": "--background",
+        "kind": "normal"
+      },
+      {
+        "id": "negative",
+        "foreground": "--negativo",
+        "background": "--background",
+        "kind": "normal"
+      },
+      {
+        "id": "warning",
+        "foreground": "--atencao",
+        "background": "--background",
+        "kind": "normal"
+      }
+    ]
+  }
 }
