@@ -47,7 +47,7 @@ export function InstallGuide() {
     <DialogTrigger asChild><Button variant="outline" className="min-h-11">Instalar aplicativo</Button></DialogTrigger>
     <DialogContent>
       <DialogTitle>Syspro na tela inicial</DialogTitle>
-      <DialogDescription>Abra o Reports como aplicativo, sem precisar procurar o endereço.</DialogDescription>
+      <DialogDescription>Abra o Syspro ERP como aplicativo, sem precisar procurar o endereço.</DialogDescription>
       {event ? <Button onClick={async () => {
         try { await event.prompt(); await event.userChoice; } finally { setEvent(null); }
       }}>Instalar</Button> : null}
@@ -73,10 +73,11 @@ export function BuildUpdateNotice() {
       if (document.visibilityState !== "visible" || !navigator.onLine || consulta) return;
       const controller = new AbortController();
       consulta = controller;
+      const timeout = window.setTimeout(()=>controller.abort(),10_000);
       try {
         const resposta = await fetch("/api/version", {
           cache: "no-store",
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
+          signal: controller.signal,
         });
         if (!resposta.ok) return;
         const dados: { buildId?: unknown } = await resposta.json();
@@ -85,7 +86,7 @@ export function BuildUpdateNotice() {
         }
       } catch {
         // Falha de conectividade não significa atualização disponível.
-      } finally { consulta = null; }
+      } finally { window.clearTimeout(timeout); consulta = null; }
     }
     void verificar();
     const timer = window.setInterval(verificar, 300_000);

@@ -8,6 +8,7 @@ import {
   ShoppingBasket,
   Truck,
   BarChart3,
+  Wallet,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -35,6 +36,7 @@ interface Empresa {
 }
 
 interface AppShellProps {
+  userId: string;
   userName: string;
   userRole: string;
   empresas: Empresa[];
@@ -61,6 +63,7 @@ function extrairIniciais(nome: string): string {
 }
 
 export function AppShell({
+  userId,
   userName,
   userRole,
   empresas,
@@ -81,16 +84,16 @@ export function AppShell({
   // Carregar preferência salva
   useEffect(() => {
     let saved: string | null;
-    try { saved = localStorage.getItem("syspro_sidebar_collapsed"); } catch { return; }
+    try { saved = localStorage.getItem("syspro:sidebar:v2:"+userId); } catch { return; }
     if (saved === null) return;
     const frame = requestAnimationFrame(() => setCollapsed(saved === "true"));
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [userId]);
 
   function toggleCollapse() {
     const next = !collapsed;
     setCollapsed(next);
-    try { localStorage.setItem("syspro_sidebar_collapsed", String(next)); } catch { /* Preference storage may be unavailable. */ }
+    try { localStorage.setItem("syspro:sidebar:v2:"+userId, String(next)); } catch { /* Preference storage may be unavailable. */ }
   }
 
   // Determinar breadcrumb da página atual
@@ -149,7 +152,7 @@ export function AppShell({
     // Dentro da central de relatórios, carrega o período consultado para o
     // próximo relatório. Ao entrar em /relatorios vindo de outra área, esses
     // parâmetros não existem e o servidor usa o mês atual como padrão.
-    if (pathname.startsWith("/relatorios") && path === "/relatorios") {
+    if (["/dashboard","/vendas","/relatorios"].includes(pathname) && ["/dashboard","/vendas","/relatorios"].includes(path)) {
       const periodoInicial = searchParams.get("periodoInicial");
       const periodoFinal = searchParams.get("periodoFinal");
       const comparacao = searchParams.get("comparacao");
@@ -277,7 +280,7 @@ export function AppShell({
   }
 
   return (
-    <div className="app-shell flex h-dvh w-full overflow-hidden bg-background text-foreground">
+    <div className="app-shell flex h-dvh w-full overflow-hidden bg-background text-foreground pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:pl-0 lg:pr-0">
       <AlterarSenhaDialog aberto={senhaAberta} onOpenChange={setSenhaAberta} semGatilho />
       {/* ========================================================= */}
       {/* 1. SIDEBAR DESKTOP RETRÁTIL (Fixa na Viewport com Scroll Interno) */}
@@ -378,7 +381,7 @@ export function AppShell({
         <header className="shrink-0 flex min-h-14 lg:h-16 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
-            <span className="truncate text-xs font-medium text-foreground lg:hidden">Syspro ERP</span>
+            <Link href={criarLinkComEmpresa(destinoInicial)} prefetch={false} aria-label="Trilink — início, Syspro ERP" className="flex min-h-11 min-w-0 flex-col justify-center gap-0.5 lg:hidden"><Image src="/logo-escura.png" alt="Trilink" width={128} height={36} className="h-6 w-auto max-w-full object-contain dark:hidden"/><Image src="/logo-clara.png" alt="Trilink" width={128} height={36} className="hidden h-6 w-auto max-w-full object-contain dark:block"/><span className="truncate text-[10px] text-muted-foreground">Syspro ERP</span></Link>
 
             {/* Breadcrumb Elegante com Truncate */}
             <div className="hidden lg:flex items-center gap-2 text-xs min-w-0 truncate">
@@ -434,12 +437,14 @@ export function AppShell({
               {href === "/dashboard" ? "Início" : label}
             </Link>
           ))}
-          {podeVerAlgumRelatorio && (
+          {podeVerRelatorios ? (
+            <Link prefetch={false} href={criarLinkComEmpresa("/financeiro/receber")} aria-current={pathname.startsWith("/financeiro") ? "location" : undefined} className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname.startsWith("/financeiro") ? "font-semibold text-primary" : "text-muted-foreground"}`}><Wallet aria-hidden className="size-5"/>Financeiro</Link>
+          ) : podeVerAlgumRelatorio ? (
             <Link prefetch={false} href={criarLinkComEmpresa(destinoRelatorios)} aria-current={pathname.startsWith("/relatorios") ? "location" : undefined}
               className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname.startsWith("/relatorios") ? "font-semibold text-primary" : "text-muted-foreground"}`}>
               <BarChart3 aria-hidden className="size-5" /> Análises
             </Link>
-          )}
+          ) : null}
           <button ref={abrirMenuRef} type="button" aria-expanded={mobileOpen} aria-haspopup="dialog"
             onClick={() => setMobileOpen(true)}
             className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs text-muted-foreground">

@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { carregarAparencia } from "@/lib/appearance-server";
+import { PwaRegistration } from "@/components/pwa-registration";
 import "./globals.css";
 
 const inter = Inter({
@@ -34,6 +35,7 @@ export default async function RootLayout({
     <html lang="pt-BR" data-palette={aparencia.paleta} data-base={aparencia.base} suppressHydrationWarning data-scroll-behavior="smooth">
       <body className={`min-h-dvh bg-background font-sans antialiased ${inter.variable}`}>
         <ThemeProvider key={usuarioId ?? "guest"} usuarioId={usuarioId} inicial={aparencia} attribute="class" defaultTheme="system" enableSystem>
+          <PwaRegistration />
           {children}
           <Toaster richColors position="top-center" />
         </ThemeProvider>

@@ -505,7 +505,7 @@ export function DashboardView({
       {/* Linha de KPIs Executivos */}
       {!erro && (loading || vendas.length > 0) && <section
         aria-busy={loading}
-        className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3 2xl:grid-cols-6"
+        className="grid min-w-0 grid-cols-1 min-[360px]:grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-3 2xl:grid-cols-6"
         aria-label="Indicadores principais"
       >
         {loading ? (
