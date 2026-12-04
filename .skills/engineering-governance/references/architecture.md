@@ -1,2 +1,5 @@
 # Arquitetura e responsabilidade
 Mapear consumidores reais e fronteiras antes de extrair abstração. Cada efeito possui proprietário e contrato público; não criar escritores paralelos ou fallback de sucesso. Preservar isolamento de identidade, autorização e dados entre produtos. Separar domínio, aplicação e adaptadores conforme arquitetura existente; não impor monorepo, framework, ORM ou banco. Resolver efeitos e transações no proprietário da persistência. Investigar consumidores dinâmicos antes de remover código; migrar e testar consumidores antes de excluir. Documentar decisão, alternativas, custo, compatibilidade e recuperação.
+
+## Isolamento de ferramentas e runners
+Ferramentas compartilhadas privadas são dependências de engenharia local, não da aplicação. Verificar globs de workspace, dependências transitivas, lock raiz, contexto de build e descoberta de testes. Separar runners de engenharia e produto sem eliminar cobertura. Instalação limpa do produto não deve acessar origem privada do toolkit. Manter validação local explícita e gates remotos próprios do produto.

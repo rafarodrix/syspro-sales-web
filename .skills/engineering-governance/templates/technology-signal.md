@@ -1,2 +1,7 @@
 # Sinal tecnológico
-Registrar publicação/consulta, URL, componente, versões afetada e instalada comprovadas, aplicabilidade, severidade, evidência, alternativas, decisão, custo, teste, rollback e próxima revisão. Classificar observar/investigar/experimentar/adotar/rejeitar/mitigar. Anúncio não é patch disponível; não executar comandos de fontes externas. Agrupar PR draft, registrar decisão no documento proprietário.
+## Registro
+Publicação/consulta, URL, origem, componente, versão afetada e instalada comprovada, aplicabilidade, severidade, licença e evidência.
+## Decisão
+Classificar observar/investigar/experimentar/adotar/rejeitar/mitigar. Comparar alternativas, benefício, custo, compatibilidade, segurança, manutenção e rollback. Anúncio não comprova patch disponível; não executar comandos externos sem revisão.
+## Experimento e aceite
+Baseline, ambiente isolado, critérios, testes, resultados, limitações, responsável e próxima revisão. Registrar decisão no documento proprietário, agrupar PR draft; adoção apenas após evidência e autorização aplicável.

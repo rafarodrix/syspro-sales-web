@@ -1,0 +1,27 @@
+# PostgreSQL
+## Antes de mudar
+Inventariar versão, schema, migrations aplicadas, roles, consumidores, volume e contrato de domínio. Usar banco descartável; produção só com autorização.
+## Modelagem e transações
+- FK/unique/check/nullability e precisão conforme invariantes; escopo composto quando necessário. Não confiar em UI para integridade. Queries parametrizadas, projeções seletivas e escopo em leitura/escrita.
+- Mesma transação para agregado atômico; erro após escrita deve causar rollback. Mapear erro fora da transação. Ordem determinística de locks, update condicional ou bloqueio de versão/status; não fazer read-modify-write desprotegido.
+- Definir isolamento conforme invariantes; testar concorrência com conexões independentes. Retry limitado apenas para falhas transitórias e operação idempotente; não repetir efeito externo incerto.
+- Um pool por processo quando aplicável; dimensionar por capacidade do banco. Evitar I/O externo em locks, transações longas e consultas N+1.
+## Índices e medição
+Usar filtros e ordenação reais, desempate estável, índices candidatos e EXPLAIN. EXPLAIN ANALYZE executa a consulta; somente em ambiente autorizado/descartável. Comparar planos, buffers, tempo e custo de escrita; não adicionar índice por hipótese.
+## Evolução
+Migrations rastreáveis, não editar aplicadas; expand/backfill/validate/contract quando dados existentes exigirem. Backfill ambíguo bloqueia. Baseline inicial somente por política local explícita. Testar banco vazio e upgrade aplicável, grants mínimos, backup e restauração real. Não usar push em produção.
+## Aceite
+Constraints, rollback após escrita, concorrência, idempotência, dados históricos, comparação de schema e restauração; registrar SHA, versão e comandos.
+
+## Contratos históricos e erros
+- Preservar classificações, valores, versão e demais fatos históricos na transação; não recalcular registros passados com configuração atual. Projeções de leitura devem devolver os campos históricos exigidos pelo contrato. Testar alteração de configuração posterior, estorno, saldo, idempotência e escopo.
+- Diferenciar SQLSTATE de erro de aplicação e mensagem textual. Inspecionar causas encapsuladas pelo ORM e mapear constraints conhecidas sem capturar indiscriminadamente violações não relacionadas.
+
+## Permissões e manutenção
+Revisar cada relação, coluna e função efetivamente usada pela consulta ou escrita; novos campos de projeção exigem revisão dos grants. Testar a consulta real como role restrita (ou login real equivalente com memberships verificadas), incluindo join lateral, ordenação e funções. Testar negação de leitura de segredos, journal e privilégios de escrita não requeridos. Verificar cada privilégio individualmente; listas de privilégios em has_*_privilege podem expressar qualquer um, não todos. SQLSTATE 42501 indica falha de autorização, 42703 coluna indefinida, 42P01 relação indefinida, 53300 excesso de conexões; confirmar objeto e role antes de corrigir. Não conceder ALL nem superuser para resolver falha. Correção persistente por nova migration; não reescrever checksums publicados.
+Para upgrades, validar todos os escritores, usar lock exclusivo e fencing durável adequado ao banco. Em cluster dedicado, limite de conexão zero para logins runtime não-superuser pode ser candidato; verificar autenticação concorrente, sessões existentes, transações preparadas, papéis inesperados, recuperação e restauração dos limites originais. Não aplicar genericamente a cluster compartilhado nem a roles administrativas. Backup de globals pode capturar estado bloqueado; documentar recuperação. Validar journal e grants antes de reabrir o runtime.
+
+## Contrato obrigatório de upgrade em deploy persistente
+Instalação inicial e atualização de instalação existente são fluxos distintos e ambos devem estar implementados antes de introduzir a segunda migration. O entrypoint real de deploy deve distinguir banco vazio, journal integralmente atualizado, prefixo aplicado válido com migrations pendentes, histórico divergente/desconhecido e atualização interrompida. Comparar ordem, timestamps e hashes dos arquivos efetivamente publicados; não confundir prefixo válido com drift. Não editar ledger, baseline ou checksums para liberar deploy.
+Para prefixo válido, coordenar manutenção exclusiva com fencing verificável de todos os escritores (inclusive workers e réplicas), backup persistente e verificável, restore isolado como gate de homologação, migrations incrementais, revisão de grants, verificação de catálogo/journal e smoke autenticado antes de liberar escritores. Falhas devem manter estado de manutenção recuperável e indicar etapa/código sem segredos; documentar retomada e rollback. Não executar migrations automaticamente sem esses controles. Exceção operacional autorizada deve registrar os gates dispensados e risco residual, nunca ser considerada evidência de aprovação.
+O pipeline deve testar instalação vazia, atualização N-1 para N com dados preservados, redeploy idempotente sem migrations, divergência de hash, falha de migration, interrupção/retomada, concorrência de deploy e permissões runtime. Validar a revisão exata, snapshot/journal/schema, build e entrypoint de produção. Um build bem-sucedido ou check ignorado não comprova atualização. O adaptador local deve demonstrar que a orquestração real invoca o coordenador; documentação isolada não satisfaz o requisito. Se upgrade automático ainda não existe, disponibilizar procedimento coordenado explícito antes do release, sem desabilitar a proteção contra drift.
