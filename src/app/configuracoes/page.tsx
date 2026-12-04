@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/page-header";
 import { NavApp } from "@/components/nav-app";
 import { ConfiguracaoClient } from "@/components/configuracao-client";
 import { prisma } from "@/lib/database";
@@ -13,9 +14,7 @@ export default async function ConfiguracoesPage() {
   return (
     <NavApp>
       <div className="space-y-6">
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-          Configurações do Sistema
-        </h1>
+        <PageHeader titulo="Configurações" meta="Empresas, integrações Syspro e parâmetros de estoque." />
         <ConfiguracaoClient
           empresas={empresas.map((e) => ({
             id: e.id,
