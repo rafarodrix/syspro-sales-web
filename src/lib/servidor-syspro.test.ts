@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mesmoServidor, normalizarOrigemServidor, tokenDoServidor } from "@/lib/servidor-syspro";
+import { ConflitoCredenciaisServidor, mesmoServidor, normalizarOrigemServidor, tokenDoServidor } from "@/lib/servidor-syspro";
 
 describe("servidor Syspro (token por instalação)", () => {
   it("normaliza a origem para comparar filiais do mesmo servidor", () => {
@@ -14,6 +14,12 @@ describe("servidor Syspro (token por instalação)", () => {
     expect(mesmoServidor(a, { baseUrl: "http://servidor:1234", useIis: false })).toBe(false);
     expect(mesmoServidor(a, { baseUrl: "http://outro:1234", useIis: true })).toBe(false);
     expect(mesmoServidor({ baseUrl: "", useIis: true }, { baseUrl: "", useIis: true })).toBe(false);
+  });
+
+  it("não escolhe silenciosamente tokens divergentes", () => {
+    const irmaos = [{ sysproToken: "token-a" }, { sysproToken: "token-b" }];
+    expect(() => tokenDoServidor(null, irmaos)).toThrow(ConflitoCredenciaisServidor);
+    expect(tokenDoServidor("token-c", irmaos)).toBe("token-c");
   });
 
   it("usa o token informado e, sem ele, herda do servidor", () => {
