@@ -164,9 +164,8 @@ export const kardexQuerySchema = vendasQuerySchema
     codigoAuxiliar: z.string().trim().min(1, "Código auxiliar do produto é obrigatório.").max(100),
   });
 
-export const configuracaoTesteSchema = z.object({
-  baseUrl: z.string().trim().min(1, "URL da API Syspro não informada."),
-  useIis: z.boolean({ error: "Modo IIS inválido." }),
-  token: z.string().trim().max(200).optional(),
-});
+export const configuracaoTesteSchema = z.union([
+  z.strictObject({ empresaId: z.string().trim().min(1) }),
+  z.strictObject({ baseUrl: z.string().trim().min(1, "URL da API Syspro não informada."), useIis: z.boolean({ error: "Modo IIS inválido." }), token: z.string().trim().max(200).optional() }),
+]);
 
