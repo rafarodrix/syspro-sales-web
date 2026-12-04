@@ -1,20 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BanknoteArrowDown, BanknoteArrowUp } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
-import { TableCell, TableRow } from "@/components/ui/table";
 import { DateRangeFilter, periodoMesAtual, type Periodo } from "@/components/date-range-filter";
 import { FiltroRelatorio } from "@/components/relatorios/filtro-relatorio";
 import { ExportDropdown } from "@/components/export-dropdown";
 import { FeedbackState } from "@/components/feedback-state";
 import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
 import { ReportTable } from "@/components/relatorios/report-table";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { dataInputParaSyspro } from "@/lib/vendas";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
@@ -51,7 +49,6 @@ export function TitulosView({
   const [dados, setDados] = useState<RespostaTitulos | null>(null);
 
   const titulo = categoria === "pagar" ? "Contas a Pagar" : "Contas a Receber";
-  const Icone = categoria === "pagar" ? BanknoteArrowDown : BanknoteArrowUp;
 
   async function consultar(alvo: Periodo = periodo) {
     setLoading(true);
@@ -139,7 +136,7 @@ export function TitulosView({
   }, [busca, faixa, itens, somenteVencidos]);
 
   function exportar() {
-    if (!itens.length) {
+    if (!itensVisiveis.length) {
       toast.error("Nada para exportar.");
       return;
     }
@@ -161,7 +158,7 @@ export function TitulosView({
         "Dias de atraso",
         "Forma de pagamento",
       ],
-      itens.map((item) => [
+      itensVisiveis.map((item) => [
         item.empresaNome,
         item.participante,
         item.numero,
@@ -178,18 +175,18 @@ export function TitulosView({
         item.formaPagto ?? "",
       ]),
     );
-    toast.success(`${itens.length} título(s) exportado(s).`);
+    toast.success(`${itensVisiveis.length} título(s) exportado(s).`);
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo={titulo}
           meta="Títulos com vencimento no período consultado · valores do Syspro, sem recálculo"
         />
 
-        <div className="flex flex-wrap items-end gap-2">
+        <SearchToolbar filtros={<>
           <FiltroRelatorio
             rotulo="Situação dos títulos"
             valor={modo}
@@ -205,7 +202,7 @@ export function TitulosView({
             type="button"
             size="sm"
             variant={personalizado ? "secondary" : "outline"}
-            className="h-9 text-xs"
+            className="min-h-11 sm:min-h-9 text-xs"
             aria-pressed={personalizado}
             onClick={() => setPersonalizado((atual) => !atual)}
           >
@@ -219,11 +216,11 @@ export function TitulosView({
               loading={loading}
             />
           ) : (
-            <Button size="sm" className="h-9" disabled={loading} onClick={() => consultar()}>
+            <Button size="sm" type="button" className="min-h-11 sm:min-h-9" disabled={loading} onClick={() => consultar()}>
               {loading ? "Consultando..." : "Consultar"}
             </Button>
           )}
-        </div>
+        </>} />
       </div>
 
       {erro ? (
@@ -236,10 +233,7 @@ export function TitulosView({
       ) : null}
 
       {loading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-64 w-full" />
-        </div>
+        <FeedbackState variant="loading" title="Consultando títulos" />
       ) : dados ? (
         <>
           <MetricsStrip
@@ -294,7 +288,7 @@ export function TitulosView({
               type="button"
               size="sm"
               variant={faixa === null ? "default" : "outline"}
-              className="h-8 text-xs"
+              className="min-h-11 sm:min-h-8 text-xs"
               onClick={() => setFaixa(null)}
             >
               Todas as faixas
@@ -305,7 +299,7 @@ export function TitulosView({
                 type="button"
                 size="sm"
                 variant={faixa === faixaItem.rotulo ? "default" : "outline"}
-                className="h-8 gap-2 text-xs"
+                className="min-h-11 sm:min-h-8 gap-2 text-xs"
                 title={`${faixaItem.quantidade} título(s) · clique para filtrar a tabela`}
                 onClick={() => setFaixa((atual) => (atual === faixaItem.rotulo ? null : faixaItem.rotulo))}
               >
@@ -317,7 +311,7 @@ export function TitulosView({
 
           {topParticipantes.length ? (
             <div className="rounded-lg bg-muted/25 p-3">
-              <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+              <p className="mb-1 text-[length:var(--texto-xs)] font-bold uppercase tracking-[0.14em] text-muted-foreground">
                 Maiores saldos em aberto
               </p>
               <ul className="grid gap-1 sm:grid-cols-2 xl:grid-cols-5">
@@ -331,8 +325,7 @@ export function TitulosView({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <DataFilterBar
+          <DataFilterBar
               busca={busca}
               onBuscaChange={setBusca}
               placeholder="Buscar participante, título ou forma..."
@@ -352,12 +345,13 @@ export function TitulosView({
               >
                 Somente vencidos
               </Button>
-            </DataFilterBar>
-          </div>
+          </DataFilterBar>
 
           <ReportTable<TituloNormalizado>
             label="títulos"
             caption={`${titulo} por vencimento`}
+            preferenceId={`titulos:${categoria}:${empresaId}`}
+            controlesTabela
             data={itensVisiveis}
             rowKey={(item) => `${item.empresaCodigo}-${item.numero}-${item.vencimento ?? ""}`}
             resumo={() => {
@@ -380,7 +374,7 @@ export function TitulosView({
             }}
             showExport={false}
             acoesExtras={
-              <ExportDropdown onExportarCsv={exportar} disabled={!itens.length} label="Exportar" />
+              <ExportDropdown onExportarCsv={exportar} disabled={!itensVisiveis.length} label="Exportar" />
             }
             columns={[
               {
@@ -441,9 +435,9 @@ export function TitulosView({
                   <span
                     className={
                       item.situacao === "pago"
-                        ? "text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+                        ? "text-xs font-semibold text-positivo"
                         : item.situacao === "vencido"
-                          ? "text-xs font-semibold text-rose-700 dark:text-rose-400"
+                          ? "text-xs font-semibold text-negativo"
                           : "text-xs text-muted-foreground"
                     }
                   >
@@ -497,7 +491,7 @@ export function TitulosView({
             ]}
           />
         </>
-      ) : null}
+      ) : !erro ? <FeedbackState variant="empty" title="Consulte os títulos" description="Selecione a situação e o período para consultar." /> : null}
     </div>
   );
 }
