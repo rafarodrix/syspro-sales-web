@@ -54,10 +54,10 @@ export function ReportBarraVisao({
         "no-print flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/25 px-2 py-1.5"
       }
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
-      <div className="flex flex-wrap items-center justify-end gap-2 sm:ml-auto">
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">{children}</div>
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 empty:hidden sm:ml-auto sm:w-auto sm:justify-end">
         {controlesDireita}
-        <div ref={contexto?.definirSlot} className="flex flex-wrap items-center gap-2" />
+        <div ref={contexto?.definirSlot} className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden" />
       </div>
     </div>
   );
