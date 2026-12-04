@@ -301,17 +301,18 @@ export function GlossarioRelatorio({
   relatorioLabel: string;
 }) {
   return (
-    <details className="mt-4 rounded-lg border border-border/60 bg-muted/20 p-3 open:pb-3">
-      <summary className="flex cursor-pointer select-none items-center gap-2 text-xs font-bold text-muted-foreground">
-        <HelpCircle className="size-3.5" />
-        Como interpretar e definições — {relatorioLabel}
+    <details className="group min-w-0 rounded-lg border border-linha bg-card">
+      <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 px-4 py-3 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-primary marker:hidden">
+        <HelpCircle className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="min-w-0 flex-1 break-words">Como interpretar e definições <span className="block text-xs font-normal text-muted-foreground sm:inline">· {relatorioLabel}</span></span>
+        <span aria-hidden="true" className="shrink-0 text-muted-foreground motion-safe:transition-transform group-open:rotate-180">⌄</span>
       </summary>
-      <div className="mt-3 space-y-4">
+      <div className="space-y-5 border-t border-linha p-4">
         <section className="space-y-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-primary">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Lightbulb className="size-3.5" />
             Como interpretar este relatório
-          </div>
+          </h3>
           <p className="text-xs leading-relaxed text-muted-foreground">{guia.resumo}</p>
           <ul className="space-y-1">
             {guia.comoLer.map((item) => (
@@ -322,7 +323,7 @@ export function GlossarioRelatorio({
             ))}
           </ul>
           {guia.dica ? (
-            <div className="rounded-md bg-amber-500/10 px-2 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
+            <div className="rounded-md bg-atencao/10 px-3 py-2 text-xs leading-relaxed text-atencao">
               <span className="font-bold">Dica: </span>{guia.dica}
             </div>
           ) : null}
@@ -330,11 +331,11 @@ export function GlossarioRelatorio({
         {itens.length > 0 ? (
           <section className="border-t border-border/60 pt-3">
             <h3 className="mb-2 text-xs font-bold text-foreground">Definições dos termos</h3>
-            <dl className="space-y-1.5">
+            <dl className="divide-y divide-linha">
               {itens.map((item) => (
-                <div key={item.termo} className="flex flex-col gap-0.5 sm:flex-row sm:gap-2">
-                  <dt className="shrink-0 text-xs font-semibold text-foreground sm:w-44">{item.termo}</dt>
-                  <dd className="text-xs leading-relaxed text-muted-foreground">{item.definicao}</dd>
+                <div key={item.termo} className="grid min-w-0 gap-1 py-2 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)] sm:gap-4">
+                  <dt className="break-words text-xs font-semibold text-foreground">{item.termo}</dt>
+                  <dd className="min-w-0 break-words text-xs leading-relaxed text-muted-foreground">{item.definicao}</dd>
                 </div>
               ))}
             </dl>
