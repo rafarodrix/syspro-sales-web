@@ -1,8 +1,7 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Crown } from "lucide-react";
 import type { PontoFaturamento, ProdutoRankeado } from "@/lib/vendas";
 import {
   formatarMoeda,
@@ -55,7 +54,6 @@ export function GraficoFaturamento({
   rotuloMetrica?: string;
   temComparacao?: boolean;
 }) {
-  const id = useId().replace(/:/g, "");
   const [pontoHover, setPontoHover] = useState<{
     x: number;
     y: number;
@@ -126,7 +124,7 @@ export function GraficoFaturamento({
   return (
     <div
       className="flex flex-col gap-3.5"
-      aria-label="Gráfico Bklit UI de evolução analítica de vendas"
+      aria-label="Evolução diária de vendas"
     >
       <div className="relative flex h-72 w-full pt-2">
         {/* Y Axis Labels */}
@@ -146,19 +144,7 @@ export function GraficoFaturamento({
             preserveAspectRatio="none"
             role="img"
           >
-            <defs>
-              {/* Gradiente de Área Primária - Bklit UI Glow */}
-              <linearGradient id={`area-grad-${id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-primary, #3b82f6)" stopOpacity="0.38" />
-                <stop offset="60%" stopColor="var(--color-primary, #3b82f6)" stopOpacity="0.08" />
-                <stop offset="100%" stopColor="var(--color-primary, #3b82f6)" stopOpacity="0.0" />
-              </linearGradient>
 
-              {/* Filtro de Glow para a linha principal */}
-              <filter id={`glow-${id}`} x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="3" stdDeviation="2.5" floodColor="var(--color-primary, #3b82f6)" floodOpacity="0.35" />
-              </filter>
-            </defs>
 
             {/* Linhas de Grade Sutis */}
             {[12, 31, 50, 69, 88].map((y) => (
@@ -180,7 +166,8 @@ export function GraficoFaturamento({
             {smoothAreaCurrent && (
               <path
                 d={smoothAreaCurrent}
-                fill={`url(#area-grad-${id})`}
+                fill="var(--primary)"
+                fillOpacity="0.08"
                 className="transition-all duration-300"
               />
             )}
@@ -193,7 +180,7 @@ export function GraficoFaturamento({
                 stroke="var(--muted-foreground)"
                 strokeWidth="1.5"
                 strokeDasharray="4 4"
-                opacity="0.5"
+                opacity="0.9"
                 vectorEffect="non-scaling-stroke"
               />
             )}
@@ -203,9 +190,8 @@ export function GraficoFaturamento({
               <path
                 d={smoothCurrentPath}
                 fill="none"
-                stroke="var(--color-primary, #2563eb)"
+                stroke="var(--primary)"
                 strokeWidth="2.4"
-                filter={`url(#glow-${id})`}
                 vectorEffect="non-scaling-stroke"
                 className="transition-all duration-300"
               />
@@ -218,7 +204,7 @@ export function GraficoFaturamento({
                 x2={pontoHover.x}
                 y1={12}
                 y2={88}
-                stroke="var(--color-primary, #3b82f6)"
+                stroke="var(--primary)"
                 strokeWidth="1"
                 strokeDasharray="2 2"
                 opacity="0.6"
@@ -252,7 +238,7 @@ export function GraficoFaturamento({
                       cx={p.x}
                       cy={p.y}
                       r="4.2"
-                      fill="var(--color-primary, #3b82f6)"
+                      fill="var(--primary)"
                       opacity="0.25"
                       vectorEffect="non-scaling-stroke"
                     />
@@ -283,7 +269,7 @@ export function GraficoFaturamento({
           {/* Tooltip Card Bklit Glassmorphism */}
           {pontoHover && (
             <div
-              className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full rounded-xl border border-border/80 bg-background/95 p-2.5 text-xs shadow-xl backdrop-blur-md transition-all duration-150 animate-in fade-in zoom-in-95 min-w-[160px]"
+              className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full rounded-xl border border-border/80 bg-background/95 p-2.5 text-xs shadow-sm transition-all duration-150 animate-in fade-in zoom-in-95 min-w-[160px]"
               style={{
                 left: `${Math.max(10, Math.min(90, pontoHover.x))}%`,
                 top: `calc(${pontoHover.y}% - 12px)`,
@@ -365,35 +351,11 @@ export function GraficoProdutos({
   const step = maiorValor / 4;
   const xTicks = [0, 1, 2, 3, 4].map((i) => Math.round(step * i));
 
-  // Cores de pódio
-  const getPodiumBadge = (index: number) => {
-    if (index === 0) {
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-500 border border-amber-500/30 font-bold text-[11px]">
-          <Crown className="size-3" />
-        </span>
-      );
-    }
-    if (index === 1) {
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-slate-400/20 text-slate-300 border border-slate-400/30 font-bold text-[11px]">
-          2
-        </span>
-      );
-    }
-    if (index === 2) {
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-700/20 text-amber-600 border border-amber-700/30 font-bold text-[11px]">
-          3
-        </span>
-      );
-    }
-    return (
-      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-[11px] font-bold text-muted-foreground">
-        {index + 1}
-      </span>
-    );
-  };
+  const getPodiumBadge = (index: number) => (
+    <span className="num flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
+      {index + 1}
+    </span>
+  );
 
   return (
     <div
@@ -438,7 +400,7 @@ export function GraficoProdutos({
               {/* Barra com Gradiente Bklit */}
               <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted/60">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary to-primary/80 transition-all duration-500 group-hover/prod:brightness-115"
+                  className="h-full rounded-full bg-primary transition-all duration-500 group-hover/prod:brightness-115"
                   style={{
                     width: `${Math.max(0, Math.min((item.total / maiorValor) * 100, 100))}%`,
                   }}
