@@ -28,6 +28,7 @@ import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
 import { LogOutButton } from "@/components/logout-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConnectionStatus, InstallGuide } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
 import { CommandPalette } from "@/components/command-palette";
 import { relatoriosVendas } from "@/lib/navigation";
@@ -379,6 +380,7 @@ export function AppShell({
             <div className="flex flex-wrap items-center gap-2">
               <AlterarSenhaDialog compacto />
               <LogOutButton />
+              <InstallGuide />
             </div>
           </div>
         </div>
@@ -434,6 +436,7 @@ export function AppShell({
             </div>
           </div>
         </header>
+        <ConnectionStatus />
 
         {/* Área de Visualização do Conteúdo */}
         <main className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 flex flex-col justify-between">
