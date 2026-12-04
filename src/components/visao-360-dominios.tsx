@@ -1,0 +1,83 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { MetricsStrip, type MetricsStripItem } from "@/components/analytics/metrics-strip";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatarMoeda, formatarNumero } from "@/lib/formatters";
+import { resumoCompras360, resumoEntregas360, link360 } from "@/lib/visao-360";
+import type { RelatorioCompras } from "@/lib/relatorio-compras";
+import type { PedidoSyspro } from "@/lib/pedidos";
+import type { ResumoTitulos } from "@/lib/titulos";
+type Periodo = { inicial:string;final:string };
+export type Acessos360 = {compras:boolean;entregas:boolean;financeiro:boolean;relatorios:boolean};
+type Resultado = {estado:"loading"|"error"|"ok"; itens?:MetricsStripItem[]; nota?:string; alertas?:string[]};
+type Dominio = {id:string;titulo:string;href:string;consulta:(signal:AbortSignal)=>Promise<Resultado>};
+async function post<T>(rota:string, body:object, signal:AbortSignal):Promise<T> {
+  const res=await fetch(rota,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",signal});
+  if(!res.ok)throw new Error("Consulta indisponível");
+  return await res.json() as T;
+}
+const n=(v:number)=>formatarNumero(v,0);
+function Painel({dominio,resultado,repetir}:{dominio:Dominio;resultado:Resultado;repetir:()=>void}) {
+ return <section className="min-w-0 space-y-2 border-t border-linha pt-3" aria-busy={resultado.estado==="loading"}>
+  <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="titulo-secao">{dominio.titulo}</h3><Link href={dominio.href} prefetch={false} className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline-offset-4 hover:underline">Ver relatório</Link></div>
+  {resultado.estado==="loading"?<><span role="status" className="sr-only">Consultando {dominio.titulo}</span><Skeleton className="h-20"/></>:resultado.estado==="error"?<div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">Dados indisponíveis nesta consulta.<Button variant="outline" size="sm" onClick={repetir}>Tentar novamente</Button></div>:<><MetricsStrip itens={resultado.itens??[]}/><p className="text-xs text-muted-foreground">{resultado.nota}</p></>}
+ </section>
+}
+export function Visao360Dominios({empresaId,periodo,acessos,alvoDias}:{empresaId:string;periodo:Periodo;acessos:Acessos360;alvoDias:number}) {
+ const [resultados,setResultados]=useState<Record<string,Resultado>>({});
+ const [tentativas,setTentativas]=useState<Record<string,number>>({});
+ const individual=Boolean(empresaId)&&empresaId!=="todas"&&!empresaId.includes(",");
+ const corpo={empresaId,dtInicial:periodo.inicial,dtFinal:periodo.final};
+ const dominios:Dominio[]=[];
+ if(acessos.compras)dominios.push({id:"compras",titulo:"Estoque e compras",href:link360("/relatorios/compras",empresaId,periodo),consulta:async signal=>{
+  const rel=await post<RelatorioCompras>("/api/relatorios/compras",corpo,signal);
+  if(!Array.isArray(rel.itens))throw new Error("Resposta inválida");
+  const r=resumoCompras360(rel,alvoDias);
+  return {estado:"ok",nota:`Produtos movimentados no recorte; saldo consultado conforme análise de compras. ${r.avaliados} de ${r.produtos} com base de estoque; ${r.valorizados} com custo de aquisição. Não representa o estoque total.`,itens:[
+   {rotulo:"Estoque valorizado no recorte",valor:r.capital===null?"—":formatarMoeda(r.capital)},
+   {rotulo:"Rupturas",valor:r.avaliados?n(r.rupturas):"—",attention:r.rupturas>0},
+   {rotulo:"Reposição prioritária",valor:r.avaliados?n(r.rupturas+r.criticos+r.abaixo):"—",detalhe:`Alvo de ${alvoDias} dias`},
+   {rotulo:"Produtos em excesso",valor:r.avaliados?n(r.excesso):"—"},
+   {rotulo:"Sem base de estoque",valor:n(r.semBase)}
+  ],alertas:[...(r.rupturas>0?[`${r.rupturas} produtos em ruptura`]:[]),...(r.semBase>0?[`${r.semBase} produtos sem base confiável de estoque`]:[])]};
+ }});
+ if(acessos.entregas)dominios.push({id:"entregas",titulo:"Pedidos e entregas",href:link360("/relatorios/entregas",empresaId,periodo),consulta:async signal=>{
+  const dados=await post<{pedidos:PedidoSyspro[]}>("/api/pedidos",corpo,signal);
+  if(!Array.isArray(dados.pedidos))throw new Error("Resposta inválida");
+  const r=resumoEntregas360(dados.pedidos);
+  return {estado:"ok",nota:"DAV de venda com entrega, no período de venda. Situação observada no momento da consulta.",itens:[
+   {rotulo:"Entregas em aberto",valor:n(r.entregasEmAberto)},
+   {rotulo:"Em rota",valor:n(r.emRota)},
+   {rotulo:"Em atraso",valor:n(r.atrasados),attention:r.atrasados>0},
+   {rotulo:"Entregues",valor:n(r.entregues)}
+  ],alertas:r.atrasados>0?[`${r.atrasados} entregas em atraso`]:[]};
+ }});
+ if(acessos.financeiro)for(const categoria of ["receber","pagar"] as const)dominios.push({id:categoria,titulo:categoria==="receber"?"Contas a receber":"Contas a pagar",href:link360("/relatorios",empresaId,periodo,"financeiro"),consulta:async signal=>{
+  const dados=await post<{resumo:ResumoTitulos;empresaId:string;avisoEmpresa?:boolean}>("/api/financeiro/titulos",{...corpo,categoria,modo:"aberto"},signal);
+  if(dados.empresaId!==empresaId||!dados.resumo||dados.avisoEmpresa)throw new Error("Escopo financeiro não confirmado");
+  const r=dados.resumo;
+  if(![r.emAberto,r.vencido,r.aVencer].every(Number.isFinite))throw new Error("Resposta inválida");
+  return {estado:"ok",nota:"Títulos retornados na janela consultada, situação atual. Não é saldo total da carteira nem fluxo de caixa.",itens:[
+   {rotulo:"Em aberto",valor:formatarMoeda(r.emAberto)},
+   {rotulo:"Vencido",valor:formatarMoeda(r.vencido),attention:r.vencido>0},
+   {rotulo:"A vencer / sem vencimento",valor:formatarMoeda(r.aVencer)}
+  ],alertas:r.vencido>0?[`${categoria==="receber"?"Recebíveis":"Obrigações"} vencidos no recorte: ${formatarMoeda(r.vencido)}`]:[]};
+ }});
+ // Keyed parent remounts for every applied query, including same-period refresh.
+ // Each domain owns its request lifecycle so retry never repeats healthy domains.
+ if(!dominios.length)return null;
+ if(!individual)return <p className="text-xs text-muted-foreground">Selecione uma empresa individual para consultar estoque, entregas e títulos financeiros.</p>;
+ return <section aria-label="Visão integrada" className="space-y-4"><h2 className="titulo-secao">Visão integrada da empresa</h2>
+  {dominios.some(d=>resultados[d.id]?.alertas?.length)?<section aria-label="Pontos de atenção operacionais" className="space-y-1"><h3 className="text-sm font-medium">Pontos de atenção operacionais e financeiros</h3>{dominios.flatMap(d=>(resultados[d.id]?.alertas??[]).map(a=><Link key={d.id+a} href={d.href} prefetch={false} className="block min-h-11 py-2 text-sm text-atencao hover:underline">{a}</Link>))}</section>:null}
+  <div className="grid min-w-0 gap-4 xl:grid-cols-2">{dominios.map(d=><ConsultaDominio key={d.id+":"+(tentativas[d.id]??0)} dominio={d} onResultado={r=>setResultados(prev=>({...prev,[d.id]:r}))} resultado={resultados[d.id]} repetir={()=>{setResultados(prev=>({...prev,[d.id]:{estado:"loading"}}));setTentativas(prev=>({...prev,[d.id]:(prev[d.id]??0)+1}));}}/>)}</div>
+ </section>
+}
+function ConsultaDominio({dominio,onResultado,resultado,repetir}:{dominio:Dominio;onResultado:(r:Resultado)=>void;resultado?:Resultado;repetir:()=>void}) {
+ // The parent keys the request by query and retry; capture this mount's immutable query.
+ const [consulta]=useState(()=>dominio.consulta);
+ const [publicar]=useState(()=>onResultado);
+ useEffect(()=>{const c=new AbortController();consulta(c.signal).then(r=>{if(!c.signal.aborted)publicar(r)},()=>{if(!c.signal.aborted)publicar({estado:"error"})});return()=>c.abort()},[consulta,publicar]);
+ return <Painel dominio={dominio} resultado={resultado??{estado:"loading"}} repetir={repetir}/>
+}

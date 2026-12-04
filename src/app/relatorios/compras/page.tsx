@@ -1,14 +1,16 @@
 import { ComprasView } from "@/components/compras-view";
 import { NavApp } from "@/components/nav-app";
+import { erroPeriodo } from "@/lib/periodo";
 import { requireAuth } from "@/lib/server-auth";
 
 export default async function RelatorioComprasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ empresa?: string }>;
+  searchParams: Promise<{ empresa?: string; periodoInicial?: string; periodoFinal?: string }>;
 }) {
   const { empresas } = await requireAuth("compras:visualizar");
-  const { empresa } = await searchParams;
+  const { empresa, periodoInicial, periodoFinal } = await searchParams;
+  const periodo = { inicial: periodoInicial ?? "", final: periodoFinal ?? "" };
   const empresaSelecionada =
     empresa && empresas.some((item) => item.id === empresa)
       ? empresa
@@ -20,6 +22,7 @@ export default async function RelatorioComprasPage({
       <ComprasView
         key={empresaSelecionada}
         empresaId={empresaSelecionada}
+        periodoInicial360={erroPeriodo(periodo) ? undefined : periodo}
         empresaNome={
           empresaAtual?.razaoSocial ?? "Empresa"
         }

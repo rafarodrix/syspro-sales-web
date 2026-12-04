@@ -95,7 +95,7 @@ export function AppShell({
 
   // Determinar breadcrumb da página atual
   const breadcrumb = useMemo(() => {
-    if (pathname.startsWith("/dashboard")) return { secao: "Visão Geral", pagina: "Dashboard Executivo" };
+    if (pathname.startsWith("/dashboard")) return { secao: "Visão Geral", pagina: "Visão 360°" };
     if (pathname.startsWith("/vendas")) return { secao: "Comercial", pagina: "Consulta de Vendas" };
     if (pathname.startsWith("/estoque")) return { secao: "Estoque", pagina: "Movimentações / Kardex" };
     if (pathname.startsWith("/relatorios/compras")) {

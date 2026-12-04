@@ -1,5 +1,6 @@
 "use client";
 
+import { Visao360Dominios, type Acessos360 } from "@/components/visao-360-dominios";
 import { coberturaRentabilidade, razaoObservada } from "@/lib/analytics-contract";
 import { useMemo, useState, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -75,6 +76,8 @@ interface Props {
   initialVendasAnteriores?: (VendaProduto | VendaComEmpresa)[];
   initialComparacaoDisponivel?: boolean;
   initialError?: string;
+  acessos360?: Acessos360;
+  alvoDias360?: number;
   carregarComparacaoInicial?: boolean;
 }
 
@@ -95,6 +98,8 @@ export function DashboardView({
   initialVendasAnteriores = [],
   initialComparacaoDisponivel = true,
   initialError,
+  acessos360 = {compras:false,entregas:false,financeiro:false,relatorios:false},
+  alvoDias360 = 30,
   carregarComparacaoInicial = false,
 }: Props) {
   const empresaId = resolverEmpresaSelecionada(empresaInicial, empresas);
@@ -102,6 +107,7 @@ export function DashboardView({
   const [periodo, setPeriodo] = useState<Periodo>(
     initialPeriod ?? periodoMesAtual(),
   );
+  const [revisao360,setRevisao360]=useState(0);
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo>(initialPeriod ?? periodoMesAtual());
   const [comparacaoDisponivel, setComparacaoDisponivel] = useState(initialComparacaoDisponivel);
   const [loading, setLoading] = useState(false);
@@ -296,6 +302,7 @@ export function DashboardView({
       setComparando(true);
       setLoading(false);
       setPeriodoConsultado(periodoDaConsulta);
+      setRevisao360(v=>v+1);
       setPeriodoAnterior(ant);
       setModoConsultado(modoComparacao);
 
@@ -400,7 +407,7 @@ export function DashboardView({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        titulo={empresaId === "todas" ? "Visão consolidada" : "Visão de vendas"}
+        titulo="Visão 360°"
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium text-foreground">
@@ -414,7 +421,7 @@ export function DashboardView({
           onExportarPdf={() => handleExportarPdf("download")}
           onImprimir={() => handleExportarPdf("imprimir")}
           disabled={loading || comparando || !!erro || vendas.length === 0}
-          label="Exportar"
+          label="Exportar vendas"
         />}
       />
 
@@ -466,7 +473,7 @@ export function DashboardView({
         />
       ) : null}
 
-      {!loading && !comparando && !erro && comparacaoDisponivel && alertasGerenciais.length > 0 ? (
+      {!loading && !comparando && !erro && acessos360.relatorios && alertasGerenciais.length > 0 ? (
         <DashboardAlerts
           alertas={alertasGerenciais}
           empresaId={empresaId}
@@ -598,6 +605,7 @@ export function DashboardView({
 
 
 
+      {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado,revisao360])} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360}/>}
       {!loading && !erro && vendas.length > 0 && <>
       <section className="grid min-w-0 gap-4 xl:grid-cols-12">
         {/* Série temporal */}

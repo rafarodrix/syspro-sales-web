@@ -78,16 +78,18 @@ function badgeSituacao(situacao: SituacaoCompra) {
 export function ComprasView({
   empresaId,
   empresaNome,
+  periodoInicial360,
   coberturaAlvoInicial,
   grupoEstoquePadrao = "GERAL",
 }: {
   empresaId: string;
   empresaNome: string;
+  periodoInicial360?: Periodo;
   coberturaAlvoInicial: number;
   
   grupoEstoquePadrao?: string;
 }) {
-  const [periodo, setPeriodo] = useState<Periodo>(() => periodoUltimos90Dias());
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoInicial360 ?? periodoUltimos90Dias());
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo | null>(null);
   const [relatorio, setRelatorio] = useState<RelatorioCompras>(RELATORIO_VAZIO);
   const [loading, setLoading] = useState(false);
