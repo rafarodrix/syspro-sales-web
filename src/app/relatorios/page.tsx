@@ -41,7 +41,10 @@ export default async function RelatoriosPage({
 }
 
 async function RelatoriosData({ ctx, params }: { ctx: ServerPageContextResult; params: { aba?: string; busca?: string; classe?: string; metrica?: string; margem?: string } }) {
-  if (params.aba !== "margens") ctx = await carregarVendasContexto(ctx);
+  if (params.aba !== "margens") {
+    const anterior = ctx.periodoAnterior;
+    ctx = { ...await carregarVendasContexto({ ...ctx, periodoAnterior: undefined }), periodoAnterior: anterior, comparacaoDisponivel: false };
+  }
   return (
       <RelatoriosView
         key={`${ctx.empresaSelecionada ?? "sem-empresa"}-${ctx.abaParam ?? "default"}`}
@@ -59,6 +62,7 @@ async function RelatoriosData({ ctx, params }: { ctx: ServerPageContextResult; p
         initialComparacaoPersonalizada={ctx.comparacaoPersonalizada}
         initialVendasAnteriores={ctx.vendasAnteriores}
         initialComparacaoDisponivel={ctx.comparacaoDisponivel}
+        carregarComparacaoInicial={params.aba !== "margens" && !ctx.erroInicial && Boolean(ctx.empresaSelecionada && ctx.periodoAnterior)}
         initialError={ctx.erroInicial}
         userId={ctx.userId}
         buscaInicial={params.busca}
