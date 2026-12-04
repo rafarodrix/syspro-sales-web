@@ -123,7 +123,23 @@ export function DashboardView({
   useEffect(()=>()=>{geracao360.current++;},[]);
   const [preferencia360,setPreferencia360]=useState<{chave:string;aberto:boolean}|null>(null);
   const chave360=usuarioId360?"syspro:visao360:v1:"+usuarioId360:null;
-  useEffect(()=>{if(!chave360)return;try{const aberto=localStorage.getItem(chave360)==="advanced";setPreferencia360({chave:chave360,aberto});}catch{setPreferencia360({chave:chave360,aberto:false});}},[chave360]);
+  useEffect(() => {
+    if (!chave360) return;
+    const carregar = () => {
+      let aberto = false;
+      try { aberto = localStorage.getItem(chave360) === "advanced"; } catch { /* armazenamento indisponível */ }
+      setPreferencia360({ chave: chave360, aberto });
+    };
+    const frame = requestAnimationFrame(carregar);
+    const sincronizar = (event: StorageEvent) => {
+      if (event.key === chave360 || event.key === null) carregar();
+    };
+    window.addEventListener("storage", sincronizar);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("storage", sincronizar);
+    };
+  }, [chave360]);
   const avancadoEfetivo=chave360?preferencia360?.chave===chave360&&preferencia360.aberto:avancado;
   function alternarAvancado(){const aberto=!avancadoEfetivo;setAvancado(aberto);if(chave360){setPreferencia360({chave:chave360,aberto});try{localStorage.setItem(chave360,aberto?"advanced":"summary");}catch{}}}
 
