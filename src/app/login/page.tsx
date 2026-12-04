@@ -49,7 +49,7 @@ function LoginForm() {
       <div className="mb-8 space-y-3">
         <Image src="/logo-escura.png" alt="Trilink Software" width={256} height={72} className="block h-9 w-auto object-contain dark:hidden" />
         <Image src="/logo-clara.png" alt="Trilink Software" width={256} height={73} className="hidden h-9 w-auto object-contain dark:block" />
-        <p className="text-sm font-medium text-primary">Syspro ERP Reports</p>
+        <p className="text-lg font-semibold tracking-tight text-foreground">Reports</p>
         <h1 id="login-title" className="text-2xl font-semibold tracking-tight">Entrar</h1>
         <p className="text-sm text-muted-foreground">Acesse seus indicadores e relatórios.</p>
       </div>
@@ -69,7 +69,7 @@ function LoginForm() {
         </div>
         {erro ? <p role="alert" className="rounded-md bg-destructive/5 p-3 text-sm text-destructive">{erro}</p> : null}
         <Button type="submit" className="h-11 w-full sm:h-11" disabled={loading}>
-          {loading ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Entrando...</> : "Entrar"}
+          {loading ? <><Loader2 className="size-4 motion-safe:animate-spin" aria-hidden /> Entrando...</> : "Entrar"}
         </Button>
       </form>
       <p className="mt-6 text-xs text-muted-foreground">Problemas de acesso? Procure o administrador da sua empresa.</p>
