@@ -405,6 +405,7 @@ export function ComprasView({
                 <ReportTable<ItemRelatorioCompras>
                   label="produtos"
                   caption="Produtos para análise de compra"
+                  preferenceId="compras-produtos"
                   data={itensFiltrados}
                   rowKey={(item) => `${item.produtoId ?? item.codigo}-${item.produto}`}
                   showExport={false}

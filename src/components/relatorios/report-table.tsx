@@ -70,6 +70,7 @@ export function ReportTable<T>({
   rowKey,
   label = "registros",
   caption,
+  preferenceId,
   stickyFirst = false,
   pagination = true,
   showExport = true,
@@ -93,6 +94,8 @@ export function ReportTable<T>({
   rowKey: (row: T, index: number) => string;
   label?: string;
   caption?: string;
+  /** Identidade estável para tabelas fora de ReportContext. */
+  preferenceId?: string;
   stickyFirst?: boolean;
   pagination?: boolean;
   showExport?: boolean;
@@ -139,9 +142,9 @@ export function ReportTable<T>({
   const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
   const preferenceKey = report
     ? `syspro:report-table:v3:${report.preferenceScope}:${caption ?? label}`
-    : null;
+    : preferenceId ? `syspro:report-table:v3:standalone:${preferenceId}` : null;
   const columnIdsKey = JSON.stringify(columns.map((column) => column.id));
-  const identidadePreferencia = JSON.stringify([preferenceKey, caption ?? label, columnIdsKey, hiddenColumnIds]);
+  const identidadePreferencia = JSON.stringify([preferenceKey, caption ?? label, columnIdsKey, [...hiddenColumnIds].sort()]);
   const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
   const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
 
@@ -505,8 +508,9 @@ export function ReportTable<T>({
           totalItens={data.length}
           itensPorPagina={size}
           onPaginaChange={setPage}
+          disabled={chaveCarregada !== identidadePreferencia}
           onItensPorPaginaChange={(value) => {
-            setSize(value);
+            setSize(tamanhoPaginaValido(value));
           }}
           labelItens={label}
         />

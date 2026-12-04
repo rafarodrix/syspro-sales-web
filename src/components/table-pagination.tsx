@@ -15,6 +15,7 @@ export interface TablePaginationProps {
   labelItens?: string;
   opcoesItensPorPagina?: number[];
   className?: string;
+  disabled?: boolean;
 }
 
 export function TablePagination({
@@ -26,6 +27,7 @@ export function TablePagination({
   labelItens = "registros",
   opcoesItensPorPagina = [...OPCOES_PAGINACAO],
   className = "",
+  disabled = false,
 }: TablePaginationProps) {
   const { pagina, totalPaginas, tamanho, inicio, fim } = calcularPaginacao(totalItens, paginaAtual, itensPorPagina);
 
@@ -43,6 +45,7 @@ export function TablePagination({
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="text-muted-foreground">Por página</span>
         <select
+          disabled={disabled}
           value={tamanho}
           onChange={(e) => {
             const valor = Number(e.target.value);
@@ -72,7 +75,7 @@ export function TablePagination({
           variant="ghost"
           size="icon-sm"
           onClick={() => onPaginaChange(1)}
-          disabled={pagina <= 1}
+          disabled={disabled || pagina <= 1}
           title="Primeira página"
           aria-label="Primeira página"
           className="hidden size-11 sm:inline-flex sm:size-8"
@@ -84,7 +87,7 @@ export function TablePagination({
           variant="ghost"
           size="icon-sm"
           onClick={() => onPaginaChange(Math.max(1, pagina - 1))}
-          disabled={pagina <= 1}
+          disabled={disabled || pagina <= 1}
           title="Página anterior"
           aria-label="Página anterior"
           className="size-11 sm:size-8"
@@ -101,7 +104,7 @@ export function TablePagination({
           variant="ghost"
           size="icon-sm"
           onClick={() => onPaginaChange(Math.min(totalPaginas, pagina + 1))}
-          disabled={pagina >= totalPaginas}
+          disabled={disabled || pagina >= totalPaginas}
           title="Próxima página"
           aria-label="Próxima página"
           className="size-11 sm:size-8"
@@ -113,7 +116,7 @@ export function TablePagination({
           variant="ghost"
           size="icon-sm"
           onClick={() => onPaginaChange(totalPaginas)}
-          disabled={pagina >= totalPaginas}
+          disabled={disabled || pagina >= totalPaginas}
           title="Última página"
           aria-label="Última página"
           className="hidden size-11 sm:inline-flex sm:size-8"
