@@ -69,7 +69,6 @@ import {
   formatarPercentual,
 } from "@/lib/formatters";
 
-import { StatusRelatorio } from "./relatorios/ui/status-relatorio";
 import {
   analisarFrequenciaClientes,
   normalizarClientes,
@@ -1178,7 +1177,7 @@ export function RelatoriosView({
           </select>
         </label>
         {/* Cabeçalho único: contexto do relatório, período e ações. */}
-        <Card className="no-print shadow-xs backdrop-blur-md">
+        <Card className="no-print min-w-0 border-0 shadow-none">
           <CardHeader className="pb-3">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-center gap-3">
@@ -1269,6 +1268,72 @@ export function RelatoriosView({
                 atual seguem válidos.
               </p>
             ) : null}
+            
+          </CardContent>
+        </Card>
+
+        {erro ? (
+          <FeedbackState
+            variant="error"
+            title="Não foi possível atualizar os relatórios"
+            description={erro}
+            onRetry={() => consultar()}
+          />
+        ) : null}
+
+        {loading ? (
+              <div className="space-y-3 py-4">
+                <Skeleton className="h-12 w-full rounded-lg" />
+                <Skeleton className="h-48 w-full rounded-lg" />
+              </div>
+            ) : erro ? null : abaAtiva !== "margens" && vendas.length === 0 &&
+              !(
+                abaAtiva === "clientes" &&
+                comparacaoDisponivel &&
+                vendasAnteriores.length > 0
+              ) ? (
+              <FeedbackState
+                variant="empty"
+                title="Nenhuma venda encontrada"
+                description="Ajuste o período ou selecione outra empresa para consultar os relatórios."
+                onRetry={() => consultar()}
+                retryLabel="Consultar novamente"
+              />
+            ) : (
+              <>
+                {/* Indicadores fora do bloco de resultados. */}
+                {abaAtiva !== "margens" && variacoesPeriodo && (
+                  <section aria-labelledby="indicadores-periodo" className="min-w-0 space-y-3">
+                    <h2 id="indicadores-periodo" className="titulo-secao">Indicadores do período</h2>
+                  <PanoramaPeriodo
+                    variacoes={variacoesPeriodo}
+                    rotuloPeriodoAnterior={rotuloPeriodoAnterior}
+                    compacto
+                    mostrarClientes={abaAtiva === "clientes"}
+                    itensExtra={indicadoresContextuais}
+                  />
+                  </section>
+                )}
+
+                {modoConsolidado && consolidacaoEmpresas.length > 1 ? (
+                  <section aria-label="Consolidação por empresa" className="min-w-0">
+                  <ConsolidacaoEmpresas
+                    empresas={consolidacaoEmpresas}
+                    abaAtiva={abaAtiva}
+                  />
+                  </section>
+                ) : null}
+
+                <section aria-labelledby="resultados-relatorio" className="min-w-0 rounded-lg border border-linha bg-card p-3 sm:p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 id="resultados-relatorio" className="titulo-secao">Resultados</h2>
+                  {consultadoEm ? (
+                    <span className="text-[11px] text-muted-foreground">
+                      Atualizado às {consultadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  ) : null}
+                </div>
+
             {abasComBusca.has(abaAtiva) || abaAtiva === "curva-abc" || abaAtiva === "clientes" ? (
               <DataFilterBar
                 busca={busca}
@@ -1296,73 +1361,8 @@ export function RelatoriosView({
                 ) : null}
               </DataFilterBar>
             ) : null}
-            
-          </CardContent>
-        </Card>
 
-        {erro ? (
-          <FeedbackState
-            variant="error"
-            title="Não foi possível atualizar os relatórios"
-            description={erro}
-            onRetry={() => consultar()}
-          />
-        ) : null}
-
-        {/* Card Principal do Relatório Executivo */}
-        <Card className="shadow-2xs">
-          <CardContent>
-            {loading ? (
-              <div className="space-y-3 py-4">
-                <Skeleton className="h-12 w-full rounded-lg" />
-                <Skeleton className="h-48 w-full rounded-lg" />
-              </div>
-            ) : abaAtiva !== "margens" && vendas.length === 0 &&
-              !(
-                abaAtiva === "clientes" &&
-                comparacaoDisponivel &&
-                vendasAnteriores.length > 0
-              ) ? (
-              <FeedbackState
-                variant="empty"
-                title="Nenhuma venda encontrada"
-                description="Ajuste o período ou selecione outra empresa para consultar os relatórios."
-                onRetry={() => consultar()}
-                retryLabel="Consultar novamente"
-              />
-            ) : (
-              <>
-                {/* Panorama do período: variações vs. período anterior (métricas explicadas) */}
-                {abaAtiva !== "margens" && variacoesPeriodo && (
-                  <PanoramaPeriodo
-                    variacoes={variacoesPeriodo}
-                    rotuloPeriodoAnterior={rotuloPeriodoAnterior}
-                    compacto
-                    mostrarClientes={abaAtiva === "clientes"}
-                    itensExtra={indicadoresContextuais}
-                  />
-                )}
-
-                {modoConsolidado && consolidacaoEmpresas.length > 1 ? (
-                  <ConsolidacaoEmpresas
-                    empresas={consolidacaoEmpresas}
-                    abaAtiva={abaAtiva}
-                  />
-                ) : null}
-
-                <div className="border-t border-border/60" />
-
-                {/* Separador de seção: resultados ficam abaixo, leitura no fim */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="rotulo">Resultados</p>
-                  {consultadoEm ? (
-                    <span className="text-[11px] text-muted-foreground">
-                      Atualizado às {consultadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                  ) : null}
-                </div>
-
-                {/* Renderização condicional da aba ativa através de componentes modulares */}
+                {/* Visão de resultados */}
                 {abaAtiva === "curva-abc" && (
                   <AbaCurvaABC
                     relatorioABC={relatorioABC}
@@ -1473,27 +1473,23 @@ export function RelatoriosView({
                   <AbaFinanceiro relatorioFinanceiro={relatorioFinanceiro} />
                 )}
 
-                {/* Fechamento: indicadores extras e leitura, separados das tabelas */}
-                {(diagnosticoRelatorio || GUIAS_RELATORIOS[abaAtiva]) && (
-                  <section
-                    className="mt-2 space-y-3 border-t border-border/60 pt-3"
-                    aria-label="Leitura do período"
-                  >
-                    <p className="rotulo">Leitura do período</p>
-                    {abaAtiva !== "margens" ? diagnosticoRelatorio : null}
-                    {GUIAS_RELATORIOS[abaAtiva] ? (
-                      <GlossarioRelatorio
-                        itens={GUIAS_RELATORIOS[abaAtiva].glossario ?? []}
-                        guia={GUIAS_RELATORIOS[abaAtiva]}
-                        relatorioLabel={relatorioAtivo?.label ?? ""}
-                      />
-                    ) : null}
+                </section>
+
+                {abaAtiva !== "margens" && diagnosticoRelatorio && (
+                  <section aria-labelledby="diagnostico-relatorio" className="min-w-0 space-y-2">
+                    <h2 id="diagnostico-relatorio" className="titulo-secao">Indicadores complementares</h2>
+                    {diagnosticoRelatorio}
                   </section>
                 )}
               </>
             )}
-          </CardContent>
-        </Card>
+        {GUIAS_RELATORIOS[abaAtiva] && (
+          <GlossarioRelatorio
+            itens={GUIAS_RELATORIOS[abaAtiva].glossario ?? []}
+            guia={GUIAS_RELATORIOS[abaAtiva]}
+            relatorioLabel={relatorioAtivo?.label ?? ""}
+          />
+        )}
       </div>
     </ReportContext.Provider>
   );
