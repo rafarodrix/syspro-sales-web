@@ -183,10 +183,10 @@ export function DashboardView({
 
   const variacaoLucroBruto = useMemo(
     () =>
-      resumoAnterior
+      resumoAnterior && resumo.faturamentoComCusto > 0 && resumoAnterior.faturamentoComCusto > 0
         ? calcularVariacao(resumo.lucroBruto, resumoAnterior.lucroBruto)
         : null,
-    [resumo.lucroBruto, resumoAnterior],
+    [resumo.lucroBruto, resumo.faturamentoComCusto, resumoAnterior],
   );
 
   const serieDaMetrica = useMemo(
@@ -224,6 +224,8 @@ export function DashboardView({
   const sparklineFaturamento = useMemo(() => {
     return dadosPorMetrica(vendas, "faturamento").map((p) => p.total);
   }, [vendas]);
+
+  const sparklineTicket = useMemo(() => dadosPorMetrica(vendas, "ticket").map((p) => p.total), [vendas]);
 
   const sparklinePedidos = useMemo(() => {
     return dadosPorMetrica(vendas, "notas").map((p) => p.total);
@@ -507,7 +509,7 @@ export function DashboardView({
               tendenciaPositiva={variacaoTicket?.positivo}
               neutro={variacaoTicket?.neutro || variacaoTicket?.semBase}
               icone={FileText}
-              sparklineData={sparklineFaturamento}
+              sparklineData={sparklineTicket}
             />
 
             <KpiCard
@@ -523,7 +525,6 @@ export function DashboardView({
               tendenciaPositiva={variacaoClientes?.positivo}
               neutro={variacaoClientes?.neutro || variacaoClientes?.semBase}
               icone={UsersRound}
-              sparklineData={sparklinePedidos}
             />
 
             <KpiCard
@@ -563,7 +564,7 @@ export function DashboardView({
 
       {/* Mini-Indicadores de Eficiência Comercial & Operacional */}
       {!loading && vendas.length > 0 && (
-        <section className="grid grid-cols-1 gap-3 rounded-xl border border-border/60 bg-muted/20 p-3.5 shadow-2xs sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid grid-cols-1 gap-3 border-t border-linha py-3 sm:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Taxa Média Desconto
@@ -574,20 +575,6 @@ export function DashboardView({
               </span>
               <span className="text-[11px] text-muted-foreground font-mono">
                 ({formatarMoeda(resumo.descontos)})
-              </span>
-            </div>
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              SKUs / Pedido
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-mono text-base font-extrabold text-foreground">
-                {formatarNumero(resumo.skusPorNota, 1)}
-              </span>
-              <span className="text-[11px] text-muted-foreground">
-                produtos distintos/NF
               </span>
             </div>
           </div>
@@ -651,6 +638,7 @@ export function DashboardView({
                   key={m.id}
                   type="button"
                   onClick={() => setMetrica(m.id as MetricaDeVendas)}
+                  aria-pressed={metrica === m.id}
                   className={`rounded-md px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
                     metrica === m.id
                       ? "bg-primary text-primary-foreground shadow-xs"
@@ -809,7 +797,7 @@ export function DashboardView({
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full rounded-full bg-primary transition-all duration-500"
-                      style={{ width: `${Math.min(100, Math.max(2, emp.percentual))}%` }}
+                      style={{ width: `${Math.min(100, Math.max(0, emp.percentual))}%` }}
                     />
                   </div>
                 </Link>
