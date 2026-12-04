@@ -27,18 +27,18 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 
 | Papel | Token | Claro | Escuro |
 | --- | --- | --- | --- |
-| Fundo da aplicação | `--background` | `oklch(0.99 0 0)` | `oklch(0.13 0.01 260)` |
-| Superfície (card/tabela) | `--card` | `oklch(1 0 0)` | `oklch(0.17 0.015 260)` |
-| Superfície secundária | `--muted` | `oklch(0.965 0 0)` | `oklch(0.22 0.01 260)` |
-| Borda | `--border` | `oklch(0.91 0 0)` | `oklch(1 0 0 / 12%)` |
+| Fundo da aplicação | `--background` | `oklch(0.99 0 0)` | `oklch(0.135 0.008 260)` |
+| Superfície (card/tabela) | `--card` | `oklch(1 0 0)` | `oklch(0.200 0.010 260)` |
+| Superfície secundária | `--muted` | `oklch(0.965 0 0)` | `oklch(0.235 0.010 260)` |
+| Borda | `--border` | `oklch(0.91 0 0)` | `oklch(1 0 0 / 18%)` |
 | Borda forte | `--borda-forte` | mistura de `--border` + `--foreground` | idem |
-| Texto | `--foreground` | `oklch(0.145 0 0)` | `oklch(0.98 0 0)` |
-| Texto secundário | `--muted-foreground` | `oklch(0.5 0 0)` | `oklch(0.72 0 0)` |
-| Primária (ação) | `--primary` | `oklch(0.488 0.243 264.376)` | `oklch(0.65 0.2 264.376)` |
+| Texto | `--foreground` | `oklch(0.145 0 0)` | `oklch(0.95 0.005 260)` |
+| Texto secundário | `--muted-foreground` | `oklch(0.5 0 0)` | `oklch(0.800 0.004 260)` |
+| Primária (ação) | `--primary` | `oklch(0.488 0.243 264.376)` | `oklch(0.62 0.16 264)` |
 | Sucesso / favorável | `--positivo` | `oklch(0.55 0.13 155)` | `oklch(0.76 0.15 155)` |
 | Atenção | `--atencao` | `oklch(0.7 0.14 80)` | `oklch(0.8 0.14 80)` |
 | Erro / negativo | `--negativo` | `oklch(0.56 0.19 25)` | `oklch(0.72 0.17 25)` |
-| Divisor hairline | `--linha` | `oklch(0.91 0 0)` | `oklch(1 0 0 / 10%)` |
+| Divisor hairline | `--linha` | `oklch(0.91 0 0)` | `oklch(1 0 0 / 14%)` |
 
 ### 2.2 Tipografia
 
@@ -304,3 +304,14 @@ O AppShell compartilha os menus entre desktop e mobile; não duplicar listas nem
 Séries temporais correspondem ao indicador e à granularidade. Omitir série sem dados apropriados; não substituir por outra métrica. Resultados negativos usam eixo com sinal, barras proporcionais e zero real; não inventar extremos por interpolação. Comparações de lucro exigem custos nos dois períodos. Usar tokens também em SVG. Ações usam botões nativos, foco visível e nomes acessíveis.
 
 O CSS global é a referência executável dos valores de tokens; não copiar valores para outros documentos. Consulte [evidências e roteiro de adoção](analytics-quality.md) para auditoria, testes e distribuição do Engineering Core. A implementação em branch não equivale a homologação.
+
+## Web-first e troca de contexto
+
+- AppShell: sidebar desktop, navegação inferior mobile, Menu Mais via Drawer e catálogo central de navegação. Links analíticos não antecipam consultas pesadas.
+- Drawer: painel lateral no desktop e gaveta inferior no celular; reutilizar Radix, preservar foco e áreas seguras. Controles primários por toque de 44px.
+- Dashboard: faturamento prioritário, valores e unidades separados, filtros explícitos em gaveta mobile; não duplicar métricas ou bordas decorativas.
+- Tokens de domínio em globals.css são distintos de sucesso/erro/alerta. Sua aplicação e contraste real ainda precisam de homologação.
+- EmpresaNavSelect: busca, seleção simples/múltipla, feedback de transição, persistência do contexto confirmado. O cliente recebe apenas id, cnpj e razaoSocial; credenciais ficam no servidor.
+- Dashboard: autorização/contexto antes de consulta pesada; Suspense identificado pelo recorte; comparação após indicadores atuais, cancelamento e descarte de respostas antigas. Exportação indisponível durante erro/carregamento/comparação pendente.
+- PWA: manifesto e guia contextual, aviso de conectividade. Não registrar service worker que armazene HTML autenticado, dados empresariais ou sessão. Ícones raster e testes de instalação real pendentes.
+- Evidência exigida: typecheck, lint, testes, build, e2e com 320/390/412/768/1366/1920px e temas, troca de empresa sob atraso, foco, isolamento e instalação real. Nenhuma validação pode ser presumida pelo commit.
