@@ -15,9 +15,9 @@ setup("autentica usuário de teste", async ({ page }) => {
   mkdirSync(dirname(ARQUIVO_SESSAO), { recursive: true });
 
   await page.goto("/login");
-  await page.getByLabel("E-mail Corporativo").fill(email);
-  await page.getByLabel("Senha de Acesso").fill(senha);
-  await page.getByRole("button", { name: "Entrar no Sistema" }).click();
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Senha", { exact: true }).fill(senha);
+  await page.getByRole("button", { name: "Entrar" }).click();
 
   await expect(page).toHaveURL(/\/(dashboard|vendas|relatorios)/, { timeout: 30_000 });
   await page.context().storageState({ path: ARQUIVO_SESSAO });
