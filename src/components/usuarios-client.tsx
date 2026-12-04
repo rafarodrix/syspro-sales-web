@@ -12,14 +12,7 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ConfirmarExclusao } from "@/components/ui/confirmar-exclusao";
 import { usuarioCreateSchema, usuarioUpdateSchema } from "@/lib/validations";
 import { obterPerfisAcesso, PERFIS_ORDENADOS, type PerfilAcesso } from "@/lib/role-permissions";
 
@@ -181,11 +174,11 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
     const res = await executarMutacaoAdministrativa(`/api/usuarios?id=${usuarioParaExcluir.id}`, {
       method: "DELETE",
     });
-    setUsuarioParaExcluir(null);
     if (!res.ok) {
       toast.error(res.error ?? "Erro ao excluir usuário");
       return;
     }
+    setUsuarioParaExcluir(null);
     toast.success("Usuário excluído com sucesso");
     router.refresh();
   }
@@ -281,22 +274,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
               Esta ação revogará todo o acesso dele ao sistema e removerá seus vínculos de empresas.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2 sm:justify-end">
-            <Button
-              variant="outline"
-              onClick={() => setUsuarioParaExcluir(null)}
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={confirmarExclusao}
-            >
-              Excluir Usuário
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <ConfirmarExclusao aberto={Boolean(usuarioParaExcluir)} titulo="Excluir usuário" descricao={<>Excluir <strong>{usuarioParaExcluir?.name}</strong>? Os acessos e vínculos serão removidos.</>} onFechar={() => setUsuarioParaExcluir(null)} onConfirmar={confirmarExclusao} />
     </div>
   );
 }
