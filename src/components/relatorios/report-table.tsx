@@ -242,7 +242,8 @@ export function ReportTable<T>({
     );
   }
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-3">
+      {caption && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
       {(() => { const conteudo = (
         <ReportToolbar acoes={acoes}>
           {showExport && report && visibleColumns.every((column) => column.value) ? <ExportarVisao
@@ -463,15 +464,15 @@ export function ReportTable<T>({
         (() => {
           const r = resumo(sorted);
           return (
-            <div className="no-print flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 bg-[var(--superficie-baixa)] px-3 py-2 text-[11px]">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2 rounded-md bg-muted/25 px-3 py-2 text-xs">
               <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                Total
+                Total do recorte
               </span>
-              <span className="num font-semibold text-foreground">
+              <span className="num font-medium text-foreground">
                 {r.label}
               </span>
               {(r.itens ?? []).map((item) => (
-                <span key={item.rotulo} className="flex items-baseline gap-1">
+                <span key={item.rotulo} className="flex min-w-0 flex-wrap items-baseline gap-1">
                   <span className="text-muted-foreground">{item.rotulo}</span>
                   <strong className="num font-semibold text-foreground">{item.valor}</strong>
                 </span>
