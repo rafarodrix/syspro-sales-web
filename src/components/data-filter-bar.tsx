@@ -2,6 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { Input } from "@/components/ui/input";
 
 interface DataFilterBarProps {
@@ -23,7 +24,7 @@ export function DataFilterBar({
   temFiltrosAtivos = false,
 }: DataFilterBarProps) {
   return (
-    <div className="no-print flex min-w-0 flex-wrap items-center gap-2 border-b border-linha pb-3">
+    <SearchToolbar rotulo="Busca e filtros dos resultados" filtros={<>
       <div className="relative min-w-0 flex-1 basis-full sm:basis-64">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
@@ -52,6 +53,6 @@ export function DataFilterBar({
           Limpar filtros
         </Button>
       )}
-    </div>
+    </>} />
   );
 }
