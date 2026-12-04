@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -61,6 +61,7 @@ interface Props {
 
 interface TesteResultado {
   ok: boolean;
+  verificadoEm?: string;
   status?: number;
   latencyMs?: number;
   urlTestada?: string;
@@ -89,6 +90,9 @@ function limitesCoberturaValidos(critico: number, atencao: number, excesso: numb
 export function ConfiguracaoClient({ empresas }: Props) {
   const router = useRouter();
   const [cadastroAberto, setCadastroAberto] = useState(false);
+  const [busca, setBusca] = useState("");
+  const [statusFiltro, setStatusFiltro] = useState("todas");
+  const testeEmCurso = useRef(false);
 
   // Cadastro de Nova Empresa
   const [cnpj, setCnpj] = useState("");
@@ -129,6 +133,8 @@ export function ConfiguracaoClient({ empresas }: Props) {
   const [resultadoTestePorEmpresa, setResultadoTestePorEmpresa] = useState<Record<string, TesteResultado>>({});
 
   async function testarConexaoEmpresa(empresa: { id: string }) {
+    if (testeEmCurso.current) return;
+    testeEmCurso.current = true;
     setEmpresaTestandoId(empresa.id);
     try {
       const res = await fetch("/api/configuracao/testar", {
@@ -138,7 +144,8 @@ export function ConfiguracaoClient({ empresas }: Props) {
           empresaId: empresa.id,
         }),
       });
-      const data: TesteResultado = await res.json();
+      const resposta: TesteResultado = await res.json();
+      const data: TesteResultado = { ...resposta, ok: res.ok && resposta.ok === true, verificadoEm: new Date().toISOString() };
       setResultadoTestePorEmpresa((prev) => ({ ...prev, [empresa.id]: data }));
       if (data.ok) {
         toast.success(`Conexão OK (${data.latencyMs}ms)`, {
@@ -150,8 +157,10 @@ export function ConfiguracaoClient({ empresas }: Props) {
         });
       }
     } catch {
+      setResultadoTestePorEmpresa(prev => ({ ...prev, [empresa.id]: { ok: false, error: "Não foi possível concluir o teste.", verificadoEm: new Date().toISOString() } }));
       toast.error("Erro ao disparar teste de conexão");
     } finally {
+      testeEmCurso.current = false;
       setEmpresaTestandoId(null);
     }
   }
@@ -195,6 +204,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
       toast.error(json.error ?? "Erro ao cadastrar empresa");
       return;
     }
+    setResultadoTestePorEmpresa({});
     toast.success("Empresa cadastrada com sucesso!");
     setCnpj("");
     setRazao("");
@@ -265,6 +275,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
       toast.error(json.error ?? "Erro ao salvar alterações da empresa");
       return;
     }
+    setResultadoTestePorEmpresa({});
     toast.success("Empresa atualizada com sucesso!");
     setEmpresaParaEditar(null);
     setEditToken("");
@@ -302,6 +313,9 @@ export function ConfiguracaoClient({ empresas }: Props) {
     router.refresh();
   }
 
+  const termo = busca.trim().toLocaleLowerCase("pt-BR");
+  const digitos = termo.replace(/\D/g, "");
+  const filtradas = empresas.filter(e => (statusFiltro === "todas" || e.ativa === (statusFiltro === "ativas")) && (!termo || e.razaoSocial.toLocaleLowerCase("pt-BR").includes(termo) || e.empresaCodigo.toLowerCase().includes(termo) || (digitos.length > 0 && /^[\d.\/-]+$/.test(termo) && e.cnpj.replace(/\D/g, "").includes(digitos))));
   return (
     <div className="space-y-6">
       {/* Resumo Corporativo Multi-Empresa */}
@@ -449,15 +463,19 @@ export function ConfiguracaoClient({ empresas }: Props) {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="text-base font-bold text-foreground">
-                Empresas & Servidores Conectados
+                Empresas e integrações
               </CardTitle>
               <CardDescription className="text-xs">
-                {empresas.length} empresa(s) cadastrada(s). Teste a conexão individual com cada servidor Syspro.
+                {filtradas.length} de {empresas.length} empresas. O diagnóstico é pontual, não monitoramento contínuo.
               </CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">
+          <div className="flex flex-wrap items-end gap-3 px-3 pb-3">
+            <div className="min-w-0 flex-1 basis-48 space-y-1"><Label htmlFor="busca-empresa">Buscar empresa</Label><Input id="busca-empresa" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome, CNPJ ou código" /></div>
+            <div className="space-y-1"><Label htmlFor="status-empresa">Situação cadastral</Label><select id="status-empresa" className="min-h-11 rounded-md border bg-background px-3 text-sm" value={statusFiltro} onChange={e => setStatusFiltro(e.target.value)}><option value="todas">Todas</option><option value="ativas">Ativas</option><option value="inativas">Inativas</option></select></div>
+          </div>
           <div className="min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela de empresas">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
@@ -473,14 +491,14 @@ export function ConfiguracaoClient({ empresas }: Props) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
-                {empresas.length === 0 ? (
+                {filtradas.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="py-8 text-center text-muted-foreground">
-                      Nenhuma empresa cadastrada. Adicione uma empresa acima.
+                      {empresas.length ? "Nenhuma empresa corresponde aos filtros." : "Nenhuma empresa cadastrada."}
                     </td>
                   </tr>
                 ) : (
-                  empresas.map((empresa) => {
+                  filtradas.map((empresa) => {
                     const teste = resultadoTestePorEmpresa[empresa.id];
                     const isTestando = empresaTestandoId === empresa.id;
 
@@ -539,11 +557,11 @@ export function ConfiguracaoClient({ empresas }: Props) {
 
                                 })
                               }
-                              disabled={isTestando}
+                              disabled={empresaTestandoId !== null}
                               className="h-11 sm:h-8 px-2 text-xs font-medium gap-1"
                               title="Testar Conexão do Servidor Syspro desta Empresa"
                             >
-                              <Activity className={`size-3.5 ${isTestando ? "animate-spin text-primary" : "text-emerald-500"}`} />
+                              <Activity className={`size-3.5 ${isTestando ? "animate-spin text-primary" : "text-muted-foreground"}`} />
                               <span>{isTestando ? "Testando..." : "Testar"}</span>
                             </Button>
 
@@ -571,17 +589,20 @@ export function ConfiguracaoClient({ empresas }: Props) {
                           </div>
 
                           {/* Feedback de Teste em Linha */}
+                          {!teste && <p className="mt-1 text-xs text-muted-foreground">Não testada nesta sessão</p>}
                           {teste && (
                             <div className="mt-1 text-[11px] font-mono text-right">
                               {teste.ok ? (
-                                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                                  Online ({teste.latencyMs}ms) • {teste.registrosRetornados ?? 0} reg.
+                                <span className="text-positivo font-semibold">
+                                  Conexão confirmada {teste.latencyMs !== undefined ? `(${teste.latencyMs} ms)` : ""}
                                 </span>
                               ) : (
                                 <span className="text-destructive font-semibold" title={teste.error}>
-                                  Falha ({teste.latencyMs}ms)
+                                  {teste.error || "Falha no teste"} {teste.status ? `(HTTP ${teste.status})` : ""}
                                 </span>
                               )}
+                              {teste.verificadoEm && <p className="text-muted-foreground">{new Date(teste.verificadoEm).toLocaleTimeString("pt-BR")}</p>}
+                              {teste.sugestao && <p className="max-w-64 whitespace-normal text-muted-foreground">{teste.sugestao}</p>}
                             </div>
                           )}
                         </td>
