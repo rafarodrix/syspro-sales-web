@@ -71,6 +71,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [relatoriosOpen, setRelatoriosOpen] = useState(true);
   const fecharMenuRef = useRef<HTMLButtonElement>(null);
+  const abrirMenuRef = useRef<HTMLButtonElement>(null);
 
   // Carregar preferência salva
   useEffect(() => {
@@ -98,6 +99,7 @@ export function AppShell({
     return () => {
       document.body.style.overflow = overflowAnterior;
       document.removeEventListener("keydown", fecharComEscape);
+      abrirMenuRef.current?.focus();
     };
   }, [mobileOpen]);
 
@@ -118,6 +120,8 @@ export function AppShell({
     }
     if (pathname.startsWith("/usuarios")) return { secao: "Administração", pagina: "Gestão de Usuários" };
     if (pathname.startsWith("/configuracoes")) return { secao: "Administração", pagina: "Configurações da API" };
+    if (pathname.startsWith("/financeiro/pagar")) return { secao: "Financeiro", pagina: "Contas a pagar" };
+    if (pathname.startsWith("/financeiro/receber")) return { secao: "Financeiro", pagina: "Contas a receber" };
     if (pathname.startsWith("/producao")) return { secao: "Geral", pagina: "Produção" };
     return { secao: "Syspro ERP", pagina: "Visão Geral" };
   }, [pathname, abaAtiva]);
@@ -178,6 +182,92 @@ export function AppShell({
     return queryString ? `${path}?${queryString}` : path;
   }
 
+  const linksGerais = [
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, permitido: podeVerDashboard },
+    { href: "/vendas", label: "Vendas", icon: ShoppingCart, permitido: podeVerVendas },
+    { href: "/estoque", label: "Estoque", icon: PackageSearch, permitido: podeVerEstoque },
+    { href: "/producao", label: "Produção", icon: Factory, permitido: podeVerRelatorios },
+    { href: "/financeiro/pagar", label: "Contas a Pagar", icon: BanknoteArrowDown, permitido: podeVerRelatorios },
+    { href: "/financeiro/receber", label: "Contas a Receber", icon: BanknoteArrowUp, permitido: podeVerRelatorios },
+  ].filter((item) => item.permitido);
+
+  function renderLinksGerais(mobile = false) {
+    const compacto = collapsed && !mobile;
+    return (
+      <nav aria-label="Geral" className="space-y-1">
+        {!compacto && <span className="block px-2.5 text-[length:var(--texto-2xs)] font-semibold uppercase tracking-wide text-muted-foreground">Geral</span>}
+        {linksGerais.map(({ href, label, icon: Icone }) => (
+          <Link key={href} href={criarLinkComEmpresa(href)}
+            aria-current={pathname === href ? "page" : undefined}
+            aria-label={label}
+            title={label}
+            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${mobile ? "min-h-11" : ""} ${compacto ? "justify-center px-2" : ""} ${pathname === href ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>
+            <Icone className="size-4 shrink-0" aria-hidden />
+            {!compacto && <span>{label}</span>}
+          </Link>
+        ))}
+      </nav>
+    );
+  }
+
+  function renderRelatorios(mobile = false) {
+    if (!podeVerAlgumRelatorio) return null;
+    const compacto = collapsed && !mobile;
+    const grupos = [
+      { label: "Vendas", links: podeVerRelatorios ? relatoriosVendas.map(item => ({
+        href: `/relatorios?aba=${item.id}`, label: item.label, icon: item.icone,
+        ativo: pathname === "/relatorios" && abaAtiva === item.id,
+      })) : [] },
+      { label: "Compras", links: podeVerCompras ? [{ href: "/relatorios/compras", label: "Análise de Compras", icon: ShoppingBasket, ativo: pathname === "/relatorios/compras" }] : [] },
+      { label: "Entrega", links: podeVerEntregas ? [{ href: "/relatorios/entregas", label: "Análise de Entrega", icon: Truck, ativo: pathname === "/relatorios/entregas" }] : [] },
+    ];
+    const classe = (ativo: boolean) => `flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs ${mobile ? "min-h-11" : ""} ${ativo ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`;
+    return (
+      <nav aria-label="Relatórios" className="space-y-1">
+        {compacto ? (
+          <Link href={criarLinkComEmpresa(destinoRelatorios)} aria-label="Central de Relatórios" title="Central de Relatórios"
+            className={classe(pathname.startsWith("/relatorios")) + " justify-center"}>
+            <BarChart3 className="size-4" aria-hidden />
+          </Link>
+        ) : (
+          <>
+            {mobile ? <span className="block px-2.5 text-xs font-semibold text-muted-foreground">Relatórios</span> :
+              <button type="button" aria-expanded={relatoriosOpen} onClick={() => setRelatoriosOpen(v => !v)}
+                className="flex w-full items-center justify-between px-2.5 py-1 text-[length:var(--texto-2xs)] font-semibold uppercase tracking-wide text-muted-foreground">
+                Relatórios <ChevronDown className={`size-3 ${relatoriosOpen ? "" : "-rotate-90"}`} aria-hidden />
+              </button>}
+            {(mobile || relatoriosOpen) && grupos.filter(g => g.links.length).map(g => (
+              <div key={g.label} className="space-y-0.5">
+                <span className="block px-2.5 pt-2 text-[length:var(--texto-xs)] font-medium text-muted-foreground">{g.label}</span>
+                {g.links.map(({href,label,icon: Icone,ativo}) => (
+                  <Link key={href} href={criarLinkComEmpresa(href)} aria-current={ativo ? "page" : undefined} className={classe(ativo)}>
+                    <Icone className="size-3.5 shrink-0" aria-hidden /> <span>{label}</span>
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </>
+        )}
+      </nav>
+    );
+  }
+
+  function renderAdmin(mobile = false) {
+    if (!podeVerAdmin) return null;
+    const compacto = collapsed && !mobile;
+    return (
+      <nav aria-label="Administração" className="space-y-1">
+        {!compacto && <span className="block px-2.5 text-[length:var(--texto-2xs)] font-semibold uppercase tracking-wide text-muted-foreground">Administração</span>}
+        {[{href:"/usuarios",label:"Usuários",icon:UserCog},{href:"/configuracoes",label:"Configurações",icon:Settings}].map(({href,label,icon:Icone}) => (
+          <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} aria-label={label} title={label}
+            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs ${mobile ? "min-h-11" : ""} ${compacto ? "justify-center" : ""} ${pathname === href ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>
+            <Icone className="size-4 shrink-0" aria-hidden />{!compacto && <span>{label}</span>}
+          </Link>
+        ))}
+      </nav>
+    );
+  }
+
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
       {/* ========================================================= */}
@@ -197,7 +287,7 @@ export function AppShell({
             }`}
           >
             {collapsed ? (
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 border border-primary/20 text-primary font-black text-sm shadow-2xs">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground font-semibold text-sm">
                 T
               </div>
             ) : (
@@ -231,229 +321,10 @@ export function AppShell({
 
         {/* Links de Navegação */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-5">
-          {/* Grupo 1: Geral */}
-          <div className="space-y-1">
-            {!collapsed && (
-              <span className="px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground/55">
-                Geral
-              </span>
-            )}
-            {podeVerDashboard && (
-              <Link
-                href={criarLinkComEmpresa("/dashboard")}
-                title="Dashboard"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
-                  pathname === "/dashboard"
-                    ? "bg-foreground/[0.055] text-foreground font-semibold shadow-[inset_2px_0_0_0_var(--primary)]"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                } ${collapsed ? "justify-center px-2" : ""}`}
-              >
-                <LayoutDashboard className="size-4 shrink-0" />
-                {!collapsed && <span>Dashboard</span>}
-              </Link>
-            )}
+          {renderLinksGerais()}
 
-
-            {podeVerVendas && (
-              <Link
-                href={criarLinkComEmpresa("/vendas")}
-                title="Vendas"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
-                  pathname === "/vendas"
-                    ? "bg-foreground/[0.055] text-foreground font-semibold shadow-[inset_2px_0_0_0_var(--primary)]"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                } ${collapsed ? "justify-center px-2" : ""}`}
-              >
-                <ShoppingCart className="size-4 shrink-0" />
-                {!collapsed && <span>Vendas</span>}
-              </Link>
-            )}
-
-            {podeVerEstoque && (
-              <Link
-                href={criarLinkComEmpresa("/estoque")}
-                title="Estoque / Kardex"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
-                  pathname === "/estoque"
-                    ? "bg-foreground/[0.055] text-foreground font-semibold shadow-[inset_2px_0_0_0_var(--primary)]"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                } ${collapsed ? "justify-center px-2" : ""}`}
-              >
-                <PackageSearch className="size-4 shrink-0" />
-                {!collapsed && <span>Estoque</span>}
-              </Link>
-            )}
-
-            {podeVerRelatorios && (
-              <Link
-                href={criarLinkComEmpresa("/producao")}
-                title="Produção"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
-                  pathname === "/producao"
-                    ? "bg-foreground/[0.055] text-foreground font-semibold shadow-[inset_2px_0_0_0_var(--primary)]"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                } ${collapsed ? "justify-center px-2" : ""}`}
-              >
-                <Factory className="size-4 shrink-0" />
-                {!collapsed && <span>Produção</span>}
-              </Link>
-            )}
-
-            {podeVerRelatorios ? (
-              <>
-                <Link
-                  href={criarLinkComEmpresa("/financeiro/pagar")}
-                  title="Contas a Pagar"
-                  className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
-                    pathname === "/financeiro/pagar"
-                      ? "bg-foreground/[0.055] text-foreground font-semibold shadow-[inset_2px_0_0_0_var(--primary)]"
-                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                  } ${collapsed ? "justify-center px-2" : ""}`}
-                >
-                  <BanknoteArrowDown className="size-4 shrink-0" />
-                  {!collapsed && <span>Contas a Pagar</span>}
-                </Link>
-                <Link
-                  href={criarLinkComEmpresa("/financeiro/receber")}
-                  title="Contas a Receber"
-                  className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
-                    pathname === "/financeiro/receber"
-                      ? "bg-foreground/[0.055] text-foreground font-semibold shadow-[inset_2px_0_0_0_var(--primary)]"
-                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                  } ${collapsed ? "justify-center px-2" : ""}`}
-                >
-                  <BanknoteArrowUp className="size-4 shrink-0" />
-                  {!collapsed && <span>Contas a Receber</span>}
-                </Link>
-              </>
-            ) : null}
-          </div>
-
-          {/* Grupo 2: Inteligência & Relatórios */}
-          {podeVerAlgumRelatorio && (
-            <div className="space-y-1">
-              {!collapsed ? (
-                <div
-                  onClick={() => setRelatoriosOpen(!relatoriosOpen)}
-                  className="flex items-center justify-between px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground cursor-pointer hover:text-foreground transition-colors"
-                >
-                  <span>Relatórios</span>
-                  <ChevronDown
-                    className={`size-3 transition-transform duration-200 ${
-                      relatoriosOpen ? "rotate-0" : "-rotate-90"
-                    }`}
-                  />
-                </div>
-              ) : (
-                <div className="my-2 border-t border-border/50" />
-              )}
-
-              {/* Se a sidebar estiver colapsada, exibe o link geral de relatórios */}
-              {collapsed ? (
-                <Link
-                  href={criarLinkComEmpresa(destinoRelatorios)}
-                  title="Central de Relatórios"
-                  className={`flex items-center justify-center rounded-lg p-2 text-xs font-semibold transition-all ${
-                    pathname.startsWith("/relatorios")
-                      ? "bg-foreground/[0.055] text-foreground font-semibold shadow-[inset_2px_0_0_0_var(--primary)]"
-                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                  }`}
-                >
-                  <BarChart3 className="size-4 shrink-0" />
-                </Link>
-              ) : (
-                relatoriosOpen && (
-                  <div className="space-y-0.5 pl-1 animate-in fade-in duration-150">
-                    {podeVerRelatorios ? (
-                      <>
-                        <span className="px-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Vendas</span>
-                        {relatoriosVendas.map((item) => {
-                          const Icone = item.icone;
-                          const ativo = pathname === "/relatorios" && abaAtiva === item.id;
-                          return <Link key={item.id} href={criarLinkComEmpresa(`/relatorios?aba=${item.id}`)} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-all ${ativo ? "bg-foreground/[0.055] font-semibold text-foreground shadow-[inset_2px_0_0_0_var(--primary)]" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"}`}><Icone className={`size-3.5 shrink-0 ${ativo ? item.cor : "text-muted-foreground"}`} /><span className="truncate">{item.label}</span></Link>;
-                        })}
-                      </>
-                    ) : null}
-                    {podeVerCompras ? (
-                      <>
-                        <span className="mt-2 block px-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                          Compras
-                        </span>
-                        <Link
-                          href={criarLinkComEmpresa("/relatorios/compras")}
-                          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-all ${
-                            pathname === "/relatorios/compras"
-                              ? "border-l-2 border-primary bg-muted font-bold text-foreground shadow-2xs"
-                              : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                          }`}
-                        >
-                          <ShoppingBasket className="size-3.5 shrink-0" />
-                          <span className="truncate">Análise de Compras</span>
-                        </Link>
-                      </>
-                    ) : null}
-                    {podeVerEntregas ? (
-                      <>
-                        <span className="mt-2 block px-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                          Entrega
-                        </span>
-                        <Link
-                          href={criarLinkComEmpresa("/relatorios/entregas")}
-                          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-all ${
-                            pathname === "/relatorios/entregas"
-                              ? "border-l-2 border-primary bg-muted font-bold text-foreground shadow-2xs"
-                              : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                          }`}
-                        >
-                          <Truck className="size-3.5 shrink-0" />
-                          <span className="truncate">Análise de Entrega</span>
-                        </Link>
-                      </>
-                    ) : null}
-                  </div>
-                )
-              )}
-            </div>
-          )}
-
-          {/* Grupo 3: Administração */}
-          {podeVerAdmin && (
-            <div className="space-y-1">
-              {!collapsed ? (
-                <span className="px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground/55">
-                  Administração
-                </span>
-              ) : (
-                <div className="my-2 border-t border-border/50" />
-              )}
-
-              <Link
-                href="/usuarios"
-                title="Usuários & Permissões"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
-                  pathname === "/usuarios"
-                    ? "bg-foreground/[0.055] text-foreground font-semibold shadow-[inset_2px_0_0_0_var(--primary)]"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                } ${collapsed ? "justify-center px-2" : ""}`}
-              >
-                <UserCog className="size-4 shrink-0" />
-                {!collapsed && <span>Usuários</span>}
-              </Link>
-
-              <Link
-                href="/configuracoes"
-                title="Configurações da API"
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
-                  pathname === "/configuracoes"
-                    ? "bg-foreground/[0.055] text-foreground font-semibold shadow-[inset_2px_0_0_0_var(--primary)]"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                } ${collapsed ? "justify-center px-2" : ""}`}
-              >
-                <Settings className="size-4 shrink-0" />
-                {!collapsed && <span>Configurações</span>}
-              </Link>
-            </div>
-          )}
+          {renderRelatorios()}
+          {renderAdmin()}
         </div>
 
         {/* Rodapé da Sidebar: Perfil + Botão Colapsar */}
@@ -492,6 +363,8 @@ export function AppShell({
             variant="ghost"
             size="sm"
             onClick={toggleCollapse}
+            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+            aria-expanded={!collapsed}
             className={`w-full h-8 text-xs font-semibold text-muted-foreground hover:text-foreground ${
               collapsed ? "px-0 justify-center" : "justify-between px-2.5"
             }`}
@@ -564,116 +437,10 @@ export function AppShell({
                 if ((event.target as HTMLElement).closest("a")) setMobileOpen(false);
               }}
             >
-              <div className="space-y-1">
-                <span className="text-[11px] font-bold uppercase text-muted-foreground">Geral</span>
-                {podeVerDashboard && (
-                  <Link
-                    href={criarLinkComEmpresa("/dashboard")}
-                    className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold ${
-                      pathname === "/dashboard" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-                    }`}
-                  >
-                    <LayoutDashboard className="size-4" />
-                    Dashboard
-                  </Link>
-                )}
-                {podeVerVendas && (
-                  <Link
-                    href={criarLinkComEmpresa("/vendas")}
-                    className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold ${
-                      pathname === "/vendas" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-                    }`}
-                  >
-                    <ShoppingCart className="size-4" />
-                    Vendas
-                  </Link>
-                )}
-                {podeVerEstoque && (
-                  <Link
-                    href={criarLinkComEmpresa("/estoque")}
-                    className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold ${
-                      pathname === "/estoque" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-                    }`}
-                  >
-                    <PackageSearch className="size-4" />
-                    Estoque
-                  </Link>
-                )}
-              </div>
+              {renderLinksGerais(true)}
 
-              {podeVerAlgumRelatorio && (
-                <div className="space-y-1">
-                  <span className="text-[11px] font-bold uppercase text-muted-foreground">Relatórios</span>
-                  {podeVerRelatorios
-                    ? relatoriosSubLinks.map((item) => (
-                        <Link
-                          key={item.id}
-                          href={criarLinkComEmpresa(`/relatorios?aba=${item.id}`)}
-                          className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted"
-                        >
-                          <item.icone className={`size-3.5 ${item.cor}`} />
-                          {item.label}
-                        </Link>
-                      ))
-                    : null}
-                  {podeVerCompras ? (
-                    <>
-                      <span className="mt-3 block text-[11px] font-bold uppercase text-muted-foreground">
-                        Compras
-                      </span>
-                      <Link
-                        href={criarLinkComEmpresa("/relatorios/compras")}
-                        className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-xs ${
-                          pathname === "/relatorios/compras"
-                            ? "bg-muted font-bold text-foreground"
-                            : "text-muted-foreground hover:bg-muted"
-                        }`}
-                      >
-                        <ShoppingBasket className="size-3.5" />
-                        Análise de Compras
-                      </Link>
-                    </>
-                  ) : null}
-                  {podeVerEntregas ? (
-                    <>
-                      <span className="mt-3 block text-[11px] font-bold uppercase text-muted-foreground">
-                        Entrega
-                      </span>
-                      <Link
-                        href={criarLinkComEmpresa("/relatorios/entregas")}
-                        className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-1.5 text-xs ${
-                          pathname === "/relatorios/entregas"
-                            ? "bg-muted font-bold text-foreground"
-                            : "text-muted-foreground hover:bg-muted"
-                        }`}
-                      >
-                        <Truck className="size-3.5" />
-                        Análise de Entrega
-                      </Link>
-                    </>
-                  ) : null}
-                </div>
-              )}
-
-              {podeVerAdmin && (
-                <div className="space-y-1">
-                  <span className="text-[11px] font-bold uppercase text-muted-foreground">Administração</span>
-                  <Link
-                    href="/usuarios"
-                    className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-muted"
-                  >
-                    <UserCog className="size-4" />
-                    Usuários
-                  </Link>
-                  <Link
-                    href="/configuracoes"
-                    className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-muted"
-                  >
-                    <Settings className="size-4" />
-                    Configurações
-                  </Link>
-                </div>
-              )}
+              {renderRelatorios(true)}
+              {renderAdmin(true)}
             </div>
 
             <div className="border-t pt-3 flex items-center justify-between">
@@ -701,7 +468,8 @@ export function AppShell({
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <Button
-              aria-controls="mobile-navigation"
+              ref={abrirMenuRef}
+              aria-controls={mobileOpen ? "mobile-navigation" : undefined}
               aria-expanded={mobileOpen}
               aria-label="Abrir menu"
               variant="outline"

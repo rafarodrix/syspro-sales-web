@@ -227,7 +227,7 @@ export function ReportTable<T>({
       stickyFirst &&
         index === 0 &&
         (header
-          ? `sticky ${detalhePrimeiraColuna ? "left-8" : "left-0"} z-20 bg-background shadow-sm`
+          ? `sticky ${detalhePrimeiraColuna ? "left-8" : "left-0"} z-20 bg-background border-r border-linha`
           : `sticky ${detalhePrimeiraColuna ? "left-8" : "left-0"} z-10 bg-background shadow-sm`),
     );
   }
@@ -262,7 +262,7 @@ export function ReportTable<T>({
           /> : null}
           {report ? <>
             <details className="relative">
-              <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted">
+              <summary aria-label="Selecionar colunas" className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium hover:bg-muted">
                 <Columns3 className="size-3.5" /> <span className="hidden lg:inline">Colunas</span>
               </summary>
               <div className="absolute right-0 z-30 mt-1 min-w-56 space-y-1 rounded-md border bg-popover p-2 shadow-md">
@@ -290,6 +290,8 @@ export function ReportTable<T>({
               className="h-9 text-xs"
               onClick={() => setDensity((atual) => atual === "compacta" ? "confortavel" : "compacta")}
               title="Alternar densidade da tabela"
+              aria-label="Alternar densidade da tabela"
+              aria-pressed={density === "compacta"}
             >
               <Rows3 className="size-3.5" /> <span className="hidden xl:inline">{density === "compacta" ? "Compacta" : "Confortável"}</span>
             </Button>
@@ -353,6 +355,7 @@ export function ReportTable<T>({
                 )}
               </TableHead>
             ))}
+            {renderDetalhe && !detalhePrimeiraColuna ? <TableHead scope="col" aria-label="Detalhe" className="w-8 px-1" /> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -361,17 +364,20 @@ export function ReportTable<T>({
               const chave = rowKey(row, rowIndex);
               const aberta = detalhesAbertos[chave] ?? (modoDetalhe === "aberto");
               const emDrawer = detalheEm === "drawer";
-              const abrir = () => (emDrawer ? setLinhaDrawer({ chave, row }) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !atual[chave] })));
+              const abrir = () => (emDrawer ? setLinhaDrawer({ chave, row }) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !(atual[chave] ?? (modoDetalhe === "aberto")) })));
               return (
               <Fragment key={chave}>
               <TableRow
                 className={emDrawer && renderDetalhe ? "cursor-pointer transition-colors duration-150" : undefined}
-                onClick={emDrawer && renderDetalhe ? abrir : undefined}
+                onClick={emDrawer && renderDetalhe ? (evento) => {
+                  if ((evento.target as HTMLElement).closest?.("button, a, input, select, textarea, [role=button]")) return;
+                  abrir();
+                } : undefined}
                 tabIndex={emDrawer && renderDetalhe ? 0 : undefined}
                 onKeyDown={
                   emDrawer && renderDetalhe
                     ? (evento) => {
-                        if (evento.key === "Enter" || evento.key === " ") {
+                        if (evento.target === evento.currentTarget && (evento.key === "Enter" || evento.key === " ")) {
                           evento.preventDefault();
                           abrir();
                         }
@@ -387,6 +393,8 @@ export function ReportTable<T>({
                       size="sm"
                       className="h-6 w-6 p-0"
                       aria-expanded={emDrawer ? undefined : aberta}
+                      aria-haspopup={emDrawer ? "dialog" : undefined}
+                      aria-label={emDrawer ? "Abrir detalhe" : aberta ? "Recolher itens" : "Ver itens"}
                       title={emDrawer ? "Abrir detalhe" : aberta ? "Recolher itens" : "Ver itens"}
                       onClick={(evento) => {
                         evento.stopPropagation();
@@ -410,6 +418,8 @@ export function ReportTable<T>({
                       size="sm"
                       className="h-6 w-6 p-0"
                       aria-expanded={emDrawer ? undefined : aberta}
+                      aria-haspopup={emDrawer ? "dialog" : undefined}
+                      aria-label={emDrawer ? "Abrir detalhe" : aberta ? "Recolher detalhe" : "Expandir detalhe"}
                       title={emDrawer ? "Abrir detalhe" : aberta ? "Recolher detalhe" : "Expandir detalhe"}
                       onClick={(evento) => {
                         evento.stopPropagation();

@@ -157,6 +157,7 @@
      Não alteram o tema — apenas dão nome ao que já existe. */
   /* Profundidade em 3 níveis: fundo < rebaixada < elevada */
   --superficie-baixa: oklch(0.964 0.003 250);
+  --superficie: var(--card);
   --superficie-elevada: var(--card);
   --superficie-2: var(--muted);
   --borda-forte: color-mix(in oklab, var(--border) 60%, var(--foreground) 10%);

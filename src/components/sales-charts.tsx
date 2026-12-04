@@ -1,8 +1,7 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Crown } from "lucide-react";
 import type { PontoFaturamento, ProdutoRankeado } from "@/lib/vendas";
 import {
   formatarMoeda,
@@ -15,33 +14,15 @@ import { Badge } from "@/components/ui/badge";
 
 type FormatoDoGrafico = "moeda" | "numero";
 
-/**
- * Gera um caminho Bezier cúbico suave a partir de uma lista de pontos (Bklit Area Chart style)
- */
-function generateSmoothPath(points: { x: number; y: number }[]): string {
-  if (points.length === 0) return "";
-  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
-
-  let path = `M ${points[0].x},${points[0].y}`;
-
-  for (let i = 0; i < points.length - 1; i++) {
-    const current = points[i];
-    const next = points[i + 1];
-    const prev = points[i - 1] || current;
-    const nextNext = points[i + 2] || next;
-
-    const tension = 0.25;
-
-    const cp1x = current.x + (next.x - prev.x) * tension;
-    const cp1y = current.y + (next.y - prev.y) * tension;
-
-    const cp2x = next.x - (nextNext.x - current.x) * tension;
-    const cp2y = next.y - (nextNext.y - current.y) * tension;
-
-    path += ` C ${cp1x.toFixed(2)},${cp1y.toFixed(2)} ${cp2x.toFixed(2)},${cp2y.toFixed(2)} ${next.x.toFixed(2)},${next.y.toFixed(2)}`;
-  }
-
-  return path;
+// Linear interpolation avoids inventing extrema between observed daily values.
+function generateLinearPath(points: { x: number; y: number | null }[]): string {
+  let previous = false;
+  return points.map(p => {
+    if (p.y === null) { previous = false; return ""; }
+    const command = previous ? "L" : "M";
+    previous = true;
+    return `${command} ${p.x},${p.y}`;
+  }).join(" ");
 }
 
 export function GraficoFaturamento({
@@ -55,7 +36,6 @@ export function GraficoFaturamento({
   rotuloMetrica?: string;
   temComparacao?: boolean;
 }) {
-  const id = useId().replace(/:/g, "");
   const [pontoHover, setPontoHover] = useState<{
     x: number;
     y: number;
@@ -63,55 +43,50 @@ export function GraficoFaturamento({
     indice: number;
   } | null>(null);
 
-  const { pontosArray, pontosAnterioresArray, yLabels } = useMemo(() => {
+  const { pontosArray, pontosAnterioresArray, yLabels, zeroY } = useMemo(() => {
     if (!dados.length)
-      return { pontosArray: [], pontosAnterioresArray: [], yLabels: [], maxVal: 1 };
+      return { pontosArray: [], pontosAnterioresArray: [], yLabels: [], zeroY: 88 };
 
-    let max = Math.max(...dados.map((item) => item.total), 1);
-    if (temComparacao) {
-      const maxAnt = Math.max(
-        ...dados.map((item) => item.totalAnterior ?? 0),
-        1,
-      );
-      max = Math.max(max, maxAnt);
-    }
-
-    // Margem superior de 12% para os picos respirarem
-    max = max * 1.12;
-
-    const step = max / 4;
-    const labels = [0, 1, 2, 3, 4].map((i) => Math.round(step * i));
+    const values = dados.flatMap((item) => temComparacao && item.totalAnterior !== undefined
+      ? [item.total, item.totalAnterior] : [item.total]);
+    const min = Math.min(0, ...values);
+    const max = Math.max(0, ...values);
+    const step = Math.max(1, Math.ceil((max - min) / 4));
+    const lower = Math.floor(min / step) * step;
+    const upper = Math.max(lower + step * 4, Math.ceil(max / step) * step);
+    const toY = (value: number) => 88 - ((value - lower) / (upper - lower)) * 76;
+    const labels = [0, 1, 2, 3, 4].map((i) => lower + (upper - lower) * i / 4);
 
     const pontosArray = dados.map((item, indice) => {
       const x = dados.length === 1 ? 50 : (indice / (dados.length - 1)) * 100;
-      const y = 88 - (item.total / max) * 76;
+      const y = toY(item.total);
       return { x, y, item, indice };
     });
 
     const pontosAnterioresArray = dados.map((item, indice) => {
       const x = dados.length === 1 ? 50 : (indice / (dados.length - 1)) * 100;
-      const totalAnt = item.totalAnterior ?? 0;
-      const y = 88 - (totalAnt / max) * 76;
+      const totalAnt = item.totalAnterior;
+      const y = totalAnt === undefined ? null : toY(totalAnt);
       return { x, y, total: totalAnt };
     });
 
-    return { pontosArray, pontosAnterioresArray, yLabels: labels, maxVal: max };
+    return { pontosArray, pontosAnterioresArray, yLabels: labels, zeroY: toY(0) };
   }, [dados, temComparacao]);
 
   const smoothCurrentPath = useMemo(
-    () => generateSmoothPath(pontosArray),
+    () => generateLinearPath(pontosArray),
     [pontosArray],
   );
 
   const smoothPreviousPath = useMemo(
-    () => generateSmoothPath(pontosAnterioresArray),
+    () => generateLinearPath(pontosAnterioresArray),
     [pontosAnterioresArray],
   );
 
   const smoothAreaCurrent = useMemo(() => {
     if (pontosArray.length <= 1) return "";
-    return `${smoothCurrentPath} L 100,88 L 0,88 Z`;
-  }, [smoothCurrentPath, pontosArray]);
+    return `${smoothCurrentPath} L 100,${zeroY} L 0,${zeroY} Z`;
+  }, [smoothCurrentPath, pontosArray, zeroY]);
 
   const dateTicks = useMemo(() => {
     if (dados.length <= 8) return dados;
@@ -126,13 +101,13 @@ export function GraficoFaturamento({
   return (
     <div
       className="flex flex-col gap-3.5"
-      aria-label="Gráfico Bklit UI de evolução analítica de vendas"
+      aria-label="Evolução diária de vendas"
     >
       <div className="relative flex h-72 w-full pt-2">
         {/* Y Axis Labels */}
-        <div className="flex flex-col-reverse justify-between pr-3 text-[11px] font-mono font-semibold text-muted-foreground select-none">
+        <div className="relative w-16 shrink-0 pr-3 text-right text-[11px] font-mono font-semibold text-muted-foreground select-none">
           {yLabels.map((val, index) => (
-            <span key={`${val}-${index}`} className="leading-none">
+            <span key={`${val}-${index}`} className="absolute right-3 -translate-y-1/2 leading-none" style={{ top: `${88 - index * 19}%` }}>
               {formato === "moeda" ? formatarK(val) : val}
             </span>
           ))}
@@ -146,19 +121,7 @@ export function GraficoFaturamento({
             preserveAspectRatio="none"
             role="img"
           >
-            <defs>
-              {/* Gradiente de Área Primária - Bklit UI Glow */}
-              <linearGradient id={`area-grad-${id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-primary, #3b82f6)" stopOpacity="0.38" />
-                <stop offset="60%" stopColor="var(--color-primary, #3b82f6)" stopOpacity="0.08" />
-                <stop offset="100%" stopColor="var(--color-primary, #3b82f6)" stopOpacity="0.0" />
-              </linearGradient>
 
-              {/* Filtro de Glow para a linha principal */}
-              <filter id={`glow-${id}`} x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="3" stdDeviation="2.5" floodColor="var(--color-primary, #3b82f6)" floodOpacity="0.35" />
-              </filter>
-            </defs>
 
             {/* Linhas de Grade Sutis */}
             {[12, 31, 50, 69, 88].map((y) => (
@@ -180,7 +143,8 @@ export function GraficoFaturamento({
             {smoothAreaCurrent && (
               <path
                 d={smoothAreaCurrent}
-                fill={`url(#area-grad-${id})`}
+                fill="var(--primary)"
+                fillOpacity="0.08"
                 className="transition-all duration-300"
               />
             )}
@@ -193,7 +157,7 @@ export function GraficoFaturamento({
                 stroke="var(--muted-foreground)"
                 strokeWidth="1.5"
                 strokeDasharray="4 4"
-                opacity="0.5"
+                opacity="0.9"
                 vectorEffect="non-scaling-stroke"
               />
             )}
@@ -203,9 +167,8 @@ export function GraficoFaturamento({
               <path
                 d={smoothCurrentPath}
                 fill="none"
-                stroke="var(--color-primary, #2563eb)"
+                stroke="var(--primary)"
                 strokeWidth="2.4"
-                filter={`url(#glow-${id})`}
                 vectorEffect="non-scaling-stroke"
                 className="transition-all duration-300"
               />
@@ -218,7 +181,7 @@ export function GraficoFaturamento({
                 x2={pontoHover.x}
                 y1={12}
                 y2={88}
-                stroke="var(--color-primary, #3b82f6)"
+                stroke="var(--primary)"
                 strokeWidth="1"
                 strokeDasharray="2 2"
                 opacity="0.6"
@@ -235,7 +198,7 @@ export function GraficoFaturamento({
                   className="cursor-pointer"
                   role="button"
                   tabIndex={0}
-                  aria-label={`${formatarDataVisual(p.item.data)}: ${formato === "moeda" ? formatarMoeda(p.item.total) : formatarNumero(p.item.total, 0)}${temComparacao ? `; período anterior: ${formato === "moeda" ? formatarMoeda(p.item.totalAnterior ?? 0) : formatarNumero(p.item.totalAnterior ?? 0, 0)}` : ""}`}
+                  aria-label={`${formatarDataVisual(p.item.data)}: ${formato === "moeda" ? formatarMoeda(p.item.total) : formatarNumero(p.item.total, 0)}${temComparacao ? `; período anterior: ${p.item.totalAnterior === undefined ? "indisponível" : formato === "moeda" ? formatarMoeda(p.item.totalAnterior) : formatarNumero(p.item.totalAnterior, 0)}` : ""}`}
                   onFocus={() => setPontoHover(p)}
                   onBlur={() => setPontoHover(null)}
                   onClick={() => setPontoHover(p)}
@@ -252,7 +215,7 @@ export function GraficoFaturamento({
                       cx={p.x}
                       cy={p.y}
                       r="4.2"
-                      fill="var(--color-primary, #3b82f6)"
+                      fill="var(--primary)"
                       opacity="0.25"
                       vectorEffect="non-scaling-stroke"
                     />
@@ -283,7 +246,7 @@ export function GraficoFaturamento({
           {/* Tooltip Card Bklit Glassmorphism */}
           {pontoHover && (
             <div
-              className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full rounded-xl border border-border/80 bg-background/95 p-2.5 text-xs shadow-xl backdrop-blur-md transition-all duration-150 animate-in fade-in zoom-in-95 min-w-[160px]"
+              className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full rounded-xl border border-border/80 bg-background/95 p-2.5 text-xs shadow-sm transition-all duration-150 animate-in fade-in zoom-in-95 min-w-[160px]"
               style={{
                 left: `${Math.max(10, Math.min(90, pontoHover.x))}%`,
                 top: `calc(${pontoHover.y}% - 12px)`,
@@ -361,39 +324,19 @@ export function GraficoProdutos({
 }) {
   if (!dados.length) return <EstadoVazio />;
 
-  const maiorValor = Math.max(...dados.map((item) => item.total), 1);
-  const step = maiorValor / 4;
-  const xTicks = [0, 1, 2, 3, 4].map((i) => Math.round(step * i));
+  const menorValor = Math.min(0, ...dados.map((item) => item.total));
+  const maiorValor = Math.max(0, ...dados.map((item) => item.total));
+  const amplitude = maiorValor - menorValor || 1;
+  const posicao = (valor: number) => (valor - menorValor) / amplitude * 100;
+  const zero = posicao(0);
+  const xTicks = amplitude === 1 && maiorValor === menorValor
+    ? [0] : [menorValor, menorValor + amplitude / 2, maiorValor];
 
-  // Cores de pódio
-  const getPodiumBadge = (index: number) => {
-    if (index === 0) {
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-500 border border-amber-500/30 font-bold text-[11px]">
-          <Crown className="size-3" />
-        </span>
-      );
-    }
-    if (index === 1) {
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-slate-400/20 text-slate-300 border border-slate-400/30 font-bold text-[11px]">
-          2
-        </span>
-      );
-    }
-    if (index === 2) {
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-700/20 text-amber-600 border border-amber-700/30 font-bold text-[11px]">
-          3
-        </span>
-      );
-    }
-    return (
-      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-[11px] font-bold text-muted-foreground">
-        {index + 1}
-      </span>
-    );
-  };
+  const getPodiumBadge = (index: number) => (
+    <span className="num flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
+      {index + 1}
+    </span>
+  );
 
   return (
     <div
@@ -438,11 +381,10 @@ export function GraficoProdutos({
               {/* Barra com Gradiente Bklit */}
               <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted/60">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary to-primary/80 transition-all duration-500 group-hover/prod:brightness-115"
-                  style={{
-                    width: `${Math.max(0, Math.min((item.total / maiorValor) * 100, 100))}%`,
-                  }}
+                  className={`absolute h-full rounded-full ${item.total < 0 ? "bg-negativo" : "bg-primary"}`}
+                  style={{ left: `${Math.min(zero, posicao(item.total))}%`, width: `${Math.abs(posicao(item.total) - zero)}%` }}
                 />
+                {menorValor < 0 && <span aria-hidden className="absolute inset-y-0 w-px bg-foreground" style={{ left: `${zero}%` }} />}
               </div>
             </div>
           );

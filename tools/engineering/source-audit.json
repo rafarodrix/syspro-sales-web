@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "sourceRoots": [
+    "src"
+  ],
+  "tokensCss": "src/app/globals.css",
+  "requiredTokens": [
+    "background",
+    "foreground",
+    "card",
+    "muted",
+    "muted-foreground",
+    "primary",
+    "border",
+    "ring",
+    "positivo",
+    "negativo",
+    "atencao",
+    "linha",
+    "chart-1",
+    "chart-2",
+    "chart-3",
+    "chart-4",
+    "chart-5"
+  ],
+  "forbidHslChannels": true,
+  "excludeFiles": []
+}

@@ -2,7 +2,7 @@
 
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 
-import { Sparkline, type TomGrafico } from "@/components/analytics/grafico";
+import { Sparkline } from "@/components/analytics/grafico";
 
 export interface KpiCardProps {
   titulo: string;
@@ -40,7 +40,6 @@ export function KpiCard({
   icone: Icone,
   sparklineData,
 }: KpiCardProps) {
-  const tom: TomGrafico = neutro ? "neutro" : tendenciaPositiva ? "positivo" : "negativo";
   const corVariacao = neutro
     ? "text-muted-foreground"
     : tendenciaPositiva
@@ -54,14 +53,14 @@ export function KpiCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             {Icone ? <Icone className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}
-            <span className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+            <span className="break-words text-[length:var(--texto-xs)] font-medium uppercase tracking-wide text-muted-foreground">
               {titulo}
             </span>
           </div>
 
           <div
-            className={`num mt-1.5 leading-none tracking-tight text-foreground ${
-              destaque ? "text-[26px] font-semibold" : "text-[22px] font-semibold"
+            className={`num mt-1.5 break-words leading-tight tracking-tight text-foreground ${
+              destaque ? "text-[26px] font-semibold" : "text-[length:var(--texto-xl)] font-semibold"
             }`}
             title={valor}
           >
@@ -69,7 +68,7 @@ export function KpiCard({
           </div>
 
           {subtitulo ? (
-            <p className="mt-1 truncate text-[11px] text-muted-foreground">{subtitulo}</p>
+            <p className="mt-1 break-words text-[length:var(--texto-xs)] text-muted-foreground">{subtitulo}</p>
           ) : null}
         </div>
 
@@ -80,7 +79,7 @@ export function KpiCard({
       </div>
 
       {variacao || valorAnterior ? (
-        <div className="mt-2.5 flex items-baseline gap-1.5">
+        <div className="mt-2.5 flex flex-wrap items-baseline gap-1.5">
           {variacao ? (
             <span
               className={`num inline-flex items-center gap-0.5 text-[11px] font-semibold ${corVariacao}`}
@@ -96,7 +95,7 @@ export function KpiCard({
           ) : null}
           {valorAnterior ? (
             <span
-              className="num truncate text-[11px] text-muted-foreground"
+              className="num break-words text-[length:var(--texto-xs)] text-muted-foreground"
               title={
                 periodoComparado
                   ? `Período anterior (${periodoComparado}): ${valorAnterior}`

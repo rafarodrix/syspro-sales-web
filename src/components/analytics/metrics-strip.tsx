@@ -17,7 +17,7 @@ export interface MetricsStripItem {
  */
 export function MetricsStrip({ itens }: { itens: MetricsStripItem[] }) {
   return (
-    <div className="grid gap-px overflow-hidden bg-linha [grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr))]">
+    <div className="grid gap-px overflow-hidden bg-linha [grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr))]">
       {itens.map((item) => (
         <div
           key={item.rotulo}
@@ -26,18 +26,19 @@ export function MetricsStrip({ itens }: { itens: MetricsStripItem[] }) {
             item.definicao ? "cursor-help" : ""
           }`}
         >
-          <span className="truncate text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          <span className="break-words text-[length:var(--texto-2xs)] font-medium uppercase tracking-wide text-muted-foreground">
             {item.rotulo}
           </span>
+          {item.definicao ? <span className="sr-only">{item.definicao}</span> : null}
           <span
-            className={`num truncate text-[17px] leading-none font-semibold tracking-tight ${
+            className={`num break-words text-[length:var(--texto-xl)] leading-tight font-semibold tracking-tight ${
               item.attention ? "text-negativo" : "text-foreground"
             }`}
           >
             {item.valor}
           </span>
           {item.detalhe ? (
-            <span className="truncate text-[11px] leading-tight text-muted-foreground">
+            <span className="break-words text-[length:var(--texto-xs)] leading-snug text-muted-foreground">
               {item.detalhe}
             </span>
           ) : null}

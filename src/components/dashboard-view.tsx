@@ -11,7 +11,6 @@ import {
   UsersRound,
   Package,
   Award,
-  Calendar,
   Layers,
   Percent,
 } from "lucide-react";
@@ -44,6 +43,8 @@ import { FeedbackState } from "@/components/feedback-state";
 import { toast } from "sonner";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
+import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -183,10 +184,10 @@ export function DashboardView({
 
   const variacaoLucroBruto = useMemo(
     () =>
-      resumoAnterior
+      resumoAnterior && resumo.faturamentoComCusto > 0 && resumoAnterior.faturamentoComCusto > 0
         ? calcularVariacao(resumo.lucroBruto, resumoAnterior.lucroBruto)
         : null,
-    [resumo.lucroBruto, resumoAnterior],
+    [resumo.lucroBruto, resumo.faturamentoComCusto, resumoAnterior],
   );
 
   const serieDaMetrica = useMemo(
@@ -224,6 +225,8 @@ export function DashboardView({
   const sparklineFaturamento = useMemo(() => {
     return dadosPorMetrica(vendas, "faturamento").map((p) => p.total);
   }, [vendas]);
+
+  const sparklineTicket = useMemo(() => dadosPorMetrica(vendas, "ticket").map((p) => p.total), [vendas]);
 
   const sparklinePedidos = useMemo(() => {
     return dadosPorMetrica(vendas, "notas").map((p) => p.total);
@@ -336,111 +339,59 @@ export function DashboardView({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Header Executivo de BI */}
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-            {empresaId === "todas" ? "Dashboard Consolidado" : "Dashboard de Vendas"}
-          </h1>
-          {empresaId === "todas" && (
-            <Badge className="bg-primary/15 text-primary border border-primary/30 text-xs font-bold gap-1 px-2.5 py-0.5">
-              <Building2Icon className="size-3.5" />
-              <span>{empresas.length} empresas</span>
-            </Badge>
-          )}
-          </div>
-          <ExportDropdown
-            onExportarPdf={() => handleExportarPdf("download")}
-            onImprimir={() => handleExportarPdf("imprimir")}
-            disabled={loading || vendas.length === 0}
-            label="Exportar"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground mt-0.5">
-          <span className="flex items-center gap-1 font-semibold text-foreground">
-            <Building2Icon className="size-3.5 text-primary" />
-            {empresaId === "todas" ? "Todas as Empresas do Grupo" : (empresaAtual ? empresaAtual.razaoSocial : "Empresa Selecionada")}
+      <PageHeader
+        titulo={empresaId === "todas" ? "Dashboard consolidado" : "Dashboard de vendas"}
+        meta={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-medium text-foreground">
+              {empresaId === "todas" ? `Todas as empresas (${empresas.length})` : (empresaAtual?.razaoSocial ?? "Empresa selecionada")}
+            </span>
+            <span>{formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}</span>
+            {ultimaAtualizacao ? <span>Atualizado às {ultimaAtualizacao}</span> : null}
           </span>
-          <span className="flex items-center gap-1">
-            <Calendar className="size-3.5" />
-            {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}
-          </span>
-          {ultimaAtualizacao && (
-            <>
-              <span>•</span>
-              <span>Atualizado às {ultimaAtualizacao}</span>
-            </>
-          )}
-        </div>
-      </div>
+        }
+        acoes={<ExportDropdown
+          onExportarPdf={() => handleExportarPdf("download")}
+          onImprimir={() => handleExportarPdf("imprimir")}
+          disabled={loading || vendas.length === 0}
+          label="Exportar"
+        />}
+      />
 
-      {/* Filtros executivos: mesmo padrão visual da Central de Relatórios. */}
-      <Card className="no-print shadow-2xs">
-        <CardContent className="space-y-3 p-3 sm:p-3.5">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
-            <section
-              className="min-w-0 flex-1 rounded-md border p-2.5"
-              aria-label="Período"
-            >
-              <div className="mb-2 text-xs font-semibold">Período</div>
-              <DateRangeFilter
-                value={periodo}
-                onChange={setPeriodo}
-                onConsultar={consultar}
-                loading={loading}
-                compact
-                persistirCookie={false}
-              />
+      <SearchToolbar
+        filtros={
+          <div className="flex min-w-0 flex-wrap items-end gap-3">
+            <section className="min-w-0" aria-label="Período">
+              <div className="mb-1 text-xs font-medium">Período</div>
+              <DateRangeFilter value={periodo} onChange={setPeriodo}
+                onConsultar={consultar} loading={loading} compact persistirCookie={false} />
             </section>
-
-            <section
-              className="min-w-0 rounded-md border p-2.5"
-              aria-label="Comparação"
-            >
-              <div className="mb-2 text-xs font-semibold">Comparação</div>
-              <ComparacaoPeriodo
-                periodo={periodo}
-                modo={modoComparacao}
-                personalizado={comparacaoPersonalizada}
-                onModo={setModoComparacao}
-                onPersonalizado={setComparacaoPersonalizada}
-                loading={loading}
-              />
+            <section className="min-w-0" aria-label="Comparação">
+              <div className="mb-1 text-xs font-medium">Comparação</div>
+              <ComparacaoPeriodo periodo={periodo} modo={modoComparacao}
+                personalizado={comparacaoPersonalizada} onModo={setModoComparacao}
+                onPersonalizado={setComparacaoPersonalizada} loading={loading} />
             </section>
-
-            <Button
-              size="sm"
-              className="shrink-0"
-              disabled={loading || !!erroPeriodo(periodo)}
-              onClick={() => consultar()}
-            >
-              {loading ? "Consultando..." : "Consultar"}
-            </Button>
           </div>
-
-          {periodo.inicial !== periodoConsultado.inicial ||
+        }
+        acoes={
+          <Button size="sm" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>
+            {loading ? "Consultando..." : "Consultar"}
+          </Button>
+        }
+        aviso={periodo.inicial !== periodoConsultado.inicial ||
           periodo.final !== periodoConsultado.final ||
           modoComparacao !== modoConsultado ||
           (modoComparacao === "personalizado" &&
             (comparacaoPersonalizada.inicial !== periodoAnterior.inicial ||
-              comparacaoPersonalizada.final !== periodoAnterior.final)) ? (
-            <p role="status" className="text-xs text-muted-foreground">
-              Alterações pendentes. Clique em Consultar para aplicar.
-            </p>
-          ) : null}
-
-          {!comparacaoDisponivel && (
-            <p
-              className="text-xs text-amber-700 dark:text-amber-400"
-              role="status"
-            >
-              Comparação indisponível. Os indicadores atuais seguem disponíveis;
-              tente consultar novamente.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+              comparacaoPersonalizada.final !== periodoAnterior.final))
+          ? <span role="status">Alterações pendentes. Clique em Consultar.</span> : null}
+      />
+      {!comparacaoDisponivel && (
+        <p className="text-xs text-atencao" role="status">
+          Comparação indisponível. Os indicadores atuais seguem disponíveis; tente consultar novamente.
+        </p>
+      )}
 
       {erro ? (
         <FeedbackState
@@ -527,7 +478,7 @@ export function DashboardView({
               tendenciaPositiva={variacaoTicket?.positivo}
               neutro={variacaoTicket?.neutro || variacaoTicket?.semBase}
               icone={FileText}
-              sparklineData={sparklineFaturamento}
+              sparklineData={sparklineTicket}
             />
 
             <KpiCard
@@ -543,7 +494,6 @@ export function DashboardView({
               tendenciaPositiva={variacaoClientes?.positivo}
               neutro={variacaoClientes?.neutro || variacaoClientes?.semBase}
               icone={UsersRound}
-              sparklineData={sparklinePedidos}
             />
 
             <KpiCard
@@ -583,7 +533,7 @@ export function DashboardView({
 
       {/* Mini-Indicadores de Eficiência Comercial & Operacional */}
       {!loading && vendas.length > 0 && (
-        <section className="grid grid-cols-1 gap-3 rounded-xl border border-border/60 bg-muted/20 p-3.5 shadow-2xs sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid grid-cols-1 gap-3 border-t border-linha py-3 sm:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Taxa Média Desconto
@@ -594,20 +544,6 @@ export function DashboardView({
               </span>
               <span className="text-[11px] text-muted-foreground font-mono">
                 ({formatarMoeda(resumo.descontos)})
-              </span>
-            </div>
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              SKUs / Pedido
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-mono text-base font-extrabold text-foreground">
-                {formatarNumero(resumo.skusPorNota, 1)}
-              </span>
-              <span className="text-[11px] text-muted-foreground">
-                produtos distintos/NF
               </span>
             </div>
           </div>
@@ -671,6 +607,7 @@ export function DashboardView({
                   key={m.id}
                   type="button"
                   onClick={() => setMetrica(m.id as MetricaDeVendas)}
+                  aria-pressed={metrica === m.id}
                   className={`rounded-md px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
                     metrica === m.id
                       ? "bg-primary text-primary-foreground shadow-xs"
@@ -829,7 +766,7 @@ export function DashboardView({
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full rounded-full bg-primary transition-all duration-500"
-                      style={{ width: `${Math.min(100, Math.max(2, emp.percentual))}%` }}
+                      style={{ width: `${Math.min(100, Math.max(0, emp.percentual))}%` }}
                     />
                   </div>
                 </Link>
