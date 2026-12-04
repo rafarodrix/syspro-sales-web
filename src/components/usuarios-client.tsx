@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { usuarioCreateSchema, usuarioUpdateSchema } from "@/lib/validations";
 import { obterPerfisAcesso, PERFIS_ORDENADOS, type PerfilAcesso } from "@/lib/role-permissions";
 
 interface UsuarioRow {
@@ -64,7 +65,7 @@ function SeletorPerfis({
   }
 
   return (
-    <fieldset className="grid gap-2 sm:grid-cols-2">
+    <fieldset className="grid gap-1 sm:grid-cols-2">
       <legend className="mb-1 text-xs font-semibold">Perfis de acesso</legend>
       {PERFIS_ORDENADOS.map((perfil) => {
         const selecionado = value.includes(perfil.id);
@@ -72,20 +73,17 @@ function SeletorPerfis({
           <label
             key={perfil.id}
             htmlFor={`${idPrefix}-${perfil.id}`}
-            className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 transition-colors ${
-              selecionado ? "border-primary bg-primary/5" : "border-border bg-background hover:bg-muted/40"
-            }`}
+            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/40"
           >
             <input
               id={`${idPrefix}-${perfil.id}`}
               type="checkbox"
               checked={selecionado}
               onChange={() => alternar(perfil.id)}
-              className="mt-0.5 size-4 accent-primary"
+              className="size-4 accent-primary"
             />
             <span className="min-w-0">
               <span className="block text-xs font-semibold">{perfil.nome}</span>
-              
             </span>
           </label>
         );
@@ -152,12 +150,10 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
     evento.preventDefault();
     if (envio.current) return;
     const editando = usuarioParaEditar !== null;
-    if (!name.trim() || !email.trim() || (!editando && !password)) {
-      toast.error("Preencha os campos obrigatórios.");
-      return;
-    }
-    if ((!editando || password) && password.length < 12) {
-      toast.error("A senha deve ter no mínimo 12 caracteres.");
+    const payload = { ...(usuarioParaEditar ? { id: usuarioParaEditar.id } : {}), name: name.trim(), email: email.trim(), roles, ...(password ? { password } : {}) };
+    const validado = (editando ? usuarioUpdateSchema : usuarioCreateSchema).safeParse(payload);
+    if (!validado.success) {
+      toast.error(validado.error.issues[0]?.message ?? "Revise os dados do usuário.");
       return;
     }
     envio.current = true;
@@ -166,7 +162,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
       const res = await executarMutacaoAdministrativa("/api/usuarios", {
         method: editando ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...(editando ? {id: usuarioParaEditar?.id} : {}), name: name.trim(), email: email.trim(), roles, ...(password ? {password} : {}) }),
+        body: JSON.stringify(validado.data),
       });
       if (!res.ok) { toast.error(res.error ?? "Não foi possível salvar o usuário."); return; }
       toast.success(editando ? "Usuário atualizado." : "Usuário cadastrado.");
@@ -247,7 +243,7 @@ export function UsuariosClient({ usuarios, empresas }: Props) {
       </DataFilterBar>
       <ReportTable
         label="usuários"
-                data={usuariosFiltrados}
+        data={usuariosFiltrados}
         rowKey={u => u.id}
         showExport={false}
         ordenacaoInicial={{ id: "usuario", descending: false }}
