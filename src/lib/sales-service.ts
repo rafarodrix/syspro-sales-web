@@ -23,7 +23,8 @@ interface CacheEntry {
   data: VendaComEmpresa[];
 }
 
-const MAX_CACHE_ENTRIES = 100;
+const MAX_CACHE_ENTRIES = 24;
+const MAX_CACHE_ROWS = 200_000;
 const vendasCache = new Map<string, CacheEntry>();
 const vendasEmAndamento = new Map<string, Promise<VendaComEmpresa[]>>();
 let cacheGeneration = 0;
@@ -37,13 +38,12 @@ function limparCacheExpirado() {
     }
   }
 
-  // Se ainda ultrapassar o limite, remove as entradas mais antigas (LRU simples)
-  if (vendasCache.size > MAX_CACHE_ENTRIES) {
-    const chaves = Array.from(vendasCache.keys());
-    const excesso = chaves.slice(0, vendasCache.size - MAX_CACHE_ENTRIES);
-    for (const k of excesso) {
-      vendasCache.delete(k);
-    }
+  let linhas = 0;
+  for (const entrada of vendasCache.values()) linhas += entrada.data.length;
+  for (const [chave, entrada] of vendasCache) {
+    if (vendasCache.size <= MAX_CACHE_ENTRIES && linhas <= MAX_CACHE_ROWS) break;
+    vendasCache.delete(chave);
+    linhas -= entrada.data.length;
   }
 }
 
@@ -148,6 +148,8 @@ export async function obterVendas({
     const emCache = vendasCache.get(cacheKey);
 
     if (!forcarAtualizacao && emCache && Date.now() - emCache.timestamp < CACHE_TTL_MS) {
+      vendasCache.delete(cacheKey);
+      vendasCache.set(cacheKey, emCache);
       registrarEvento("sales_cache_hit", { empresaId: emp.id });
       return emCache.data;
     }
@@ -202,7 +204,7 @@ export async function obterVendas({
     }).then(dados => {
       if (geracao !== cacheGeneration) throw new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente.");
       if (vendasEmAndamento.get(cacheKey) === consulta) {
-        vendasCache.set(cacheKey, { timestamp: Date.now(), data: dados });
+        if (dados.length <= MAX_CACHE_ROWS) vendasCache.set(cacheKey, { timestamp: Date.now(), data: dados });
         limparCacheExpirado();
       }
       return dados;
