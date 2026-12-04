@@ -1,15 +1,10 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
-import { Building2Icon, ChevronDown, Layers, CheckSquare, Square, Filter } from "lucide-react";
+import { useState, useTransition, useRef, useEffect } from "react";
+import { Building2Icon, ChevronDown, Loader2 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 interface EmpresaOption {
   id: string;
@@ -17,10 +12,7 @@ interface EmpresaOption {
   cnpj: string;
 }
 
-export function EmpresaNavSelect({
-  empresas,
-  empresaSelecionada = "",
-}: {
+export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
   empresas: EmpresaOption[];
   empresaSelecionada?: string;
 }) {
@@ -28,216 +20,78 @@ export function EmpresaNavSelect({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [aberto, setAberto] = useState(false);
-
-  // Determinar IDs ativos a partir do parâmetro
-  const isTodas = empresaSelecionada === "todas";
-  const isMultiplo = empresaSelecionada.includes(",");
-  const idsAtivos = useMemo(() => {
-    if (isTodas) return empresas.map((e) => e.id);
-    if (isMultiplo) return empresaSelecionada.split(",").map((s) => s.trim()).filter(Boolean);
-    if (empresaSelecionada) return [empresaSelecionada];
-    return [empresas[0]?.id ?? ""];
-  }, [empresaSelecionada, isTodas, isMultiplo, empresas]);
-
-  // Estado local para seleção múltipla no dropdown
-  const [selecionadosLocal, setSelecionadosLocal] = useState<Set<string>>(new Set(idsAtivos));
+  const [pendente, startTransition] = useTransition();
+  const [busca, setBusca] = useState("");
+  const [selecionados, setSelecionados] = useState<string[]>([]);
+  const emTroca = useRef(false);
+  const atual = empresaSelecionada || empresas[0]?.id || "";
+  const idsAtuais = atual === "todas" ? empresas.map(e => e.id) : atual.split(",").filter(Boolean);
+  const nome = atual === "todas" || idsAtuais.length > 1
+    ? `Consolidado (${idsAtuais.length})`
+    : empresas.find(e => e.id === atual)?.razaoSocial ?? "Empresa";
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setSelecionadosLocal(new Set(idsAtivos)));
-    return () => cancelAnimationFrame(frame);
-  }, [idsAtivos, aberto]);
+    if (!pendente) emTroca.current = false;
+  }, [pendente]);
+
+  useEffect(() => {
+    if (!atual) return;
+    document.cookie = `syspro_empresa_ativa=${encodeURIComponent(atual)}; path=/; max-age=2592000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+  }, [atual]);
+
+  function abrir(open: boolean) {
+    if (open) { setSelecionados(idsAtuais); setBusca(""); }
+    setAberto(open);
+  }
+
+  function aplicar(ids: string[]) {
+    if (emTroca.current || !ids.length) return;
+    const validos = empresas.filter(e => ids.includes(e.id)).map(e => e.id);
+    if (validos.length !== ids.length) return;
+    const alvo = validos.length === empresas.length ? "todas" : validos.join(",");
+    if (alvo === atual || (validos.length === idsAtuais.length && validos.every(id => idsAtuais.includes(id)))) {
+      setAberto(false);
+      return;
+    }
+    emTroca.current = true;
+    setAberto(false);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("empresa", alvo);
+    startTransition(() => router.push(`${pathname}?${params.toString()}`));
+  }
 
   if (empresas.length <= 1) return null;
+  const termo = busca.trim().toLocaleLowerCase("pt-BR");
+  const visiveis = empresas.filter(e => !termo || e.razaoSocial.toLocaleLowerCase("pt-BR").includes(termo) || e.cnpj.includes(termo) || (/\d/.test(termo) && e.cnpj.replace(/\D/g, "").includes(termo.replace(/\D/g, ""))));
 
-  const empresaUnica = !isTodas && !isMultiplo ? empresas.find((e) => e.id === empresaSelecionada) ?? empresas[0] : null;
-
-  function navegarPara(idOuIds: string) {
-    if (typeof document !== "undefined") {
-      document.cookie = `syspro_empresa_ativa=${encodeURIComponent(idOuIds)}; path=/; max-age=2592000; SameSite=Lax`;
-    }
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("empresa", idOuIds);
-    router.push(`${pathname}?${params.toString()}`);
-    setAberto(false);
-  }
-
-  function toggleEmpresa(id: string, e: React.MouseEvent) {
-    e.stopPropagation();
-    const novos = new Set(selecionadosLocal);
-    if (novos.has(id)) {
-      if (novos.size > 1) novos.delete(id); // impede desmarcar tudo
-    } else {
-      novos.add(id);
-    }
-    setSelecionadosLocal(novos);
-  }
-
-  function aplicarConsolidacaoCustom() {
-    if (selecionadosLocal.size === empresas.length) {
-      navegarPara("todas");
-    } else if (selecionadosLocal.size === 1) {
-      navegarPara(Array.from(selecionadosLocal)[0]);
-    } else {
-      navegarPara(Array.from(selecionadosLocal).join(","));
-    }
-  }
-
-  function selecionarTodas() {
-    navegarPara("todas");
-  }
-
-  return (
-    <DropdownMenu open={aberto} onOpenChange={setAberto}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 max-w-[190px] sm:max-w-[240px] md:max-w-[280px] min-w-0 justify-between gap-1.5 rounded-lg border-border/70 bg-background/95 px-2.5 text-xs font-semibold text-foreground shadow-xs hover:bg-muted/40 transition-colors"
-          title={
-            isTodas
-              ? `Visão Consolidada (Todas as ${empresas.length} empresas)`
-              : isMultiplo
-                ? `Visão Consolidada (${idsAtivos.length} empresas)`
-                : empresaUnica?.razaoSocial
-          }
-        >
-          {isTodas ? (
-            <div className="flex items-center gap-1.5 min-w-0 truncate text-primary">
-              <Layers className="size-3.5 shrink-0" />
-              <span className="truncate font-bold text-[11px]">
-                Consolidado ({empresas.length})
-              </span>
-            </div>
-          ) : isMultiplo ? (
-            <div className="flex items-center gap-1.5 min-w-0 truncate text-primary">
-              <Layers className="size-3.5 shrink-0" />
-              <span className="truncate font-bold text-[11px]">
-                Consolidado ({idsAtivos.length}/{empresas.length})
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5 min-w-0 truncate">
-              <Building2Icon className="size-3.5 shrink-0 text-primary" />
-              <span className="truncate text-[11px]">{empresaUnica?.razaoSocial ?? "Empresa"}</span>
-            </div>
-          )}
-          <ChevronDown className="size-3 shrink-0 text-muted-foreground ml-0.5" />
-        </Button>
-      </DropdownMenuTrigger>
-
-      <DropdownMenuContent align="end" className="w-84 sm:w-96 p-2 space-y-2.5 shadow-xl border-border/80">
-        {/* Header do Menu */}
-        <div className="px-2 py-1 flex items-center justify-between border-b pb-2">
-          <div className="flex items-center gap-1.5">
-            <Filter className="size-3.5 text-primary" />
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Seleção de Filiais
-            </span>
-          </div>
-          <Badge variant="secondary" className="text-[11px] font-mono">
-            {empresas.length} cadastradas
-          </Badge>
-        </div>
-
-        {/* Opção 1: Atalho Consolidar Todas */}
-        <div
-          onClick={selecionarTodas}
-          className={`flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-all ${
-            isTodas
-              ? "bg-primary/10 border-primary/50 text-primary font-bold shadow-2xs"
-              : "bg-muted/20 border-border/70 hover:bg-muted/40 text-foreground"
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            <Layers className="size-4 text-primary shrink-0" />
-            <div className="flex flex-col text-left">
-              <span className="text-xs font-bold leading-tight">
-                Consolidar Todas as Filiais
-              </span>
-              <span className="text-[11px] text-muted-foreground font-normal">
-                Consultar e somar as {empresas.length} empresas ativas do grupo
-              </span>
-            </div>
-          </div>
-          {isTodas && (
-            <Badge className="text-[11px] px-1.5 py-0 bg-primary text-primary-foreground font-bold">
-              Ativo
-            </Badge>
-          )}
-        </div>
-
-        {/* Subtítulo com instrução */}
-        <div className="px-2 pt-0.5 flex items-center justify-between text-[11px] text-muted-foreground">
-          <span className="font-semibold">Selecione para consolidar ou clique para isolar:</span>
-          <span className="font-mono text-[11px]">({selecionadosLocal.size} marcadas)</span>
-        </div>
-
-        {/* Lista de Empresas Individuais com Checkbox + Ação de Isolar */}
-        <div className="max-h-60 overflow-y-auto space-y-1 pr-1">
-          {empresas.map((emp) => {
-            const isMarcada = selecionadosLocal.has(emp.id);
-            const isAtivaUnica = !isTodas && !isMultiplo && emp.id === empresaUnica?.id;
-
-            return (
-              <div
-                key={emp.id}
-                className={`w-full flex items-center justify-between p-2 rounded-lg text-xs transition-colors border ${
-                  isAtivaUnica
-                    ? "bg-primary/15 border-primary/40 text-foreground font-semibold"
-                    : isMarcada
-                      ? "bg-muted/40 border-border/80 text-foreground"
-                      : "border-transparent hover:bg-muted/30 text-muted-foreground"
-                }`}
-              >
-                {/* Checkbox para Consolidação Múltipla */}
-                <div
-                  onClick={(e) => toggleEmpresa(emp.id, e)}
-                  className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer pr-2 select-none"
-                >
-                  {isMarcada ? (
-                    <CheckSquare className="size-4 text-primary shrink-0" />
-                  ) : (
-                    <Square className="size-4 text-muted-foreground shrink-0" />
-                  )}
-                  <div className="flex flex-col min-w-0">
-                    <span className="truncate text-xs font-semibold leading-tight text-foreground">
-                      {emp.razaoSocial}
-                    </span>
-                    <span className="text-[11px] font-mono text-muted-foreground">
-                      CNPJ: {emp.cnpj}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Botão para Isolar Somente Esta Filial */}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => navegarPara(emp.id)}
-                  className="h-6 px-2 text-[11px] font-semibold text-muted-foreground hover:text-primary hover:bg-primary/10 shrink-0"
-                  title="Consultar apenas esta empresa"
-                >
-                  {isAtivaUnica ? "Ativa" : "Apenas esta"}
-                </Button>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Barra de Ação da Consolidação Personalizada */}
-        <div className="border-t pt-2 flex items-center gap-2">
-          <Button
-            size="sm"
-            onClick={aplicarConsolidacaoCustom}
-            className="w-full h-8 text-xs font-bold gap-1.5 shadow-sm"
-          >
-            <Layers className="size-3.5" />
-            <span>
-              Aplicar Consolidação ({selecionadosLocal.size} filia{selecionadosLocal.size === 1 ? "l" : "is"})
-            </span>
-          </Button>
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  return <Dialog open={aberto} onOpenChange={abrir}>
+    <DialogTrigger asChild>
+      <Button variant="outline" disabled={pendente} aria-busy={pendente} aria-label={pendente ? "Trocando empresa" : `Selecionar empresa: ${nome}`} title={nome} className="min-h-11 max-w-[48vw] gap-2 px-2 sm:min-h-9 sm:max-w-64">
+        {pendente ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden /> : <Building2Icon className="size-4 shrink-0 text-primary" aria-hidden />}
+        <span className="truncate">{pendente ? "Trocando..." : nome}</span>
+        <ChevronDown className="size-3 shrink-0" aria-hidden />
+      </Button>
+    </DialogTrigger>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <DialogTitle>Selecionar empresa</DialogTitle>
+      <DialogDescription>Escolha uma filial ou combine várias empresas em uma consulta.</DialogDescription>
+      <label className="text-xs font-medium">Buscar empresa
+        <input value={busca} onChange={e => setBusca(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base" placeholder="Razão social ou CNPJ" />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => aplicar(empresas.map(e => e.id))} className="min-h-11">Todas as empresas</Button>
+      </div>
+      <div className="max-h-[40dvh] overflow-y-auto divide-y divide-linha">
+        {visiveis.map(emp => <div key={emp.id} className="flex items-center gap-2 py-2">
+          <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
+            <input type="checkbox" checked={selecionados.includes(emp.id)} onChange={e => setSelecionados(prev => e.target.checked ? [...prev, emp.id] : prev.filter(id => id !== emp.id))} className="size-5 shrink-0 accent-primary" />
+            <span className="min-w-0 break-words"><span className="block font-medium">{emp.razaoSocial}</span><span className="block text-xs text-muted-foreground">{emp.cnpj}</span></span>
+          </label>
+          <Button variant="ghost" className="min-h-11 shrink-0" onClick={() => aplicar([emp.id])}>Apenas esta</Button>
+        </div>)}
+        {!visiveis.length && <p className="py-3 text-sm text-muted-foreground">Nenhuma empresa encontrada.</p>}
+      </div>
+      <Button disabled={!selecionados.length} className="min-h-11 w-full" onClick={() => aplicar(selecionados)}>Aplicar seleção ({selecionados.length})</Button>
+    </DialogContent>
+  </Dialog>;
 }
