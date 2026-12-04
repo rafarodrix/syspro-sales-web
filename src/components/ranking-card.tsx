@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChartDataTable } from "@/components/analytics/chart-data-table";
 import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
 import { ChevronRight, Layers, Users, Tag } from "lucide-react";
 import type { ItemRankeado } from "@/lib/vendas";
@@ -138,6 +139,7 @@ export function RankingCard({
             Sem dados para o período.
           </div>
         )}
+        {itens.length > 0 && <ChartDataTable titulo={titulo} colunas={["Categoria","Valor (R$)"]} linhas={itens.map((item,i)=>({id:String(i),cells:[item.nome,formatarMoeda(item.total)]}))}/>}
       </CardContent>
     </Card>
   );

@@ -29,3 +29,6 @@ Recharts remains the selected library; existing SVG/HTML renderers are inventori
 
 ## ANA01–ANA08 — primeira rodada de contratos
 Catálogo inicial de quatro métricas e tipos de observação/cobertura em analytics-contract.ts; não substitui cálculos vigentes. A política de ticket sem denominador ainda precisa migrar do zero legado para ausência. Comparação diária não preenche com zero dias sem correspondente anterior. Drill-down do dashboard inclui período aplicado, empresa e filtro permitido; cidade não tem consumidor comprovado e fica sem link. Validar destinos, autorização e reconciliação no navegador. Benchmark de renderização e contraste computado ainda não executados. Não inferir cobertura completa de uma resposta bem-sucedida.
+
+## Rodada integrada ANA01–ANA08
+Catálogo inicial ampliado com rentabilidade e compras/estoque; metadata não substitui motor. Contrato diário declara cobertura desconhecida. Ticket sem denominador e comparação de lucro com cobertura não completa são suprimidos no KPI; motor diário legado permanece pendente. Tabela acessível compartilhada para gráficos e rankings; tooltip compartilhado em Recharts. Renderizadores SVG não removidos sem benchmark/paridade. Testes e auditoria de navegador pendentes.

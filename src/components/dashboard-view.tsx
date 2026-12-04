@@ -1,5 +1,6 @@
 "use client";
 
+import { coberturaRentabilidade, razaoObservada } from "@/lib/analytics-contract";
 import { useMemo, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
@@ -177,10 +178,10 @@ export function DashboardView({
 
   const variacaoTicket = useMemo(
     () =>
-      resumoAnterior
+      resumoAnterior && resumo.notas > 0 && resumoAnterior.notas > 0
         ? calcularVariacao(resumo.ticketMedio, resumoAnterior.ticketMedio)
         : null,
-    [resumo.ticketMedio, resumoAnterior],
+    [resumo.ticketMedio, resumo.notas, resumoAnterior],
   );
 
   const variacaoClientes = useMemo(
@@ -204,10 +205,10 @@ export function DashboardView({
 
   const variacaoLucroBruto = useMemo(
     () =>
-      resumoAnterior && resumo.faturamentoComCusto > 0 && resumoAnterior.faturamentoComCusto > 0
+      resumoAnterior && coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" && coberturaRentabilidade(resumoAnterior.coberturaCusto, resumoAnterior.faturamentoComCusto) === "complete"
         ? calcularVariacao(resumo.lucroBruto, resumoAnterior.lucroBruto)
         : null,
-    [resumo.lucroBruto, resumo.faturamentoComCusto, resumoAnterior],
+    [resumo.lucroBruto, resumo.faturamentoComCusto, resumo.coberturaCusto, resumoAnterior],
   );
 
   const serieDaMetrica = useMemo(
@@ -524,10 +525,10 @@ export function DashboardView({
             <KpiCard
               titulo="Ticket médio"
               unidade="R$"
-              valor={formatarNumero(resumo.ticketMedio, 2)}
+              valor={razaoObservada(resumo.faturamento, resumo.notas) === null ? "—" : formatarNumero(resumo.ticketMedio, 2)}
               variacao={variacaoTicket?.texto}
               valorAnterior={
-                resumoAnterior ? formatarMoeda(resumoAnterior.ticketMedio) : undefined
+                resumoAnterior && resumoAnterior.notas > 0 ? formatarMoeda(resumoAnterior.ticketMedio) : undefined
               }
               periodoComparado={periodoAnteriorFormatado}
               tendenciaPositiva={variacaoTicket?.positivo}
@@ -571,7 +572,7 @@ export function DashboardView({
               titulo="Lucro Bruto"
               valor={resumo.faturamentoComCusto > 0 ? formatarMoeda(resumo.lucroBruto) : "—"}
               subtitulo={resumo.faturamentoComCusto > 0
-                ? `Margem ${formatarPercentual(resumo.margemBruta, 1)} · cobertura ${formatarPercentual(resumo.coberturaCusto, 1)}`
+                ? `${coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" ? "" : "Base parcial ou não confirmada · "}Margem ${formatarPercentual(resumo.margemBruta, 1)} · cobertura ${formatarPercentual(resumo.coberturaCusto, 1)}`
                 : "Custos de reposição não informados"}
               variacao={variacaoLucroBruto?.texto}
               valorAnterior={resumoAnterior?.faturamentoComCusto

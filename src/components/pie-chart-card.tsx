@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { ChartDataTable } from "@/components/analytics/chart-data-table";
 import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
 import { CreditCard } from "lucide-react";
 import type { ItemRankeado } from "@/lib/vendas";
@@ -257,6 +258,7 @@ export function PieChartCard({
             </div>
           </div>
         )}
+        {itens.length > 0 && <ChartDataTable titulo={titulo} colunas={["Categoria","Valor (R$)"]} linhas={itens.map((item,i)=>({id:String(i),cells:[item.nome,formatarMoeda(item.total)]}))}/>}
       </CardContent>
     </Card>
   );

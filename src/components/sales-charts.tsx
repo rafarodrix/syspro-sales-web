@@ -11,6 +11,8 @@ import {
   formatarK,
   formatarDataVisual,
 } from "@/lib/formatters";
+import { ChartDataTable } from "@/components/analytics/chart-data-table";
+import { formatarValorGrafico } from "@/lib/chart-format";
 import { Badge } from "@/components/ui/badge";
 
 type FormatoDoGrafico = "moeda" | "numero";
@@ -287,20 +289,7 @@ export function GraficoFaturamento({
         </div>
       </div>
 
-      <details className="rounded-md border border-linha p-2 text-xs">
-        <summary className="min-h-11 cursor-pointer py-3 font-medium focus-visible:outline-2 focus-visible:outline-primary">Dados da evolução</summary>
-        <div role="region" aria-label="Dados do gráfico" tabIndex={0} className="max-h-72 overflow-auto focus-visible:outline-2 focus-visible:outline-primary">
-          <table className="w-full text-xs">
-            <caption className="sr-only">{rotuloMetrica ?? "Evolução de vendas"} ({formato === "moeda" ? "R$" : "quantidade"})</caption>
-            <thead><tr><th scope="col" className="text-left p-2">Data</th><th scope="col" className="text-right p-2">Atual</th>{temComparacao && <th scope="col" className="text-right p-2">Anterior</th>}</tr></thead>
-            <tbody>{dados.map(item => <tr key={item.data} className="border-t border-linha">
-              <th scope="row" className="text-left p-2 font-normal">{formatarDataVisual(item.data)}</th>
-              <td className="text-right p-2 num">{formato === "moeda" ? formatarMoeda(item.total) : formatarNumero(item.total, 0)}</td>
-              {temComparacao && <td className="text-right p-2 num">{item.totalAnterior === undefined ? "Indisponível" : formato === "moeda" ? formatarMoeda(item.totalAnterior) : formatarNumero(item.totalAnterior, 0)}</td>}
-            </tr>)}</tbody>
-          </table>
-        </div>
-      </details>
+      <ChartDataTable titulo={rotuloMetrica ?? "Evolução de vendas"} colunas={temComparacao ? ["Data","Atual","Anterior"] : ["Data","Atual"]} linhas={dados.map(item=>({id:item.data,cells:[formatarDataVisual(item.data),formatarValorGrafico(item.total,formato),...(temComparacao?[formatarValorGrafico(item.totalAnterior,formato)]:[])]}))}/>
       {/* X Axis Ticks */}
       <div className="flex justify-between gap-1 pl-16 pr-1 text-xs num text-muted-foreground">
         {dateTicks.map((tick) => (
