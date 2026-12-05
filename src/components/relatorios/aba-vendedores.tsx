@@ -93,7 +93,7 @@ export function AbaVendedores({
 
   const barraVisao = (
     <ReportBarraVisao
-      controlesDireita={
+      controlesDireita={visao === "sintetico" ? (
         <>
       <FiltroRelatorio
         rotulo="Ordenar vendedores"
@@ -111,8 +111,9 @@ export function AbaVendedores({
         type="button"
         size="sm"
         variant={somenteQueda ? "default" : "outline"}
-        className="h-9 text-xs"
+        className="min-h-11 text-xs sm:min-h-9"
         aria-pressed={somenteQueda}
+        aria-label="Queda no comparativo"
         title="Mostrar apenas vendedores com queda de faturamento no comparativo"
         onClick={() => setSomenteQueda((atual) => !atual)}
       >
@@ -120,7 +121,7 @@ export function AbaVendedores({
         <TrendingDown className="size-3.5 xl:hidden" />
       </Button>
         </>
-      }
+      ) : undefined}
     >
       {seletorVisao}
     </ReportBarraVisao>
