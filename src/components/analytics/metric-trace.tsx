@@ -27,11 +27,12 @@ export function MetricTrace({ titulo, dados }: { titulo: string; dados: Rastreab
         <div><p className="text-xs text-muted-foreground">Valor observado</p><p className="num text-xl font-semibold">{exibir(dados.observation, metrica.unit)}</p></div>
         <dl className="space-y-3 text-sm">
           <div><dt className="font-medium">Período aplicado</dt><dd>{dados.contexto.periodo.inicial.split("-").reverse().join("/")} a {dados.contexto.periodo.final.split("-").reverse().join("/")}</dd></div>
+          {dados.contexto.universo && <div><dt className="font-medium">Universo</dt><dd>{dados.contexto.universo}</dd></div>}
           <div><dt className="font-medium">Definição</dt><dd>{metrica.definition}</dd></div>
           <div><dt className="font-medium">Unidade e versão</dt><dd>{metrica.unit} · v{metrica.formulaVersion}</dd></div>
-          <div><dt className="font-medium">Origem</dt><dd className="break-words">Vendas do Syspro ERP · {metrica.source}</dd></div>
+          <div><dt className="font-medium">Origem</dt><dd className="break-words">Syspro ERP · {metrica.source}</dd></div>
           <div><dt className="font-medium">Cobertura da fonte</dt><dd>Não confirmada integralmente pelo ERP.</dd></div>
-          {["lucroBruto","margemBruta","coberturaCusto"].includes(dados.metricId) && <div><dt className="font-medium">Cobertura de custo</dt><dd>{exibir(dados.coberturaCusto,"%")}</dd></div>}
+          {["lucroBruto","margemBruta","coberturaCusto","margemAposEdv","impactoLucroEdv"].includes(dados.metricId) && <div><dt className="font-medium">Cobertura de custo</dt><dd>{exibir(dados.coberturaCusto,"%")}</dd></div>}
           {dados.bases.map(base=><div key={base.rotulo}><dt className="font-medium">{base.rotulo}</dt><dd className="num">{exibir(base.valor,base.unidade)}</dd></div>)}
         </dl>
         {dados.href && <Link href={dados.href} prefetch={false} className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4" onClick={()=>setAberto(false)}>Conferir documentos de venda</Link>}
