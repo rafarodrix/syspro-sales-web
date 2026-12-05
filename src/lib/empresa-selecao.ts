@@ -14,7 +14,7 @@ export function resolverEmpresaSelecionada<T extends EmpresaSelecionavel>(
 
   const ids = empresaInicial?.split(",").map((id) => id.trim()).filter(Boolean) ?? [];
   if (ids.length > 0 && ids.every((id) => empresas.some((empresa) => empresa.id === id))) {
-    return ids.join(",");
+    return [...new Set(ids)].join(",");
   }
 
   return empresas[0]?.id ?? "";
