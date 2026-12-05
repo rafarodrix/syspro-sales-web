@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkDetalheVendas, observacao, METRICAS, razaoObservada, coberturaRentabilidade, serieDiaria, conciliarMetrica, TOLERANCIA_METRICA } from "./analytics-contract";
+import { linkDetalheVendas, observacao, METRICAS, razaoObservada, coberturaRentabilidade, serieDiaria, conciliarMetrica, TOLERANCIA_METRICA, indicadoresComerciais } from "./analytics-contract";
 describe("contratos analíticos", () => {
   it("distingue zero observado de ausência", () => {
     expect(observacao(0)).toEqual({ status: "observed", value: 0 });
@@ -60,4 +60,11 @@ it.each(["faturamento","lucroBruto","margemBruta","estoqueAtual","demandaLiquida
  expect(conciliarMetrica(base,{...base,observation:observacao(100)}).status).toBe("matched");
  expect(conciliarMetrica(base,{...base,observation:observacao(100+TOLERANCIA_METRICA[metricId]*2)}).status).toBe("divergent");
  expect(conciliarMetrica(base,{...base,coverage:"unknown"}).status).toBe("not-comparable");
+});
+
+it("preserva zero observado e suprime ticket e margem sem denominador",()=>{
+ const base={faturamento:0,notas:0,quantidadeItens:0,lucroBruto:0,margemBruta:0,faturamentoComCusto:0,coberturaCusto:0};
+ expect(indicadoresComerciais(base)).toMatchObject({faturamento:{status:"observed",value:0},ticket:{status:"unavailable",value:null},margemBruta:{status:"unavailable",value:null}});
+ expect(indicadoresComerciais({...base,faturamento:100,notas:2}).ticket).toEqual(observacao(50));
+ expect(indicadoresComerciais({...base,faturamento:100}).coberturaCusto).toEqual(observacao(0));
 });
