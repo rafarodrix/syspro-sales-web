@@ -1,7 +1,17 @@
 import type { ResumoVendas } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 export type Linha360 = [dominio:string, indicador:string, valor:string, contexto:string];
-export type Alerta360 = {id:string;titulo:string;detalhe:string;href:string;nivel:"atencao"|"informativo";dominio:string};
+export type Alerta360 = {
+  id:string;
+  titulo:string;
+  detalhe:string;
+  href:string;
+  nivel:"atencao"|"informativo";
+  dominio:string;
+  natureza?:"risco"|"oportunidade"|"mudanca"|"informativo";
+  prioridade?:"alta"|"media"|"baixa";
+  score?:number;
+};
 export type Dominio360Snapshot = {id:string;titulo:string;estado:"loading"|"error"|"ok"|"not-applicable";linhas:Linha360[];alertas:Alerta360[]};
 export function linhasComerciais360(resumo:ResumoVendas|null):Linha360[] {
  if(!resumo)return [["Comercial","Disponibilidade","Indisponível","Consulta de vendas sem resultado válido"]];
