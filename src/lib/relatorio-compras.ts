@@ -1,3 +1,4 @@
+import { acumularVendaComercial, agregarDevolucoesComerciais, calcularIndicadoresComerciais, ehEdvNoPeriodo } from "@/lib/comercial-core";
 import { movimentoNoGrupoConfigurado, normalizarGrupoEstoque } from "@/lib/grupo-estoque";
 import type { MovimentoKardex } from "@/lib/kardex";
 import type { VendaProduto } from "@/lib/syspro-api";
@@ -6,13 +7,10 @@ import { diasBaseDemanda, reconstruirDiasEstoque, semBaseDeEstoque } from "@/lib
 export { normalizarDataIso } from "@/lib/periodo";
 import {
   calcularCoberturaEstoque,
-  calcularDemandaLiquida,
   calcularDiasInclusivos,
   calcularPercentual,
   classificarCurvaABC,
   normalizarCodigoProduto,
-  paraNumero,
-  valorLiquidoItem,
   type ClasseCurvaABC,
 } from "@/lib/metricas-negocio";
 
@@ -88,11 +86,6 @@ export interface RelatorioCompras {
   resumo: ResumoRelatorioCompras;
 }
 
-function estaNoPeriodo(data: string, inicial: string, final: string): boolean {
-  const dataIso = data.slice(0, 10);
-  return dataIso >= inicial && dataIso <= final;
-}
-
 export function montarRelatorioCompras(
   vendas: VendaProduto[],
   movimentos: MovimentoKardex[],
@@ -107,7 +100,6 @@ export function montarRelatorioCompras(
       totalCustoReposicao: number;
       quantidadeComCustoAquisicao: number;
       quantidadeComCustoReposicao: number;
-      documentosDevolucao?: Set<string>;
       /** Último saldo de cada depósito do grupo configurado ("GERAL (1)", "GERAL (2)"...). */
       saldosPorGrupo?: Map<string, { data: string; ordem: number; saldo: number }>;
     }
@@ -153,44 +145,17 @@ export function montarRelatorioCompras(
       ordemUltimoMovimento: -1,
       saldosPorGrupo: new Map(),
     };
-    const quantidade = paraNumero(venda.produto_qtde);
-    atual.quantidadeVendida += quantidade;
-    atual.valorVendido += valorLiquidoItem(venda);
-    const custoAquisicao = paraNumero(venda.produto_vlr_custo_aquisicao);
-    const custoReposicao = paraNumero(venda.produto_vlr_custo_reposicao);
-    if (custoAquisicao > 0) {
-      atual.totalCustoAquisicao += custoAquisicao * quantidade;
-      atual.quantidadeComCustoAquisicao += quantidade;
-    }
-    if (custoReposicao > 0) {
-      atual.totalCustoReposicao += custoReposicao * quantidade;
-      atual.quantidadeComCustoReposicao += quantidade;
-    }
+    acumularVendaComercial(atual, venda);
     if (!atual.codigo && codigoReferencia) atual.codigo = codigoReferencia;
     chavePorId.set(idNormalizado, idNormalizado);
     porProduto.set(idNormalizado, atual);
   }
 
-  // Devoluções (EDV) podem ser canceladas no próprio dia por outra linha EDV
-  // com operação S. Calculamos o saldo líquido por documento para não contar
-  // devoluções que foram estornadas.
-  const edvPorDocumento = new Map<string, number>();
-  const edvValorPorDocumento = new Map<string, number>();
-  for (const movimento of movimentos) {
-    if (movimento.grupoDocumento.trim().toUpperCase() !== "EDV") continue;
-    if (!estaNoPeriodo(movimento.dataMovimento, periodo.inicial, periodo.final)) continue;
-    if (!movimentoNoGrupoConfigurado(movimento.grupoEstoque, empresa?.grupoEstoquePadrao)) continue;
-    const grupoEstoque = normalizarGrupoEstoque(movimento.grupoEstoque);
-    const chaveDoc = `${normalizarCodigoProduto(movimento.produtoIdProduto, "")}:${movimento.documento}:${grupoEstoque}`;
-    edvPorDocumento.set(chaveDoc, (edvPorDocumento.get(chaveDoc) ?? 0) + movimento.quantidadeMovimentada);
-    edvValorPorDocumento.set(chaveDoc, (edvValorPorDocumento.get(chaveDoc) ?? 0) + movimento.valorTotal);
-  }
+  const devolucoes = agregarDevolucoesComerciais(movimentos, periodo, empresa?.grupoEstoquePadrao);
 
   movimentos.forEach((movimento, indice) => {
     const codigoId = normalizarCodigoProduto(movimento.produtoIdProduto, "");
-    const ehDevolucaoVendaNoPeriodo =
-      movimento.grupoDocumento.trim().toUpperCase() === "EDV" &&
-      estaNoPeriodo(movimento.dataMovimento, periodo.inicial, periodo.final);
+    const ehDevolucaoVendaNoPeriodo = ehEdvNoPeriodo(movimento, periodo);
     let chave = chavePorId.get(codigoId);
     let atual = chave ? porProduto.get(chave)! : undefined;
 
@@ -240,23 +205,6 @@ export function montarRelatorioCompras(
     const grupoEstoque = normalizarGrupoEstoque(movimento.grupoEstoque);
     const grupoPadrao = normalizarGrupoEstoque(empresa?.grupoEstoquePadrao);
 
-    // Soma devoluções de venda apenas do grupo de estoque configurado na empresa
-    // e apenas o saldo líquido do documento (ignora cancelamentos).
-    if (ehDevolucaoVendaNoPeriodo && movimentoNoGrupoConfigurado(movimento.grupoEstoque, empresa?.grupoEstoquePadrao)) {
-      const chaveDoc = `${codigoId}:${movimento.documento}:${grupoEstoque}`;
-      const saldoDoc = edvPorDocumento.get(chaveDoc) ?? 0;
-      const valorDoc = edvValorPorDocumento.get(chaveDoc) ?? 0;
-      // Só adiciona no primeiro movimento do documento, usando o saldo líquido.
-      if (!atual.documentosDevolucao?.has(movimento.documento)) {
-        if (saldoDoc > 0) {
-          atual.quantidadeDevolvida += saldoDoc;
-          atual.valorDevolvido += Math.max(0, Math.abs(valorDoc));
-        }
-        atual.documentosDevolucao = atual.documentosDevolucao || new Set();
-        atual.documentosDevolucao.add(movimento.documento);
-      }
-    }
-
     if (!movimentoNoGrupoConfigurado(movimento.grupoEstoque, empresa?.grupoEstoquePadrao)) return;
     // A chave do saldo é o depósito físico ("GERAL (1)", "GERAL (2)"), não o grupo
     // normalizado: cada depósito tem saldo próprio e o estoque é a soma deles.
@@ -290,11 +238,7 @@ export function montarRelatorioCompras(
         0,
       );
     }
-    item.quantidadeLiquidaReal = item.quantidadeVendida - item.quantidadeDevolvida;
-    item.demandaLiquida = calcularDemandaLiquida(item.quantidadeVendida, item.quantidadeDevolvida);
-    item.taxaDevolucao = calcularPercentual(item.quantidadeDevolvida, item.quantidadeVendida);
-    item.valorVendaLiquida = item.valorVendido - item.valorDevolvido;
-    item.taxaDevolucaoValor = calcularPercentual(item.valorDevolvido, item.valorVendido);
+    Object.assign(item, devolucoes.get(produtoId), calcularIndicadoresComerciais({ ...item, ...devolucoes.get(produtoId) }));
     // Média diária e cobertura usam a MESMA base: os dias com estoque disponível.
     // Sem ruptura no período a base é o período inteiro e o resultado não muda.
     const diasEstoque = reconstruirDiasEstoque(
@@ -309,21 +253,6 @@ export function montarRelatorioCompras(
     item.semBaseEstoque = semBaseDeEstoque(diasEstoque);
     item.mediaDiaria = baseDias > 0 ? item.demandaLiquida / baseDias : 0;
     item.coberturaDias = calcularCoberturaEstoque(item.estoqueAtual, item.demandaLiquida, baseDias);
-    item.custoAquisicaoMedio = item.quantidadeComCustoAquisicao > 0
-      ? item.totalCustoAquisicao / item.quantidadeComCustoAquisicao
-      : null;
-    item.custoReposicaoMedio = item.quantidadeComCustoReposicao > 0
-      ? item.totalCustoReposicao / item.quantidadeComCustoReposicao
-      : null;
-    // Margem comercial usa exclusivamente o custo de reposição. O custo de
-    // aquisição é mantido apenas para análises de compras/fornecedores.
-    const custoUnitario = item.custoReposicaoMedio;
-    item.custoTotalMercadorias = custoUnitario === null
-      ? null
-      : custoUnitario * item.quantidadeLiquidaReal;
-    item.margemBrutaPercentual = item.custoTotalMercadorias !== null && item.valorVendaLiquida > 0
-      ? ((item.valorVendaLiquida - item.custoTotalMercadorias) / item.valorVendaLiquida) * 100
-      : null;
     item.custoEstoqueAquisicao = item.estoqueAtual === null || item.custoAquisicaoMedio == null
       ? null
       : item.custoAquisicaoMedio * item.estoqueAtual;
