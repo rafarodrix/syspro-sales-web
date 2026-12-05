@@ -1,4 +1,6 @@
 import { sanitizarSysproUrl } from "@/lib/validations";
+import { executarConsultaSyspro } from "@/lib/syspro-concorrencia";
+import { medirOperacao } from "@/lib/observability";
 
 /**
  * Cliente da API de exportação do Syspro ERP.
@@ -162,44 +164,85 @@ async function request<T>(
   signal?: AbortSignal,
   filtros?: Record<string, string>,
 ): Promise<T[]> {
-  const baseUrl = sanitizarSysproUrl(config.baseUrl);
   const params = new URLSearchParams({
     dt_inicial: formatDate(range.dtInicial),
     dt_final: formatDate(range.dtFinal),
     ...filtros,
   });
-  const url = `${baseUrl}${buildPath(config, rota)}?${params.toString()}`;
 
-  const res = await fetch(url, {
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000),
-    headers: {
-      Accept: "application/json",
-      ...(config.token?.trim() ? { Authorization: `Bearer ${config.token.trim()}` } : {}),
-    },
-    redirect: "error",
-    // API local do Syspro: não validar TLS do cliente
-    cache: "no-store",
+  const { data } = await requisitarSyspro<T[] | T>(config, {
+    path: buildPath(config, rota), params, signal,
   });
-
-  if (!res.ok) {
-    let body: unknown;
-    try {
-      body = await res.json();
-    } catch {
-      body = await res.text().catch(() => undefined);
-    }
-    // 404 costuma ser caminho errado (com/sem IIS)
-    throw new SysproApiError(
-      res.status === 404
-        ? "Rota não encontrada (404) — confira se o caminho é com ou sem IIS."
-        : `Erro ${res.status} ao consultar a API do Syspro.`,
-      res.status,
-      body,
-    );
-  }
-
-  const data = await lerRespostaJsonLimitada<T>(res);
   return Array.isArray(data) ? data : [data];
+}
+
+export interface SysproRequestOptions {
+  path: string;
+  params?: URLSearchParams;
+  method?: "GET" | "PUT";
+  body?: unknown;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+/** Transporte único: a vaga de concorrência cobre inclusive a leitura do corpo. */
+export async function requisitarSyspro<T>(
+  config: Pick<SysproConfig, "baseUrl" | "token">,
+  options: SysproRequestOptions,
+): Promise<{ data: T; status: number }> {
+  const baseUrl = sanitizarSysproUrl(config.baseUrl);
+  if (!/^\/(?:sysproserverisapi\.dll\/)?api\/(?:exporta\/[a-z0-9/_-]+|dynamic\/query)$/.test(options.path)) {
+    throw new SysproApiError("Rota Syspro incompatível.", 400);
+  }
+  const url = new URL(options.path, baseUrl);
+  if (options.params) url.search = options.params.toString();
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? 30_000);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  return medirOperacao("syspro_http", { method: options.method ?? "GET", route: options.path }, async () => {
+    try {
+      return await executarConsultaSyspro(baseUrl, async () => {
+        const res = await fetch(url.href, {
+          method: options.method ?? "GET", signal, redirect: "error", cache: "no-store",
+          headers: {
+            Accept: "application/json",
+            ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+            ...(config.token?.trim() ? { Authorization: `Bearer ${config.token.trim()}` } : {}),
+          },
+          ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+        });
+        if (!res.ok) {
+          let body: unknown;
+          try { body = await lerRespostaJsonLimitada<unknown>(res); } catch { /* Preserve HTTP status. */ }
+          throw new SysproApiError(
+            res.status === 404 ? "Rota não encontrada (404) — confira se o caminho é com ou sem IIS."
+              : `Erro ${res.status} ao consultar a API do Syspro.`,
+            res.status, body,
+          );
+        }
+        const data = await lerRespostaJsonLimitada<T>(res);
+        return { data: data as T, status: res.status };
+      }, signal);
+    } catch (error) {
+      if (options.signal?.aborted) throw options.signal.reason;
+      if (timeout.aborted) throw new SysproApiError("Tempo limite da consulta Syspro excedido.", 504);
+      if (error instanceof SysproApiError) throw error;
+      throw new SysproApiError("Não foi possível concluir a comunicação com o SysproServer.", 502);
+    }
+  });
+}
+
+export async function consultarDinamicaSyspro(
+  config: SysproConfig, sql: string, signal?: AbortSignal,
+): Promise<Record<string, unknown>[]> {
+  const { data } = await requisitarSyspro<{ result?: unknown }>(config, {
+    path: `${config.useIis ? "/sysproserverisapi.dll" : ""}/api/dynamic/query`,
+    method: "PUT", body: { sql }, signal, timeoutMs: 120_000,
+  });
+  if (!Array.isArray(data?.result) || data.result.some(row => !row || typeof row !== "object" || Array.isArray(row))) {
+    throw new SysproApiError("Resposta inválida do SysproServer: esperada a coleção result.", 502);
+  }
+  if (data.result.length > MAX_SYSPRO_RECORDS) throw new SysproApiError("A resposta da API Syspro excede o limite de registros permitido.", 502);
+  return data.result;
 }
 
 const MAX_SYSPRO_RESPONSE_BYTES = 10 * 1024 * 1024;
@@ -208,6 +251,7 @@ const MAX_SYSPRO_RECORDS = 50_000;
 async function lerRespostaJsonLimitada<T>(res: Response): Promise<T[] | T> {
   const contentLength = Number(res.headers.get("content-length") ?? 0);
   if (contentLength > MAX_SYSPRO_RESPONSE_BYTES) {
+    await res.body?.cancel().catch(() => {});
     throw new SysproApiError("A resposta da API Syspro excede o limite permitido.", 502);
   }
 
