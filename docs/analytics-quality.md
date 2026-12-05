@@ -46,3 +46,6 @@ Catálogo inicial ampliado com rentabilidade e compras/estoque; metadata não su
 - Executive ticket uses shared observed-ratio contract. Remaining consumers require inventory and migration.
 - Explicit provisional metric tolerances: BRL, percentage points and days 0.01; quantities 0.000001; documents exact. Synthetic tests cover representative metric IDs, not independent engine reconciliation.
 - CI run 47517950930 installed Chromium successfully; 31 E2E passed, 7 failed, 1 flaky. Browser failures and central source audit remain unresolved. Do not mark merge ready or ERP parity established.
+
+## ENG09–TRACE05 — KPI trace pilot
+Dashboard faturamento, notas, ticket and lucro bruto consume shared commercial observations. MetricTrace reuses Drawer and catalog; it receives applied company and period, not draft filters. Cost coverage is not source completeness. Sales links require server-derived sales permission; margin links remain disabled pending equivalent data scope. Team ticket uses a positive observed denominator, but grouped vendor documents can overlap and must not be assumed equivalent to company-wide ticket. Remaining commercial reports, full applied-filter context, catalog entries for other KPIs, browser focus/contrast and independent ERP/detail/export reconciliation remain pending. No homologation without CI and evidence.
