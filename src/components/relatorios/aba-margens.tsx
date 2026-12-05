@@ -62,7 +62,7 @@ export function AbaMargens({
     final: periodo.final,
   });
 
-  const buscar = useCallback(async () => {
+  const buscar = useCallback(async (forcarAtualizacao: boolean) => {
     const resposta = await fetch("/api/relatorios/margens", {
       method: "POST",
       cache: "no-store",
@@ -71,6 +71,7 @@ export function AbaMargens({
         empresaId,
         dtInicial: periodo.inicial,
         dtFinal: periodo.final,
+        forcarAtualizacao,
       }),
     });
     const json = (await resposta.json().catch(() => ({}))) as AnaliseMargens & { error?: string };
@@ -171,7 +172,7 @@ export function AbaMargens({
           descricao="Antes das devoluções."
         />
         <ActionMetricCard
-          titulo="Devoluções"
+          titulo="Devoluções de venda"
           valor={formatarMoeda(resumo.devolucoesEdv)}
           descricao="Devolvido pelo cliente."
         />
@@ -266,7 +267,7 @@ export function AbaMargens({
             { id: "produto", header: <>Produto</>, kind: "name", value: (item) => item.produto, exportValue: (item) => item.produto, cell: (item) => <button type="button" className="min-h-11 text-left break-words hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8" onClick={() => setProdutoChave(JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]))}><span className="block font-medium">{item.produto}</span><span className="block font-mono text-[11px] text-muted-foreground">{item.codigo || "Sem código auxiliar"}</span></button> },
             { id: "empresa", header: <>Empresa</>, kind: "name", value: (item) => item.empresaNome, cell: (item) => <>{item.empresaNome}</> },
             { id: "faturamento", header: <>Venda total</>, kind: "currency", value: (item) => item.valorVendido, cell: (item) => <>{formatarMoeda(item.valorVendido)}</> },
-            { id: "edv", header: <>Devoluções</>, kind: "currency", value: (item) => item.valorDevolvido, cell: (item) => <>{formatarMoeda(item.valorDevolvido)}</> },
+            { id: "edv", header: <>Devoluções de venda</>, kind: "currency", value: (item) => item.valorDevolvido, cell: (item) => <>{formatarMoeda(item.valorDevolvido)}</> },
             { id: "faturamentoLiquido", header: <>Vendas líquidas</>, kind: "currency", value: (item) => item.valorVendaLiquida, cell: (item) => <>{formatarMoeda(item.valorVendaLiquida)}</> },
             { id: "margemAntes", header: <span title="Margem antes das devoluções">Margem ant.</span>, kind: "percent", value: (item) => item.margemAntesEdv, exportValue: (item) => item.margemAntesEdv === null ? "Sem custo" : formatarPercentual(item.margemAntesEdv, 1), cell: (item) => <>{item.margemAntesEdv === null ? "—" : formatarPercentual(item.margemAntesEdv, 1)}</> },
             { id: "margemDepois", header: <span title="Margem depois de descontar as devoluções">Margem líq.</span>, kind: "percent", value: (item) => item.margemDepoisEdv, exportValue: (item) => item.margemDepoisEdv === null ? "Sem custo" : formatarPercentual(item.margemDepoisEdv, 1), cell: (item) => <span className={item.margemDepoisEdv !== null && item.margemDepoisEdv < 0 ? "font-semibold text-destructive" : ""}>{item.margemDepoisEdv === null ? "—" : formatarPercentual(item.margemDepoisEdv, 1)}</span> },
@@ -285,7 +286,7 @@ export function AbaMargens({
           { id: "grupo", header: <>{visao === "curva" ? "Curva" : "Faixa"}</>, kind: "name", value: (linha) => linha.rotulo, cell: (linha) => <span className="font-medium">{linha.rotulo}</span> },
           { id: "produtos", header: <>Produtos</>, kind: "number", value: (linha) => linha.produtos, cell: (linha) => <>{formatarNumero(linha.produtos, 0)}</> },
           { id: "vendaTotal", header: <>Venda total</>, kind: "currency", value: (linha) => linha.vendaTotal, cell: (linha) => <>{formatarMoeda(linha.vendaTotal)}</> },
-          { id: "devolucoes", header: <>Devoluções</>, kind: "currency", value: (linha) => linha.devolucoes, cell: (linha) => <>{formatarMoeda(linha.devolucoes)}</> },
+          { id: "devolucoes", header: <>Devoluções de venda</>, kind: "currency", value: (linha) => linha.devolucoes, cell: (linha) => <>{formatarMoeda(linha.devolucoes)}</> },
           { id: "vendaLiquida", header: <>Vendas líquidas</>, kind: "currency", value: (linha) => linha.vendaLiquida, cell: (linha) => <>{formatarMoeda(linha.vendaLiquida)}</> },
           { id: "lucro", header: <span title="Lucro bruto após as devoluções">Lucro líq.</span>, kind: "currency", value: (linha) => linha.lucro, cell: (linha) => <span className={linha.lucro < 0 ? "font-semibold text-negativo" : ""}>{formatarMoeda(linha.lucro)}</span> },
           { id: "margem", header: <>Margem</>, kind: "percent", value: (linha) => linha.margem, cell: (linha) => <span className={linha.margem !== null && linha.margem < 0 ? "font-semibold text-negativo" : ""}>{linha.margem === null ? "—" : formatarPercentual(linha.margem, 1)}</span> },
@@ -309,7 +310,7 @@ export function AbaMargens({
             <dl className="grid grid-cols-2 gap-3">
               {[
                 ["Faturamento antes", formatarMoeda(produtoSelecionado.valorVendido)],
-                ["Devoluções", formatarMoeda(produtoSelecionado.valorDevolvido)],
+                ["Devoluções de venda", formatarMoeda(produtoSelecionado.valorDevolvido)],
                 ["Vendas líquidas", formatarMoeda(produtoSelecionado.valorVendaLiquida)],
                 ["Quantidade líquida", formatarNumero(produtoSelecionado.quantidadeLiquidaReal, 2)],
                 ["Custo de reposição", produtoSelecionado.custoReposicaoMedio == null ? "Sem custo" : formatarMoeda(produtoSelecionado.custoReposicaoMedio)],

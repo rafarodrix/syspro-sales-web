@@ -114,6 +114,7 @@ describe("orquestração do relatório de compras", () => {
       empresa,
       dtInicial: "2026-09-01",
       dtFinal: "2026-10-01",
+      forcarAtualizacao: true,
       signal,
     });
     expect(mocks.montarRelatorioCompras).toHaveBeenCalledWith(
@@ -211,12 +212,14 @@ describe("orquestração do relatório de compras", () => {
       empresa,
       dtInicial: "2026-09-01",
       dtFinal: "2026-09-15",
+      forcarAtualizacao: false,
       signal: undefined,
     });
     expect(mocks.obterMovimentosEstoque).toHaveBeenNthCalledWith(3, {
       empresa,
       dtInicial: "2026-09-16",
       dtFinal: "2026-09-30",
+      forcarAtualizacao: false,
       signal: undefined,
     });
     expect(mocks.montarRelatorioCompras).toHaveBeenCalledWith(

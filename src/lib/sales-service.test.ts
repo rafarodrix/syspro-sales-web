@@ -146,6 +146,22 @@ describe("serviço de vendas", () => {
     expect(mocks.consultarVendas).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    { sysproToken: "credencial-nova" },
+    { sysproBaseUrl: "http://localhost:8081" },
+    { sysproUseIis: false },
+    { empresaCodigo: "2" },
+  ])("não reutiliza cache após mudança da identidade da empresa: %j", async (mudanca) => {
+    mocks.consultarVendas
+      .mockResolvedValueOnce([{ empresa_codigo: "1", nf_numero: "antiga" }])
+      .mockResolvedValueOnce([{ empresa_codigo: "1", nf_numero: "nova" }, { empresa_codigo: "2", nf_numero: "nova" }]);
+    const base = parametros({ dtInicial: "2025-01-01", dtFinal: "2025-01-31" });
+    await obterVendas(base);
+    const resultado = await obterVendas({ ...base, empresasLiberadas: [{ ...empresaA, ...mudanca }] });
+    expect(resultado.map(v => v.nf_numero)).toEqual(["nova"]);
+    expect(mocks.consultarVendas).toHaveBeenCalledTimes(2);
+  });
+
   it("usa cache e permite forçar atualização", async () => {
     mocks.consultarVendas
       .mockResolvedValueOnce([{ empresa_codigo: "1", nf_numero: "cache-1" }])

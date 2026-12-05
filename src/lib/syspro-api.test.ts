@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  consultarDinamicaSyspro,
   consultarKardex,
   consultarProducao,
   consultarTitulosPagar,
@@ -44,7 +45,7 @@ describe("cliente da API Syspro", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("http://localhost:8080/api/exporta/produto/venda?dt_inicial=01%2F01%2F2026&dt_final=31%2F01%2F2026");
-    expect(init).toMatchObject({ signal, redirect: "error", cache: "no-store", headers: { Accept: "application/json" } });
+    expect(init).toMatchObject({ signal: expect.any(AbortSignal), redirect: "error", cache: "no-store", headers: { Accept: "application/json" } });
     expect(vendas[0]).toMatchObject({
       empresa_codigo: "1",
       nf_numero: "123",
@@ -146,6 +147,18 @@ describe("cliente da API Syspro", () => {
 
     await expect(consultarKardex(config, periodo)).rejects.toThrow("Resposta vazia");
     await expect(consultarKardex(config, periodo)).rejects.toThrow("JSON inválido");
+  });
+
+  it("protege consultas dinâmicas com o mesmo transporte", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ result: [{ numero: "1" }] })));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(consultarDinamicaSyspro(config, "select 1")).resolves.toEqual([{ numero: "1" }]);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "PUT", redirect: "error", cache: "no-store" });
+  });
+
+  it("rejeita envelope dinâmico inválido", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}")));
+    await expect(consultarDinamicaSyspro(config, "select 1")).rejects.toMatchObject({ status: 502 });
   });
 
   it("rejeita mais de 50 mil registros", async () => {

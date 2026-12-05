@@ -62,6 +62,7 @@ export function TitulosView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           empresaId,
+          forcarAtualizacao: true,
           categoria,
           modo,
           ...(personalizado

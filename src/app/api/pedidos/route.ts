@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
 
   const json = await validarJson(request, vendasQuerySchema, "Parâmetros inválidos.");
   if (!json.ok) return json.response;
-  const { empresaId, dtInicial, dtFinal } = json.value;
+  const { empresaId, dtInicial, dtFinal, forcarAtualizacao } = json.value;
   if (empresaId === "todas" || empresaId.includes(",")) {
     return NextResponse.json(
       { error: "Selecione uma única empresa para consultar pedidos." },
@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
   try {
     const pedidos = await obterPedidos({
       empresa: {
+        id: empresa.id,
         baseUrl: empresa.sysproBaseUrl,
         useIis: empresa.sysproUseIis === true,
         token: empresa.sysproToken ?? null,
@@ -38,6 +39,7 @@ export async function POST(request: NextRequest) {
       inicial: dtInicial,
       final: dtFinal,
       signal: request.signal,
+      forcarAtualizacao,
     });
     return NextResponse.json(
       { pedidos },

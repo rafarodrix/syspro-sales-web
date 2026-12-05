@@ -1,10 +1,9 @@
-import { aguardarConsulta } from "@/lib/consulta-compartilhada";
+import { criarCacheSyspro, chaveConsultaSyspro } from "@/lib/syspro-cache-policy";
 import { consultarVendas, type VendaComEmpresa, type VendaProduto } from "@/lib/syspro-api";
 import { dataInputParaSyspro } from "@/lib/vendas";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
 import { medirOperacao, registrarEvento } from "@/lib/observability";
-import { executarConsultaSyspro } from "@/lib/syspro-concorrencia";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 
 export interface EmpresaInfo {
@@ -20,34 +19,7 @@ export interface EmpresaInfo {
   coberturaCompraDias?: number | null;
 }
 
-interface CacheEntry {
-  timestamp: number;
-  data: VendaComEmpresa[];
-}
-
-const MAX_CACHE_ENTRIES = 24;
-const MAX_CACHE_ROWS = 200_000;
-const vendasCache = new Map<string, CacheEntry>();
-const vendasEmAndamento = new Map<string, Promise<VendaComEmpresa[]>>();
-let cacheGeneration = 0;
-const CACHE_TTL_MS = 45 * 1000; // 45 segundos
-
-function limparCacheExpirado() {
-  const agora = Date.now();
-  for (const [chave, entrada] of vendasCache.entries()) {
-    if (agora - entrada.timestamp > CACHE_TTL_MS) {
-      vendasCache.delete(chave);
-    }
-  }
-
-  let linhas = 0;
-  for (const entrada of vendasCache.values()) linhas += entrada.data.length;
-  for (const [chave, entrada] of vendasCache) {
-    if (vendasCache.size <= MAX_CACHE_ENTRIES && linhas <= MAX_CACHE_ROWS) break;
-    vendasCache.delete(chave);
-    linhas -= entrada.data.length;
-  }
-}
+const vendasCache = criarCacheSyspro<VendaComEmpresa[]>("vendas", () => new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente."));
 
 /**
  * Utilitário para executar promessas em paralelo com limite de concorrência
@@ -107,9 +79,7 @@ export class SalesIntegrationError extends Error {
  * sem o admin precisar esperar o TTL ou marcar "forçar atualização".
  */
 export function limparCacheVendas(): void {
-  cacheGeneration++;
-  vendasCache.clear();
-  vendasEmAndamento.clear();
+  vendasCache.invalidar();
 }
 
 export async function obterVendas({
@@ -134,11 +104,10 @@ export async function obterVendas({
   }
 
   signal?.throwIfAborted();
-  limparCacheExpirado();
 
   const dtIniNormalizada = dtInicial.includes("-") ? dataInputParaSyspro(dtInicial) : dtInicial;
   const dtFimNormalizada = dtFinal.includes("-") ? dataInputParaSyspro(dtFinal) : dtFinal;
-  const geracaoRequisicao = cacheGeneration;
+  const geracaoRequisicao = vendasCache.generation;
 
   // Compartilhamento restrito a esta consulta autorizada: não persistir linhas
   // brutas de outras filiais nem compartilhar credenciais entre requisições.
@@ -149,10 +118,10 @@ export async function obterVendas({
     if (existente) return existente;
     const consulta = consultarSysproAdaptativamente(
       { inicial: dtIniNormalizada, final: dtFimNormalizada },
-      janela => executarConsultaSyspro(config.baseUrl, () => consultarVendas(config, {
+      janela => consultarVendas(config, {
         dtInicial: janela.inicial,
         dtFinal: janela.final,
-      })),
+      }),
     );
     consultasPorServidor.set(chave, consulta);
     return consulta;
@@ -160,29 +129,12 @@ export async function obterVendas({
 
   const consultarEmpresa = async (emp: EmpresaInfo): Promise<VendaComEmpresa[]> => {
     signal?.throwIfAborted();
-    if (geracaoRequisicao !== cacheGeneration) throw new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente.");
+    if (geracaoRequisicao !== vendasCache.generation) throw new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente.");
     const baseUrl = emp.sysproBaseUrl?.trim();
     if (!baseUrl) throw new SalesIntegrationError(`A filial ${emp.razaoSocial} não possui servidor Syspro configurado. A consulta não foi consolidada para evitar totais incompletos.`);
 
-    const cacheKey = `${emp.id}_${dtIniNormalizada}_${dtFimNormalizada}`;
-    const emCache = vendasCache.get(cacheKey);
-
-    if (!forcarAtualizacao && emCache && Date.now() - emCache.timestamp < CACHE_TTL_MS) {
-      vendasCache.delete(cacheKey);
-      vendasCache.set(cacheKey, emCache);
-      registrarEvento("sales_cache_hit", { empresaId: emp.id });
-      return emCache.data;
-    }
-
-    const consultaEmAndamento = vendasEmAndamento.get(cacheKey);
-    if (!forcarAtualizacao && consultaEmAndamento) {
-      registrarEvento("sales_inflight_join", { empresaId: emp.id });
-      return aguardarConsulta(consultaEmAndamento, signal);
-    }
-
-    const geracao = cacheGeneration;
-    if (forcarAtualizacao) vendasCache.delete(cacheKey);
-    const consulta: Promise<VendaComEmpresa[]> = medirOperacao("sales_query", {
+    const cacheKey = chaveConsultaSyspro(emp, dtIniNormalizada, dtFimNormalizada);
+    return vendasCache.consultar(cacheKey, () => medirOperacao("sales_query", {
       empresaId: emp.id,
       periodoInicial: dtIniNormalizada,
       periodoFinal: dtFimNormalizada,
@@ -207,7 +159,7 @@ export async function obterVendas({
 
         return filtradas;
       } catch (err) {
-        console.error(`[sales-service] Erro ao consultar vendas da empresa ${emp.id}:`, err);
+        registrarEvento("sales_integration_failure", { empresaId: emp.id, status: (err as { status?: number } | null)?.status });
         // 401 é configuração, não indisponibilidade: a mensagem precisa dizer isso.
         const status = (err as { status?: number } | null)?.status;
         const mensagem = status === 401
@@ -215,19 +167,7 @@ export async function obterVendas({
           : `Não foi possível consultar a filial ${emp.razaoSocial}. A consolidação não foi gerada para evitar totais incompletos.`;
         throw new SalesIntegrationError(mensagem, { cause: err });
       }
-    }).then(dados => {
-      if (geracao !== cacheGeneration) throw new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente.");
-      if (vendasEmAndamento.get(cacheKey) === consulta) {
-        if (dados.length <= MAX_CACHE_ROWS) vendasCache.set(cacheKey, { timestamp: Date.now(), data: dados });
-        limparCacheExpirado();
-      }
-      return dados;
-    }).finally(() => {
-      if (vendasEmAndamento.get(cacheKey) === consulta) vendasEmAndamento.delete(cacheKey);
-    });
-
-    vendasEmAndamento.set(cacheKey, consulta);
-    return aguardarConsulta(consulta, signal);
+    }), { signal, forcar: forcarAtualizacao, generation: geracaoRequisicao });
   };
 
   if (empresaSelecionadaId === "todas") {

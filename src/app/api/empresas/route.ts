@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, validarJson } from "@/lib/api-route";
 import { prisma } from "@/lib/database";
-import { limparCacheVendas } from "@/lib/sales-service";
+import { invalidarCachesSyspro } from "@/lib/syspro-cache-policy";
 import { mesmoServidor, tokenDoServidor } from "@/lib/servidor-syspro";
 import { empresaCreateSchema, empresaUpdateSchema, limitesEstoqueEmpresaSchema } from "@/lib/validations";
 
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
       }
       return criada;
     });
-    limparCacheVendas();
+    invalidarCachesSyspro();
     return NextResponse.json({ empresa: { id: empresa.id } }, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message.includes("Unique constraint")) {
@@ -174,7 +174,7 @@ export async function PATCH(request: NextRequest) {
 
       return NextResponse.json({ ok: true });
     });
-    if (resultado.ok) limparCacheVendas();
+    if (resultado.ok) invalidarCachesSyspro();
     return resultado;
   } catch {
     return NextResponse.json({ error: "Erro ao atualizar empresa." }, { status: 500 });
@@ -198,7 +198,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     await prisma.empresa.delete({ where: { id } });
-    limparCacheVendas();
+    invalidarCachesSyspro();
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "Erro ao remover empresa." }, { status: 500 });

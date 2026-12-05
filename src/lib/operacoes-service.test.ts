@@ -1,0 +1,54 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const mocks = vi.hoisted(() => ({ pagar: vi.fn(), receber: vi.fn(), producao: vi.fn() }));
+vi.mock("@/lib/syspro-api", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/syspro-api")>(),
+  consultarTitulosPagar: mocks.pagar, consultarTitulosReceber: mocks.receber, consultarProducao: mocks.producao,
+}));
+import { obterTitulos, obterProducao } from "./operacoes-service";
+import { invalidarCachesSyspro, chaveConsultaSyspro } from "./syspro-cache-policy";
+const empresa = { id: "a", empresaCodigo: "01", cnpj: "123", razaoSocial: "A", sysproBaseUrl: "http://localhost:8080" };
+const base = { empresa, dtInicial: "2026-01-01", dtFinal: "2026-01-31" };
+beforeEach(() => {
+  invalidarCachesSyspro();
+  for (const mock of Object.values(mocks)) mock.mockReset().mockResolvedValue([{ empresa_codigo: "1" }, { empresa_codigo: "2" }]);
+});
+describe("operações autorizadas", () => {
+  it("reutiliza apenas títulos da empresa e separa categoria e credencial", async () => {
+    const a = await obterTitulos({ ...base, categoria: "pagar" });
+    expect(a.itens).toHaveLength(1);
+    expect(a.ignoradosPorEmpresa).toBe(1);
+    expect(await obterTitulos({ ...base, categoria: "pagar" })).toEqual(a);
+    expect(mocks.pagar).toHaveBeenCalledOnce();
+    await obterTitulos({ ...base, categoria: "receber" });
+    expect(mocks.receber).toHaveBeenCalledOnce();
+    await obterTitulos({ ...base, categoria: "pagar", empresa: { ...empresa, sysproToken: "novo" } });
+    expect(mocks.pagar).toHaveBeenCalledTimes(2);
+  });
+  it("não devolve produção de empresa divergente nem cacheia falha", async () => {
+    mocks.producao.mockResolvedValueOnce([{ empresa_codigo: "2" }]);
+    await expect(obterProducao(base)).rejects.toMatchObject({ status: 502 });
+    expect((await obterProducao(base)).itens).toHaveLength(1);
+    expect(mocks.producao).toHaveBeenCalledTimes(2);
+  });
+  it("invalida os dois domínios e conserva timestamp nos acertos", async () => {
+    const a = await obterProducao(base);
+    await obterTitulos({ ...base, categoria: "pagar" });
+    expect((await obterProducao(base)).consultadoEm).toBe(a.consultadoEm);
+    invalidarCachesSyspro();
+    await obterProducao(base);
+    await obterTitulos({ ...base, categoria: "pagar" });
+    expect(mocks.producao).toHaveBeenCalledTimes(2);
+    expect(mocks.pagar).toHaveBeenCalledTimes(2);
+  });
+  it("atualização forçada ignora resultado armazenado", async () => {
+    await obterProducao(base);
+    await obterProducao({ ...base, forcarAtualizacao: true });
+    expect(mocks.producao).toHaveBeenCalledTimes(2);
+  });
+  it("normaliza datas na identidade sem expor token", () => {
+    const emp = { ...empresa, sysproToken: "segredo-teste" };
+    const a = chaveConsultaSyspro(emp, "01/01/2026", "31/01/2026");
+    expect(a).toBe(chaveConsultaSyspro(emp, "2026-01-01", "2026-01-31"));
+    expect(a).not.toContain("segredo-teste");
+  });
+});

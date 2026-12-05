@@ -178,6 +178,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
           codigoAuxiliar: codigo,
           dtInicial: dataInputParaSyspro(periodoConsulta.inicial),
           dtFinal: dataInputParaSyspro(periodoConsulta.final),
+          forcarAtualizacao: true,
         }),
       });
       const dados = await resposta.json().catch(() => ({})) as Partial<RespostaEstoque> & { error?: string };

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, buscarEmpresaAutorizada, validarJson } from "@/lib/api-route";
-import { consultarProducao, SysproApiError } from "@/lib/syspro-api";
-import { normalizarProducao, resumirProducao } from "@/lib/producao";
+import { SysproApiError } from "@/lib/syspro-api";
+import { obterProducao } from "@/lib/operacoes-service";
+import { resumirProducao } from "@/lib/producao";
 import { vendasQuerySchema } from "@/lib/validations";
 
 export async function POST(request: NextRequest) {
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
 
     const json = await validarJson(request, vendasQuerySchema, "Parâmetros inválidos.");
     if (!json.ok) return json.response;
-    const { empresaId, dtInicial, dtFinal } = json.value;
+    const { empresaId, dtInicial, dtFinal, forcarAtualizacao } = json.value;
 
     if (empresaId === "todas" || empresaId.includes(",")) {
       return NextResponse.json(
@@ -46,14 +47,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const config = { baseUrl: empresa.sysproBaseUrl, useIis: empresa.sysproUseIis === true, token: empresa.sysproToken ?? null };
-    let brutos: unknown[];
+    let resultado: Awaited<ReturnType<typeof obterProducao>>;
     try {
-      brutos = (await consultarProducao(
-        config,
-        { dtInicial, dtFinal },
-        request.signal,
-      )) as unknown[];
+      resultado = await obterProducao({ empresa, dtInicial, dtFinal, forcarAtualizacao, signal: request.signal });
     } catch (erro) {
       if (erro instanceof SysproApiError && erro.status === 401) {
         return NextResponse.json(
@@ -69,28 +65,15 @@ export async function POST(request: NextRequest) {
       throw erro;
     }
 
-    const normalizarCodigo = (valor: string) => valor.trim().replace(/^0+/, "") || "0";
-    const codigoEmpresa = normalizarCodigo(empresa.empresaCodigo);
-    const mesmaEmpresa = (item: unknown) => {
-      const codigo = String((item as Record<string, unknown>)?.empresa_codigo ?? "").trim();
-      return !codigo || normalizarCodigo(codigo) === codigoEmpresa;
-    };
-    let considerados = brutos.filter(mesmaEmpresa);
-    // A base pode devolver sempre o mesmo empresa_codigo (ex.: 001) para qualquer
-    // filial da mesma instalação. Nesse caso, mostrar os dados com aviso é melhor
-    // do que exibir tela vazia.
-    const baseSemFiltro = considerados.length === 0 && brutos.length > 0;
-    if (baseSemFiltro) considerados = brutos;
-
-    const itens = considerados.map((item) => normalizarProducao(item));
+    const itens = resultado.itens;
     return NextResponse.json(
       {
         empresaId: empresa.id,
         empresaNome: empresa.razaoSocial,
         periodo: { inicial: dtInicial, final: dtFinal },
-        consultadoEm: new Date().toISOString(),
-        ignoradosPorEmpresa: baseSemFiltro ? 0 : brutos.length - considerados.length,
-        avisoEmpresa: baseSemFiltro,
+        consultadoEm: resultado.consultadoEm,
+        ignoradosPorEmpresa: resultado.ignoradosPorEmpresa,
+        avisoEmpresa: resultado.ignoradosPorEmpresa > 0,
         itens,
         resumo: resumirProducao(itens),
       },
@@ -100,7 +83,7 @@ export async function POST(request: NextRequest) {
     if (erro instanceof SysproApiError) {
       return NextResponse.json(
         { error: `Falha ao consultar o Syspro: ${erro.message}` },
-        { status: 502 },
+        { status: erro.status === 400 || erro.status === 409 || erro.status === 503 || erro.status === 504 ? erro.status : 502 },
       );
     }
     const mensagem = erro instanceof Error ? erro.message : "Erro ao consultar produção.";

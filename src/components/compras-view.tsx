@@ -294,7 +294,7 @@ export function ComprasView({
                 detalhe: `${formatarNumero(relatorio.resumo.quantidadeVendida, 0)} un`,
               },
               {
-                rotulo: "Devolvido (EDV)",
+                rotulo: "Devoluções de venda",
                 valor: formatarMoeda(relatorio.resumo.valorDevolvido),
                 detalhe: `${formatarPercentual(relatorio.resumo.taxaDevolucaoValor, 1)} do valor`,
               },
@@ -452,14 +452,14 @@ export function ComprasView({
                     },
                     {
                       id: "edv",
-                      header: <>Devoluções EDV</>,
+                      header: <>Devoluções de venda</>,
                       kind: "number",
                       value: (item) => item.quantidadeDevolvida,
                       cell: (item) => <>{formatarNumero(item.quantidadeDevolvida, 0)}</>,
                     },
                     {
                       id: "demanda",
-                      header: <span title="Vendido menos devoluções EDV, limitado ao mínimo zero">Demanda</span>,
+                      header: <span title="Vendido menos devoluções de venda, limitado ao mínimo zero">Demanda</span>,
                       kind: "number",
                       value: (item) => item.demandaLiquida,
                       cell: (item) => <span className="font-semibold">{formatarNumero(item.demandaLiquida, 0)}</span>,

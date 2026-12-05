@@ -1,7 +1,8 @@
+import type { ProdutoComercial } from "@/lib/comercial-produtos";
 import type { ItemRelatorioCompras, RelatorioCompras } from "@/lib/relatorio-compras";
 import { calcularPercentual } from "@/lib/metricas-negocio";
 
-export interface ItemAnaliseMargem extends ItemRelatorioCompras {
+export interface ItemAnaliseMargem extends Omit<ItemRelatorioCompras, "estoqueAtual" | "mediaDiaria" | "coberturaDias" | "diasComEstoque" | "diasEmRuptura" | "diasConsiderados" | "semBaseEstoque" | "dataUltimoMovimento" | "custoEstoqueAquisicao" | "custoEstoqueReposicao">, Partial<Pick<ItemRelatorioCompras, "estoqueAtual" | "mediaDiaria" | "coberturaDias" | "diasComEstoque" | "diasEmRuptura" | "diasConsiderados" | "semBaseEstoque" | "dataUltimoMovimento" | "custoEstoqueAquisicao" | "custoEstoqueReposicao">> {
   empresaId: string;
   empresaNome: string;
   custoAntesEdv: number | null;
@@ -52,7 +53,7 @@ export const CRITERIOS_ORDENACAO_MARGEM: Array<{
   },
   {
     valor: "impacto",
-    rotulo: "Maior impacto de EDV",
+    rotulo: "Maior impacto das devoluções",
     descricao: "Ordena pela maior perda de lucro causada por devolução (mais negativo primeiro)",
   },
   {
@@ -62,7 +63,7 @@ export const CRITERIOS_ORDENACAO_MARGEM: Array<{
   },
   {
     valor: "lucro",
-    rotulo: "Maior lucro após EDV",
+    rotulo: "Maior lucro após devoluções",
     descricao: "Ordena pelo lucro bruto depois das devoluções",
   },
 ];
@@ -97,7 +98,7 @@ export function ordenarItensMargem(
 }
 
 export function montarAnaliseMargens(
-  relatorios: Array<{ empresaId: string; empresaNome: string; relatorio: RelatorioCompras }>,
+  relatorios: Array<{ empresaId: string; empresaNome: string; relatorio: RelatorioCompras | { itens: ProdutoComercial[] } }>,
   margemBaixaAbaixoDe = 20,
 ): AnaliseMargens {
   const itens = relatorios.flatMap(({ empresaId, empresaNome, relatorio }) =>

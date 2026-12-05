@@ -9,8 +9,8 @@
  * AAAA-MM-DD. O filtro de empresa é aplicado em memória (o código da empresa
  * tem zeros à esquerda que variam por instalação).
  */
-import { SysproApiError } from "@/lib/syspro-api";
-import { sanitizarSysproUrl } from "@/lib/validations";
+import { criarCacheSyspro, chaveConsultaSyspro } from "@/lib/syspro-cache-policy";
+import { consultarDinamicaSyspro, SysproApiError } from "@/lib/syspro-api";
 import { fechamentoConfiavel, type PedidoSyspro } from "@/lib/pedidos";
 import { normalizarDataIso } from "@/lib/periodo";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
@@ -20,6 +20,8 @@ export interface ConfigPedidos {
   useIis?: boolean | null;
   token?: string | null;
 }
+
+const cachePedidos = criarCacheSyspro<PedidoSyspro[]>("entregas", () => new SysproApiError("A configuração mudou durante a consulta. Consulte novamente.", 409));
 
 const PADRAO_DATA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -87,11 +89,13 @@ export async function obterPedidos({
   inicial,
   final,
   signal,
+  forcarAtualizacao = false,
 }: {
-  empresa: ConfigPedidos & { empresaCodigo?: string | null };
+  empresa: ConfigPedidos & { id?: string; empresaCodigo?: string | null };
   inicial: string;
   final: string;
   signal?: AbortSignal;
+  forcarAtualizacao?: boolean;
 }): Promise<PedidoSyspro[]> {
   const inicio = normalizarDataIso(inicial);
   const fim = normalizarDataIso(final);
@@ -102,55 +106,9 @@ export async function obterPedidos({
     throw new SysproApiError("A empresa selecionada não possui uma origem Syspro configurada.", 400);
   }
 
-  const base = sanitizarSysproUrl(empresa.baseUrl);
-  const prefixo = empresa.useIis ? "/sysproserverisapi.dll" : "";
-  const url = `${base}${prefixo}/api/dynamic/query`;
-
-  let resposta: Response;
-  try {
-    resposta = await fetch(url, {
-      method: "PUT",
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        ...(empresa.token?.trim() ? { Authorization: `Bearer ${empresa.token.trim()}` } : {}),
-      },
-      body: JSON.stringify({ sql: montarSql(inicio, fim) }),
-      cache: "no-store",
-    });
-  } catch (erro) {
-    throw new SysproApiError(
-      `Não foi possível falar com o SysproServer em ${base}: ${erro instanceof Error ? erro.message : "erro de rede"}`,
-      502,
-    );
-  }
-
-  if (!resposta.ok) {
-    const corpo = await resposta.text().catch(() => "");
-    if (resposta.status === 401) {
-      throw new SysproApiError(
-        "A API do Syspro exigiu autenticação (HTTP 401). Configure o Token da API desta empresa em Configurações.",
-        401,
-      );
-    }
-    if (resposta.status === 404) {
-      throw new SysproApiError(
-        "A rota /api/dynamic/query não está disponível nesta instalação do SysproServer.",
-        404,
-      );
-    }
-    throw new SysproApiError(
-      `Erro ${resposta.status} ao consultar pedidos no Syspro. ${corpo.slice(0, 200)}`.trim(),
-      502,
-    );
-  }
-
-  const dados = (await resposta.json().catch(() => null)) as { result?: unknown } | null;
-  if (!Array.isArray(dados?.result)) {
-    throw new SysproApiError("Resposta inválida do SysproServer: esperada a coleção result de pedidos.", 502);
-  }
-  const linhas = dados.result;
+  const config = { baseUrl: empresa.baseUrl, useIis: Boolean(empresa.useIis), token: empresa.token };
+  const buscar = async (sinal?: AbortSignal) => {
+  const linhas = await consultarDinamicaSyspro(config, montarSql(inicio, fim), sinal);
   if (linhas.some(linha => !linha || typeof linha !== "object" || Array.isArray(linha) || !Object.hasOwn(linha, "numero") || !Object.hasOwn(linha, "empresa_codigo"))) {
     throw new SysproApiError("Formato dos pedidos incompatível com a consulta de entregas.", 502);
   }
@@ -159,4 +117,8 @@ export async function obterPedidos({
     .map((linha) => normalizarPedido(linha as Record<string, unknown>))
     .filter((pedido): pedido is PedidoSyspro => pedido !== null)
     .filter((pedido) => mesmaEmpresaCodigo(pedido.empresaCodigo, empresa.empresaCodigo));
+  };
+  if (!empresa.id) return buscar(signal);
+  const chave = chaveConsultaSyspro({ id: empresa.id, empresaCodigo: empresa.empresaCodigo ?? "", sysproBaseUrl: config.baseUrl, sysproUseIis: config.useIis, sysproToken: config.token }, inicio, fim);
+  return cachePedidos.consultar(chave, () => buscar(), { generation: cachePedidos.generation, signal, forcar: forcarAtualizacao });
 }

@@ -1,4 +1,5 @@
-import { consultarKardex } from "@/lib/syspro-api";
+import { criarCacheSyspro, chaveConsultaSyspro } from "@/lib/syspro-cache-policy";
+import { consultarKardex, SysproApiError } from "@/lib/syspro-api";
 import {
   normalizarMovimentoKardex,
   validarPeriodoKardex,
@@ -8,6 +9,8 @@ import { dataInputParaSyspro } from "@/lib/vendas";
 import type { EmpresaInfo } from "@/lib/sales-service";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
+
+const cacheEstoque = criarCacheSyspro<MovimentoKardex[]>("estoque", () => new SysproApiError("A configuração mudou durante a consulta. Consulte novamente.", 409));
 
 export class EstoqueQueryError extends Error {
   constructor(message: string, public status: 400 | 429) {
@@ -22,12 +25,14 @@ export async function obterMovimentosEstoque({
   dtFinal,
   codigoAuxiliar,
   signal,
+  forcarAtualizacao = false,
 }: {
   empresa: EmpresaInfo;
   dtInicial: string;
   dtFinal: string;
   codigoAuxiliar?: string;
   signal?: AbortSignal;
+  forcarAtualizacao?: boolean;
 }): Promise<MovimentoKardex[]> {
   if (!validarPeriodoKardex(dtInicial, dtFinal)) {
     throw new EstoqueQueryError("Informe um período válido para consultar o Kardex.", 400);
@@ -38,6 +43,8 @@ export async function obterMovimentosEstoque({
 
   const paraSyspro = (data: string) => data.includes("-") ? dataInputParaSyspro(data) : data;
   const codigoNormalizado = codigoAuxiliar?.trim().toLocaleUpperCase("pt-BR");
+  const chave = chaveConsultaSyspro(empresa, dtInicial, dtFinal, [codigoAuxiliar?.trim() ?? null]);
+  return cacheEstoque.consultar(chave, async () => {
   const dados = await consultarSysproAdaptativamente(
     { inicial: dtInicial, final: dtFinal },
     (janela) => consultarKardex({
@@ -48,7 +55,7 @@ export async function obterMovimentosEstoque({
       dtInicial: paraSyspro(janela.inicial),
       dtFinal: paraSyspro(janela.final),
       codigoAuxiliar: codigoAuxiliar?.trim() || undefined,
-    }, signal),
+    }, undefined),
   );
 
   return dados
@@ -62,4 +69,5 @@ export async function obterMovimentosEstoque({
       empresaCnpj: empresa.cnpj,
       empresaNome: empresa.razaoSocial,
     }));
+  }, { generation: cacheEstoque.generation, signal, forcar: forcarAtualizacao });
 }

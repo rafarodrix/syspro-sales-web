@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, validarJson } from "@/lib/api-route";
 import { prisma } from "@/lib/database";
 import { temAcessoTodasEmpresas } from "@/lib/role-permissions";
-import { sanitizarSysproUrl } from "@/lib/validations";
+import { consultarDinamicaSyspro, SysproApiError } from "@/lib/syspro-api";
 import { vendasQuerySchema } from "@/lib/validations";
 
 /**
@@ -47,10 +47,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Empresa não encontrada ou não liberada." }, { status: 403 });
     }
 
-    const base = sanitizarSysproUrl(empresa.sysproBaseUrl);
-    const prefixo = empresa.sysproUseIis ? "/sysproserverisapi.dll" : "";
-    const url = `${base}${prefixo}/api/dynamic/query`;
-
     const sql = [
       "select p.id_participante as id, p.nome as nome, f.tp_fone as tipo, f.ddd as ddd, f.fone as fone",
       "from participante p",
@@ -58,43 +54,9 @@ export async function POST(request: NextRequest) {
       "where p.nome is not null",
     ].join("\n");
 
-    const resposta = await fetch(url, {
-      method: "PUT",
-      signal: AbortSignal.timeout(120_000),
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        ...(empresa.sysproToken?.trim() ? { Authorization: `Bearer ${empresa.sysproToken.trim()}` } : {}),
-      },
-      body: JSON.stringify({ sql }),
-      cache: "no-store",
-    });
-
-    if (resposta.status === 404) {
-      return NextResponse.json(
-        {
-          error:
-            "Esta instalação do SysproServer não expõe /api/dynamic/query: o telefone do cliente não pode ser lido aqui.",
-        },
-        { status: 501 },
-      );
-    }
-    if (resposta.status === 401) {
-      return NextResponse.json(
-        { error: "A API do Syspro exigiu autenticação (HTTP 401). Confira o token da empresa." },
-        { status: 401 },
-      );
-    }
-    if (!resposta.ok) {
-      const corpo = await resposta.text().catch(() => "");
-      return NextResponse.json(
-        { error: `Erro ${resposta.status} ao ler o cadastro de clientes. ${corpo.slice(0, 160)}`.trim() },
-        { status: 502 },
-      );
-    }
-
-    const dados = (await resposta.json().catch(() => null)) as { result?: unknown } | null;
-    const linhas = Array.isArray(dados?.result) ? (dados!.result as Record<string, unknown>[]) : [];
+    const linhas = await consultarDinamicaSyspro({
+      baseUrl: empresa.sysproBaseUrl, useIis: Boolean(empresa.sysproUseIis), token: empresa.sysproToken,
+    }, sql, request.signal);
 
     const porCliente = new Map<string, { id: string; nome: string; telefone: string; tipo: string }>();
     for (const linha of linhas) {
@@ -125,10 +87,13 @@ export async function POST(request: NextRequest) {
         })),
         total: porCliente.size,
       },
-      { headers: { "Cache-Control": "private, max-age=300" } },
+      { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
-    const mensagem = error instanceof Error ? error.message : "Erro ao ler o cadastro de clientes.";
-    return NextResponse.json({ error: mensagem }, { status: 500 });
+    if (error instanceof SysproApiError) {
+      const status = error.status === 404 ? 501 : error.status === 401 ? 401 : error.status === 504 ? 504 : 502;
+      return NextResponse.json({ error: error.message }, { status });
+    }
+    return NextResponse.json({ error: "Erro ao ler o cadastro de clientes." }, { status: 500 });
   }
 }
