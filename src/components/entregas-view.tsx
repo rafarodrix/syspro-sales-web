@@ -161,6 +161,7 @@ export function EntregasView({
           empresaId,
           dtInicial: proximoPeriodo.inicial,
           dtFinal: proximoPeriodo.final,
+          forcarAtualizacao: !silenciosa,
         }),
       });
       const dados = (await resposta.json().catch(() => ({}))) as {
