@@ -1,5 +1,6 @@
 import { sanitizarSysproUrl } from "@/lib/validations";
 import { executarConsultaSyspro } from "@/lib/syspro-concorrencia";
+import { circuitoSyspro, CircuitoSysproAberto } from "@/lib/syspro-circuit-breaker";
 import { medirOperacao } from "@/lib/observability";
 
 /**
@@ -201,6 +202,7 @@ export async function requisitarSyspro<T>(
   return medirOperacao("syspro_http", { method: options.method ?? "GET", route: options.path }, async () => {
     try {
       return await executarConsultaSyspro(baseUrl, async () => {
+        return circuitoSyspro.executar(baseUrl, async () => {
         const res = await fetch(url.href, {
           method: options.method ?? "GET", signal, redirect: "error", cache: "no-store",
           headers: {
@@ -221,10 +223,12 @@ export async function requisitarSyspro<T>(
         }
         const data = await lerRespostaJsonLimitada<T>(res);
         return { data: data as T, status: res.status };
+        }, error => !options.signal?.aborted && (timeout.aborted || error instanceof TypeError || (error instanceof SysproApiError && [500, 503, 504].includes(error.status ?? 0))));
       }, signal);
     } catch (error) {
       if (options.signal?.aborted) throw options.signal.reason;
       if (timeout.aborted) throw new SysproApiError("Tempo limite da consulta Syspro excedido.", 504);
+      if (error instanceof CircuitoSysproAberto) throw new SysproApiError(error.message, 503);
       if (error instanceof SysproApiError) throw error;
       throw new SysproApiError("Não foi possível concluir a comunicação com o SysproServer.", 502);
     }
