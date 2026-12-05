@@ -299,6 +299,7 @@ export function DashboardView({
     () => gerarAlertasGerenciais(
       vendas,
       comparacaoDisponivel ? vendasAnteriores : [],
+      Number.POSITIVE_INFINITY,
     ),
     [vendas, vendasAnteriores, comparacaoDisponivel],
   );
