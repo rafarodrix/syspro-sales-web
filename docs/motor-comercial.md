@@ -20,3 +20,6 @@ O transporte, concorrência, autenticação e cache de consultas pertencem ao mo
 6. Medir HTTP, bytes, processamento e memória antes/depois; remover duplicações somente após homologação.
 
 Não há mudança de rota do SysproServer nesta fase. Testes e benchmark precisam ser executados antes da incorporação à main.
+
+## Contrato de não regressão de Compras
+Preservar integralmente janelas de Kardex, histórico de 30 dias, saldo até hoje, ordem de movimentos, critérios de ruptura, cobertura, curva, marcas, filtros e exportações. A fase de rentabilidade usa comercial-produtos.ts sem reconstruir estoque; comercial-dados-service.ts mantém a aquisição anterior. Não reduzir histórico ou filtrar EDVs no servidor sem comprovar a equivalência e a disponibilidade de marcas. Testes de paridade por grupo de estoque são gates obrigatórios, ainda não executados.
