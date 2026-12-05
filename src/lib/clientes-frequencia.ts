@@ -88,7 +88,12 @@ export interface FrequenciaCliente {
 }
 
 export type SegmentoFrequencia =
-  "todos" | "regulares" | "unico-dia" | "sem-compra";
+  | "todos"
+  | "regulares"
+  | "unico-dia"
+  | "sem-compra"
+  | "em-risco"
+  | "prioridade-alta";
 
 export function filtrarFrequencia(
   itens: FrequenciaCliente[],
@@ -107,7 +112,11 @@ export function filtrarFrequencia(
       (segmento !== "regulares" ||
         item.mesesComCompra === item.porMes.length) &&
       (segmento !== "unico-dia" || item.diasComCompra === 1) &&
-      (segmento !== "sem-compra" || item.situacao === "sem-compra"),
+      (segmento !== "sem-compra" || item.situacao === "sem-compra") &&
+      (segmento !== "em-risco" ||
+        item.tendencia === "em-risco" ||
+        item.tendencia === "inativo") &&
+      (segmento !== "prioridade-alta" || item.prioridade === "alta"),
   );
 }
 
