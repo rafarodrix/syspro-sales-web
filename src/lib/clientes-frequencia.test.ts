@@ -315,7 +315,7 @@ describe("frequência de clientes", () => {
       (item) => item.nome === "CLIENTE B",
     );
 
-    expect(clienteA?.tendencia).toBe("desacelerando");
+    expect(clienteA?.tendencia).toBe("em-risco");
     expect(clienteA?.recenciaRelativa).not.toBeNull();
     expect(clienteB?.situacao).toBe("ambos");
   });
