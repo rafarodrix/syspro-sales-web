@@ -24,6 +24,7 @@ import {
   analiseFinanceira,
   agruparVendasPorNota,
   calcularVariacoesPeriodo,
+  resumoVendas,
   concentracaoTopN,
   analiseClientesNovosRecorrentes,
   analiseContribuicaoVariacao,
@@ -212,6 +213,7 @@ export function RelatoriosView({
   );
 
   // Comparativo do período (métricas centrais) — infraestrutura já usada no Dashboard.
+  const resumoRastreavel = useMemo(() => abaAtiva === "margens" ? undefined : resumoVendas(abaAtiva === "clientes" ? vendasClientes : vendas), [abaAtiva, vendasClientes, vendas]);
   const variacoesPeriodo = useMemo(
     () =>
       calcularVariacoesPeriodo(
@@ -1140,6 +1142,8 @@ export function RelatoriosView({
                     compacto
                     comparacaoDisponivel={comparacaoDisponivel}
                     mostrarClientes={abaAtiva === "clientes"}
+                    resumo={resumoRastreavel}
+                    contexto={{empresaId, empresaNome: rotuloEmpresa, periodo: periodoConsultado, universo: "Período consultado, antes dos filtros locais da tabela"}}
                     itensExtra={indicadoresContextuais}
                   />
                   </section>
