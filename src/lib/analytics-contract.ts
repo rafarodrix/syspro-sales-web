@@ -120,3 +120,31 @@ export function indicadoresComerciais(resumo: Pick<import("./vendas").ResumoVend
     coberturaCusto: observacao(resumo.faturamento > 0 ? resumo.coberturaCusto : null),
   };
 }
+
+export type IndicadorComercialId = keyof ReturnType<typeof indicadoresComerciais>;
+export type ContextoIndicador = { empresaId: string; empresaNome: string; periodo: PeriodoAnalitico };
+export type RastreabilidadeIndicador = {
+  metricId: IndicadorComercialId;
+  contexto: ContextoIndicador;
+  observation: Observacao;
+  coberturaFonte: Cobertura;
+  coberturaCusto: Observacao;
+  bases: { rotulo: string; valor: Observacao; unidade: string }[];
+  href?: string;
+};
+
+/** Only the applied context is passed here; never derive it from draft controls. */
+export function rastrearIndicador(metricId: IndicadorComercialId, resumo: Parameters<typeof indicadoresComerciais>[0], contexto: ContextoIndicador, podeVerVendas: boolean): RastreabilidadeIndicador {
+  const dados = indicadoresComerciais(resumo);
+  const bases: RastreabilidadeIndicador["bases"] = [];
+  if (metricId === "ticket") bases.push({rotulo:"Faturamento",valor:dados.faturamento,unidade:"BRL"},{rotulo:"Documentos faturados",valor:dados.notas,unidade:"documentos"});
+  if (metricId === "lucroBruto" || metricId === "margemBruta" || metricId === "coberturaCusto") {
+    bases.push({rotulo:"Receita com custo válido",valor:observacao(resumo.faturamentoComCusto),unidade:"BRL"});
+    if (metricId === "margemBruta") bases.push({rotulo:"Lucro bruto coberto",valor:dados.lucroBruto,unidade:"BRL"});
+    if (metricId === "coberturaCusto") bases.push({rotulo:"Faturamento",valor:dados.faturamento,unidade:"BRL"});
+  }
+  const href = podeVerVendas && contexto.empresaId && ["faturamento","notas","ticket","itens"].includes(metricId)
+    ? "/vendas?" + new URLSearchParams({empresa:contexto.empresaId,periodoInicial:contexto.periodo.inicial,periodoFinal:contexto.periodo.final}).toString()
+    : undefined;
+  return {metricId,contexto,observation:dados[metricId],coberturaFonte:"unknown",coberturaCusto:dados.coberturaCusto,bases,href};
+}
