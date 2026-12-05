@@ -4,7 +4,6 @@ import { useEffect, useState, useMemo } from "react";
 import { ReportContext } from "./relatorios/report-context";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { razaoObservada } from "@/lib/analytics-contract";
 import { erroPeriodo } from "@/lib/periodo";
 import { REPORT_DEFINITIONS } from "./relatorios/report-definitions";
@@ -1061,7 +1060,7 @@ export function RelatoriosView({
         </label>
         <PageHeader
           titulo={relatorioAtivo?.label ?? "Relatório Analítico"}
-          meta={`${rotuloEmpresa} · ${formatarDataInputParaBR(periodoConsultado.inicial)} a ${formatarDataInputParaBR(periodoConsultado.final)}`}
+          meta={<><span className="block font-medium text-foreground">{rotuloEmpresa}</span><span className="block">Período aplicado: {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}</span></>}
           acoes={
             <Button type="button" size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" aria-pressed={visaoFavorita}
               onClick={() => {
@@ -1093,7 +1092,7 @@ export function RelatoriosView({
               (comparacaoPersonalizada.inicial !== periodoAnterior?.inicial ||
                 comparacaoPersonalizada.final !== periodoAnterior?.final)) ? (
               <p role="status" className="text-xs text-muted-foreground">
-                Alterações pendentes. Clique em Consultar para aplicar.
+                Alterações pendentes. Os resultados continuam no período aplicado. Clique em Consultar para atualizar.
               </p>
             ) : null}
             {abaAtiva !== "margens" && !comparacaoDisponivel && !comparando && !loading && !erro ? (
@@ -1168,32 +1167,8 @@ export function RelatoriosView({
                   ) : null}
                 </div>
 
-            {abasComBusca.has(abaAtiva) || abaAtiva === "curva-abc" || abaAtiva === "clientes" ? (
-              <DataFilterBar
-                busca={busca}
-                onBuscaChange={setBusca}
-                placeholder="Pesquisar registros desta visão..."
-                temFiltrosAtivos={Boolean(busca.trim()) || (abaAtiva === "clientes" && filtroClasseCli !== "todas") || (abaAtiva === "curva-abc" && filtroClasseAbc !== "todas")}
-                onLimpar={() => {
-                  setBusca("");
-                  if (abaAtiva === "clientes") setFiltroClasseCli("todas");
-                  if (abaAtiva === "curva-abc") setFiltroClasseAbc("todas");
-                }}
-              >
-                {abaAtiva === "curva-abc" || abaAtiva === "clientes" ? (
-                  <FiltroRelatorio
-                    rotulo="Classe ABC"
-                    valor={abaAtiva === "clientes" ? filtroClasseCli : filtroClasseAbc}
-                    onChange={(valor) => abaAtiva === "clientes"
-                      ? setFiltroClasseCli(valor as "todas" | "A" | "B" | "C")
-                      : setFiltroClasseAbc(valor as "todas" | "A" | "B" | "C")}
-                    opcoes={["todas", "A", "B", "C"].map((valor) => ({
-                      valor,
-                      rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`,
-                    }))}
-                  />
-                ) : null}
-              </DataFilterBar>
+            {!["clientes", "curva-abc", "vendedores", "departamentos"].includes(abaAtiva) && abasComBusca.has(abaAtiva) ? (
+              <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
             ) : null}
 
                 {/* Visão de resultados */}
@@ -1206,6 +1181,8 @@ export function RelatoriosView({
                     itensFiltrados={itensAbcFiltrados}
                     busca={busca}
                     classe={filtroClasseAbc}
+                    onBuscaChange={setBusca}
+                    onClasseChange={setFiltroClasseAbc}
                     concentracaoTop10={
                       concentracaoProdutosTop20
                         ? concentracaoTopN(
@@ -1244,6 +1221,8 @@ export function RelatoriosView({
                     frequencia={frequenciaClientes}
                     busca={busca}
                     classe={filtroClasseCli}
+                    onBuscaChange={setBusca}
+                    onClasseChange={setFiltroClasseCli}
                     contexto={{
                       empresaNome: rotuloEmpresa,
                       cnpj: modoConsolidado ? undefined : empresaAtual?.cnpj,
@@ -1277,6 +1256,8 @@ export function RelatoriosView({
                 {abaAtiva === "departamentos" && (
                   <AbaDepartamentos
                     deptosFiltrados={deptosFiltrados}
+                    busca={busca}
+                    onBuscaChange={setBusca}
                     deptosAnteriores={deptosAnteriores}
                     comparacaoDisponivel={comparacaoDisponivel}
                     rotuloPeriodoAnterior={rotuloPeriodoAnterior}
@@ -1286,6 +1267,9 @@ export function RelatoriosView({
                 {abaAtiva === "vendedores" && (
                   <AbaVendedores
                     vendedoresFiltrados={vendedoresFiltrados}
+                    busca={busca}
+                    onBuscaChange={setBusca}
+                    comparacaoDisponivel={comparacaoDisponivel}
                     produtosPorVendedor={produtosPorVendedor}
                     notasAgrupadas={notasAgrupadasRelatorio}
                     vendedoresEmQueda={vendedoresEmQueda}

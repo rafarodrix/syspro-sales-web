@@ -4,7 +4,11 @@ import { aplicarLimite, autenticarApi, validarJson } from "@/lib/api-route";
 import { prisma } from "@/lib/database";
 import { hashPassword } from "better-auth/crypto";
 import { usuarioCreateSchema, usuarioUpdateSchema } from "@/lib/validations";
-import { serializarPerfis } from "@/lib/role-permissions";
+import { serializarPerfis, temAcessoTodasEmpresas } from "@/lib/role-permissions";
+
+class UltimoAdministradorError extends Error {
+  constructor() { super("Mantenha pelo menos um administrador no sistema."); }
+}
 
 export async function POST(request: NextRequest) {
   const autenticacao = await autenticarApi("usuarios:gerenciar", "Acesso restrito ao Administrador.");
@@ -79,7 +83,15 @@ export async function PATCH(request: NextRequest) {
   try {
     const hashedPassword = password ? await hashPassword(password) : null;
     await prisma.$transaction(async (tx) => {
+      const atual = await tx.user.findUnique({ where: { id }, select: { role: true } });
+      if (!atual) throw new Error("Usuário não encontrado.");
+      if (roles) dataToUpdate.role = serializarPerfis(roles);
+      if (dataToUpdate.role === atual.role) delete dataToUpdate.role;
       await tx.user.update({ where: { id }, data: dataToUpdate });
+      if (temAcessoTodasEmpresas(atual.role) && dataToUpdate.role !== undefined && !temAcessoTodasEmpresas(dataToUpdate.role)) {
+        const restantes = await tx.user.findMany({ select: { role: true } });
+        if (!restantes.some(u => temAcessoTodasEmpresas(u.role))) throw new UltimoAdministradorError();
+      }
       if (hashedPassword !== null) {
         const contas = await tx.account.updateMany({
           where: { userId: id, providerId: "credential" },
@@ -92,7 +104,8 @@ export async function PATCH(request: NextRequest) {
       }
     });
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (error) {
+    if (error instanceof UltimoAdministradorError) return NextResponse.json({ error: error.message }, { status: 409 });
     return NextResponse.json(
       { error: "Erro ao atualizar usuário." },
       { status: 500 },
@@ -117,9 +130,16 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    await prisma.user.delete({ where: { id } });
+    await prisma.$transaction(async tx => {
+      const removido = await tx.user.delete({ where: { id } });
+      if (temAcessoTodasEmpresas(removido.role)) {
+        const restantes = await tx.user.findMany({ select: { role: true } });
+        if (!restantes.some(u => temAcessoTodasEmpresas(u.role))) throw new UltimoAdministradorError();
+      }
+    });
     return NextResponse.json({ ok: true, message: "Usuário excluído com sucesso." });
-  } catch {
+  } catch (error) {
+    if (error instanceof UltimoAdministradorError) return NextResponse.json({ error: error.message }, { status: 409 });
     return NextResponse.json({ error: "Erro ao excluir usuário." }, { status: 500 });
   }
 }

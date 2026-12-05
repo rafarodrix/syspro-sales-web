@@ -1,0 +1,30 @@
+import { expect, test } from "@playwright/test";
+
+for (const width of [320, 390, 768, 1440]) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`Controles de período: ${width}px / ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto("/vendas");
+      // Validate both rendered theme classes independently of saved preference.
+      await page.evaluate(mode => {
+        document.documentElement.classList.toggle("dark", mode === "dark");
+        document.documentElement.classList.toggle("light", mode === "light");
+      }, theme);
+      const seletor = page.getByRole("combobox", { name: "Atalhos de período", exact: true });
+      const inicial = page.getByLabel("Data inicial", { exact: true });
+      const final = page.getByLabel("Data final", { exact: true });
+      await expect(seletor).toBeVisible();
+      const altura = width >= 640 ? 36 : 44;
+      for (const controle of [seletor, inicial, final]) {
+        await expect.poll(async () => Math.round((await controle.boundingBox())?.height ?? 0)).toBe(altura);
+      }
+      await seletor.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("option", { name: "Hoje", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(seletor).toBeFocused();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+    });
+  }
+}

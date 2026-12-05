@@ -1,3 +1,4 @@
+import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
@@ -16,10 +17,14 @@ import { FiltroRelatorio } from "./filtro-relatorio";
 
 export function AbaDepartamentos({
   deptosFiltrados,
+  busca,
+  onBuscaChange,
   deptosAnteriores = [],
   comparacaoDisponivel = false,
   rotuloPeriodoAnterior,
 }: {
+  busca: string;
+  onBuscaChange: (valor: string) => void;
   deptosFiltrados: ItemDepartamentoAnalise[];
   deptosAnteriores?: ItemDepartamentoAnalise[];
   comparacaoDisponivel?: boolean;
@@ -74,7 +79,17 @@ export function AbaDepartamentos({
 
   const barraVisao = (
     <ReportBarraVisao
-      controlesDireita={
+    >
+      {seletorVisao}
+    </ReportBarraVisao>
+  );
+
+  return (
+    <ReportVisaoProvider>
+    <div className="space-y-4">
+      {barraVisao}
+      {<DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+{visao === "sintetico" ? (
         <>
       <FiltroRelatorio
         rotulo="Ordenar departamentos"
@@ -88,22 +103,14 @@ export function AbaDepartamentos({
         onChange={(valor) => setOrdenacao(valor as typeof ordenacao)}
       />
         </>
-      }
-    >
-      {seletorVisao}
-    </ReportBarraVisao>
-  );
-
-  return (
-    <ReportVisaoProvider>
-    <div className="space-y-4">
-      {barraVisao}
+      ) : null}
+      </DataFilterBar>}
 
       {visao === "comparativo" ? (
         <VisaoComparativoDimensao
           rotuloDimensao="Departamento"
           itensAtuais={deptosFiltrados.map((dep) => ({ nome: dep.nome, faturamento: dep.faturamento }))}
-          itensAnteriores={deptosAnteriores.map((dep) => ({ nome: dep.nome, faturamento: dep.faturamento }))}
+          itensAnteriores={deptosAnteriores.filter(dep => !busca.trim() || dep.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))).map((dep) => ({ nome: dep.nome, faturamento: dep.faturamento }))}
           comparacaoDisponivel={comparacaoDisponivel}
           rotuloPeriodoAnterior={rotuloPeriodoAnterior}
         />

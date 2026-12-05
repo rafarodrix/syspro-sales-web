@@ -92,6 +92,7 @@ export function DateRangeFilter({
   onChange: (periodo: Periodo) => void;
   onConsultar?: (periodo: Periodo) => void;
   loading?: boolean;
+  /** Oculta somente o botão interno quando a barra pai possui ação de consulta. */
   compact?: boolean;
   persistirCookie?: boolean;
   maximoDias?: number;
@@ -125,11 +126,10 @@ export function DateRangeFilter({
   })();
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       {/* Grupo Esquerdo: Filtros Rápidos + Inputs de Data inline */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        {/* Presets rápidos: botões no modo amplo, seletor no modo compacto */}
-        {compact ? (
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+        {/* Seletor de atalhos único em todos os módulos. */}
           <Select
             value={presets.find((p) => p.value.inicial === value.inicial && p.value.final === value.final)?.label ?? ""}
             onValueChange={(label) => {
@@ -142,7 +142,7 @@ export function DateRangeFilter({
           >
             <SelectTrigger
               aria-label="Atalhos de período"
-              className="h-8 w-36 text-xs"
+              className="h-11 w-36 max-w-full text-xs sm:h-9"
               disabled={loading}
             >
               <SelectValue placeholder="Personalizado" />
@@ -155,36 +155,6 @@ export function DateRangeFilter({
               ))}
             </SelectContent>
           </Select>
-        ) : (
-        <div className="flex flex-wrap items-center gap-0.5 rounded-lg bg-muted/40 p-0.5">
-          {presets.map((preset) => {
-            const ativo =
-              value.inicial === preset.value.inicial &&
-              value.final === preset.value.final;
-            return (
-              <Button
-                key={preset.label}
-                disabled={loading}
-                onClick={() => {
-                  if (persistirCookie) salvarPeriodoCookie(preset.value);
-                  onChange(preset.value);
-                  if (!consultaDesabilitada) onConsultar?.(preset.value);
-                }}
-                size="sm"
-                type="button"
-                variant={ativo ? "secondary" : "ghost"}
-                className={`h-11 px-2 text-[11px] font-semibold sm:h-8 sm:text-xs ${
-                  ativo
-                    ? "bg-background font-bold text-foreground shadow-2xs"
-                    : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
-                }`}
-              >
-                {preset.label}
-              </Button>
-            );
-          })}
-        </div>
-        )}
 
         {/* Duração do recorte */}
         {!erro ? (
@@ -212,7 +182,7 @@ export function DateRangeFilter({
               onChange={(event) =>
                 onChange({ ...value, inicial: event.target.value })
               }
-              className="h-11 w-[145px] border-border/60 text-xs font-mono font-medium sm:h-8 sm:w-[138px]"
+              className="h-11 w-[145px] border-border/60 text-xs font-mono font-medium sm:h-9 sm:w-[138px]"
               onKeyDown={(event) => {
                 if (event.key === "Enter" && onConsultar && !erro && !loading && !consultaDesabilitada) {
                   if (persistirCookie) salvarPeriodoCookie(value);
@@ -232,7 +202,7 @@ export function DateRangeFilter({
               onChange={(event) =>
                 onChange({ ...value, final: event.target.value })
               }
-              className="h-11 w-[145px] border-border/60 text-xs font-mono font-medium sm:h-8 sm:w-[138px]"
+              className="h-11 w-[145px] border-border/60 text-xs font-mono font-medium sm:h-9 sm:w-[138px]"
               onKeyDown={(event) => {
                 if (event.key === "Enter" && onConsultar && !erro && !loading && !consultaDesabilitada) {
                   if (persistirCookie) salvarPeriodoCookie(value);
@@ -248,9 +218,10 @@ export function DateRangeFilter({
                 if (persistirCookie) salvarPeriodoCookie(value);
                 onConsultar(value);
               }}
+              type="button"
               disabled={loading || !!erro || consultaDesabilitada}
               size="sm"
-              className="h-11 font-semibold gap-1.5 px-3.5 shadow-sm sm:h-8"
+              className="h-11 font-semibold gap-1.5 px-3.5 shadow-sm sm:h-9"
             >
               <SearchIcon className="size-3.5" />
               {loading ? "Consultando..." : "Consultar"}

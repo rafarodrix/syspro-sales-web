@@ -110,7 +110,7 @@ export async function obterPedidos({
   try {
     resposta = await fetch(url, {
       method: "PUT",
-      signal: signal ?? AbortSignal.timeout(120_000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
@@ -147,7 +147,13 @@ export async function obterPedidos({
   }
 
   const dados = (await resposta.json().catch(() => null)) as { result?: unknown } | null;
-  const linhas = Array.isArray(dados?.result) ? dados!.result : [];
+  if (!Array.isArray(dados?.result)) {
+    throw new SysproApiError("Resposta inválida do SysproServer: esperada a coleção result de pedidos.", 502);
+  }
+  const linhas = dados.result;
+  if (linhas.some(linha => !linha || typeof linha !== "object" || Array.isArray(linha) || !Object.hasOwn(linha, "numero") || !Object.hasOwn(linha, "empresa_codigo"))) {
+    throw new SysproApiError("Formato dos pedidos incompatível com a consulta de entregas.", 502);
+  }
   
   return linhas
     .map((linha) => normalizarPedido(linha as Record<string, unknown>))
