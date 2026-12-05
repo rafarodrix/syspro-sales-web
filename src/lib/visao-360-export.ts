@@ -13,6 +13,7 @@ export type Alerta360 = {
   prioridade?:"alta"|"media"|"baixa";
   score?:number;
   impacto?:number;
+  tipoImpacto?:"capital"|"vencido"|"variacao-receita"|"prejuizo";
   acao?:string;
 };
 export type Dominio360Snapshot = {id:string;titulo:string;estado:"loading"|"error"|"ok"|"not-applicable";linhas:Linha360[];alertas:Alerta360[]};
