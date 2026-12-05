@@ -39,3 +39,10 @@ Catálogo inicial ampliado com rentabilidade e compras/estoque; metadata não su
 - Reconciliation contract compares independent ERP and Reports observations only when metric, formula version, company, applied period, timezone, filter identity and complete coverage agree. Document counts require exact equality; other metrics initially use 0.01 in their declared unit. This tolerance is provisional and must be reviewed by metric before production adoption.
 - For each authorized company, capture an independent ERP export/report, exact period and filters, source/version, coverage and rounding policy; compare faturamento, notas, ticket, margin and cost coverage against Reports and full filtered export. Record expected, observed, difference, outcome and evidence. Include empty, partial, unavailable, returns and multiple-company denial cases. Do not store customer identifiers or raw customer records in Git.
 - Synthetic tests do not establish ERP parity. Actual ERP reconciliation and browser validation remain pending. Do not mark REP24 complete without independent authorized ERP evidence.
+
+## REP21.4–REP24.1 — follow-up
+- Normalize global alert priority bands 100–199, 200–299 and 300–399, with deterministic ID tie break. Legacy attention maps to medium, informational to low; domain-specific materiality still requires review.
+- Explicit comparative availability gates comparative alerts; an available empty prior period does not establish a growth baseline. Source coverage is not inferred from HTTP success.
+- Executive ticket uses shared observed-ratio contract. Remaining consumers require inventory and migration.
+- Explicit provisional metric tolerances: BRL, percentage points and days 0.01; quantities 0.000001; documents exact. Synthetic tests cover representative metric IDs, not independent engine reconciliation.
+- CI run 47517950930 installed Chromium successfully; 31 E2E passed, 7 failed, 1 flaky. Browser failures and central source audit remain unresolved. Do not mark merge ready or ERP parity established.
