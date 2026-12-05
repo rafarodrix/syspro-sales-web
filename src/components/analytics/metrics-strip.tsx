@@ -1,3 +1,5 @@
+import { MetricTrace } from "@/components/analytics/metric-trace";
+import type { RastreabilidadeIndicador } from "@/lib/analytics-contract";
 import { MetricValue } from "@/components/analytics/metric-value";
 
 export interface MetricsStripItem {
@@ -6,6 +8,7 @@ export interface MetricsStripItem {
   detalhe?: string;
   /** Explicação do indicador — exibida como tooltip no item. */
   definicao?: string;
+  rastreabilidade?: RastreabilidadeIndicador;
   /** Destaca o valor em vermelho (ex.: resultado negativo). */
   attention?: boolean;
 }
@@ -29,9 +32,12 @@ export function MetricsStrip({ itens }: { itens: MetricsStripItem[] }) {
                       item.definicao ? "cursor-help" : ""
                     }`}
         >
+          <div className="flex items-center justify-between gap-1">
           <span className="break-words text-[length:var(--texto-2xs)] font-medium uppercase tracking-wide text-muted-foreground">
             {item.rotulo}
           </span>
+          {item.rastreabilidade && <MetricTrace titulo={item.rotulo} dados={item.rastreabilidade} />}
+          </div>
           {item.definicao ? <span className="sr-only">{item.definicao}</span> : null}
           <MetricValue valor={item.valor} className={item.attention ? "text-negativo" : undefined} />
           {item.detalhe ? (
