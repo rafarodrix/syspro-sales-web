@@ -19,6 +19,8 @@ import {
   type ItemAnaliseMargem,
   type LinhaAgregadaMargem,
 } from "@/lib/analise-margens";
+import { rastrearMargemEdv } from "@/lib/analytics-contract";
+import { useReportContext } from "./report-context";
 import { chaveConsulta } from "@/lib/cache-consulta";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import { useConsulta } from "@/lib/use-consulta";
@@ -49,6 +51,7 @@ export function AbaMargens({
   /** Compõe a chave do cache: dado de um usuário nunca é servido para outro. */
   usuarioId?: string;
 }) {
+  const reportContext = useReportContext();
   // Uma consulta por empresa + período + usuário. Mudar ordenação, curva ou
   // situação NÃO consulta: esses filtros são aplicados sobre o resultado local.
   const chave = chaveConsulta({
@@ -130,6 +133,7 @@ export function AbaMargens({
   }
   if (!dados) return null;
   const resumo = dados.resumo;
+  const contextoTrace = {empresaId, empresaNome: reportContext?.contexto.empresaNome ?? "Empresa selecionada", periodo, universo:"Todos os produtos da consulta, antes dos filtros locais"};
   const temCusto = dados.itens.some(item => item.lucroDepoisEdv !== null);
   const consultadoTexto = consultadoEm
     ? new Intl.DateTimeFormat("pt-BR", {
@@ -184,8 +188,8 @@ export function AbaMargens({
       </div>
 
       <ReportMetricStrip items={[
-        { label: "Margem após devoluções", value: resumo.faturamentoComCustoDepoisEdv > 0 ? formatarPercentual(resumo.margemDepoisEdv, 1) : "—" },
-        { label: "Impacto no lucro", value: temCusto ? formatarMoeda(resumo.impactoLucroEdv) : "—", attention: resumo.impactoLucroEdv < 0 },
+        { label: "Margem após devoluções", rastreabilidade: rastrearMargemEdv("margemAposEdv", resumo, temCusto, contextoTrace), value: resumo.faturamentoComCustoDepoisEdv > 0 ? formatarPercentual(resumo.margemDepoisEdv, 1) : "—" },
+        { label: "Impacto no lucro", rastreabilidade: rastrearMargemEdv("impactoLucroEdv", resumo, temCusto, contextoTrace), value: temCusto ? formatarMoeda(resumo.impactoLucroEdv) : "—", attention: resumo.impactoLucroEdv < 0 },
         { label: "Margem negativa", value: `${formatarNumero(resumo.produtosMargemNegativa, 0)} produto(s)` },
         { label: "Sem custo informado", value: formatarMoeda(resumo.faturamentoSemCusto) },
       ]} />
