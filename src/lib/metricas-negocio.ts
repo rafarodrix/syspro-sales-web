@@ -97,7 +97,6 @@ export function calcularMargemItem(
   fatorExterno?: number | null,
 ): MargemItem {
   const receita = valorLiquidoItem(venda);
-  const quantidade = paraNumero(venda.produto_qtde);
   const custoUnitario = valorNumericoOpcional(venda.produto_vlr_custo_reposicao);
   if (custoUnitario === null) {
     return { receita, custoUnitario: null, custoTotal: null, lucro: null, margemPercentual: null };

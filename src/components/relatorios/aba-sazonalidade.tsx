@@ -8,7 +8,6 @@ import {
   formatarNumero,
   formatarPercentual,
 } from "@/lib/formatters";
-import { DataBarPercent } from "./data-bar-percent";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { FiltroRelatorio } from "./filtro-relatorio";
 
@@ -341,7 +340,6 @@ function TabelaEvolucao({
 export function AbaSazonalidade({
   relatorioSazonalidade,
   relatorioEvolucao,
-  periodo,
 }: AbaSazonalidadeProps) {
   const [agrupamento, setAgrupamento] = useState<AgrupamentoSazonalidade>("dia");
   const [diasSemana, setDiasSemana] = useState<string[]>([]);

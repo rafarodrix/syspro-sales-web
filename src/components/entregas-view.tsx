@@ -11,7 +11,6 @@ import { FeedbackState } from "@/components/feedback-state";
 import { GlossarioRelatorio, GUIAS_RELATORIOS } from "@/components/relatorio-guia";
 import { ReportTable } from "./relatorios/report-table";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
-import { StatusRelatorio } from "./relatorios/ui/status-relatorio";
 import { SecaoTitulo } from "./relatorios/ui/secao-titulo";
 import {
   DateRangeFilter,

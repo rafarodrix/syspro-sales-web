@@ -3,7 +3,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { salvarModo } from "@/app/actions/appearance";
 import { APARENCIA_PADRAO, validarModo, type Aparencia } from "@/lib/appearance";
-const AppearanceContext=React.createContext({...APARENCIA_PADRAO,pronta:false,setModo:(_value:string)=>{}});
+const AppearanceContext=React.createContext<Aparencia & {pronta:boolean;setModo:(value:string)=>void}>({...APARENCIA_PADRAO,pronta:false,setModo:()=>{}});
 export const useAppearance=()=>React.useContext(AppearanceContext);
 export function ThemeProvider({children,inicial,usuarioId}:{children:React.ReactNode;inicial:Aparencia;usuarioId:string|null}){
  const [salvando,setSalvando]=React.useState(false);

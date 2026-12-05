@@ -119,7 +119,7 @@ export function DashboardView({
   const [exportando360,setExportando360]=useState(false);
   const [arquivo360,setArquivo360]=useState<File|null>(null);
   const geracao360=useRef(0);
-  const receberSnapshot360=useCallback((s:Dominio360Snapshot[])=>{geracao360.current++;setArquivo360(null);setSnapshot360(s);},[]);
+  const receberSnapshot360=useCallback((s:Dominio360Snapshot[])=>{geracao360.current++;setArquivo360(null);setSnapshot360(s);},[setArquivo360,setSnapshot360]);
   useEffect(()=>()=>{geracao360.current++;},[]);
   const [preferencia360,setPreferencia360]=useState<{chave:string;aberto:boolean}|null>(null);
   const chave360=usuarioId360?"syspro:visao360:v1:"+usuarioId360:null;
