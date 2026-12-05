@@ -20,6 +20,7 @@ import type { VendaComEmpresa, VendaProduto } from "@/lib/syspro-api";
 import { curvaAbcPorFornecedor } from "@/lib/analise-fornecedores";
 import { DataBarPercent } from "./data-bar-percent";
 import { ReportDiagnostics, type DiagnosticoMetrica } from "./report-diagnostics";
+import { DataFilterBar } from "@/components/data-filter-bar";
 import { FiltroRelatorio } from "./filtro-relatorio";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { ReportViewSelector } from "./report-view-toggle";
@@ -29,6 +30,8 @@ interface AbaCurvaABCProps {
   itensFiltrados: ItemCurvaABC[];
   busca: string;
   classe: "todas" | "A" | "B" | "C";
+  onBuscaChange: (valor: string) => void;
+  onClasseChange: (valor: "todas" | "A" | "B" | "C") => void;
   concentracaoTop10: ConcentracaoTop | null;
   concentracaoTop20: ConcentracaoTop | null;
   comparacaoDisponivel: boolean;
@@ -53,6 +56,8 @@ export function AbaCurvaABC({
   itensFiltrados,
   busca,
   classe,
+  onBuscaChange,
+  onClasseChange,
   concentracaoTop10,
   concentracaoTop20,
   comparacaoDisponivel,
@@ -98,6 +103,9 @@ export function AbaCurvaABC({
             onViewChange={(proxima) => setVisao(proxima as "produto" | "fornecedor")}
             ariaLabel="Curva ABC por"
           />
+        </ReportBarraVisao>
+        <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
+          <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />
           <FiltroRelatorio
             rotulo="Classificar curva por"
             valor={metrica}
@@ -106,7 +114,7 @@ export function AbaCurvaABC({
               ([valor, rotulo]) => ({ valor, rotulo }),
             )}
           />
-        </ReportBarraVisao>
+        </DataFilterBar>
 
         {visao === "produto" ? (
           <>
