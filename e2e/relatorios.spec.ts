@@ -29,6 +29,8 @@ test("período e comparação ficam no painel de consulta com botão Consultar",
   await page.goto("/relatorios");
 
   await expect(page.getByRole("button", { name: "Consultar" }).first()).toBeVisible();
-  await expect(page.getByText("Período", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("Comparação", { exact: true }).first()).toBeVisible();
+  const filtros = page.getByRole("region", { name: "Consulta e filtros" });
+  await expect(filtros.getByLabel("Data inicial")).toBeVisible();
+  await expect(filtros.getByLabel("Data final")).toBeVisible();
+  await expect(filtros.getByRole("combobox", { name: "Comparar com" })).toBeVisible();
 });
