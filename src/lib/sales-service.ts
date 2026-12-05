@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { aguardarConsulta } from "@/lib/consulta-compartilhada";
 import { consultarVendas, type VendaComEmpresa, type VendaProduto } from "@/lib/syspro-api";
 import { dataInputParaSyspro } from "@/lib/vendas";
@@ -163,7 +164,12 @@ export async function obterVendas({
     const baseUrl = emp.sysproBaseUrl?.trim();
     if (!baseUrl) throw new SalesIntegrationError(`A filial ${emp.razaoSocial} não possui servidor Syspro configurado. A consulta não foi consolidada para evitar totais incompletos.`);
 
-    const cacheKey = `${emp.id}_${dtIniNormalizada}_${dtFimNormalizada}`;
+    // Include configuration and metadata in the identity, never the raw secret.
+    const identidade = createHash("sha256").update(JSON.stringify([
+      emp.id, emp.empresaCodigo, emp.cnpj, emp.razaoSocial,
+      baseUrl, emp.sysproUseIis === true, emp.sysproToken?.trim() ?? "",
+    ])).digest("hex");
+    const cacheKey = JSON.stringify([identidade, dtIniNormalizada, dtFimNormalizada]);
     const emCache = vendasCache.get(cacheKey);
 
     if (!forcarAtualizacao && emCache && Date.now() - emCache.timestamp < CACHE_TTL_MS) {
@@ -206,7 +212,7 @@ export async function obterVendas({
 
         return filtradas;
       } catch (err) {
-        console.error(`[sales-service] Erro ao consultar vendas da empresa ${emp.id}:`, err);
+        registrarEvento("sales_integration_failure", { empresaId: emp.id, status: (err as { status?: number } | null)?.status });
         // 401 é configuração, não indisponibilidade: a mensagem precisa dizer isso.
         const status = (err as { status?: number } | null)?.status;
         const mensagem = status === 401
