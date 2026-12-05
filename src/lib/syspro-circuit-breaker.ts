@@ -36,6 +36,7 @@ export class CircuitBreakerSyspro {
           if (sondagem || estado.falhas >= this.limite) {
             estado.abertoAte = this.agora() + this.esperaMs;
             estado.versao++;
+            estado.sondagem = false;
             registrarEvento("syspro_circuit_open", { cooldownMs: this.esperaMs });
           }
         }
