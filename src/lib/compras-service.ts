@@ -86,6 +86,7 @@ export async function obterRelatorioCompras({
         empresa,
         dtInicial: parte.inicial,
         dtFinal: parte.final,
+        forcarAtualizacao,
         signal,
       }),
     );
