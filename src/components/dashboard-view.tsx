@@ -300,6 +300,7 @@ export function DashboardView({
       vendas,
       comparacaoDisponivel ? vendasAnteriores : [],
       Number.POSITIVE_INFINITY,
+      comparacaoDisponivel,
     ),
     [vendas, vendasAnteriores, comparacaoDisponivel],
   );
