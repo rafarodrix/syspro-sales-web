@@ -1,3 +1,4 @@
+import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
@@ -29,6 +30,9 @@ type VisaoVendedores = "sintetico" | "produtos" | "analitico";
 type OrdenacaoVendedor = "faturamento" | "ticket" | "desconto" | "taxaDesconto" | "margem";
 
 interface AbaVendedoresProps {
+  busca: string;
+  onBuscaChange: (valor: string) => void;
+  comparacaoDisponivel?: boolean;
   vendedoresFiltrados: ItemVendedorAnalise[];
   produtosPorVendedor: ItemProdutoPorDimensao[];
   /** Notas do período (agrupadas por NF), usadas na visão analítica. */
@@ -39,6 +43,9 @@ interface AbaVendedoresProps {
 
 export function AbaVendedores({
   vendedoresFiltrados,
+  busca,
+  onBuscaChange,
+  comparacaoDisponivel = false,
   produtosPorVendedor,
   notasAgrupadas,
   vendedoresEmQueda = [],
@@ -52,7 +59,7 @@ export function AbaVendedores({
 
   const vendedoresExibidos = useMemo(() => {
     const emQueda = new Set(vendedoresEmQueda);
-    const base = somenteQueda
+    const base = somenteQueda && comparacaoDisponivel
       ? vendedoresFiltrados.filter((item) => emQueda.has(item.nome))
       : vendedoresFiltrados;
     const copia = [...base];
@@ -69,7 +76,7 @@ export function AbaVendedores({
       default:
         return copia.sort((a, b) => b.faturamento - a.faturamento);
     }
-  }, [ordenacao, somenteQueda, vendedoresEmQueda, vendedoresFiltrados]);
+  }, [ordenacao, somenteQueda, comparacaoDisponivel, vendedoresEmQueda, vendedoresFiltrados]);
 
   function abrirAnaliticoDoVendedor(nome: string) {
     setVendedoresSelecionados([nome]);
@@ -93,7 +100,17 @@ export function AbaVendedores({
 
   const barraVisao = (
     <ReportBarraVisao
-      controlesDireita={visao === "sintetico" ? (
+    >
+      {seletorVisao}
+    </ReportBarraVisao>
+  );
+
+  return (
+    <ReportVisaoProvider>
+    <div className="space-y-4">
+      {barraVisao}
+      {visao === "sintetico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+{visao === "sintetico" ? (
         <>
       <FiltroRelatorio
         rotulo="Ordenar vendedores"
@@ -107,7 +124,7 @@ export function AbaVendedores({
         ]}
         onChange={(valor) => setOrdenacao(valor as OrdenacaoVendedor)}
       />
-      <Button
+      {comparacaoDisponivel && <Button
         type="button"
         size="sm"
         variant={somenteQueda ? "default" : "outline"}
@@ -119,18 +136,10 @@ export function AbaVendedores({
       >
         <span className="hidden xl:inline">Queda no comparativo</span>
         <TrendingDown className="size-3.5 xl:hidden" />
-      </Button>
+      </Button>}
         </>
-      ) : undefined}
-    >
-      {seletorVisao}
-    </ReportBarraVisao>
-  );
-
-  return (
-    <ReportVisaoProvider>
-    <div className="space-y-4">
-      {barraVisao}
+      ) : null}
+      </DataFilterBar>}
 
 
       {visao === "sintetico" ? (
