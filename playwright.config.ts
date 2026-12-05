@@ -5,7 +5,8 @@ const baseURL = `http://127.0.0.1:${port}`;
 
 process.env.BETTER_AUTH_URL = baseURL;
 process.env.BETTER_AUTH_SECRET = "e2e-local-secret-with-at-least-32-characters";
-process.env.DATABASE_URL ??= "file:./e2e.db";
+// E2E must never use a customer database, even when DATABASE_URL is inherited.
+process.env.DATABASE_URL = "file:./e2e.db";
 process.env.SEED_ADMIN_EMAIL ??= "e2e@trilink.local";
 process.env.SEED_ADMIN_PASSWORD ??= "e2e-senha-forte-123";
 
@@ -14,8 +15,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: process.env.CI ? "github" : "list",
+  workers: 1, // Shared disposable SQLite fixtures.
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   timeout: 60_000,
   use: {
     baseURL,
