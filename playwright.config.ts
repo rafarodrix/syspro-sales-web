@@ -49,7 +49,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run test:e2e:prepare && ${process.env.CI ? "npx next start" : "npx next dev"} --hostname 127.0.0.1 --port ${port}`,
+    command: process.env.CI
+      ? "npm run test:e2e:prepare && npm start"
+      : `npm run test:e2e:prepare && npx next dev --hostname 127.0.0.1 --port ${port}`,
+    env: { PORT: String(port), HOST: "127.0.0.1" },
     url: `${baseURL}/login`,
     reuseExistingServer: false,
     timeout: 120_000,
