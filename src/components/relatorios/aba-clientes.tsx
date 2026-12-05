@@ -24,6 +24,7 @@ import { exportarParaCSV } from "@/lib/exportar-csv";
 import { toast } from "sonner";
 import { Table2, Users } from "lucide-react";
 import { FiltroRelatorio } from "./filtro-relatorio";
+import { DataFilterBar } from "@/components/data-filter-bar";
 
 interface AbaClientesProps {
   clientesFiltrados: ItemClienteAnalise[];
@@ -36,7 +37,9 @@ interface AbaClientesProps {
   notasAgrupadas: VendaAgrupada[];
   frequencia: RelatorioFrequencia;
   busca: string;
-  classe: string;
+  classe: "todas" | "A" | "B" | "C";
+  onBuscaChange: (valor: string) => void;
+  onClasseChange: (valor: "todas" | "A" | "B" | "C") => void;
   contexto: ContextoExportacao;
   periodoAnterior?: string;
 }
@@ -51,6 +54,8 @@ export function AbaClientes({
   frequencia,
   busca,
   classe,
+  onBuscaChange,
+  onClasseChange,
   contexto,
   periodoAnterior,
 }: AbaClientesProps) {
@@ -253,16 +258,9 @@ export function AbaClientes({
     <ReportVisaoProvider>
     <div className="flex flex-col gap-4">
       {barraVisao}
-
-      <p className="text-xs text-muted-foreground">
-        Identificação por nome, sujeita a homônimos. Consumidor genérico não
-        entra na frequência.
-      </p>
-
-      {visao === "sintetico" ? (<div>
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <FiltroRelatorio
+      <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
+        <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />
+        {visao === "sintetico" && <FiltroRelatorio
               rotulo="Ordenar clientes"
               valor={ordem}
               onChange={(valor) => {
@@ -274,7 +272,16 @@ export function AbaClientes({
                 { valor: "frequencia", rotulo: "Mais dias com compra" },
                 { valor: "ultima", rotulo: "Compra mais recente" },
               ]}
-            />          </div>
+            />}
+      </DataFilterBar>
+
+      <p className="text-xs text-muted-foreground">
+        Identificação por nome, sujeita a homônimos. Consumidor genérico não
+        entra na frequência.
+      </p>
+
+      {visao === "sintetico" ? (<div>
+        <div className="flex flex-col gap-3">
           {/* Ranking de clientes no padrão único de relatórios */}
           <ReportTable
             exportExtras={exportExtras}
