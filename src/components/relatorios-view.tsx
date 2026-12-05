@@ -1168,25 +1168,22 @@ export function RelatoriosView({
                   ) : null}
                 </div>
 
-            {abasComBusca.has(abaAtiva) || abaAtiva === "curva-abc" || abaAtiva === "clientes" ? (
+            {abaAtiva !== "clientes" && (abasComBusca.has(abaAtiva) || abaAtiva === "curva-abc") ? (
               <DataFilterBar
                 busca={busca}
                 onBuscaChange={setBusca}
                 placeholder="Pesquisar registros desta visão..."
-                temFiltrosAtivos={Boolean(busca.trim()) || (abaAtiva === "clientes" && filtroClasseCli !== "todas") || (abaAtiva === "curva-abc" && filtroClasseAbc !== "todas")}
+                temFiltrosAtivos={Boolean(busca.trim()) || (abaAtiva === "curva-abc" && filtroClasseAbc !== "todas")}
                 onLimpar={() => {
                   setBusca("");
-                  if (abaAtiva === "clientes") setFiltroClasseCli("todas");
                   if (abaAtiva === "curva-abc") setFiltroClasseAbc("todas");
                 }}
               >
-                {abaAtiva === "curva-abc" || abaAtiva === "clientes" ? (
+                {abaAtiva === "curva-abc" ? (
                   <FiltroRelatorio
                     rotulo="Classe ABC"
-                    valor={abaAtiva === "clientes" ? filtroClasseCli : filtroClasseAbc}
-                    onChange={(valor) => abaAtiva === "clientes"
-                      ? setFiltroClasseCli(valor as "todas" | "A" | "B" | "C")
-                      : setFiltroClasseAbc(valor as "todas" | "A" | "B" | "C")}
+                    valor={filtroClasseAbc}
+                    onChange={(valor) => setFiltroClasseAbc(valor as "todas" | "A" | "B" | "C")}
                     opcoes={["todas", "A", "B", "C"].map((valor) => ({
                       valor,
                       rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`,
@@ -1244,6 +1241,8 @@ export function RelatoriosView({
                     frequencia={frequenciaClientes}
                     busca={busca}
                     classe={filtroClasseCli}
+                    onBuscaChange={setBusca}
+                    onClasseChange={setFiltroClasseCli}
                     contexto={{
                       empresaNome: rotuloEmpresa,
                       cnpj: modoConsolidado ? undefined : empresaAtual?.cnpj,
