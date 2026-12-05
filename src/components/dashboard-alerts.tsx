@@ -9,7 +9,7 @@ import {
   Info,
   Sparkles,
 } from "lucide-react";
-import type { Alerta360 } from "@/lib/visao-360-export";
+import { ordenarAlertas360, type Alerta360 } from "@/lib/visao-360-export";
 
 export function DashboardAlerts({
   alertas,
@@ -20,18 +20,14 @@ export function DashboardAlerts({
   pendentes?: number;
   indisponiveis?: number;
 }) {
-  const ordenados = [...alertas].sort(
-    (a, b) =>
-      (b.score ?? Number(b.nivel === "atencao") * 100) -
-      (a.score ?? Number(a.nivel === "atencao") * 100),
-  );
+  const ordenados = ordenarAlertas360(alertas);
   const visiveis = ordenados.slice(0, 5);
-  const altos = alertas.filter((item) => item.prioridade === "alta").length;
-  const riscos = alertas.filter((item) => item.natureza === "risco").length;
-  const oportunidades = alertas.filter(
+  const altos = ordenados.filter((item) => item.prioridade === "alta").length;
+  const riscos = ordenados.filter((item) => item.natureza === "risco").length;
+  const oportunidades = ordenados.filter(
     (item) => item.natureza === "oportunidade",
   ).length;
-  const atencoes = alertas.filter((item) => item.nivel === "atencao").length;
+  const atencoes = ordenados.filter((item) => item.nivel === "atencao").length;
 
   return (
     <details className="group rounded-lg border border-linha bg-card">
