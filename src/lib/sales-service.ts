@@ -4,7 +4,6 @@ import { dataInputParaSyspro } from "@/lib/vendas";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
 import { medirOperacao, registrarEvento } from "@/lib/observability";
-import { executarConsultaSyspro } from "@/lib/syspro-concorrencia";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 
 export interface EmpresaInfo {
@@ -149,10 +148,10 @@ export async function obterVendas({
     if (existente) return existente;
     const consulta = consultarSysproAdaptativamente(
       { inicial: dtIniNormalizada, final: dtFimNormalizada },
-      janela => executarConsultaSyspro(config.baseUrl, () => consultarVendas(config, {
+      janela => consultarVendas(config, {
         dtInicial: janela.inicial,
         dtFinal: janela.final,
-      })),
+      }),
     );
     consultasPorServidor.set(chave, consulta);
     return consulta;
