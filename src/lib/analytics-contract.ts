@@ -105,3 +105,18 @@ export const TOLERANCIA_METRICA: Record<keyof typeof METRICAS, number> = {
   coberturaDias: 0.01,
   valorVendaLiquida: 0.01,
 };
+
+/** Presentation adapter: the existing sales engine remains the formula owner. */
+export function indicadoresComerciais(resumo: Pick<import("./vendas").ResumoVendas,
+  "faturamento" | "notas" | "quantidadeItens" | "lucroBruto" | "margemBruta" | "faturamentoComCusto" | "coberturaCusto">) {
+  const temCusto = Number.isFinite(resumo.faturamentoComCusto) && resumo.faturamentoComCusto > 0;
+  return {
+    faturamento: observacao(resumo.faturamento),
+    notas: observacao(resumo.notas),
+    itens: observacao(resumo.quantidadeItens),
+    ticket: observacao(razaoObservada(resumo.faturamento, resumo.notas)),
+    lucroBruto: observacao(temCusto ? resumo.lucroBruto : null),
+    margemBruta: observacao(temCusto ? resumo.margemBruta : null),
+    coberturaCusto: observacao(resumo.faturamento > 0 ? resumo.coberturaCusto : null),
+  };
+}
