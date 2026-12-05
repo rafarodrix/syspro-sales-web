@@ -33,6 +33,22 @@ const variacao = (valor: number | null) =>
     ? "—"
     : `${valor > 0 ? "+" : ""}${formatarPercentual(valor, 1)}`;
 
+const tendencias = {
+  acelerando: "Acelerando",
+  estavel: "Estável",
+  desacelerando: "Desacelerando",
+  "em-risco": "Em risco",
+  "entrada-periodo": "Entrou no período",
+  inativo: "Inativo",
+  "sem-comparativo": "Sem comparativo",
+};
+
+const prioridades = {
+  alta: "Alta",
+  media: "Média",
+  baixa: "Baixa",
+};
+
 export function VisaoFrequenciaClientes({
   relatorio,
   busca,
@@ -205,6 +221,49 @@ export function VisaoFrequenciaClientes({
             ),
           },
           {
+            id: "tendencia",
+            header: "Tendência",
+            kind: "name",
+            value: (item) => tendencias[item.tendencia],
+            cell: (item) => (
+              <Badge
+                variant="outline"
+                className={cn(
+                  item.tendencia === "em-risco" ||
+                    item.tendencia === "inativo"
+                    ? "border-rose-500/40 text-rose-700 dark:text-rose-400"
+                    : item.tendencia === "desacelerando"
+                      ? "border-amber-500/40 text-amber-700 dark:text-amber-400"
+                      : item.tendencia === "acelerando"
+                        ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                        : "",
+                )}
+              >
+                {tendencias[item.tendencia]}
+              </Badge>
+            ),
+          },
+          {
+            id: "prioridade",
+            header: "Prioridade",
+            kind: "name",
+            value: (item) => prioridades[item.prioridade],
+            cell: (item) => (
+              <span
+                className={cn(
+                  "font-semibold",
+                  item.prioridade === "alta"
+                    ? "text-rose-600 dark:text-rose-400"
+                    : item.prioridade === "media"
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-muted-foreground",
+                )}
+              >
+                {prioridades[item.prioridade]}
+              </span>
+            ),
+          },
+          {
             id: "dias-comparativo",
             header: "Dias no comparativo",
             kind: "number",
@@ -294,6 +353,20 @@ export function VisaoFrequenciaClientes({
             cell: (item) => item.diasSemCompra ?? "—",
           },
           {
+            id: "recencia-relativa",
+            header: "Vs. intervalo habitual",
+            kind: "number",
+            value: (item) => item.recenciaRelativa,
+            exportValue: (item) =>
+              item.recenciaRelativa === null
+                ? "—"
+                : `${formatarNumero(item.recenciaRelativa, 1)}x`,
+            cell: (item) =>
+              item.recenciaRelativa === null
+                ? "—"
+                : `${formatarNumero(item.recenciaRelativa, 1)}x`,
+          },
+          {
             id: "faturamento",
             header: "Faturamento",
             kind: "currency",
@@ -332,7 +405,7 @@ export function VisaoFrequenciaClientes({
             visitas físicas.
           </p>
           <p>
-            A coluna "Dias no comparativo" mostra quantos dias distintos tiveram compra na janela comparada. Variações de frequência e faturamento comparam as janelas completas.
+            A coluna "Dias no comparativo" mostra quantos dias distintos tiveram compra na janela comparada. "Vs. intervalo habitual" divide os dias sem compra pelo intervalo médio observado no período atual; 2,0x significa duas vezes o intervalo típico. Variações de frequência e faturamento comparam as janelas completas.
             A variação de frequência usa taxas por 30 dias. — indica comparação
             sem base ou dado indisponível.
           </p>
@@ -342,8 +415,7 @@ export function VisaoFrequenciaClientes({
             última compra é a observada nas janelas consultadas.
           </p>
           <p>
-            A classe ABC é a do período atual. “Compra só no atual” não comprova
-            aquisição; “sem compra” não comprova perda. Consumidor genérico
+            A classe ABC é a do período atual. "Sem compra no comparativo" não comprova aquisição; "sem compra no atual" não comprova perda. Tendência e prioridade são regras explicáveis baseadas em situação, variação de frequência, classe ABC e recência relativa. Consumidor genérico
             excluído: {formatarMoeda(relatorio.faturamentoNaoIdentificado)},
             mantido no Resumo.
           </p>
