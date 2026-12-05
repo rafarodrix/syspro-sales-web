@@ -202,7 +202,6 @@ export function montarRelatorioCompras(
 
     // O grupo documental classifica o movimento, mas não decide o saldo. O saldo atual
     // vem exclusivamente do último movimento do grupo de estoque configurado na empresa.
-    const grupoEstoque = normalizarGrupoEstoque(movimento.grupoEstoque);
     const grupoPadrao = normalizarGrupoEstoque(empresa?.grupoEstoquePadrao);
 
     if (!movimentoNoGrupoConfigurado(movimento.grupoEstoque, empresa?.grupoEstoquePadrao)) return;
