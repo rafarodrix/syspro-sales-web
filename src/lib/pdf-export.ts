@@ -138,8 +138,7 @@ function despacharPdf(
     iframe.style.height = "0";
     iframe.style.border = "0";
     iframe.src = blobUrl;
-    let limpeza: number | undefined;
-    const liberar = () => { if(limpeza !== undefined) window.clearTimeout(limpeza); iframe.remove(); URL.revokeObjectURL(blobUrl); };
+    const liberar = () => { window.clearTimeout(limpeza); iframe.remove(); URL.revokeObjectURL(blobUrl); };
     iframe.addEventListener("load", () => {
       iframe.contentWindow?.addEventListener("afterprint", liberar, {once:true});
       try {
@@ -149,7 +148,7 @@ function despacharPdf(
         window.open(blobUrl, "_blank");
       }
     }, {once:true});
-    limpeza = window.setTimeout(liberar, 300_000);
+    const limpeza = window.setTimeout(liberar, 300_000);
     document.body.appendChild(iframe);
   } else {
     doc.save(nomeArquivo);
