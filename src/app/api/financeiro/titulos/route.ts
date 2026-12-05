@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, buscarEmpresaAutorizada, validarJson } from "@/lib/api-route";
-import { consultarTitulosPagar, consultarTitulosReceber, SysproApiError } from "@/lib/syspro-api";
-import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
-import { normalizarDataIso } from "@/lib/periodo";
-import { normalizarTitulo, resumirTitulos, type CategoriaTitulo } from "@/lib/titulos";
+import { SysproApiError } from "@/lib/syspro-api";
+import { obterTitulos } from "@/lib/operacoes-service";
+import { resumirTitulos, type CategoriaTitulo } from "@/lib/titulos";
 
 import { z } from "zod";
-import { filtrarTitulosEmpresa } from "@/lib/visao-360";
 
 const corpoSchema = z.object({
   empresaId: z.string().min(1, "Empresa e obrigatoria."),
@@ -14,6 +12,7 @@ const corpoSchema = z.object({
   modo: z.enum(["aberto", "pagos", "todos"]).default("aberto"),
   dtInicial: z.string().optional(),
   dtFinal: z.string().optional(),
+  forcarAtualizacao: z.boolean().default(false),
 });
 
 const ROTULOS: Record<CategoriaTitulo, string> = {
@@ -40,7 +39,7 @@ export async function POST(request: NextRequest) {
 
     const json = await validarJson(request, corpoSchema, "Parâmetros inválidos.");
     if (!json.ok) return json.response;
-    const { empresaId, categoria, modo } = json.value;
+    const { empresaId, categoria, modo, forcarAtualizacao } = json.value;
 
     // "Sem data" na tela vira uma janela controlada: 6 meses atrás cobre o
     // vencido rotineiro e 6 à frente cobre o a vencer. A rota `titulo/receber`
@@ -77,24 +76,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const config = { baseUrl: empresa.sysproBaseUrl, useIis: empresa.sysproUseIis === true, token: empresa.sysproToken ?? null };
-    const consultar = categoria === "pagar" ? consultarTitulosPagar : consultarTitulosReceber;
-
-    let brutos: unknown[];
+    let resultado: Awaited<ReturnType<typeof obterTitulos>>;
     try {
-      const consultarParte = async (parte: { inicial: string; final: string }) => {
-        return (await consultar(
-          config,
-          { dtInicial: parte.inicial, dtFinal: parte.final },
-          request.signal,
-        )) as unknown[];
-      };
-      // Converte do formato Syspro (DD/MM/AAAA) para ISO antes de dividir.
-      const janelaIso = {
-        inicial: normalizarDataIso(dtInicial),
-        final: normalizarDataIso(dtFinal),
-      };
-      brutos = await consultarSysproAdaptativamente(janelaIso, consultarParte);
+      resultado = await obterTitulos({ empresa, categoria, dtInicial, dtFinal, forcarAtualizacao, signal: request.signal });
     } catch (erro) {
       if (erro instanceof Error && erro.name === "AbortError") {
         return NextResponse.json(
@@ -117,14 +101,7 @@ export async function POST(request: NextRequest) {
       throw erro;
     }
 
-    // Defesa em profundidade: a API de exportação pode devolver registros de outra
-    // empresa da mesma base quando o código informado não existe. Nunca exibir.
-    const considerados = filtrarTitulosEmpresa(brutos, empresa.empresaCodigo);
-    if (brutos.length > 0 && considerados.length === 0) {
-      return NextResponse.json({ error: "Nenhum título pertence à empresa autorizada. Verifique o código da empresa no Syspro." }, { status: 502 });
-    }
-
-    const todos = considerados.map((item) => normalizarTitulo(item));
+    const todos = resultado.itens;
     const itens =
       modo === "aberto"
         ? todos.filter((item) => item.situacao !== "pago")
@@ -140,9 +117,9 @@ export async function POST(request: NextRequest) {
         empresaId: empresa.id,
         empresaNome: empresa.razaoSocial,
         periodo: { inicial: dtInicial, final: dtFinal },
-        consultadoEm: new Date().toISOString(),
-        ignoradosPorEmpresa: brutos.length - considerados.length,
-        avisoEmpresa: brutos.length !== considerados.length,
+        consultadoEm: resultado.consultadoEm,
+        ignoradosPorEmpresa: resultado.ignoradosPorEmpresa,
+        avisoEmpresa: resultado.ignoradosPorEmpresa > 0,
         itens,
         resumo,
       },
@@ -152,7 +129,7 @@ export async function POST(request: NextRequest) {
     if (erro instanceof SysproApiError) {
       return NextResponse.json(
         { error: `Falha ao consultar o Syspro: ${erro.message}` },
-        { status: 502 },
+        { status: erro.status === 400 || erro.status === 409 || erro.status === 503 || erro.status === 504 ? erro.status : 502 },
       );
     }
     const mensagem = erro instanceof Error ? erro.message : "Erro ao consultar títulos.";
