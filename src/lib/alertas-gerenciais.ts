@@ -67,6 +67,7 @@ export function gerarAlertasGerenciais(
   vendasAtuais: VendaProduto[],
   vendasAnteriores: VendaProduto[],
   limite = 5,
+  comparacaoDisponivel = vendasAnteriores.length > 0,
 ): AlertaGerencial[] {
   const alertas: AlertaGerencial[] = [];
   const faturamentoAtual = vendasAtuais.reduce(
@@ -155,7 +156,7 @@ export function gerarAlertasGerenciais(
     });
   }
 
-  if (vendasAnteriores.length) {
+  if (comparacaoDisponivel && vendasAnteriores.length) {
     const clientes = analiseContribuicaoVariacao(
       vendasAtuais,
       vendasAnteriores,
