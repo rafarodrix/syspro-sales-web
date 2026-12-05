@@ -242,10 +242,10 @@ export function DashboardView({
 
   const variacaoSkusPorNota = useMemo(
     () =>
-      resumoAnterior
-        ? calcularVariacao(resumo.skusPorNota, resumoAnterior.skusPorNota)
+      indicadores.produtosPorPedido.status === "observed" && indicadoresAnteriores?.produtosPorPedido.status === "observed"
+        ? calcularVariacao(indicadores.produtosPorPedido.value, indicadoresAnteriores.produtosPorPedido.value)
         : null,
-    [resumo.skusPorNota, resumoAnterior],
+    [indicadores, indicadoresAnteriores],
   );
 
   const variacaoLucroBruto = useMemo(
@@ -601,7 +601,8 @@ export function DashboardView({
 
             <KpiCard
               titulo="Clientes Identificados"
-              valor={formatarNumero(resumo.clientesIdentificados, 0)}
+              rastreabilidade={rastrearIndicador("clientesIdentificados", resumo, contextoKpi, podeVerVendas)}
+              valor={indicadores.clientesIdentificados.status === "observed" ? formatarNumero(indicadores.clientesIdentificados.value, 0) : "—"}
               variacao={variacaoClientes?.texto}
               valorAnterior={
                 resumoAnterior
@@ -616,12 +617,13 @@ export function DashboardView({
 
             <KpiCard
               titulo="Produtos por pedido"
-              valor={formatarNumero(resumo.skusPorNota, 1)}
+              rastreabilidade={rastrearIndicador("produtosPorPedido", resumo, contextoKpi, podeVerVendas)}
+              valor={indicadores.produtosPorPedido.status === "observed" ? formatarNumero(indicadores.produtosPorPedido.value, 1) : "—"}
               subtitulo="Média de produtos distintos por NF"
               variacao={variacaoSkusPorNota?.texto}
               valorAnterior={
-                resumoAnterior
-                  ? formatarNumero(resumoAnterior.skusPorNota, 1)
+                indicadoresAnteriores?.produtosPorPedido.status === "observed"
+                  ? formatarNumero(indicadoresAnteriores.produtosPorPedido.value, 1)
                   : undefined
               }
               periodoComparado={periodoAnteriorFormatado}
