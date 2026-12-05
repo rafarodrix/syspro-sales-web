@@ -5,6 +5,7 @@ import { ReportContext } from "./relatorios/report-context";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
+import { razaoObservada } from "@/lib/analytics-contract";
 import { erroPeriodo } from "@/lib/periodo";
 import { REPORT_DEFINITIONS } from "./relatorios/report-definitions";
 import { Star } from "lucide-react";
@@ -23,6 +24,7 @@ import {
   analiseFinanceira,
   agruparVendasPorNota,
   calcularVariacoesPeriodo,
+  resumoVendas,
   concentracaoTopN,
   analiseClientesNovosRecorrentes,
   analiseContribuicaoVariacao,
@@ -211,6 +213,7 @@ export function RelatoriosView({
   );
 
   // Comparativo do período (métricas centrais) — infraestrutura já usada no Dashboard.
+  const resumoRastreavel = useMemo(() => abaAtiva === "margens" ? undefined : resumoVendas(abaAtiva === "clientes" ? vendasClientes : vendas), [abaAtiva, vendasClientes, vendas]);
   const variacoesPeriodo = useMemo(
     () =>
       calcularVariacoesPeriodo(
@@ -787,6 +790,7 @@ export function RelatoriosView({
     if (abaAtiva === "vendedores") {
       const top3 = concentracaoTopN(relatorioVendedores, 3);
       const top5 = concentracaoTopN(relatorioVendedores, 5);
+      const ticketEquipe = razaoObservada(relatorioVendedores.reduce((t, v) => t + v.faturamento, 0), relatorioVendedores.reduce((t, v) => t + v.pedidos, 0));
       const porVolume = driversVendedores.filter(
         (item) => item.driver === "volume",
       ).length;
@@ -809,15 +813,7 @@ export function RelatoriosView({
             },
             {
               label: "Ticket da equipe",
-              value: relatorioVendedores.length
-                ? formatarMoeda(
-                    relatorioVendedores.reduce((t, v) => t + v.faturamento, 0) /
-                      Math.max(
-                        1,
-                        relatorioVendedores.reduce((t, v) => t + v.pedidos, 0),
-                      ),
-                  )
-                : "—",
+              value: ticketEquipe === null ? "—" : formatarMoeda(ticketEquipe),
               detail: "Faturamento ÷ pedidos no período",
             },
             {
@@ -1047,8 +1043,8 @@ export function RelatoriosView({
                   comparacao: modoConsultado,
                   ...(modoConsultado === "personalizado"
                     ? {
-                        comparacaoInicial: comparacaoPersonalizada.inicial,
-                        comparacaoFinal: comparacaoPersonalizada.final,
+                        comparacaoInicial: periodoAnterior?.inicial ?? "",
+                        comparacaoFinal: periodoAnterior?.final ?? "",
                       }
                     : {}),
                 })}`,
@@ -1146,6 +1142,8 @@ export function RelatoriosView({
                     compacto
                     comparacaoDisponivel={comparacaoDisponivel}
                     mostrarClientes={abaAtiva === "clientes"}
+                    resumo={resumoRastreavel}
+                    contexto={{empresaId, empresaNome: rotuloEmpresa, periodo: periodoConsultado, universo: "Período consultado, antes dos filtros locais da tabela"}}
                     itensExtra={indicadoresContextuais}
                   />
                   </section>

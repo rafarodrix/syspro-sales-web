@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { linhasComerciais360, linhasDominios360, type Dominio360Snapshot, type Alerta360 } from "@/lib/visao-360-export";
 const Visao360Charts = dynamic(()=>import("@/components/analytics/visao-360-charts").then(m=>m.Visao360Charts),{ssr:false,loading:()=> <Skeleton className="h-40"/>});
 import { Visao360Dominios, type Acessos360 } from "@/components/visao-360-dominios";
-import { coberturaRentabilidade, razaoObservada } from "@/lib/analytics-contract";
+import { coberturaRentabilidade, indicadoresComerciais, rastrearIndicador } from "@/lib/analytics-contract";
 import { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
@@ -81,6 +81,7 @@ interface Props {
   initialComparacaoDisponivel?: boolean;
   initialError?: string;
   acessos360?: Acessos360;
+  podeVerVendas?: boolean;
   alvoDias360?: number;
   usuarioId360?: string;
   carregarComparacaoInicial?: boolean;
@@ -104,6 +105,7 @@ export function DashboardView({
   initialComparacaoDisponivel = true,
   initialError,
   acessos360 = {compras:false,entregas:false,financeiro:false,relatorios:false},
+  podeVerVendas = false,
   alvoDias360 = 30,
   usuarioId360,
   carregarComparacaoInicial = false,
@@ -201,6 +203,8 @@ export function DashboardView({
     [vendasAnteriores, comparacaoDisponivel, erro],
   );
 
+  const indicadores = useMemo(() => indicadoresComerciais(resumo), [resumo]);
+  const indicadoresAnteriores = useMemo(() => resumoAnterior ? indicadoresComerciais(resumoAnterior) : null, [resumoAnterior]);
   const variacaoFaturamento = useMemo(
     () =>
       resumoAnterior
@@ -219,10 +223,10 @@ export function DashboardView({
 
   const variacaoTicket = useMemo(
     () =>
-      resumoAnterior && resumo.notas > 0 && resumoAnterior.notas > 0
-        ? calcularVariacao(resumo.ticketMedio, resumoAnterior.ticketMedio)
+      indicadores.ticket.status === "observed" && indicadoresAnteriores?.ticket.status === "observed"
+        ? calcularVariacao(indicadores.ticket.value, indicadoresAnteriores.ticket.value)
         : null,
-    [resumo.ticketMedio, resumo.notas, resumoAnterior],
+    [indicadores, indicadoresAnteriores],
   );
 
   const variacaoClientes = useMemo(
@@ -238,10 +242,10 @@ export function DashboardView({
 
   const variacaoSkusPorNota = useMemo(
     () =>
-      resumoAnterior
-        ? calcularVariacao(resumo.skusPorNota, resumoAnterior.skusPorNota)
+      indicadores.produtosPorPedido.status === "observed" && indicadoresAnteriores?.produtosPorPedido.status === "observed"
+        ? calcularVariacao(indicadores.produtosPorPedido.value, indicadoresAnteriores.produtosPorPedido.value)
         : null,
-    [resumo.skusPorNota, resumoAnterior],
+    [indicadores, indicadoresAnteriores],
   );
 
   const variacaoLucroBruto = useMemo(
@@ -299,6 +303,8 @@ export function DashboardView({
     () => gerarAlertasGerenciais(
       vendas,
       comparacaoDisponivel ? vendasAnteriores : [],
+      Number.POSITIVE_INFINITY,
+      comparacaoDisponivel,
     ),
     [vendas, vendasAnteriores, comparacaoDisponivel],
   );
@@ -442,8 +448,9 @@ export function DashboardView({
   }
 
   const empresaAtual = empresas.find((e) => e.id === empresaId);
+  const contextoKpi = {empresaId, empresaNome: empresaId === "todas" ? "Todas as empresas autorizadas" : empresaId.includes(",") ? `Consolidado (${empresaId.split(",").length} empresas)` : empresaAtual?.razaoSocial ?? "Empresa selecionada", periodo: periodoConsultado};
   const alertas360:Alerta360[]=[
-    ...(!loading&&!erro&&acessos360.relatorios?alertasGerenciais.map(a=>({id:"comercial-"+a.id,titulo:a.titulo,detalhe:a.detalhe,nivel:a.nivel,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:a.relatorio,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})})):[]),
+    ...(!loading&&!erro&&acessos360.relatorios?alertasGerenciais.map(a=>({id:"comercial-"+a.id,titulo:a.titulo,detalhe:a.detalhe,nivel:a.nivel,natureza:a.natureza,prioridade:a.prioridade,score:a.score,impacto:a.impacto,acao:a.acao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:a.relatorio,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})})):[]),
     ...(!loading?snapshot360.flatMap(d=>d.alertas):[])
   ];
   const dominiosEsperados=Number(acessos360.compras)+Number(acessos360.entregas)+2*Number(acessos360.financeiro);
@@ -452,7 +459,7 @@ export function DashboardView({
     if(loading||comparando||pendentes360||exportando360)return;
     setExportando360(true);
     const geracao=++geracao360.current;
-    try{const arquivo=await exportarPdfAnalitico({modo:"arquivo",titulo:"Visão 360 - Resumo executivo",contexto:{empresaNome:empresaId==="todas"?`Todas as empresas (${empresas.length})`:empresaId.includes(",")?`Consolidado (${empresaId.split(",").length} empresas)`:empresaAtual?.razaoSocial??empresaId,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined},colunas:["Domínio","Indicador","Valor","Contexto"],linhas:[...linhasComerciais360(erro?null:resumo),...linhasDominios360(snapshot360),...alertas360.map(a=>[a.dominio,a.titulo,a.nivel==="atencao"?"Atenção":"Informativo",a.detalhe])],orientacao:"landscape",observacoes:"Resumo dos indicadores e distribuições disponíveis. Valores de estoque e títulos restritos ao recorte; não representa balanço patrimonial ou fluxo de caixa. Séries e detalhes completos permanecem nos relatórios."});if(arquivo&&geracao===geracao360.current)setArquivo360(arquivo);}catch{toast.error("Não foi possível gerar a Visão 360.");}finally{setExportando360(false);}
+    try{const arquivo=await exportarPdfAnalitico({modo:"arquivo",titulo:"Visão 360 - Resumo executivo",contexto:{empresaNome:empresaId==="todas"?`Todas as empresas (${empresas.length})`:empresaId.includes(",")?`Consolidado (${empresaId.split(",").length} empresas)`:empresaAtual?.razaoSocial??empresaId,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined},colunas:["Domínio","Indicador","Valor","Contexto"],linhas:[...linhasComerciais360(erro?null:resumo),...linhasDominios360(snapshot360),...alertas360.map(a=>[a.dominio,a.titulo,a.nivel==="atencao"?"Atenção":"Informativo",[a.detalhe,a.acao?`Ação sugerida: ${a.acao}`:""].filter(Boolean).join(" · ")])],orientacao:"landscape",observacoes:"Resumo dos indicadores e distribuições disponíveis. Valores de estoque e títulos restritos ao recorte; não representa balanço patrimonial ou fluxo de caixa. Séries e detalhes completos permanecem nos relatórios."});if(arquivo&&geracao===geracao360.current)setArquivo360(arquivo);}catch{toast.error("Não foi possível gerar a Visão 360.");}finally{setExportando360(false);}
   }
 
   return (
@@ -546,8 +553,9 @@ export function DashboardView({
           <>
             <KpiCard
               titulo="Faturamento"
+              rastreabilidade={rastrearIndicador("faturamento", resumo, contextoKpi, podeVerVendas)}
               unidade="R$"
-              valor={formatarNumero(resumo.faturamento, 2)}
+              valor={indicadores.faturamento.status === "observed" ? formatarNumero(indicadores.faturamento.value, 2) : "—"}
               variacao={variacaoFaturamento?.texto}
               valorAnterior={
                 resumoAnterior ? formatarMoeda(resumoAnterior.faturamento) : undefined
@@ -562,7 +570,8 @@ export function DashboardView({
 
             <KpiCard
               titulo="Pedidos Faturados"
-              valor={formatarNumero(resumo.notas, 0)}
+              rastreabilidade={rastrearIndicador("notas", resumo, contextoKpi, podeVerVendas)}
+              valor={indicadores.notas.status === "observed" ? formatarNumero(indicadores.notas.value, 0) : "—"}
               variacao={variacaoPedidos?.texto}
               valorAnterior={
                 resumoAnterior ? formatarNumero(resumoAnterior.notas, 0) : undefined
@@ -576,11 +585,12 @@ export function DashboardView({
 
             <KpiCard
               titulo="Ticket médio"
+              rastreabilidade={rastrearIndicador("ticket", resumo, contextoKpi, podeVerVendas)}
               unidade="R$"
-              valor={razaoObservada(resumo.faturamento, resumo.notas) === null ? "—" : formatarNumero(resumo.ticketMedio, 2)}
+              valor={indicadores.ticket.status === "observed" ? formatarNumero(indicadores.ticket.value, 2) : "—"}
               variacao={variacaoTicket?.texto}
               valorAnterior={
-                resumoAnterior && resumoAnterior.notas > 0 ? formatarMoeda(resumoAnterior.ticketMedio) : undefined
+                indicadoresAnteriores?.ticket.status === "observed" ? formatarMoeda(indicadoresAnteriores.ticket.value) : undefined
               }
               periodoComparado={periodoAnteriorFormatado}
               tendenciaPositiva={variacaoTicket?.positivo}
@@ -591,7 +601,8 @@ export function DashboardView({
 
             <KpiCard
               titulo="Clientes Identificados"
-              valor={formatarNumero(resumo.clientesIdentificados, 0)}
+              rastreabilidade={rastrearIndicador("clientesIdentificados", resumo, contextoKpi, podeVerVendas)}
+              valor={indicadores.clientesIdentificados.status === "observed" ? formatarNumero(indicadores.clientesIdentificados.value, 0) : "—"}
               variacao={variacaoClientes?.texto}
               valorAnterior={
                 resumoAnterior
@@ -606,12 +617,13 @@ export function DashboardView({
 
             <KpiCard
               titulo="Produtos por pedido"
-              valor={formatarNumero(resumo.skusPorNota, 1)}
+              rastreabilidade={rastrearIndicador("produtosPorPedido", resumo, contextoKpi, podeVerVendas)}
+              valor={indicadores.produtosPorPedido.status === "observed" ? formatarNumero(indicadores.produtosPorPedido.value, 1) : "—"}
               subtitulo="Média de produtos distintos por NF"
               variacao={variacaoSkusPorNota?.texto}
               valorAnterior={
-                resumoAnterior
-                  ? formatarNumero(resumoAnterior.skusPorNota, 1)
+                indicadoresAnteriores?.produtosPorPedido.status === "observed"
+                  ? formatarNumero(indicadoresAnteriores.produtosPorPedido.value, 1)
                   : undefined
               }
               periodoComparado={periodoAnteriorFormatado}
@@ -622,7 +634,8 @@ export function DashboardView({
 
             <KpiCard
               titulo="Lucro Bruto"
-              valor={resumo.faturamentoComCusto > 0 ? formatarMoeda(resumo.lucroBruto) : "—"}
+              rastreabilidade={rastrearIndicador("lucroBruto", resumo, contextoKpi, podeVerVendas)}
+              valor={indicadores.lucroBruto.status === "observed" ? formatarMoeda(indicadores.lucroBruto.value) : "—"}
               subtitulo={resumo.faturamentoComCusto > 0
                 ? `${coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" ? "" : "Base parcial ou não confirmada · "}Margem ${formatarPercentual(resumo.margemBruta, 1)} · cobertura ${formatarPercentual(resumo.coberturaCusto, 1)}`
                 : "Custos de reposição não informados"}

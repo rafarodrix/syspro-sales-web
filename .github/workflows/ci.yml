@@ -9,7 +9,7 @@ on:
 jobs:
   quality:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       BETTER_AUTH_SECRET: ci-secret-with-at-least-32-characters
       BETTER_AUTH_URL: http://127.0.0.1:31987
@@ -41,3 +41,13 @@ jobs:
           CI: "true"
           SEED_ADMIN_EMAIL: e2e@trilink.local
           SEED_ADMIN_PASSWORD: e2e-senha-forte-123
+
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-evidence
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore

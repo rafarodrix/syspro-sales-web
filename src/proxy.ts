@@ -16,7 +16,9 @@ export function proxy(request: NextRequest) {
   if (isPublic) {
     // Se já logado e for /login, redireciona para /
     if (pathname.startsWith("/login") && sessionCookie) {
-      return NextResponse.redirect(new URL("/", request.url));
+      const response = NextResponse.redirect(new URL("/", request.url));
+      response.headers.set("Cache-Control", "private, no-store, max-age=0");
+      return response;
     }
     return NextResponse.next();
   }
@@ -25,7 +27,9 @@ export function proxy(request: NextRequest) {
   if (!sessionCookie) {
     const url = new URL("/login", request.url);
     url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+    const response = NextResponse.redirect(url);
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    return response;
   }
 
   const response = NextResponse.next();

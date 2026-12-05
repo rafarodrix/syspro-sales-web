@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { erroPeriodo } from "@/lib/periodo";
+import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { requireAuth } from "@/lib/server-auth";
 import { calcularPeriodoAnterior, dataParaInput } from "@/lib/vendas";
 import { obterVendas, SalesIntegrationError, type EmpresaInfo } from "@/lib/sales-service";
@@ -73,16 +74,7 @@ export async function resolveServerPageContext({
   const cookieStore = await cookies();
   const cookieEmpresa = cookieStore.get("syspro_empresa_ativa")?.value;
 
-  const empresaAlvoStr = empresaParam || cookieEmpresa || "";
-  const idsParam = empresaAlvoStr.split(",").map((s) => s.trim()).filter(Boolean);
-  const saoIdsValidos = idsParam.length > 0 && idsParam.every((id) => empresas.some((e) => e.id === id));
-
-  const empresaSelecionada =
-    empresaAlvoStr === "todas"
-      ? "todas"
-      : saoIdsValidos
-        ? empresaAlvoStr
-        : (empresas[0]?.id ?? "");
+  const empresaSelecionada = resolverEmpresaSelecionada(empresaParam || cookieEmpresa, empresas);
 
   const hoje = new Date();
   const periodoPadrao = {
@@ -156,7 +148,7 @@ export async function resolveServerPageContext({
     periodoAnterior,
     vendas: [],
     vendasAnteriores: carregarPeriodoAnterior ? [] : undefined,
-    comparacaoDisponivel: !carregarPeriodoAnterior,
+    comparacaoDisponivel: false,
     abaParam,
     modoComparacao,
     comparacaoPersonalizada:
@@ -179,6 +171,6 @@ export async function carregarVendasContexto(ctx: ServerPageContextResult): Prom
     ]);
     return { ...ctx, vendas, vendasAnteriores: anterior.dados, comparacaoDisponivel: anterior.disponivel };
   } catch (error) {
-    return { ...ctx, erroInicial: error instanceof SalesIntegrationError ? error.message : "Não foi possível carregar os dados de vendas." };
+    return { ...ctx, comparacaoDisponivel: false, erroInicial: error instanceof SalesIntegrationError ? error.message : "Não foi possível carregar os dados de vendas." };
   }
 }

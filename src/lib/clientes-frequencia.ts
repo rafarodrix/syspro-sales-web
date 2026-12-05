@@ -74,11 +74,26 @@ export interface FrequenciaCliente {
   variacaoFrequencia: number | null;
   faturamentoAnterior: number | null;
   variacaoFaturamento: number | null;
+  recenciaRelativa: number | null;
+  tendencia:
+    | "acelerando"
+    | "estavel"
+    | "desacelerando"
+    | "em-risco"
+    | "entrada-periodo"
+    | "inativo"
+    | "sem-comparativo";
+  prioridade: "alta" | "media" | "baixa";
   situacao: "ambos" | "so-atual" | "sem-compra" | "sem-comparativo";
 }
 
 export type SegmentoFrequencia =
-  "todos" | "regulares" | "unico-dia" | "sem-compra";
+  | "todos"
+  | "regulares"
+  | "unico-dia"
+  | "sem-compra"
+  | "em-risco"
+  | "prioridade-alta";
 
 export function filtrarFrequencia(
   itens: FrequenciaCliente[],
@@ -97,7 +112,11 @@ export function filtrarFrequencia(
       (segmento !== "regulares" ||
         item.mesesComCompra === item.porMes.length) &&
       (segmento !== "unico-dia" || item.diasComCompra === 1) &&
-      (segmento !== "sem-compra" || item.situacao === "sem-compra"),
+      (segmento !== "sem-compra" || item.situacao === "sem-compra") &&
+      (segmento !== "em-risco" ||
+        item.tendencia === "em-risco" ||
+        item.tendencia === "inativo") &&
+      (segmento !== "prioridade-alta" || item.prioridade === "alta"),
   );
 }
 
@@ -174,6 +193,66 @@ export function analisarFrequenciaClientes(
     : new Map<string, Base>();
   const diferenca = (a: number, b: number) =>
     b > 0 ? ((a - b) / b) * 100 : null;
+  const classificarTendencia = ({
+    situacao,
+    variacaoFrequencia,
+    recenciaRelativa,
+  }: {
+    situacao: FrequenciaCliente["situacao"];
+    variacaoFrequencia: number | null;
+    recenciaRelativa: number | null;
+  }): FrequenciaCliente["tendencia"] => {
+    if (situacao === "sem-comparativo") return "sem-comparativo";
+    if (situacao === "so-atual") return "entrada-periodo";
+    if (situacao === "sem-compra") return "inativo";
+    if (variacaoFrequencia === null) return "sem-comparativo";
+    if (
+      (variacaoFrequencia !== null && variacaoFrequencia <= -30) &&
+      (recenciaRelativa !== null && recenciaRelativa >= 1.5)
+    ) {
+      return "em-risco";
+    }
+    if (variacaoFrequencia !== null && variacaoFrequencia <= -20) {
+      return "desacelerando";
+    }
+    if (variacaoFrequencia !== null && variacaoFrequencia >= 20) {
+      return "acelerando";
+    }
+    return "estavel";
+  };
+
+  const classificarPrioridade = ({
+    classe,
+    tendencia,
+    recenciaRelativa,
+  }: {
+    classe: FrequenciaCliente["classe"];
+    tendencia: FrequenciaCliente["tendencia"];
+    recenciaRelativa: number | null;
+  }): FrequenciaCliente["prioridade"] => {
+    if (
+      classe === "A" &&
+      (tendencia === "em-risco" || tendencia === "inativo")
+    ) {
+      return "alta";
+    }
+    if (
+      (classe === "A" || classe === "B") &&
+      recenciaRelativa !== null &&
+      recenciaRelativa >= 2
+    ) {
+      return "alta";
+    }
+    if (
+      tendencia === "desacelerando" ||
+      tendencia === "em-risco" ||
+      tendencia === "inativo" ||
+      (recenciaRelativa !== null && recenciaRelativa >= 1.5)
+    ) {
+      return "media";
+    }
+    return "baixa";
+  };
   const itens: FrequenciaCliente[] = [
     ...new Set([...atual.keys(), ...anterior.keys()]),
   ].map((chave) => {
@@ -191,44 +270,72 @@ export function analisarFrequenciaClientes(
     const frequenciaAnterior30 = comparar
       ? (datasAnteriores.length / diasPeriodo(periodoAnterior!)) * 30
       : null;
+    const intervaloMedio =
+      datas.length < 2
+        ? null
+        : (Date.parse(datas.at(-1)!) - Date.parse(datas[0])) /
+          DIA /
+          (datas.length - 1);
+    const diasSemCompra = ultimaCompra
+      ? (Date.parse(periodo.final) - Date.parse(ultimaCompra)) / DIA
+      : null;
+    const variacaoFrequencia =
+      frequenciaAnterior30 === null
+        ? null
+        : diferenca(frequenciaAtual30, frequenciaAnterior30);
+    const situacao: FrequenciaCliente["situacao"] = !comparar
+      ? "sem-comparativo"
+      : a && b
+        ? "ambos"
+        : a
+          ? "so-atual"
+          : "sem-compra";
+    // Use a prior observed cadence when there are at least two prior purchase days.
+    // Preserve intervaloMedio as the descriptive measure of the current window.
+    const intervaloHabitual = datasAnteriores.length >= 2
+      ? (Date.parse(datasAnteriores.at(-1)!) - Date.parse(datasAnteriores[0])) / DIA / (datasAnteriores.length - 1)
+      : intervaloMedio;
+    const recenciaRelativa =
+      intervaloHabitual !== null && intervaloHabitual > 0 &&
+      diasSemCompra !== null && diasSemCompra >= 0
+        ? diasSemCompra / intervaloHabitual
+        : null;
+    const classe = classes.get(chave) ?? null;
+    const tendencia = classificarTendencia({
+      situacao,
+      variacaoFrequencia,
+      recenciaRelativa,
+    });
+    const prioridade = classificarPrioridade({
+      classe,
+      tendencia,
+      recenciaRelativa,
+    });
     return {
       nome,
       cidade: base.cidade,
       uf: base.uf,
-      classe: classes.get(chave) ?? null,
+      classe,
       diasComCompra: datas.length,
       porMes,
       mesesComCompra: porMes.filter(Boolean).length,
       frequencia: datas.length / divisor,
-      intervaloMedio:
-        datas.length < 2
-          ? null
-          : (Date.parse(datas.at(-1)!) - Date.parse(datas[0])) /
-            DIA /
-            (datas.length - 1),
+      intervaloMedio,
       ultimaCompra,
-      diasSemCompra: ultimaCompra
-        ? (Date.parse(periodo.final) - Date.parse(ultimaCompra)) / DIA
-        : null,
+      diasSemCompra,
       faturamento: a?.faturamento ?? 0,
       diasAnteriores: comparar ? datasAnteriores.length : null,
       frequenciaAnterior30,
       frequenciaAtual30,
-      variacaoFrequencia:
-        frequenciaAnterior30 === null
-          ? null
-          : diferenca(frequenciaAtual30, frequenciaAnterior30),
+      variacaoFrequencia,
       faturamentoAnterior: comparar ? (b?.faturamento ?? 0) : null,
       variacaoFaturamento: comparar
         ? diferenca(a?.faturamento ?? 0, b?.faturamento ?? 0)
         : null,
-      situacao: !comparar
-        ? "sem-comparativo"
-        : a && b
-          ? "ambos"
-          : a
-            ? "so-atual"
-            : "sem-compra",
+      recenciaRelativa,
+      tendencia,
+      prioridade,
+      situacao,
     };
   });
   const frequencias = itens

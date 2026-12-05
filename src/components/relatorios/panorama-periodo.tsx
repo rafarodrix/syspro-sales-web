@@ -1,5 +1,7 @@
 "use client";
 
+import { METRICAS, rastrearIndicador, type ContextoIndicador, type IndicadorComercialId } from "@/lib/analytics-contract";
+import type { ResumoVendas } from "@/lib/vendas";
 import type { ReactNode } from "react";
 import type { VariacoesPeriodoVendas, VariacaoMetrica } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
@@ -7,6 +9,8 @@ import { MetricsStrip, type MetricsStripItem } from "@/components/analytics/metr
 
 interface PanoramaPeriodoProps {
   variacoes: VariacoesPeriodoVendas;
+  resumo?: ResumoVendas;
+  contexto?: ContextoIndicador;
   rotuloPeriodoAnterior?: string;
   compacto?: boolean;
   comparacaoDisponivel?: boolean;
@@ -29,6 +33,8 @@ function textoVariacao(variacao: VariacaoMetrica): string | null {
  */
 export function PanoramaPeriodo({
   variacoes,
+  resumo,
+  contexto,
   rotuloPeriodoAnterior,
   compacto = false,
   comparacaoDisponivel = true,
@@ -62,8 +68,8 @@ export function PanoramaPeriodo({
     },
     {
       rotulo: "Ticket médio",
-      valor: formatarMoeda(variacoes.ticketMedio.atual),
-      detalhe: semComparativo
+      valor: variacoes.notas.atual > 0 ? formatarMoeda(variacoes.ticketMedio.atual) : "—",
+      detalhe: semComparativo || variacoes.notas.atual <= 0 || variacoes.notas.anterior <= 0
         ? undefined
         : [textoVariacao(variacoes.ticketMedio), `antes: ${formatarMoeda(variacoes.ticketMedio.anterior)}`]
             .filter(Boolean)
@@ -99,6 +105,19 @@ export function PanoramaPeriodo({
     });
   }
 
+  if (resumo && contexto) {
+    const ids: IndicadorComercialId[] = ["faturamento","notas","ticket","margemBruta",...(mostrarClientes ? ["clientesIdentificados" as const] : [])];
+    ids.forEach((id, i) => {
+      const trace = rastrearIndicador(id, resumo, contexto, false);
+      itens[i].rastreabilidade = trace;
+      itens[i].definicao = METRICAS[id].definition;
+      itens[i].valor = trace.observation.status !== "observed" ? "—" :
+        id === "faturamento" || id === "ticket" ? formatarMoeda(trace.observation.value) :
+        id === "margemBruta" ? formatarPercentual(trace.observation.value, 1) :
+        formatarNumero(trace.observation.value, 0);
+      if (trace.observation.status !== "observed") itens[i].detalhe = "Dados insuficientes para calcular.";
+    });
+  }
   if (itensExtra?.length) itens.push(...itensExtra);
 
   return (

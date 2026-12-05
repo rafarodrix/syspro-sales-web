@@ -1,5 +1,7 @@
 "use client";
 
+import { MetricTrace } from "@/components/analytics/metric-trace";
+import type { RastreabilidadeIndicador } from "@/lib/analytics-contract";
 import { MetricValue } from "@/components/analytics/metric-value";
 
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
@@ -20,6 +22,7 @@ export interface KpiCardProps {
   /** Discreto por padrão: o ícone acompanha o rótulo, não compete com o número. */
   icone?: React.ElementType;
   sparklineData?: number[];
+  rastreabilidade?: RastreabilidadeIndicador;
 }
 
 /**
@@ -43,6 +46,7 @@ export function KpiCard({
   destaque = false,
   icone: Icone,
   sparklineData,
+  rastreabilidade,
 }: KpiCardProps) {
   const corVariacao = neutro
     ? "text-muted-foreground"
@@ -69,6 +73,7 @@ export function KpiCard({
           ) : null}
         </div>
 
+        {rastreabilidade && <MetricTrace titulo={titulo} dados={rastreabilidade} />}
         {sparklineData && sparklineData.length > 1 ? (
           // Forma é dado, não julgamento: a sparkline fica neutra e a cor fica no delta.
           <Sparkline dados={sparklineData} tom="neutro" altura={destaque ? 36 : 26} />

@@ -1,5 +1,5 @@
 /* Network-only for every business request. Only this public offline document is cached. */
-const CACHE = "syspro-public-offline-v1";
+const CACHE = "syspro-public-offline-v2";
 const OFFLINE = "/offline.html";
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
@@ -23,7 +23,12 @@ self.addEventListener("fetch", event => {
     try { return await fetch(request, {cache:"no-store"}); }
     catch {
       const cached = await (await caches.open(CACHE)).match(OFFLINE);
-      return cached || new Response("Sem conexão. Tente novamente quando a rede voltar.", {status:503,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
+      // Return a fresh response so the cached document URL cannot become the
+      // navigation's response URL. Never return a cached authenticated page.
+      const html = cached
+        ? await cached.text()
+        : '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Sem conexão</title><h1>Sem conexão com o servidor</h1><p>Reconecte-se e tente novamente.</p><a href="/">Tentar novamente</a></html>';
+      return new Response(html, {status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
     }
   })());
 });
