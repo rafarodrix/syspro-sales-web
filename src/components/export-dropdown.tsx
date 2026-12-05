@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { PdfShareDialog } from "@/components/pdf-share-dialog";
 import { Download, FileText, Printer, ChevronDown, Table } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +30,8 @@ export interface ExportDropdownProps {
    */
   extras?: ExportExtra[];
   onExportarPdf?: () => void;
+  prepararPdf?: () => Promise<File | void>;
+  chaveExportacao?: string;
   onExportarCsv?: () => void;
   onImprimir?: () => void;
   loading?: boolean;
@@ -34,22 +39,35 @@ export interface ExportDropdownProps {
   label?: string;
 }
 
-export function ExportDropdown({
+export function ExportDropdown(props: ExportDropdownProps) {
+  return <ExportDropdownSession key={JSON.stringify([props.chaveExportacao,Boolean(props.disabled),Boolean(props.loading)])} {...props}/>;
+}
+
+function ExportDropdownSession({
   extras = [],
   onExportarPdf,
+  prepararPdf,
+  chaveExportacao,
   onExportarCsv,
   onImprimir = () => window.print(),
   loading = false,
   disabled = false,
   label = "Exportar",
 }: ExportDropdownProps) {
-  return (
+  const [arquivo,setArquivo]=useState<{file:File;chave:string|undefined}|null>(null);
+  const [gerando,setGerando]=useState(false);
+  const emGeracao=useRef(false);
+  const ativo=useRef(true);
+  useEffect(()=>{ativo.current=true;return()=>{ativo.current=false};},[]);
+  async function preparar(){if(!prepararPdf||emGeracao.current)return;emGeracao.current=true;setArquivo(null);setGerando(true);try{const file=await prepararPdf();if(ativo.current&&file)setArquivo({file,chave:chaveExportacao});}catch{if(ativo.current)toast.error("Não foi possível preparar o PDF.");}finally{emGeracao.current=false;if(ativo.current)setGerando(false);}}
+  return (<>
+    {arquivo&&arquivo.chave===chaveExportacao&&!disabled&&<PdfShareDialog arquivo={arquivo.file} onClose={()=>setArquivo(null)}/>}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
           size="sm"
-          disabled={disabled || loading}
+          disabled={disabled || loading || gerando}
           className="min-h-11 gap-1.5 text-xs font-medium sm:min-h-9"
         >
           <Download className="size-3.5 text-primary" />
@@ -81,9 +99,9 @@ export function ExportDropdown({
           <DropdownMenuSeparator className="my-1 border-border/50" />
         ) : null}
 
-        {onExportarPdf && (
+        {(onExportarPdf || prepararPdf) && (
           <DropdownMenuItem
-            onSelect={onExportarPdf}
+            onSelect={prepararPdf ? ()=>void preparar() : onExportarPdf}
             className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
           >
             <FileText className="size-3.5" />
@@ -109,7 +127,7 @@ export function ExportDropdown({
 
         {onImprimir && (
           <>
-            {(onExportarPdf || onExportarCsv) && <DropdownMenuSeparator />}
+            {(onExportarPdf || prepararPdf || onExportarCsv) && <DropdownMenuSeparator />}
             <DropdownMenuItem
               onSelect={onImprimir}
               className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
@@ -124,5 +142,5 @@ export function ExportDropdown({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
+  </>);
 }

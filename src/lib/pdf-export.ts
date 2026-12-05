@@ -3,6 +3,8 @@ import type { ResumoVendas, VendaAgrupada, ProdutoRankeado } from "@/lib/vendas"
 import type { Periodo } from "@/components/date-range-filter";
 import type { jsPDF } from "jspdf";
 
+export type ModoPdf = "download" | "imprimir" | "arquivo";
+
 interface ContextoRelatorio {
   empresaNome: string;
   cnpj?: string;
@@ -120,9 +122,10 @@ function adicionarRodape(doc: jsPDF) {
 function despacharPdf(
   doc: jsPDF,
   nomeArquivo: string,
-  modo: "download" | "imprimir" = "download",
+  modo: ModoPdf = "download",
 ) {
   adicionarRodape(doc);
+  if (modo === "arquivo") return new File([doc.output("blob")], nomeArquivo, {type:"application/pdf"});
   if (modo === "imprimir") {
     doc.autoPrint();
     const blob = doc.output("blob");
@@ -135,15 +138,18 @@ function despacharPdf(
     iframe.style.height = "0";
     iframe.style.border = "0";
     iframe.src = blobUrl;
-    document.body.appendChild(iframe);
-    setTimeout(() => {
+    const liberar = () => { window.clearTimeout(limpeza); iframe.remove(); URL.revokeObjectURL(blobUrl); };
+    iframe.addEventListener("load", () => {
+      iframe.contentWindow?.addEventListener("afterprint", liberar, {once:true});
       try {
         iframe.contentWindow?.focus();
         iframe.contentWindow?.print();
       } catch {
         window.open(blobUrl, "_blank");
       }
-    }, 400);
+    }, {once:true});
+    const limpeza = window.setTimeout(liberar, 300_000);
+    document.body.appendChild(iframe);
   } else {
     doc.save(nomeArquivo);
   }
@@ -163,7 +169,7 @@ export async function exportarPdfDashboard({
   resumo: ResumoVendas;
   topProdutos: ProdutoRankeado[];
   metricaProdutos?: "faturamento" | "lucro";
-  modo?: "download" | "imprimir";
+  modo?: ModoPdf;
 }) {
   const { jsPDF, autoTable } = await carregarPdfLibs();
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -288,7 +294,7 @@ export async function exportarPdfDashboard({
     });
   }
 
-  despacharPdf(
+  return despacharPdf(
     doc,
     `dashboard-executivo-${contexto.periodo.inicial}-a-${contexto.periodo.final}.pdf`,
     modo,
@@ -305,7 +311,7 @@ export async function exportarPdfVendas({
 }: {
   contexto: ContextoRelatorio;
   notas: VendaAgrupada[];
-  modo?: "download" | "imprimir";
+  modo?: ModoPdf;
 }) {
   const { jsPDF, autoTable } = await carregarPdfLibs();
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -371,7 +377,7 @@ export async function exportarPdfVendas({
     margin: { left: 14, right: 14, bottom: 16 },
   });
 
-  despacharPdf(
+  return despacharPdf(
     doc,
     `vendas-syspro-${contexto.periodo.inicial}-a-${contexto.periodo.final}.pdf`,
     modo,
@@ -396,7 +402,7 @@ export async function exportarPdfAnalitico({
   colunas: string[];
   linhas: (string | number)[][];
   kpis?: { label: string; valor: string }[];
-  modo?: "download" | "imprimir";
+  modo?: ModoPdf;
   orientacao?: "portrait" | "landscape";
   observacoes?: string;
 }) {
@@ -473,7 +479,7 @@ export async function exportarPdfAnalitico({
   });
 
   const nomeArquivo = titulo.toLowerCase().replace(/[^a-z0-9]/g, "-");
-  despacharPdf(
+  return despacharPdf(
     doc,
     `${nomeArquivo}-${contexto.periodo.inicial}-a-${contexto.periodo.final}.pdf`,
     modo,

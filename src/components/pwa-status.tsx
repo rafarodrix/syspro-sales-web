@@ -47,7 +47,7 @@ export function InstallGuide() {
     <DialogTrigger asChild><Button variant="outline" className="min-h-11">Instalar aplicativo</Button></DialogTrigger>
     <DialogContent>
       <DialogTitle>Syspro na tela inicial</DialogTitle>
-      <DialogDescription>Abra o Reports como aplicativo, sem precisar procurar o endereço.</DialogDescription>
+      <DialogDescription>Abra o Syspro ERP como aplicativo, sem precisar procurar o endereço.</DialogDescription>
       {event ? <Button onClick={async () => {
         try { await event.prompt(); await event.userChoice; } finally { setEvent(null); }
       }}>Instalar</Button> : null}
@@ -73,10 +73,11 @@ export function BuildUpdateNotice() {
       if (document.visibilityState !== "visible" || !navigator.onLine || consulta) return;
       const controller = new AbortController();
       consulta = controller;
+      const timeout = window.setTimeout(()=>controller.abort(),10_000);
       try {
         const resposta = await fetch("/api/version", {
           cache: "no-store",
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
+          signal: controller.signal,
         });
         if (!resposta.ok) return;
         const dados: { buildId?: unknown } = await resposta.json();
@@ -85,7 +86,7 @@ export function BuildUpdateNotice() {
         }
       } catch {
         // Falha de conectividade não significa atualização disponível.
-      } finally { consulta = null; }
+      } finally { window.clearTimeout(timeout); consulta = null; }
     }
     void verificar();
     const timer = window.setInterval(verificar, 300_000);
@@ -109,4 +110,26 @@ export function BuildUpdateNotice() {
       }}>Atualizar</Button>
     </div>
   );
+}
+
+export function AppDiagnostics() {
+ const [aberto,setAberto]=useState(false);
+ const [info,setInfo]=useState({rede:"Não verificada",modo:"Não verificado",worker:"Não verificado",servidor:"Não verificado",versao:"Não verificada"});
+ const [consultando,setConsultando]=useState(false);
+ const [mensagem,setMensagem]=useState("");
+ const atual=process.env.NEXT_PUBLIC_REPORTS_BUILD_ID ?? "development";
+ async function verificar(){
+  setConsultando(true);setMensagem("");
+  const base={rede:navigator.onLine?"Conectada (indicador local)":"Offline",modo:window.matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & {standalone?:boolean}).standalone)?"Instalado":"Navegador",worker:"serviceWorker" in navigator?(navigator.serviceWorker.controller?"Ativo nesta página":"Sem controle nesta página"):"Não suportado"};
+  const c=new AbortController();const timer=window.setTimeout(()=>c.abort(),5000);
+  try{
+   const r=await fetch("/api/version",{cache:"no-store",signal:c.signal});
+   if(!r.ok)throw Error("Servidor indisponível");
+   const d=await r.json() as {buildId?:unknown};
+   const id=typeof d.buildId==="string"&&(/^[a-f0-9-]{36}$/i.test(d.buildId)||d.buildId==="development")?d.buildId:null;
+   setInfo({...base,servidor:"Endpoint de versão acessível",versao:id===null?"Não confirmada":id===atual?"Atualizada":"Nova versão disponível"});
+  }catch{setInfo({...base,servidor:"Sem resposta confirmada",versao:"Não verificada"});}
+  finally{window.clearTimeout(timer);setConsultando(false);}
+ }
+ return <Dialog open={aberto} onOpenChange={setAberto}><DialogTrigger asChild><Button variant="outline" className="min-h-11">Sobre o aplicativo</Button></DialogTrigger><DialogContent><DialogTitle>Syspro ERP · Trilink</DialogTitle><DialogDescription>Diagnóstico do aplicativo, sem consultar dados do ERP.</DialogDescription><dl className="grid gap-3 text-sm">{Object.entries({Build:atual,Modo:info.modo,Rede:info.rede,Servidor:info.servidor,"Service Worker":info.worker,Atualização:info.versao}).map(([k,v])=><div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="break-all">{v}</dd></div>)}</dl><Button disabled={consultando} onClick={()=>void verificar()} className="min-h-11">{consultando?"Verificando...":"Verificar conexão e versão"}</Button><Button variant="outline" className="min-h-11" onClick={async()=>{try{await navigator.clipboard.writeText(JSON.stringify({build:atual,...info},null,2));setMensagem("Diagnóstico copiado.");}catch{setMensagem("Não foi possível copiar o diagnóstico.");}}}>Copiar diagnóstico</Button><p role="status" className="text-xs">{mensagem}</p></DialogContent></Dialog>;
 }

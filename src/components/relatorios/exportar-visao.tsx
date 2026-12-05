@@ -43,9 +43,9 @@ export function ExportarVisao({
     }
     return resultado;
   };
-  async function pdf(modo: "download" | "imprimir") {
+  async function pdf(modo: "download" | "imprimir" | "arquivo") {
     try {
-      await exportarPdfAnalitico({
+      return await exportarPdfAnalitico({
         titulo,
         contexto,
         colunas,
@@ -91,7 +91,8 @@ export function ExportarVisao({
           toast.error("Não foi possível gerar o CSV. Tente novamente.");
         }
       }}
-      onExportarPdf={() => pdf("download")}
+      prepararPdf={()=>pdf("arquivo")}
+      chaveExportacao={JSON.stringify([titulo,contexto,colunas,quantidade ?? linhas?.length])}
       onImprimir={() => pdf("imprimir")}
     />
   );

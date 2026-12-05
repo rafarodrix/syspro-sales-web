@@ -29,6 +29,7 @@ import {
   formatarDataInputParaBR,
 } from "@/lib/vendas";
 import { buscarVendasApi } from "@/lib/vendas-client";
+import { PdfShareDialog } from "@/components/pdf-share-dialog";
 import { exportarPdfDashboard, exportarPdfAnalitico } from "@/lib/pdf-export";
 import { GraficoFaturamento, GraficoProdutos } from "@/components/sales-charts";
 import {
@@ -114,12 +115,31 @@ export function DashboardView({
   );
   const [revisao360,setRevisao360]=useState(0);
   const [snapshot360,setSnapshot360]=useState<Dominio360Snapshot[]>([]);
-  const receberSnapshot360=useCallback((s:Dominio360Snapshot[])=>setSnapshot360(s),[]);
   const [avancado,setAvancado]=useState(false);
   const [exportando360,setExportando360]=useState(false);
+  const [arquivo360,setArquivo360]=useState<File|null>(null);
+  const geracao360=useRef(0);
+  const receberSnapshot360=useCallback((s:Dominio360Snapshot[])=>{geracao360.current++;setArquivo360(null);setSnapshot360(s);},[]);
+  useEffect(()=>()=>{geracao360.current++;},[]);
   const [preferencia360,setPreferencia360]=useState<{chave:string;aberto:boolean}|null>(null);
   const chave360=usuarioId360?"syspro:visao360:v1:"+usuarioId360:null;
-  useEffect(()=>{if(!chave360)return;try{const aberto=localStorage.getItem(chave360)==="advanced";setPreferencia360({chave:chave360,aberto});}catch{setPreferencia360({chave:chave360,aberto:false});}},[chave360]);
+  useEffect(() => {
+    if (!chave360) return;
+    const carregar = () => {
+      let aberto = false;
+      try { aberto = localStorage.getItem(chave360) === "advanced"; } catch { /* armazenamento indisponível */ }
+      setPreferencia360({ chave: chave360, aberto });
+    };
+    const frame = requestAnimationFrame(carregar);
+    const sincronizar = (event: StorageEvent) => {
+      if (event.key === chave360 || event.key === null) carregar();
+    };
+    window.addEventListener("storage", sincronizar);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("storage", sincronizar);
+    };
+  }, [chave360]);
   const avancadoEfetivo=chave360?preferencia360?.chave===chave360&&preferencia360.aberto:avancado;
   function alternarAvancado(){const aberto=!avancadoEfetivo;setAvancado(aberto);if(chave360){setPreferencia360({chave:chave360,aberto});try{localStorage.setItem(chave360,aberto?"advanced":"summary");}catch{}}}
 
@@ -300,6 +320,8 @@ export function DashboardView({
     consultaAtiva.current = controller;
     setLoading(true);
     setSnapshot360([]);
+    geracao360.current++;
+    setArquivo360(null);
     setComparando(false);
     setComparacaoDisponivel(false);
     setErro(null);
@@ -368,13 +390,13 @@ export function DashboardView({
     }
   }
 
-  async function handleExportarPdf(modo: "download" | "imprimir" = "download") {
+  async function handleExportarPdf(modo: "download" | "imprimir" | "arquivo" = "download") {
     if (vendas.length === 0) {
       toast.error("Não há dados para exportar no período selecionado.");
       return;
     }
     try {
-    await exportarPdfDashboard({
+    const arquivo=await exportarPdfDashboard({
       contexto: {
         empresaNome: empresaId === "todas" ? "Todas as Empresas (Consolidado)" : (empresaAtual?.razaoSocial ?? "Empresa Selecionada"),
         cnpj: empresaId === "todas" ? undefined : empresaAtual?.cnpj,
@@ -387,6 +409,7 @@ export function DashboardView({
       metricaProdutos: metricaTopProdutos,
       modo,
     });
+    if(modo==="arquivo")return arquivo;
     if (modo === "download") {
       toast.success("Relatório PDF do Dashboard gerado com sucesso!");
     } else {
@@ -428,11 +451,13 @@ export function DashboardView({
   async function exportar360(){
     if(loading||comparando||pendentes360||exportando360)return;
     setExportando360(true);
-    try{await exportarPdfAnalitico({titulo:"Visão 360 - Resumo executivo",contexto:{empresaNome:empresaAtual?.razaoSocial??empresaId,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined},colunas:["Domínio","Indicador","Valor","Contexto"],linhas:[...linhasComerciais360(erro?null:resumo),...linhasDominios360(snapshot360),...alertas360.map(a=>[a.dominio,a.titulo,a.nivel==="atencao"?"Atenção":"Informativo",a.detalhe])],orientacao:"landscape",observacoes:"Resumo dos indicadores e distribuições disponíveis. Valores de estoque e títulos restritos ao recorte; não representa balanço patrimonial ou fluxo de caixa. Séries e detalhes completos permanecem nos relatórios."});}catch{toast.error("Não foi possível gerar a Visão 360.");}finally{setExportando360(false);}
+    const geracao=++geracao360.current;
+    try{const arquivo=await exportarPdfAnalitico({modo:"arquivo",titulo:"Visão 360 - Resumo executivo",contexto:{empresaNome:empresaId==="todas"?`Todas as empresas (${empresas.length})`:empresaId.includes(",")?`Consolidado (${empresaId.split(",").length} empresas)`:empresaAtual?.razaoSocial??empresaId,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined},colunas:["Domínio","Indicador","Valor","Contexto"],linhas:[...linhasComerciais360(erro?null:resumo),...linhasDominios360(snapshot360),...alertas360.map(a=>[a.dominio,a.titulo,a.nivel==="atencao"?"Atenção":"Informativo",a.detalhe])],orientacao:"landscape",observacoes:"Resumo dos indicadores e distribuições disponíveis. Valores de estoque e títulos restritos ao recorte; não representa balanço patrimonial ou fluxo de caixa. Séries e detalhes completos permanecem nos relatórios."});if(arquivo&&geracao===geracao360.current)setArquivo360(arquivo);}catch{toast.error("Não foi possível gerar a Visão 360.");}finally{setExportando360(false);}
   }
 
   return (
     <div className="flex flex-col gap-4">
+      {arquivo360&&!loading&&!comparando&&pendentes360===0&&<PdfShareDialog arquivo={arquivo360} onClose={()=>setArquivo360(null)}/>}
       <PageHeader
         titulo="Visão 360°"
         meta={
@@ -445,7 +470,8 @@ export function DashboardView({
           </span>
         }
         acoes={<div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={loading||comparando||pendentes360>0||exportando360} onClick={()=>void exportar360()}>{exportando360?"Gerando...":"PDF executivo"}</Button><ExportDropdown
-          onExportarPdf={() => handleExportarPdf("download")}
+          prepararPdf={()=>handleExportarPdf("arquivo")}
+          chaveExportacao={JSON.stringify([empresaId,periodoConsultado,periodoAnterior,comparacaoDisponivel,revisao360,metricaTopProdutos])}
           onImprimir={() => handleExportarPdf("imprimir")}
           disabled={loading || comparando || !!erro || vendas.length === 0}
           label="Exportar vendas"
@@ -505,7 +531,7 @@ export function DashboardView({
       {/* Linha de KPIs Executivos */}
       {!erro && (loading || vendas.length > 0) && <section
         aria-busy={loading}
-        className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3 2xl:grid-cols-6"
+        className="grid min-w-0 grid-cols-1 min-[360px]:grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-3 2xl:grid-cols-6"
         aria-label="Indicadores principais"
       >
         {loading ? (

@@ -6,7 +6,7 @@ const rotasPublicas = ["/login", "/api/auth"];
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const isPublic = pathname === "/manifest.webmanifest" || pathname === "/api/version" || rotasPublicas.some(
+  const isPublic = pathname === "/sw.js" || pathname === "/offline.html" || pathname === "/manifest.webmanifest" || pathname === "/api/version" || rotasPublicas.some(
     (r) => pathname === r || pathname.startsWith(`${r}/`),
   );
 
@@ -28,7 +28,9 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  return response;
 }
 
 export const config = {

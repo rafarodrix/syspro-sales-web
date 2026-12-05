@@ -35,13 +35,15 @@ interface RespostaTitulos {
 export function TitulosView({
   empresaId,
   categoria,
+  periodoInicial,
 }: {
   empresaId: string;
   categoria: CategoriaTitulo;
+  periodoInicial?: Periodo;
 }) {
   const [modo, setModo] = useState<"aberto" | "pagos" | "todos">("aberto");
-  const [personalizado, setPersonalizado] = useState(false);
-  const [periodo, setPeriodo] = useState<Periodo>(() => periodoMesAtual());
+  const [personalizado, setPersonalizado] = useState(Boolean(periodoInicial));
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoInicial ?? periodoMesAtual());
   const [consultado, setConsultado] = useState<Periodo | null>(null);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);

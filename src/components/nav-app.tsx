@@ -12,6 +12,8 @@ export async function NavApp({
 
   return (
     <AppShell
+      key={session.user.id}
+      userId={session.user.id}
       userName={session.user.name}
       userRole={userRole}
       empresas={empresas.map(({ id, cnpj, razaoSocial }) => ({ id, cnpj, razaoSocial }))}
