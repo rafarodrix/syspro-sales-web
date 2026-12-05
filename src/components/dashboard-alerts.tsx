@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { formatarMoeda } from "@/lib/formatters";
 import {
   ArrowLeftRight,
@@ -22,7 +23,8 @@ export function DashboardAlerts({
   indisponiveis?: number;
 }) {
   const ordenados = ordenarAlertas360(alertas);
-  const visiveis = ordenados.slice(0, 5);
+  const [mostrarTodos, setMostrarTodos] = useState(false);
+  const visiveis = mostrarTodos ? ordenados : ordenados.slice(0, 5);
   const altos = ordenados.filter((item) => item.prioridade === "alta").length;
   const riscos = ordenados.filter((item) => item.natureza === "risco").length;
   const oportunidades = ordenados.filter(
@@ -36,7 +38,7 @@ export function DashboardAlerts({
         <div className="flex min-w-0 items-center gap-3">
           <BellRing className="size-5 shrink-0 text-primary" />
           <div>
-            <h2 className="text-sm font-semibold">Central de atenção</h2>
+            <h2 className="text-sm font-semibold">Central de oportunidades</h2>
             <p className="text-xs text-muted-foreground" role="status">
               {altos
                 ? `${altos} alta prioridade`
@@ -116,7 +118,7 @@ export function DashboardAlerts({
                   <p className="text-xs text-muted-foreground">
                     {alerta.detalhe}
                   </p>
-                  {typeof alerta.impacto === "number" && Number.isFinite(alerta.impacto) && <p className="num text-xs font-medium">Impacto observado: {formatarMoeda(alerta.impacto)}</p>}
+                  {typeof alerta.impacto === "number" && Number.isFinite(alerta.impacto) && <p className="num text-xs font-medium">{alerta.tipoImpacto === "capital" ? "Capital conhecido nos itens" : alerta.tipoImpacto === "vencido" ? "Valor vencido no recorte" : "Impacto observado"}: {formatarMoeda(alerta.impacto)}</p>}
                   {alerta.acao && <p className="mt-1 text-xs text-muted-foreground">Ação sugerida: {alerta.acao}</p>}
                 </div>
                 <span className="text-xs text-primary">Ver análise</span>
@@ -129,6 +131,7 @@ export function DashboardAlerts({
             ausência de problemas.
           </p>
         )}
+        {ordenados.length > 5 && <button type="button" className="min-h-11 w-full px-3 text-sm font-medium text-primary" aria-expanded={mostrarTodos} onClick={()=>setMostrarTodos(v=>!v)}>{mostrarTodos ? "Mostrar principais" : `Ver todos os ${ordenados.length} sinais`}</button>}
       </div>
     </details>
   );
