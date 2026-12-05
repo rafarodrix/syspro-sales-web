@@ -1043,8 +1043,8 @@ export function RelatoriosView({
                   comparacao: modoConsultado,
                   ...(modoConsultado === "personalizado"
                     ? {
-                        comparacaoInicial: comparacaoPersonalizada.inicial,
-                        comparacaoFinal: comparacaoPersonalizada.final,
+                        comparacaoInicial: periodoAnterior?.inicial ?? "",
+                        comparacaoFinal: periodoAnterior?.final ?? "",
                       }
                     : {}),
                 })}`,
