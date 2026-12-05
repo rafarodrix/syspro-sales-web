@@ -523,6 +523,7 @@ export function ReportTable<T>({
           disabled={chaveCarregada !== identidadePreferencia}
           onItensPorPaginaChange={(value) => {
             setSize(tamanhoPaginaValido(value));
+            setPage(1);
           }}
           labelItens={label}
         />
