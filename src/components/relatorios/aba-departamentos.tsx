@@ -74,7 +74,7 @@ export function AbaDepartamentos({
 
   const barraVisao = (
     <ReportBarraVisao
-      controlesDireita={
+      controlesDireita={visao === "sintetico" ? (
         <>
       <FiltroRelatorio
         rotulo="Ordenar departamentos"
@@ -88,7 +88,7 @@ export function AbaDepartamentos({
         onChange={(valor) => setOrdenacao(valor as typeof ordenacao)}
       />
         </>
-      }
+      ) : undefined}
     >
       {seletorVisao}
     </ReportBarraVisao>
