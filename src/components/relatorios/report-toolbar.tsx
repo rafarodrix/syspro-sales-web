@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import type { RastreabilidadeIndicador } from "@/lib/analytics-contract";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 
 export function ReportToolbar({
@@ -47,7 +48,7 @@ export function ReportFilters({
 export function ReportMetricStrip({
   items,
 }: {
-  items: { label: string; value: ReactNode; attention?: boolean }[];
+  items: { label: string; value: ReactNode; attention?: boolean; rastreabilidade?: RastreabilidadeIndicador }[];
 }) {
   return (
     <MetricsStrip
@@ -55,6 +56,7 @@ export function ReportMetricStrip({
         rotulo: item.label,
         valor: typeof item.value === "string" ? item.value : String(item.value ?? ""),
         attention: item.attention,
+        rastreabilidade: item.rastreabilidade,
       }))}
     />
   );
