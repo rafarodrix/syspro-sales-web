@@ -316,6 +316,7 @@ export function EntregasView({
         <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
+        {!loading && !erro && periodoConsultado && <p role="status" className="text-xs text-muted-foreground">{formatarNumero(linhasFiltradas.length, 0)} de {formatarNumero(linhas.length, 0)} registros recebidos · filtros locais</p>}
       {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Alterações pendentes. Dados da última consulta: {periodoConsultado.inicial} a {periodoConsultado.final}.</p>}
       {erro ? (
         <FeedbackState
@@ -617,7 +618,8 @@ export function EntregasView({
             <FeedbackState
               variant="empty"
               title="Nenhum pedido encontrado"
-              description="Não há pedidos para os filtros aplicados neste período."
+              description={linhas.length ? `${formatarNumero(linhas.length, 0)} registro(s) recebidos do Syspro, mas nenhum corresponde aos filtros atuais.` : "O Syspro não retornou pedidos para esta empresa e período."}
+              action={linhas.length ? <button type="button" className="min-h-11 rounded-md px-3 text-sm font-medium text-primary underline underline-offset-4" onClick={() => { setBusca(""); setStatus("todos"); setLegenda("todas"); setApenasEstourados(false); setDocumento("todos"); setAtendimento("todos"); }}>Mostrar todos os registros consultados</button> : undefined}
             />
           ) : (
             <FeedbackState
