@@ -12,6 +12,8 @@ export type Alerta360 = {
   natureza?:"risco"|"oportunidade"|"mudanca"|"informativo";
   prioridade?:"alta"|"media"|"baixa";
   score?:number;
+  impacto?:number;
+  acao?:string;
 };
 export type Dominio360Snapshot = {id:string;titulo:string;estado:"loading"|"error"|"ok"|"not-applicable";linhas:Linha360[];alertas:Alerta360[]};
 export function linhasComerciais360(resumo:ResumoVendas|null):Linha360[] {
@@ -21,7 +23,8 @@ export function linhasComerciais360(resumo:ResumoVendas|null):Linha360[] {
  ["Comercial","Faturamento",formatarMoeda(resumo.faturamento),"Período aplicado"],
  ["Comercial","Documentos faturados",formatarNumero(resumo.notas,0),"Chaves distintas de nota"],
  ["Comercial","Ticket médio",indicadores.ticket.status === "observed"?formatarMoeda(indicadores.ticket.value):"Indisponível","Receita por documento"],
- ["Comercial","Clientes identificados",formatarNumero(resumo.clientesIdentificados,0),"Período aplicado"],
+ ["Comercial","Clientes identificados",indicadores.clientesIdentificados.status==="observed"?formatarNumero(indicadores.clientesIdentificados.value,0):"Indisponível","Identidade aproximada pelo nome"],
+ ["Comercial","Produtos por pedido",indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"Indisponível","Média de produtos distintos por documento"],
  ["Comercial","Lucro bruto coberto",indicadores.lucroBruto.status==="observed"?formatarMoeda(indicadores.lucroBruto.value):"Indisponível","Somente base com custo"],
  ["Comercial","Margem bruta coberta",indicadores.margemBruta.status==="observed"?formatarPercentual(indicadores.margemBruta.value,1):"Indisponível","Somente base com custo"],
  ["Comercial","Cobertura de custo",indicadores.coberturaCusto.status==="observed"?formatarPercentual(indicadores.coberturaCusto.value,1):"Indisponível","Não representa cobertura integral da fonte"]
