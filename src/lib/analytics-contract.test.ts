@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkDetalheVendas, observacao, METRICAS, razaoObservada, coberturaRentabilidade, serieDiaria, conciliarMetrica, TOLERANCIA_METRICA, indicadoresComerciais } from "./analytics-contract";
+import { linkDetalheVendas, observacao, METRICAS, razaoObservada, coberturaRentabilidade, serieDiaria, conciliarMetrica, TOLERANCIA_METRICA, indicadoresComerciais, rastrearIndicador } from "./analytics-contract";
 describe("contratos analíticos", () => {
   it("distingue zero observado de ausência", () => {
     expect(observacao(0)).toEqual({ status: "observed", value: 0 });
@@ -67,4 +67,16 @@ it("preserva zero observado e suprime ticket e margem sem denominador",()=>{
  expect(indicadoresComerciais(base)).toMatchObject({faturamento:{status:"observed",value:0},ticket:{status:"unavailable",value:null},margemBruta:{status:"unavailable",value:null}});
  expect(indicadoresComerciais({...base,faturamento:100,notas:2}).ticket).toEqual(observacao(50));
  expect(indicadoresComerciais({...base,faturamento:100}).coberturaCusto).toEqual(observacao(0));
+});
+
+it("rastreia o valor observado e restringe o detalhe ao contexto aplicado",()=>{
+ const resumo={faturamento:100,notas:2,quantidadeItens:3,lucroBruto:20,margemBruta:25,faturamentoComCusto:80,coberturaCusto:80};
+ const contexto={empresaId:"A,B",empresaNome:"Consolidado",periodo:{inicial:"2026-11-01",final:"2026-11-30"}};
+ const dados=rastrearIndicador("ticket",resumo,contexto,true);
+ expect(dados.observation).toEqual(indicadoresComerciais(resumo).ticket);
+ expect(dados.bases.map(b=>b.valor)).toEqual([observacao(100),observacao(2)]);
+ expect(dados.coberturaFonte).toBe("unknown");
+ expect(Object.fromEntries(new URL(dados.href!,"https://example.test").searchParams)).toEqual({empresa:"A,B",periodoInicial:"2026-11-01",periodoFinal:"2026-11-30"});
+ expect(rastrearIndicador("ticket",resumo,contexto,false).href).toBeUndefined();
+ expect(rastrearIndicador("margemBruta",resumo,contexto,true).href).toBeUndefined();
 });
