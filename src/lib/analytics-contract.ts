@@ -45,3 +45,49 @@ export function coberturaRentabilidade(cobertura: number, receitaComCusto: numbe
 export function serieDiaria(metrica: "faturamento" | "notas" | "ticket" | "itens", empresaId: string, periodo: PeriodoAnalitico, pontos: readonly { data: string; total: number | null }[]): SerieAnalitica {
   return { metricId: metrica, formulaVersion: METRICAS[metrica].formulaVersion, scope: { empresaId }, periodo, timezone: "America/Sao_Paulo", coverage: "unknown", points: pontos.map(p => ({ at: p.data, ...observacao(p.total) })) };
 }
+
+/** Reconciliation requires identical applied context and independently supplied totals. */
+export type EvidenciaMetrica = {
+  metricId: keyof typeof METRICAS;
+  formulaVersion: string;
+  empresaId: string;
+  periodo: PeriodoAnalitico;
+  timezone: string;
+  filtroKey: string;
+  coverage: Cobertura;
+  observation: Observacao;
+};
+export type ResultadoConciliacao =
+  | { status: "not-comparable"; reason: "context" | "coverage" | "observation" }
+  | { status: "matched" | "divergent"; difference: number; tolerance: number };
+
+export function conciliarMetrica(
+  reports: EvidenciaMetrica,
+  erp: EvidenciaMetrica,
+): ResultadoConciliacao {
+  if (reports.metricId !== erp.metricId ||
+      reports.formulaVersion !== erp.formulaVersion ||
+      reports.formulaVersion !== METRICAS[reports.metricId].formulaVersion ||
+      !reports.empresaId || reports.empresaId !== erp.empresaId ||
+      reports.periodo.inicial !== erp.periodo.inicial ||
+      reports.periodo.final !== erp.periodo.final ||
+      reports.timezone !== erp.timezone || reports.filtroKey !== erp.filtroKey) {
+    return { status: "not-comparable", reason: "context" };
+  }
+  if (reports.coverage !== "complete" || erp.coverage !== "complete") {
+    return { status: "not-comparable", reason: "coverage" };
+  }
+  if (reports.observation.status !== "observed" || erp.observation.status !== "observed" ||
+      !Number.isFinite(reports.observation.value) || !Number.isFinite(erp.observation.value)) {
+    return { status: "not-comparable", reason: "observation" };
+  }
+  const unit = METRICAS[reports.metricId].unit;
+  const tolerance = unit === "documentos" ? 0 : 0.01;
+  const difference = reports.observation.value - erp.observation.value;
+  if (!Number.isFinite(difference)) return { status: "not-comparable", reason: "observation" };
+  return {
+    status: Math.abs(difference) <= tolerance + (tolerance ? 1e-9 : 0) ? "matched" : "divergent",
+    difference,
+    tolerance,
+  };
+}
