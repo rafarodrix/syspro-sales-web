@@ -20,6 +20,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "on-first-retry",
+    screenshot: "only-on-failure",
   },
   projects: [
     // Autentica uma vez e salva a sessão usada pelos testes de navegação.
@@ -47,7 +48,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run test:e2e:prepare && npx next dev --hostname 127.0.0.1 --port ${port}`,
+    command: `npm run test:e2e:prepare && ${process.env.CI ? "npx next start" : "npx next dev"} --hostname 127.0.0.1 --port ${port}`,
     url: `${baseURL}/login`,
     reuseExistingServer: false,
     timeout: 120_000,
