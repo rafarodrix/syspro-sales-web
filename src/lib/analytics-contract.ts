@@ -12,6 +12,8 @@ export type SerieAnalitica = {
   points: Array<{ at: string } & Observacao>;
 };
 export const METRICAS = {
+  clientesIdentificados: { id:"clientesIdentificados", unit:"clientes", grain:"recorte", formulaVersion:"1", definition:"Contagem de nomes distintos de clientes identificados, excluindo consumidores genéricos. Nome é uma aproximação da identidade cadastral.", source:"vendas.ts:resumoVendas" },
+  produtosPorPedido: { id:"produtosPorPedido", unit:"produtos/documento", grain:"recorte", formulaVersion:"1", definition:"Média de códigos de produto distintos por documento faturado; indisponível sem documentos.", source:"vendas.ts:resumoVendas" },
   faturamento: { id: "faturamento", unit: "BRL", grain: "dia", formulaVersion: "1", definition: "Soma do valorItem no recorte de vendas autorizado.", source: "vendas.ts:resumoVendas/dadosPorMetrica" },
   notas: { id: "notas", unit: "documentos", grain: "dia", formulaVersion: "1", definition: "Contagem de chaves distintas de nota.", source: "vendas.ts:chaveDaNota" },
   ticket: { id: "ticket", unit: "BRL/documento", grain: "dia", formulaVersion: "1", definition: "Faturamento dividido pela contagem de notas; sem denominador não há ticket definido.", source: "vendas.ts:resumoVendas/dadosPorMetrica" },
@@ -93,6 +95,8 @@ export function conciliarMetrica(
 
 /** Provisional acceptance thresholds in the declared metric unit, not display rounding. */
 export const TOLERANCIA_METRICA: Record<keyof typeof METRICAS, number> = {
+  clientesIdentificados: 0,
+  produtosPorPedido: 0.01,
   faturamento: 0.01,
   notas: 0,
   ticket: 0.01,
@@ -108,9 +112,11 @@ export const TOLERANCIA_METRICA: Record<keyof typeof METRICAS, number> = {
 
 /** Presentation adapter: the existing sales engine remains the formula owner. */
 export function indicadoresComerciais(resumo: Pick<import("./vendas").ResumoVendas,
-  "faturamento" | "notas" | "quantidadeItens" | "lucroBruto" | "margemBruta" | "faturamentoComCusto" | "coberturaCusto">) {
+  "faturamento" | "notas" | "quantidadeItens" | "lucroBruto" | "margemBruta" | "faturamentoComCusto" | "coberturaCusto"> & Partial<Pick<import("./vendas").ResumoVendas, "clientesIdentificados" | "skusPorNota">>) {
   const temCusto = Number.isFinite(resumo.faturamentoComCusto) && resumo.faturamentoComCusto > 0;
   return {
+    clientesIdentificados: observacao(resumo.clientesIdentificados),
+    produtosPorPedido: observacao(resumo.notas > 0 ? resumo.skusPorNota : null),
     faturamento: observacao(resumo.faturamento),
     notas: observacao(resumo.notas),
     itens: observacao(resumo.quantidadeItens),
@@ -137,6 +143,7 @@ export type RastreabilidadeIndicador = {
 export function rastrearIndicador(metricId: IndicadorComercialId, resumo: Parameters<typeof indicadoresComerciais>[0], contexto: ContextoIndicador, podeVerVendas: boolean): RastreabilidadeIndicador {
   const dados = indicadoresComerciais(resumo);
   const bases: RastreabilidadeIndicador["bases"] = [];
+  if (metricId === "produtosPorPedido") bases.push({rotulo:"Documentos faturados",valor:dados.notas,unidade:"documentos"});
   if (metricId === "ticket") bases.push({rotulo:"Faturamento",valor:dados.faturamento,unidade:"BRL"},{rotulo:"Documentos faturados",valor:dados.notas,unidade:"documentos"});
   if (metricId === "lucroBruto" || metricId === "margemBruta" || metricId === "coberturaCusto") {
     bases.push({rotulo:"Receita com custo válido",valor:observacao(resumo.faturamentoComCusto),unidade:"BRL"});
