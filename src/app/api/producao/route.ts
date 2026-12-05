@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, buscarEmpresaAutorizada, validarJson } from "@/lib/api-route";
-import { consultarProducao, SysproApiError } from "@/lib/syspro-api";
-import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
-import { normalizarProducao, resumirProducao } from "@/lib/producao";
+import { SysproApiError } from "@/lib/syspro-api";
+import { obterProducao } from "@/lib/operacoes-service";
+import { resumirProducao } from "@/lib/producao";
 import { vendasQuerySchema } from "@/lib/validations";
 
 export async function POST(request: NextRequest) {
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
 
     const json = await validarJson(request, vendasQuerySchema, "Parâmetros inválidos.");
     if (!json.ok) return json.response;
-    const { empresaId, dtInicial, dtFinal } = json.value;
+    const { empresaId, dtInicial, dtFinal, forcarAtualizacao } = json.value;
 
     if (empresaId === "todas" || empresaId.includes(",")) {
       return NextResponse.json(
@@ -47,14 +47,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const config = { baseUrl: empresa.sysproBaseUrl, useIis: empresa.sysproUseIis === true, token: empresa.sysproToken ?? null };
-    let brutos: unknown[];
+    let resultado: Awaited<ReturnType<typeof obterProducao>>;
     try {
-      brutos = (await consultarProducao(
-        config,
-        { dtInicial, dtFinal },
-        request.signal,
-      )) as unknown[];
+      resultado = await obterProducao({ empresa, dtInicial, dtFinal, forcarAtualizacao, signal: request.signal });
     } catch (erro) {
       if (erro instanceof SysproApiError && erro.status === 401) {
         return NextResponse.json(
@@ -70,23 +65,15 @@ export async function POST(request: NextRequest) {
       throw erro;
     }
 
-    const considerados = brutos.filter(item => {
-      const codigo = String((item as Record<string, unknown>)?.empresa_codigo ?? "").trim();
-      return mesmaEmpresaCodigo(codigo, empresa.empresaCodigo);
-    });
-    if (brutos.length > 0 && considerados.length === 0) {
-      return NextResponse.json({ error: "Nenhum registro pertence à empresa autorizada. Verifique o código da empresa no Syspro." }, { status: 502 });
-    }
-
-    const itens = considerados.map((item) => normalizarProducao(item));
+    const itens = resultado.itens;
     return NextResponse.json(
       {
         empresaId: empresa.id,
         empresaNome: empresa.razaoSocial,
         periodo: { inicial: dtInicial, final: dtFinal },
-        consultadoEm: new Date().toISOString(),
-        ignoradosPorEmpresa: brutos.length - considerados.length,
-        avisoEmpresa: brutos.length !== considerados.length,
+        consultadoEm: resultado.consultadoEm,
+        ignoradosPorEmpresa: resultado.ignoradosPorEmpresa,
+        avisoEmpresa: resultado.ignoradosPorEmpresa > 0,
         itens,
         resumo: resumirProducao(itens),
       },
@@ -96,7 +83,7 @@ export async function POST(request: NextRequest) {
     if (erro instanceof SysproApiError) {
       return NextResponse.json(
         { error: `Falha ao consultar o Syspro: ${erro.message}` },
-        { status: 502 },
+        { status: erro.status === 400 || erro.status === 409 || erro.status === 503 || erro.status === 504 ? erro.status : 502 },
       );
     }
     const mensagem = erro instanceof Error ? erro.message : "Erro ao consultar produção.";
