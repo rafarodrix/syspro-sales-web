@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { CacheConsultaServidor } from "@/lib/cache-consulta-servidor";
+import { criarCacheSyspro, chaveConsultaSyspro } from "@/lib/syspro-cache-policy";
 import { consultarVendas, type VendaComEmpresa, type VendaProduto } from "@/lib/syspro-api";
 import { dataInputParaSyspro } from "@/lib/vendas";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -20,11 +19,7 @@ export interface EmpresaInfo {
   coberturaCompraDias?: number | null;
 }
 
-const vendasCache = new CacheConsultaServidor<VendaComEmpresa[]>({
-  dominio: "vendas", ttlMs: 45_000, maxEntradas: 24, maxPeso: 200_000,
-  peso: dados => dados.length,
-  erroInvalidacao: () => new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente."),
-});
+const vendasCache = criarCacheSyspro<VendaComEmpresa[]>("vendas", () => new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente."));
 
 /**
  * Utilitário para executar promessas em paralelo com limite de concorrência
@@ -138,12 +133,7 @@ export async function obterVendas({
     const baseUrl = emp.sysproBaseUrl?.trim();
     if (!baseUrl) throw new SalesIntegrationError(`A filial ${emp.razaoSocial} não possui servidor Syspro configurado. A consulta não foi consolidada para evitar totais incompletos.`);
 
-    // Include configuration and metadata in the identity, never the raw secret.
-    const identidade = createHash("sha256").update(JSON.stringify([
-      emp.id, emp.empresaCodigo, emp.cnpj, emp.razaoSocial,
-      baseUrl, emp.sysproUseIis === true, emp.sysproToken?.trim() ?? "",
-    ])).digest("hex");
-    const cacheKey = JSON.stringify([identidade, dtIniNormalizada, dtFimNormalizada]);
+    const cacheKey = chaveConsultaSyspro(emp, dtIniNormalizada, dtFimNormalizada);
     return vendasCache.consultar(cacheKey, () => medirOperacao("sales_query", {
       empresaId: emp.id,
       periodoInicial: dtIniNormalizada,
