@@ -7,9 +7,16 @@ test("worker cacheia exclusivamente contingência pública",async({page,context}
  const entradas=await page.evaluate(async()=>{const nomes=(await caches.keys()).filter(k=>k.startsWith("syspro-public-offline-"));return (await Promise.all(nomes.map(async n=>(await (await caches.open(n)).keys()).map(r=>new URL(r.url).pathname)))).flat();});
  expect(entradas).toEqual(["/offline.html"]);
  await context.setOffline(true);
- try{await page.goto("/dashboard?offline-test=1");await expect(page.getByRole("heading",{name:"Sem conexão com o servidor"})).toBeVisible();}finally{await context.setOffline(false);}
- await page.goto("/login");
- await expect(page.locator("body")).toBeVisible();
+ try {
+   const resposta = await page.goto("/dashboard?offline-test=1");
+   expect(resposta?.fromServiceWorker()).toBe(true);
+   expect(resposta?.status()).toBe(503);
+   await expect(page.getByRole("heading",{name:"Sem conexão com o servidor"})).toBeVisible();
+   expect(resposta?.headers()["cache-control"]).toContain("no-store");
+ } finally { await context.setOffline(false); }
+ await page.goto("/dashboard");
+ await expect(page.getByRole("heading",{name:"Sem conexão com o servidor"})).toHaveCount(0);
+ await expect(page.locator("main")).toBeVisible();
 });
 test("navegação autenticada não permite cache HTTP",async({page})=>{
  const r=await page.goto("/dashboard");
