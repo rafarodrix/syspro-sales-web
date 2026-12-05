@@ -6,6 +6,7 @@ export const POLITICAS_CACHE_SYSPRO = {
   vendas: { ttlMs: 45_000, maxEntradas: 24, maxPeso: 200_000 },
   entregas: { ttlMs: 10_000, maxEntradas: 12, maxPeso: 50_000 },
   estoque: { ttlMs: 20_000, maxEntradas: 12, maxPeso: 100_000 },
+  devolucoes: { ttlMs: 20_000, maxEntradas: 12, maxPeso: 50_000 },
   financeiro: { ttlMs: 30_000, maxEntradas: 12, maxPeso: 50_000 },
   producao: { ttlMs: 30_000, maxEntradas: 12, maxPeso: 50_000 },
 } as const;
