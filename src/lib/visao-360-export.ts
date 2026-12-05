@@ -1,3 +1,4 @@
+import { razaoObservada, observacao } from "@/lib/analytics-contract";
 import type { ResumoVendas } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 export type Linha360 = [dominio:string, indicador:string, valor:string, contexto:string];
@@ -18,7 +19,7 @@ export function linhasComerciais360(resumo:ResumoVendas|null):Linha360[] {
  return [
  ["Comercial","Faturamento",formatarMoeda(resumo.faturamento),"Período aplicado"],
  ["Comercial","Documentos faturados",formatarNumero(resumo.notas,0),"Chaves distintas de nota"],
- ["Comercial","Ticket médio",resumo.notas>0?formatarMoeda(resumo.ticketMedio):"Indisponível","Receita por documento"],
+ ["Comercial","Ticket médio",razaoObservada(resumo.faturamento,resumo.notas) !== null && observacao(resumo.ticketMedio).status === "observed"?formatarMoeda(resumo.ticketMedio):"Indisponível","Receita por documento"],
  ["Comercial","Clientes identificados",formatarNumero(resumo.clientesIdentificados,0),"Período aplicado"],
  ["Comercial","Lucro bruto coberto",resumo.faturamentoComCusto>0?formatarMoeda(resumo.lucroBruto):"Indisponível","Somente base com custo"],
  ["Comercial","Margem bruta coberta",resumo.faturamentoComCusto>0?formatarPercentual(resumo.margemBruta,1):"Indisponível","Somente base com custo"],
