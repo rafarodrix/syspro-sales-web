@@ -41,3 +41,13 @@ jobs:
           CI: "true"
           SEED_ADMIN_EMAIL: e2e@trilink.local
           SEED_ADMIN_PASSWORD: e2e-senha-forte-123
+
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-evidence
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
