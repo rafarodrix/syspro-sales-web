@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import { oportunidadesEstoque, type SinalOperacional } from "@/lib/oportunidades-gerenciais";
 import type { Dominio360Snapshot } from "@/lib/visao-360-export";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -16,7 +17,7 @@ import { cobertura360, type Barra360 } from "@/lib/visao-360-analytics";
 import { exportarParaCSV } from "@/lib/exportar-csv";
 type Periodo = { inicial:string;final:string };
 export type Acessos360 = {compras:boolean;entregas:boolean;financeiro:boolean;relatorios:boolean};
-type Resultado = {estado:"loading"|"error"|"ok"; itens?:MetricsStripItem[]; nota?:string; alertas?:string[]; distribuicao?:{titulo:string;dados:Barra360[];formato:"numero"|"moeda"}};
+type Resultado = {estado:"loading"|"error"|"ok"; itens?:MetricsStripItem[]; nota?:string; alertas?:SinalOperacional[]; distribuicao?:{titulo:string;dados:Barra360[];formato:"numero"|"moeda"}};
 type Dominio = {id:string;titulo:string;href:string;consulta:(signal:AbortSignal)=>Promise<Resultado>};
 async function post<T>(rota:string, body:object, signal:AbortSignal):Promise<T> {
   const res=await fetch(rota,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",signal});
@@ -47,7 +48,7 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot}
    {rotulo:"Reposição prioritária",valor:r.avaliados?n(r.rupturas+r.criticos+r.abaixo):"—",detalhe:`Alvo de ${alvoDias} dias`},
    {rotulo:"Produtos em excesso",valor:r.avaliados?n(r.excesso):"—"},
    {rotulo:"Sem base de estoque",valor:n(r.semBase)}
-  ],alertas:[...(r.rupturas>0?[`${r.rupturas} produtos em ruptura`]:[]),...(r.semBase>0?[`${r.semBase} produtos sem base confiável de estoque`]:[])]};
+  ],alertas:oportunidadesEstoque(rel.itens,alvoDias)};
  }});
  if(acessos.entregas)dominios.push({id:"entregas",titulo:"Pedidos e entregas",href:link360("/relatorios/entregas",empresaId,periodo),consulta:async signal=>{
   const dados=await post<{pedidos:PedidoSyspro[]}>("/api/pedidos",corpo,signal);
@@ -58,7 +59,7 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot}
    {rotulo:"Em rota",valor:n(r.emRota)},
    {rotulo:"Em atraso",valor:n(r.atrasados),attention:r.atrasados>0},
    {rotulo:"Entregues",valor:n(r.entregues)}
-  ],alertas:r.atrasados>0?[`${r.atrasados} entregas em atraso`]:[]};
+  ],alertas:r.atrasados>0?[{id:"entregas-atrasadas",titulo:`${r.atrasados} entregas em atraso`,detalhe:"Entregas do recorte consultado.",nivel:"atencao",natureza:"risco",prioridade:"alta",acao:"Revisar entregas pendentes e informar clientes."}]:[]};
  }});
  if(acessos.financeiro)for(const categoria of ["receber","pagar"] as const)dominios.push({id:categoria,titulo:categoria==="receber"?"Contas a receber":"Contas a pagar",href:link360("/financeiro/"+categoria,empresaId,periodo),consulta:async signal=>{
   const dados=await post<{resumo:ResumoTitulos;itens:TituloNormalizado[];empresaId:string;avisoEmpresa?:boolean}>("/api/financeiro/titulos",{...corpo,categoria,modo:"aberto"},signal);
@@ -70,12 +71,12 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot}
    {rotulo:"Em aberto",valor:formatarMoeda(r.emAberto)},
    {rotulo:"Vencido",valor:formatarMoeda(r.vencido),attention:r.vencido>0},
    {rotulo:"A vencer / sem vencimento",valor:formatarMoeda(r.aVencer)}
-  ],alertas:r.vencido>0?[`${categoria==="receber"?"Recebíveis":"Obrigações"} vencidos no recorte: ${formatarMoeda(r.vencido)}`]:[]};
+  ],alertas:r.vencido>0?[{id:categoria+"-vencidos",titulo:categoria==="receber"?"Recebíveis vencidos":"Obrigações vencidas",detalhe:"Somente títulos em aberto retornados no recorte.",nivel:"atencao",natureza:"risco",prioridade:"alta",impacto:r.vencido,tipoImpacto:"vencido",acao:categoria==="receber"?"Priorizar cobrança dos títulos vencidos.":"Revisar pagamentos e negociar vencimentos."}]:[]};
  }});
  const snapshot:Dominio360Snapshot[]=dominios.map(d=>{
   const r=resultados[d.id];
   const estado=individual?(r?.estado??"loading"):"not-applicable";
-  return {id:d.id,titulo:d.titulo,estado,linhas:estado==="ok"?[...(r?.itens??[]).map(i=>[d.titulo,i.rotulo,i.valor,[i.detalhe,r?.nota].filter(Boolean).join(" · ")] as Dominio360Snapshot["linhas"][number]),...(r?.distribuicao?.dados??[]).map(i=>[d.titulo,r?.distribuicao?.titulo+" — "+i.rotulo,r?.distribuicao?.formato==="moeda"?formatarMoeda(i.valor):n(i.valor),r?.nota??""] as Dominio360Snapshot["linhas"][number])]:[],alertas:estado==="ok"?(r?.alertas??[]).map((titulo,i)=>({id:d.id+"-"+i,titulo,detalhe:r?.nota??"",href:d.href,nivel:"atencao",dominio:d.titulo})):[]};
+  return {id:d.id,titulo:d.titulo,estado,linhas:estado==="ok"?[...(r?.itens??[]).map(i=>[d.titulo,i.rotulo,i.valor,[i.detalhe,r?.nota].filter(Boolean).join(" · ")] as Dominio360Snapshot["linhas"][number]),...(r?.distribuicao?.dados??[]).map(i=>[d.titulo,r?.distribuicao?.titulo+" — "+i.rotulo,r?.distribuicao?.formato==="moeda"?formatarMoeda(i.valor):n(i.valor),r?.nota??""] as Dominio360Snapshot["linhas"][number])]:[],alertas:estado==="ok"?(r?.alertas??[]).map(alerta=>({...alerta,href:d.href,dominio:d.titulo})):[]};
  });
  const snapshotJson=JSON.stringify(snapshot);
  useEffect(()=>{onSnapshot(JSON.parse(snapshotJson) as Dominio360Snapshot[])},[snapshotJson,onSnapshot]);
