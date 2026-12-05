@@ -59,6 +59,16 @@ if (!fs.existsSync(path.join(standaloneDir, "server.js"))) {
 }
 materializarDependenciasStandalone();
 
+// Next standalone does not automatically copy public files or static chunks.
+// Full installs may already contain these directories; packaged installs can
+// omit the original sources, so retain the packaged copies in that case.
+for (const relativo of ["public", path.join(".next", "static")]) {
+  const origem = path.join(installDir, relativo);
+  const destino = path.join(standaloneDir, relativo);
+  if (fs.existsSync(origem)) fs.cpSync(origem, destino, { recursive: true, force: true });
+  if (!fs.existsSync(destino)) throw new Error("Artefatos standalone ausentes: " + relativo);
+}
+
 const PORT = process.env.PORT || "3000";
 // Escuta em todas as interfaces p/ permitir acesso pela rede (No-IP, IP local,
 // VPN). Em producao com HTTPS, proteger na camada do proxy reverso (Caddy).
