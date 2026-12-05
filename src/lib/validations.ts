@@ -146,7 +146,6 @@ export const vendasQuerySchema = z.object({
 });
 
 export const kardexQuerySchema = vendasQuerySchema
-  .omit({ forcarAtualizacao: true })
   .extend({
     codigoAuxiliar: z.string().trim().min(1, "Código auxiliar do produto é obrigatório.").max(100),
   });
