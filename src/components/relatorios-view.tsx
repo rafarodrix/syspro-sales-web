@@ -1061,7 +1061,7 @@ export function RelatoriosView({
         </label>
         <PageHeader
           titulo={relatorioAtivo?.label ?? "Relatório Analítico"}
-          meta={`${rotuloEmpresa} · ${formatarDataInputParaBR(periodoConsultado.inicial)} a ${formatarDataInputParaBR(periodoConsultado.final)}`}
+          meta={<><span className="block font-medium text-foreground">{rotuloEmpresa}</span><span className="block">Período aplicado: {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}</span></>}
           acoes={
             <Button type="button" size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" aria-pressed={visaoFavorita}
               onClick={() => {
@@ -1093,7 +1093,7 @@ export function RelatoriosView({
               (comparacaoPersonalizada.inicial !== periodoAnterior?.inicial ||
                 comparacaoPersonalizada.final !== periodoAnterior?.final)) ? (
               <p role="status" className="text-xs text-muted-foreground">
-                Alterações pendentes. Clique em Consultar para aplicar.
+                Alterações pendentes. Os resultados continuam no período aplicado. Clique em Consultar para atualizar.
               </p>
             ) : null}
             {abaAtiva !== "margens" && !comparacaoDisponivel && !comparando && !loading && !erro ? (
