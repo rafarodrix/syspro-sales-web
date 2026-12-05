@@ -1168,29 +1168,8 @@ export function RelatoriosView({
                   ) : null}
                 </div>
 
-            {abaAtiva !== "clientes" && (abasComBusca.has(abaAtiva) || abaAtiva === "curva-abc") ? (
-              <DataFilterBar
-                busca={busca}
-                onBuscaChange={setBusca}
-                placeholder="Pesquisar registros desta visão..."
-                temFiltrosAtivos={Boolean(busca.trim()) || (abaAtiva === "curva-abc" && filtroClasseAbc !== "todas")}
-                onLimpar={() => {
-                  setBusca("");
-                  if (abaAtiva === "curva-abc") setFiltroClasseAbc("todas");
-                }}
-              >
-                {abaAtiva === "curva-abc" ? (
-                  <FiltroRelatorio
-                    rotulo="Classe ABC"
-                    valor={filtroClasseAbc}
-                    onChange={(valor) => setFiltroClasseAbc(valor as "todas" | "A" | "B" | "C")}
-                    opcoes={["todas", "A", "B", "C"].map((valor) => ({
-                      valor,
-                      rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`,
-                    }))}
-                  />
-                ) : null}
-              </DataFilterBar>
+            {!["clientes", "curva-abc", "vendedores", "departamentos"].includes(abaAtiva) && abasComBusca.has(abaAtiva) ? (
+              <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
             ) : null}
 
                 {/* Visão de resultados */}
@@ -1203,6 +1182,8 @@ export function RelatoriosView({
                     itensFiltrados={itensAbcFiltrados}
                     busca={busca}
                     classe={filtroClasseAbc}
+                    onBuscaChange={setBusca}
+                    onClasseChange={setFiltroClasseAbc}
                     concentracaoTop10={
                       concentracaoProdutosTop20
                         ? concentracaoTopN(
@@ -1276,6 +1257,8 @@ export function RelatoriosView({
                 {abaAtiva === "departamentos" && (
                   <AbaDepartamentos
                     deptosFiltrados={deptosFiltrados}
+                    busca={busca}
+                    onBuscaChange={setBusca}
                     deptosAnteriores={deptosAnteriores}
                     comparacaoDisponivel={comparacaoDisponivel}
                     rotuloPeriodoAnterior={rotuloPeriodoAnterior}
@@ -1285,6 +1268,9 @@ export function RelatoriosView({
                 {abaAtiva === "vendedores" && (
                   <AbaVendedores
                     vendedoresFiltrados={vendedoresFiltrados}
+                    busca={busca}
+                    onBuscaChange={setBusca}
+                    comparacaoDisponivel={comparacaoDisponivel}
                     produtosPorVendedor={produtosPorVendedor}
                     notasAgrupadas={notasAgrupadasRelatorio}
                     vendedoresEmQueda={vendedoresEmQueda}
