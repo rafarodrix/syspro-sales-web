@@ -1,4 +1,4 @@
-import { razaoObservada, observacao } from "@/lib/analytics-contract";
+import { indicadoresComerciais } from "@/lib/analytics-contract";
 import type { ResumoVendas } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 export type Linha360 = [dominio:string, indicador:string, valor:string, contexto:string];
@@ -16,14 +16,15 @@ export type Alerta360 = {
 export type Dominio360Snapshot = {id:string;titulo:string;estado:"loading"|"error"|"ok"|"not-applicable";linhas:Linha360[];alertas:Alerta360[]};
 export function linhasComerciais360(resumo:ResumoVendas|null):Linha360[] {
  if(!resumo)return [["Comercial","Disponibilidade","Indisponível","Consulta de vendas sem resultado válido"]];
+ const indicadores = indicadoresComerciais(resumo);
  return [
  ["Comercial","Faturamento",formatarMoeda(resumo.faturamento),"Período aplicado"],
  ["Comercial","Documentos faturados",formatarNumero(resumo.notas,0),"Chaves distintas de nota"],
- ["Comercial","Ticket médio",razaoObservada(resumo.faturamento,resumo.notas) !== null && observacao(resumo.ticketMedio).status === "observed"?formatarMoeda(resumo.ticketMedio):"Indisponível","Receita por documento"],
+ ["Comercial","Ticket médio",indicadores.ticket.status === "observed"?formatarMoeda(indicadores.ticket.value):"Indisponível","Receita por documento"],
  ["Comercial","Clientes identificados",formatarNumero(resumo.clientesIdentificados,0),"Período aplicado"],
- ["Comercial","Lucro bruto coberto",resumo.faturamentoComCusto>0?formatarMoeda(resumo.lucroBruto):"Indisponível","Somente base com custo"],
- ["Comercial","Margem bruta coberta",resumo.faturamentoComCusto>0?formatarPercentual(resumo.margemBruta,1):"Indisponível","Somente base com custo"],
- ["Comercial","Cobertura de custo",resumo.faturamentoComCusto>0?formatarPercentual(resumo.coberturaCusto,1):"Indisponível","Não representa cobertura integral da fonte"]
+ ["Comercial","Lucro bruto coberto",indicadores.lucroBruto.status==="observed"?formatarMoeda(indicadores.lucroBruto.value):"Indisponível","Somente base com custo"],
+ ["Comercial","Margem bruta coberta",indicadores.margemBruta.status==="observed"?formatarPercentual(indicadores.margemBruta.value,1):"Indisponível","Somente base com custo"],
+ ["Comercial","Cobertura de custo",indicadores.coberturaCusto.status==="observed"?formatarPercentual(indicadores.coberturaCusto.value,1):"Indisponível","Não representa cobertura integral da fonte"]
  ];
 }
 export function linhasDominios360(dominos:readonly Dominio360Snapshot[]):Linha360[]{
