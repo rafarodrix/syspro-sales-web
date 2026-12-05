@@ -27,6 +27,7 @@ export interface AlertaGerencial {
   prioridade: PrioridadeAlertaGerencial;
   score: number;
   impacto?: number;
+  acao?: string;
   relatorio: "clientes" | "vendedores" | "curva-abc";
 }
 
@@ -51,7 +52,7 @@ function scoreAlerta(
   bonus = 0,
 ): number {
   const proporcao = referencia > 0 ? Math.abs(impacto) / referencia : 0;
-  return pesoPrioridade(prioridade) + Math.min(99, proporcao * 100) + bonus;
+  return pesoPrioridade(prioridade) + Math.max(0, Math.min(99, proporcao * 100 + bonus));
 }
 
 function nivelDaPrioridade(
@@ -95,7 +96,7 @@ export function gerarAlertasGerenciais(
       nivel: nivelDaPrioridade(prioridade, natureza),
       natureza,
       prioridade,
-      score: pesoPrioridade(prioridade) + (100 - resumo.coberturaCusto),
+      score: pesoPrioridade(prioridade) + Math.max(0, Math.min(99, 100 - resumo.coberturaCusto)),
       relatorio: "vendedores",
     });
   }
@@ -316,7 +317,18 @@ export function gerarAlertasGerenciais(
     }
   }
 
-  return alertas
-    .sort((a, b) => b.score - a.score)
+  const acoes: Record<string, string> = {
+    "custo-incompleto":"Conferir custos de reposição e itens sem custo antes de decidir sobre margem.",
+    "produtos-margem-negativa":"Revisar preços, descontos e custos dos produtos com prejuízo coberto.",
+    "alto-volume-baixa-margem":"Avaliar preços e condições comerciais dos produtos de maior receita.",
+    "clientes-queda":"Revisar a carteira e investigar os clientes que reduziram compras.",
+    "desconto-sem-retorno":"Conferir descontos concedidos e evolução de receita por vendedor.",
+    "ticket-em-queda":"Investigar mix e valor médio dos documentos por vendedor.",
+    "oportunidade-vendedor":"Investigar práticas comerciais que contribuíram para o crescimento.",
+    "classe-a-perda":"Revisar disponibilidade, preço e demanda dos produtos Classe A.",
+    "renovacao-mix":"Avaliar a composição do novo ranking e a rentabilidade dos produtos.",
+  };
+  return alertas.map(alerta => ({ ...alerta, acao: acoes[alerta.id] }))
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
     .slice(0, Math.max(1, limite));
 }
