@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { formatarMoeda } from "@/lib/formatters";
 import {
   ArrowLeftRight,
   BellRing,
@@ -77,11 +78,11 @@ export function DashboardAlerts({
                 <Icon
                   className={
                     alerta.natureza === "risco"
-                      ? "size-4 shrink-0 text-rose-600 dark:text-rose-400"
+                      ? "size-4 shrink-0 text-negativo"
                       : alerta.natureza === "oportunidade"
-                        ? "size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                        ? "size-4 shrink-0 text-positivo"
                         : alerta.natureza === "mudanca"
-                          ? "size-4 shrink-0 text-amber-600 dark:text-amber-400"
+                          ? "size-4 shrink-0 text-atencao"
                           : alerta.nivel === "atencao"
                             ? "size-4 shrink-0 text-atencao"
                             : "size-4 shrink-0 text-primary"
@@ -96,17 +97,17 @@ export function DashboardAlerts({
                       <span
                         className={
                           alerta.prioridade === "alta"
-                            ? "rounded border border-rose-500/30 bg-rose-500/10 px-1 py-0.5 text-[9px] font-bold uppercase text-rose-700 dark:text-rose-400"
+                            ? "rounded border border-linha px-1 py-0.5 text-xs font-medium uppercase text-negativo"
                             : alerta.prioridade === "media"
-                              ? "rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400"
-                              : "rounded border border-linha px-1 py-0.5 text-[9px] font-bold uppercase text-muted-foreground"
+                              ? "rounded border border-linha px-1 py-0.5 text-xs font-medium uppercase text-atencao"
+                              : "rounded border border-linha px-1 py-0.5 text-xs font-medium uppercase text-muted-foreground"
                         }
                       >
                         {alerta.prioridade}
                       </span>
                     ) : null}
                     {alerta.natureza ? (
-                      <span className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground">
+                      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                         {alerta.natureza}
                       </span>
                     ) : null}
@@ -115,6 +116,8 @@ export function DashboardAlerts({
                   <p className="text-xs text-muted-foreground">
                     {alerta.detalhe}
                   </p>
+                  {typeof alerta.impacto === "number" && Number.isFinite(alerta.impacto) && <p className="num text-xs font-medium">Impacto observado: {formatarMoeda(alerta.impacto)}</p>}
+                  {alerta.acao && <p className="mt-1 text-xs text-muted-foreground">Ação sugerida: {alerta.acao}</p>}
                 </div>
                 <span className="text-xs text-primary">Ver análise</span>
               </Link>
