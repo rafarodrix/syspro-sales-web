@@ -286,4 +286,76 @@ describe("frequência de clientes", () => {
     expect(resultado.itens[0].situacao).toBe("ambos");
     expect(resultado.itens[0].diasAnteriores).toBe(1);
   });
+
+
+  it("classifica tendência e prioridade com regras explicáveis", () => {
+    const atual = [
+      venda("Cliente A", "2026-07-01"),
+      venda("Cliente A", "2026-08-01"),
+      venda("Cliente A", "2026-09-01"),
+      venda("Cliente B", "2026-07-01"),
+    ];
+    const anteriorLista = [
+      venda("Cliente A", "2026-04-01"),
+      venda("Cliente A", "2026-04-15"),
+      venda("Cliente A", "2026-05-01"),
+      venda("Cliente A", "2026-05-15"),
+      venda("Cliente A", "2026-06-01"),
+      venda("Cliente A", "2026-06-15"),
+      venda("Cliente B", "2026-04-01"),
+    ];
+
+    const resultado = analisarFrequenciaClientes(
+      atual,
+      anteriorLista,
+      trimestre,
+      { inicial: "2026-04-01", final: "2026-06-30" },
+      true,
+    );
+    const clienteA = resultado.itens.find(
+      (item) => item.nome === "CLIENTE A",
+    );
+    const clienteB = resultado.itens.find(
+      (item) => item.nome === "CLIENTE B",
+    );
+
+    expect(clienteA?.tendencia).toBe("desacelerando");
+    expect(clienteA?.recenciaRelativa).not.toBeNull();
+    expect(clienteB?.situacao).toBe("ambos");
+  });
+
+  it("filtra clientes em risco e de alta prioridade", () => {
+    const atual = [
+      venda("Cliente A", "2026-07-01", {
+        produto_vlr_total_liquido: 1000,
+      }),
+    ];
+    const anteriorLista = [
+      venda("Cliente A", "2026-04-01", {
+        produto_vlr_total_liquido: 5000,
+      }),
+      venda("Cliente A", "2026-04-10"),
+      venda("Cliente A", "2026-04-20"),
+      venda("Cliente A", "2026-05-01"),
+      venda("Cliente A", "2026-05-10"),
+      venda("Cliente A", "2026-06-01"),
+    ];
+
+    const resultado = analisarFrequenciaClientes(
+      atual,
+      anteriorLista,
+      trimestre,
+      { inicial: "2026-04-01", final: "2026-06-30" },
+      true,
+    );
+
+    expect(
+      filtrarFrequencia(
+        resultado.itens,
+        "",
+        "todas",
+        "em-risco",
+      ).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
 });
