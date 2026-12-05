@@ -15,9 +15,9 @@ type IdentidadeEmpresa = {
   sysproBaseUrl?: string | null; sysproUseIis?: boolean | null; sysproToken?: string | null;
 };
 const caches = new Set<{ invalidar(): void }>();
-export function criarCacheSyspro<T extends unknown[]>(dominio: Dominio, erroInvalidacao: () => Error) {
+export function criarCacheSyspro<T>(dominio: Dominio, erroInvalidacao: () => Error, peso: (dados: T) => number = dados => Array.isArray(dados) ? dados.length : 0) {
   const cache = new CacheConsultaServidor<T>({
-    dominio, ...POLITICAS_CACHE_SYSPRO[dominio], peso: dados => dados.length, erroInvalidacao,
+    dominio, ...POLITICAS_CACHE_SYSPRO[dominio], peso, erroInvalidacao,
   });
   caches.add(cache);
   return cache;
