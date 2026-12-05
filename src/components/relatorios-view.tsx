@@ -4,7 +4,6 @@ import { useEffect, useState, useMemo } from "react";
 import { ReportContext } from "./relatorios/report-context";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { razaoObservada } from "@/lib/analytics-contract";
 import { erroPeriodo } from "@/lib/periodo";
 import { REPORT_DEFINITIONS } from "./relatorios/report-definitions";
