@@ -81,8 +81,7 @@ export function conciliarMetrica(
       !Number.isFinite(reports.observation.value) || !Number.isFinite(erp.observation.value)) {
     return { status: "not-comparable", reason: "observation" };
   }
-  const unit = METRICAS[reports.metricId].unit;
-  const tolerance = unit === "documentos" ? 0 : 0.01;
+  const tolerance = TOLERANCIA_METRICA[reports.metricId];
   const difference = reports.observation.value - erp.observation.value;
   if (!Number.isFinite(difference)) return { status: "not-comparable", reason: "observation" };
   return {
@@ -91,3 +90,18 @@ export function conciliarMetrica(
     tolerance,
   };
 }
+
+/** Provisional acceptance thresholds in the declared metric unit, not display rounding. */
+export const TOLERANCIA_METRICA: Record<keyof typeof METRICAS, number> = {
+  faturamento: 0.01,
+  notas: 0,
+  ticket: 0.01,
+  itens: 0.000001,
+  lucroBruto: 0.01,
+  margemBruta: 0.01,
+  coberturaCusto: 0.01,
+  demandaLiquida: 0.000001,
+  estoqueAtual: 0.000001,
+  coberturaDias: 0.01,
+  valorVendaLiquida: 0.01,
+};
