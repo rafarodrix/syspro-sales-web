@@ -32,3 +32,10 @@ Catálogo inicial de quatro métricas e tipos de observação/cobertura em analy
 
 ## Rodada integrada ANA01–ANA08
 Catálogo inicial ampliado com rentabilidade e compras/estoque; metadata não substitui motor. Contrato diário declara cobertura desconhecida. Ticket sem denominador e comparação de lucro com cobertura não completa são suprimidos no KPI; motor diário legado permanece pendente. Tabela acessível compartilhada para gráficos e rankings; tooltip compartilhado em Recharts. Renderizadores SVG não removidos sem benchmark/paridade. Testes e auditoria de navegador pendentes.
+
+## REP20–REP24 — stabilization and reconciliation
+- CI runner pinned to Ubuntu 24.04 because Playwright 1.56.1 rejected Ubuntu 26.04. Browser execution must be confirmed on the new HEAD.
+- Core revision 7307e58 is aligned with main at review time; source audit and full validation still require execution in an authenticated checkout.
+- Reconciliation contract compares independent ERP and Reports observations only when metric, formula version, company, applied period, timezone, filter identity and complete coverage agree. Document counts require exact equality; other metrics initially use 0.01 in their declared unit. This tolerance is provisional and must be reviewed by metric before production adoption.
+- For each authorized company, capture an independent ERP export/report, exact period and filters, source/version, coverage and rounding policy; compare faturamento, notas, ticket, margin and cost coverage against Reports and full filtered export. Record expected, observed, difference, outcome and evidence. Include empty, partial, unavailable, returns and multiple-company denial cases. Do not store customer identifiers or raw customer records in Git.
+- Synthetic tests do not establish ERP parity. Actual ERP reconciliation and browser validation remain pending. Do not mark REP24 complete without independent authorized ERP evidence.
