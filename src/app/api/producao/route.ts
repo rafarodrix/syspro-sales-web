@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, buscarEmpresaAutorizada, validarJson } from "@/lib/api-route";
 import { consultarProducao, SysproApiError } from "@/lib/syspro-api";
+import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 import { normalizarProducao, resumirProducao } from "@/lib/producao";
 import { vendasQuerySchema } from "@/lib/validations";
 
@@ -69,18 +70,13 @@ export async function POST(request: NextRequest) {
       throw erro;
     }
 
-    const normalizarCodigo = (valor: string) => valor.trim().replace(/^0+/, "") || "0";
-    const codigoEmpresa = normalizarCodigo(empresa.empresaCodigo);
-    const mesmaEmpresa = (item: unknown) => {
+    const considerados = brutos.filter(item => {
       const codigo = String((item as Record<string, unknown>)?.empresa_codigo ?? "").trim();
-      return !codigo || normalizarCodigo(codigo) === codigoEmpresa;
-    };
-    let considerados = brutos.filter(mesmaEmpresa);
-    // A base pode devolver sempre o mesmo empresa_codigo (ex.: 001) para qualquer
-    // filial da mesma instalação. Nesse caso, mostrar os dados com aviso é melhor
-    // do que exibir tela vazia.
-    const baseSemFiltro = considerados.length === 0 && brutos.length > 0;
-    if (baseSemFiltro) considerados = brutos;
+      return mesmaEmpresaCodigo(codigo, empresa.empresaCodigo);
+    });
+    if (brutos.length > 0 && considerados.length === 0) {
+      return NextResponse.json({ error: "Nenhum registro pertence à empresa autorizada. Verifique o código da empresa no Syspro." }, { status: 502 });
+    }
 
     const itens = considerados.map((item) => normalizarProducao(item));
     return NextResponse.json(
@@ -89,8 +85,8 @@ export async function POST(request: NextRequest) {
         empresaNome: empresa.razaoSocial,
         periodo: { inicial: dtInicial, final: dtFinal },
         consultadoEm: new Date().toISOString(),
-        ignoradosPorEmpresa: baseSemFiltro ? 0 : brutos.length - considerados.length,
-        avisoEmpresa: baseSemFiltro,
+        ignoradosPorEmpresa: brutos.length - considerados.length,
+        avisoEmpresa: brutos.length !== considerados.length,
         itens,
         resumo: resumirProducao(itens),
       },
