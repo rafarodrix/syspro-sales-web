@@ -44,6 +44,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           empresaId,
+          forcarAtualizacao: true,
           dtInicial: dataInputParaSyspro(alvo.inicial),
           dtFinal: dataInputParaSyspro(alvo.final),
         }),
