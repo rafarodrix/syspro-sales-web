@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaClient } from "../src/generated/prisma/client";
 import type { ItemRelatorioCompras, RelatorioCompras } from "../src/lib/relatorio-compras";
 
 const itens: ItemRelatorioCompras[] = Array.from({ length: 123 }, (_, i) => ({
@@ -24,9 +26,13 @@ const relatorio: RelatorioCompras = {
 };
 
 test("Compras: tamanho real, navegação, filtro e restauração da preferência", async ({ page }) => {
+  if (process.env.DATABASE_URL !== "file:./e2e.db") throw new Error("Banco E2E isolado obrigatório");
+  const prisma = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: process.env.DATABASE_URL }) });
+  const empresa = await prisma.empresa.create({ data: { cnpj: "00000000000001", razaoSocial: "Fixture E2E Compras", empresaCodigo: "99999" } });
+  try {
   // Resposta determinística somente no navegador do teste. Sem chamadas à API de clientes.
   await page.route("**/api/relatorios/compras", route => route.fulfill({ json: relatorio }));
-  await page.goto("/relatorios/compras");
+  await page.goto("/relatorios/compras?empresa=" + encodeURIComponent(empresa.id));
   await page.getByRole("button", { name: "Consultar", exact: true }).click();
   const tabela = page.getByRole("region", { name: "Produtos para análise de compra", exact: true });
   const paginacao = page.getByRole("navigation", { name: "Paginação de produtos" });
@@ -51,4 +57,7 @@ test("Compras: tamanho real, navegação, filtro e restauração da preferência
   await page.getByLabel("Buscar por descrição, código ou marca...").fill("Produto teste 12");
   await expect(paginacao).toContainText("1–4 de 4 produtos");
   await expect(linhas).toHaveCount(4);
+  } finally {
+    try { await prisma.empresa.delete({ where: { id: empresa.id } }); } finally { await prisma.$disconnect(); }
+  }
 });
