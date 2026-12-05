@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkDetalheVendas, observacao, METRICAS, razaoObservada, coberturaRentabilidade, serieDiaria } from "./analytics-contract";
+import { linkDetalheVendas, observacao, METRICAS, razaoObservada, coberturaRentabilidade, serieDiaria, conciliarMetrica } from "./analytics-contract";
 describe("contratos analíticos", () => {
   it("distingue zero observado de ausência", () => {
     expect(observacao(0)).toEqual({ status: "observed", value: 0 });
