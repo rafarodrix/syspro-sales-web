@@ -163,7 +163,7 @@ export function ReportTable<T>({
           /** Colunas que o usuário escondeu — novas colunas aparecem por padrão. */
           hiddenColumnIds?: string[];
         } | null;
-        setSort(saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id && typeof column.value === "function") ? saved.sort : ordenacaoInicial);
+        setSort(saved?.sort === null ? null : saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id && typeof column.value === "function") ? saved.sort : ordenacaoInicial);
         setSize(tamanhoPaginaValido(saved?.size));
         setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
         setPage(1);
@@ -230,6 +230,12 @@ export function ReportTable<T>({
     });
   }, [data, columns, sort]);
   const recorte = paginarRegistros(sorted, page, size);
+  useEffect(() => {
+    if (page === recorte.pagina) return;
+    let ativo = true;
+    queueMicrotask(() => { if (ativo) setPage(atual => atual === page ? recorte.pagina : atual); });
+    return () => { ativo = false; };
+  }, [page, recorte.pagina]);
   const safePage = recorte.pagina;
   const rows = pagination ? recorte.registros : sorted;
   const linhaDrawer = chaveDrawer === null ? undefined : rows.find((row,index) => rowKey(row,index) === chaveDrawer);
