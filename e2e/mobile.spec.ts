@@ -20,9 +20,13 @@ for (const rota of rotas) {
     const erros: string[] = [];
     page.on("pageerror", (erro) => erros.push(erro.message));
     page.on("console", (mensagem) => {
-      if (mensagem.type() === "error") erros.push(mensagem.text());
+      if (mensagem.type() === "error") erros.push(`${mensagem.text()} [${mensagem.location().url || "origem desconhecida"}]`);
     });
 
+    const respostasFalhas: string[] = [];
+    page.on("response", (resposta) => {
+      if (resposta.status() >= 400) respostasFalhas.push(`${resposta.status()} ${resposta.request().method()} ${resposta.url()}`);
+    });
     await page.goto(rota);
     await expect(page.locator("main")).toBeVisible();
 
@@ -93,7 +97,8 @@ for (const rota of rotas) {
         contentType: "image/png",
       });
     }
-    expect(erros).toEqual([]);
+    if (respostasFalhas.length) await testInfo.attach("http-failures", { body: respostasFalhas.join("\n"), contentType: "text/plain" });
+    expect(erros, respostasFalhas.join("\n")).toEqual([]);
   });
 }
 
