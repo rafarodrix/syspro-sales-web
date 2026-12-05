@@ -12,7 +12,7 @@ function exibir(observacao: Observacao, unidade: string) {
   if (observacao.status !== "observed") return "Indisponível";
   if (unidade.startsWith("BRL")) return formatarMoeda(observacao.value);
   if (unidade === "%") return formatarPercentual(observacao.value, 1);
-  return formatarNumero(observacao.value, unidade === "documentos" ? 0 : 2);
+  return formatarNumero(observacao.value, ["documentos","clientes"].includes(unidade) ? 0 : unidade === "produtos/documento" ? 1 : 2);
 }
 
 export function MetricTrace({ titulo, dados }: { titulo: string; dados: RastreabilidadeIndicador }) {
