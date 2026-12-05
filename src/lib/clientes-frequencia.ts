@@ -205,9 +205,10 @@ export function analisarFrequenciaClientes(
     if (situacao === "sem-comparativo") return "sem-comparativo";
     if (situacao === "so-atual") return "entrada-periodo";
     if (situacao === "sem-compra") return "inativo";
+    if (variacaoFrequencia === null) return "sem-comparativo";
     if (
       (variacaoFrequencia !== null && variacaoFrequencia <= -30) &&
-      (recenciaRelativa === null || recenciaRelativa >= 1.5)
+      (recenciaRelativa !== null && recenciaRelativa >= 1.5)
     ) {
       return "em-risco";
     }
@@ -289,11 +290,15 @@ export function analisarFrequenciaClientes(
         : a
           ? "so-atual"
           : "sem-compra";
+    // Use a prior observed cadence when there are at least two prior purchase days.
+    // Preserve intervaloMedio as the descriptive measure of the current window.
+    const intervaloHabitual = datasAnteriores.length >= 2
+      ? (Date.parse(datasAnteriores.at(-1)!) - Date.parse(datasAnteriores[0])) / DIA / (datasAnteriores.length - 1)
+      : intervaloMedio;
     const recenciaRelativa =
-      intervaloMedio !== null &&
-      intervaloMedio > 0 &&
-      diasSemCompra !== null
-        ? diasSemCompra / intervaloMedio
+      intervaloHabitual !== null && intervaloHabitual > 0 &&
+      diasSemCompra !== null && diasSemCompra >= 0
+        ? diasSemCompra / intervaloHabitual
         : null;
     const classe = classes.get(chave) ?? null;
     const tendencia = classificarTendencia({
