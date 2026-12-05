@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkDetalheVendas, observacao, METRICAS, razaoObservada, coberturaRentabilidade, serieDiaria, conciliarMetrica, TOLERANCIA_METRICA, indicadoresComerciais, rastrearIndicador } from "./analytics-contract";
+import { linkDetalheVendas, observacao, METRICAS, razaoObservada, coberturaRentabilidade, serieDiaria, conciliarMetrica, TOLERANCIA_METRICA, indicadoresComerciais, rastrearIndicador, rastrearMargemEdv } from "./analytics-contract";
 describe("contratos analíticos", () => {
   it("distingue zero observado de ausência", () => {
     expect(observacao(0)).toEqual({ status: "observed", value: 0 });
@@ -79,4 +79,12 @@ it("rastreia o valor observado e restringe o detalhe ao contexto aplicado",()=>{
  expect(Object.fromEntries(new URL(dados.href!,"https://example.test").searchParams)).toEqual({empresa:"A,B",periodoInicial:"2026-11-01",periodoFinal:"2026-11-30"});
  expect(rastrearIndicador("ticket",resumo,contexto,false).href).toBeUndefined();
  expect(rastrearIndicador("margemBruta",resumo,contexto,true).href).toBeUndefined();
+});
+
+it("separa margem com devoluções da margem comercial",()=>{
+ const resumo={faturamentoAntesEdv:1000,devolucoesEdv:100,faturamentoDepoisEdv:900,faturamentoComCustoAntesEdv:800,faturamentoComCustoDepoisEdv:700,faturamentoSemCusto:200,custoAntesEdv:500,custoDepoisEdv:450,lucroAntesEdv:300,lucroDepoisEdv:250,margemAntesEdv:37.5,margemDepoisEdv:250/700*100,impactoLucroEdv:-50,coberturaCusto:700/900*100,produtosMargemNegativa:0,produtosMargemBaixa:0};
+ const contexto={empresaId:"A",empresaNome:"Empresa A",periodo:{inicial:"2026-11-01",final:"2026-11-30"}};
+ expect(rastrearMargemEdv("margemAposEdv",resumo,true,contexto).observation).toEqual(observacao(resumo.margemDepoisEdv));
+ expect(rastrearMargemEdv("impactoLucroEdv",resumo,true,contexto).observation).toEqual(observacao(-50));
+ expect(rastrearMargemEdv("margemAposEdv",resumo,false,contexto).observation).toEqual(observacao(null));
 });
