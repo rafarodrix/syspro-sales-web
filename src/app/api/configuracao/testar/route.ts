@@ -1,3 +1,4 @@
+import { requisitarSyspro, SysproApiError } from "@/lib/syspro-api";
 import { prisma } from "@/lib/database";
 import { NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, validarJson } from "@/lib/api-route";
@@ -46,61 +47,41 @@ export async function POST(request: Request) {
     const urlFinal = `${sanitizedBase}${prefixo}?dt_inicial=${dtInicial}&dt_final=${dtFinal}`;
 
     const inicio = performance.now();
-    let response: Response;
-    const signal = AbortSignal.timeout(8000);
+    let resultado: { data: unknown; status: number };
     try {
-      response = await fetch(urlFinal, {
-        method: "GET",
-        headers: {
-          Accept: "application/json",
-          ...(token?.trim() ? { Authorization: `Bearer ${token.trim()}` } : {}),
-        },
-        signal,
-        cache: "no-store",
-        redirect: "error",
+      resultado = await requisitarSyspro<unknown>(config, {
+        path: prefixo,
+        params: new URLSearchParams({ dt_inicial: dtInicial, dt_final: dtFinal }),
+        timeoutMs: 8000,
+        signal: request.signal,
       });
-    } catch {
-      const fim = Math.round(performance.now() - inicio);
-      return NextResponse.json({
-        ok: false,
-        latencyMs: fim,
-        urlTestada: urlFinal,
-        error: signal.aborted ? "Tempo limite de conexão excedido." : "Não foi possível conectar ao servidor Syspro.",
-      });
-    }
-
-    if (!response.ok) {
-      const fim = Math.round(performance.now() - inicio);
-      await response.body?.cancel().catch(() => {});
-      let sugestao: string | undefined;
-      if (response.status === 401) {
-        sugestao = token?.trim()
+    } catch (error) {
+      const latencyMs = Math.round(performance.now() - inicio);
+      const status = error instanceof SysproApiError ? error.status : undefined;
+      const sugestao = status === 401
+        ? token?.trim()
           ? "Token recusado. Confira o Token da API Syspro cadastrado para esta empresa."
-          : "O SysproServer exigiu token (Authorization: Bearer). Preencha o Token da API Syspro desta empresa.";
-      }
-      if (response.status === 404) {
-        sugestao = isIis
-          ? "Recebeu 404. Tente desmarcar 'Com IIS' para usar /api/exporta/ direto."
-          : "Recebeu 404. Tente marcar 'Com IIS' para usar /sysproserverisapi.dll/api/exporta/.";
-      }
+          : "O SysproServer exigiu token (Authorization: Bearer). Preencha o Token da API Syspro desta empresa."
+        : status === 404
+          ? isIis
+            ? "Recebeu 404. Tente desmarcar 'Com IIS' para usar /api/exporta/ direto."
+            : "Recebeu 404. Tente marcar 'Com IIS' para usar /sysproserverisapi.dll/api/exporta/."
+          : undefined;
       return NextResponse.json({
-        ok: false,
-        status: response.status,
-        latencyMs: fim,
-        urlTestada: urlFinal,
-        sugestao,
-        error: `Servidor retornou HTTP ${response.status}`,
+        ok: false, status, latencyMs, urlTestada: urlFinal, sugestao,
+        error: status === 504 ? "Tempo limite de conexão excedido."
+          : status === 401 || status === 404 ? `Servidor retornou HTTP ${status}`
+          : error instanceof SysproApiError ? error.message : "Não foi possível conectar ao servidor Syspro.",
       });
     }
-
-    const data = await response.json().catch(() => null);
+    const { data, status } = resultado;
     const fim = Math.round(performance.now() - inicio);
-    if (!Array.isArray(data)) return NextResponse.json({ ok: false, status: response.status, latencyMs: fim, error: signal.aborted ? "Tempo limite ao receber os dados." : "Resposta incompatível com a API de vendas Syspro." });
+    if (!Array.isArray(data)) return NextResponse.json({ ok: false, status, latencyMs: fim, error: "Resposta incompatível com a API de vendas Syspro." });
     const registros = data.length;
 
     return NextResponse.json({
       ok: true,
-      status: response.status,
+      status,
       latencyMs: fim,
       urlTestada: urlFinal,
       registrosRetornados: registros,
