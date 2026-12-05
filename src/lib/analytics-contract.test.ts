@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkDetalheVendas, observacao, METRICAS, razaoObservada, coberturaRentabilidade, serieDiaria, conciliarMetrica } from "./analytics-contract";
+import { linkDetalheVendas, observacao, METRICAS, razaoObservada, coberturaRentabilidade, serieDiaria, conciliarMetrica, TOLERANCIA_METRICA } from "./analytics-contract";
 describe("contratos analíticos", () => {
   it("distingue zero observado de ausência", () => {
     expect(observacao(0)).toEqual({ status: "observed", value: 0 });
@@ -44,4 +44,20 @@ describe("conciliação independente", () => {
     const notas = { ...base, metricId: "notas" as const };
     expect(conciliarMetrica(notas, { ...notas, observation: observacao(101) }).status).toBe("divergent");
   });
+});
+
+it("defines explicit tolerances for every catalog metric",()=>{
+ expect(Object.keys(TOLERANCIA_METRICA).sort()).toEqual(Object.keys(METRICAS).sort());
+ expect(TOLERANCIA_METRICA.notas).toBe(0);
+ expect(TOLERANCIA_METRICA.estoqueAtual).toBeLessThan(TOLERANCIA_METRICA.faturamento);
+});
+it.each(["faturamento","lucroBruto","margemBruta","estoqueAtual","demandaLiquida","coberturaDias","valorVendaLiquida"] as const)("reconciles independent observations for %s",metricId=>{
+ const base: import("./analytics-contract").EvidenciaMetrica = {
+  metricId,formulaVersion:METRICAS[metricId].formulaVersion,empresaId:"A",
+  periodo:{inicial:"2026-11-01",final:"2026-11-30"},timezone:"America/Sao_Paulo",
+  filtroKey:"todos",coverage:"complete",observation:observacao(100),
+ };
+ expect(conciliarMetrica(base,{...base,observation:observacao(100)}).status).toBe("matched");
+ expect(conciliarMetrica(base,{...base,observation:observacao(100+TOLERANCIA_METRICA[metricId]*2)}).status).toBe("divergent");
+ expect(conciliarMetrica(base,{...base,coverage:"unknown"}).status).toBe("not-comparable");
 });
