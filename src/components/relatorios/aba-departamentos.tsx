@@ -88,7 +88,7 @@ export function AbaDepartamentos({
     <ReportVisaoProvider>
     <div className="space-y-4">
       {barraVisao}
-      {visao !== "comparativo" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+      {<DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
 {visao === "sintetico" ? (
         <>
       <FiltroRelatorio
@@ -110,7 +110,7 @@ export function AbaDepartamentos({
         <VisaoComparativoDimensao
           rotuloDimensao="Departamento"
           itensAtuais={deptosFiltrados.map((dep) => ({ nome: dep.nome, faturamento: dep.faturamento }))}
-          itensAnteriores={deptosAnteriores.map((dep) => ({ nome: dep.nome, faturamento: dep.faturamento }))}
+          itensAnteriores={deptosAnteriores.filter(dep => !busca.trim() || dep.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))).map((dep) => ({ nome: dep.nome, faturamento: dep.faturamento }))}
           comparacaoDisponivel={comparacaoDisponivel}
           rotuloPeriodoAnterior={rotuloPeriodoAnterior}
         />
