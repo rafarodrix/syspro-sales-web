@@ -74,8 +74,11 @@ export function VisaoFrequenciaClientes({
       segmento,
     );
     return filtrados.sort((a, b) => {
+      const pesoPrioridade = { alta: 3, media: 2, baixa: 1 };
       const diferenca =
-        ordem === "faturamento"
+        ordem === "prioridade"
+          ? pesoPrioridade[b.prioridade] - pesoPrioridade[a.prioridade]
+          : ordem === "faturamento"
           ? b.faturamento - a.faturamento
           : ordem === "ausencia"
             ? (b.diasSemCompra ?? -1) - (a.diasSemCompra ?? -1)
@@ -123,6 +126,16 @@ export function VisaoFrequenciaClientes({
                 ).length
               : "—",
           },
+          {
+            label: "Alta prioridade",
+            value: formatarNumero(
+              relatorio.itens.filter((item) => item.prioridade === "alta").length,
+              0,
+            ),
+            attention: relatorio.itens.some(
+              (item) => item.prioridade === "alta",
+            ),
+          },
         ]}
       />
       <ReportToolbar>
@@ -149,6 +162,15 @@ export function VisaoFrequenciaClientes({
                 rotulo: "Sem compra no atual",
                 disabled: !relatorio.comparar,
               },
+              {
+                valor: "em-risco",
+                rotulo: "Em risco / inativos",
+                disabled: !relatorio.comparar,
+              },
+              {
+                valor: "prioridade-alta",
+                rotulo: "Alta prioridade",
+              },
             ]}
           />
         </ReportFilters>
@@ -164,6 +186,7 @@ export function VisaoFrequenciaClientes({
             { valor: "regularidade", rotulo: "Mais meses com compra" },
             { valor: "ausencia", rotulo: "Mais dias sem compra" },
             { valor: "faturamento", rotulo: "Maior faturamento" },
+            { valor: "prioridade", rotulo: "Maior prioridade" },
           ]}
         />
 
