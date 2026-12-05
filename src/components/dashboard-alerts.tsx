@@ -25,6 +25,7 @@ export function DashboardAlerts({
       (b.score ?? Number(b.nivel === "atencao") * 100) -
       (a.score ?? Number(a.nivel === "atencao") * 100),
   );
+  const visiveis = ordenados.slice(0, 5);
   const altos = alertas.filter((item) => item.prioridade === "alta").length;
   const riscos = alertas.filter((item) => item.natureza === "risco").length;
   const oportunidades = alertas.filter(
@@ -47,6 +48,9 @@ export function DashboardAlerts({
               {oportunidades ? ` · ${oportunidades} oportunidades` : ""}
               {pendentes ? ` · ${pendentes} domínios consultando` : ""}
               {indisponiveis ? ` · ${indisponiveis} indisponíveis` : ""}
+              {alertas.length > visiveis.length
+                ? ` · Top 5 de ${alertas.length}`
+                : ""}
             </p>
           </div>
         </div>
@@ -54,8 +58,8 @@ export function DashboardAlerts({
       </summary>
 
       <div className="divide-y divide-linha border-t border-linha">
-        {ordenados.length ? (
-          ordenados.map((alerta) => {
+        {visiveis.length ? (
+          visiveis.map((alerta) => {
             const Icon =
               alerta.natureza === "risco"
                 ? CircleAlert
