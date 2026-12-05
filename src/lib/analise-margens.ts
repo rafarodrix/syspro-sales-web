@@ -53,7 +53,7 @@ export const CRITERIOS_ORDENACAO_MARGEM: Array<{
   },
   {
     valor: "impacto",
-    rotulo: "Maior impacto de EDV",
+    rotulo: "Maior impacto das devoluções",
     descricao: "Ordena pela maior perda de lucro causada por devolução (mais negativo primeiro)",
   },
   {
@@ -63,7 +63,7 @@ export const CRITERIOS_ORDENACAO_MARGEM: Array<{
   },
   {
     valor: "lucro",
-    rotulo: "Maior lucro após EDV",
+    rotulo: "Maior lucro após devoluções",
     descricao: "Ordena pelo lucro bruto depois das devoluções",
   },
 ];
