@@ -28,3 +28,17 @@ export function linhasComerciais360(resumo:ResumoVendas|null):Linha360[] {
 export function linhasDominios360(dominos:readonly Dominio360Snapshot[]):Linha360[]{
  return dominos.flatMap<Linha360>(d=>d.estado==="ok"?d.linhas:[[d.titulo,"Disponibilidade",d.estado==="not-applicable"?"Não aplicável":d.estado==="loading"?"Consultando":"Indisponível","Sem valor confirmado"]]);
 }
+
+/** Shared ordering: priority bands never overlap; legacy risks default to medium. */
+export function normalizarAlerta360(a: Alerta360): Alerta360 {
+  const prioridade = a.prioridade ?? (a.nivel === "atencao" ? "media" : "baixa");
+  const natureza = a.natureza ?? (a.nivel === "atencao" ? "risco" : "informativo");
+  const base = prioridade === "alta" ? 300 : prioridade === "media" ? 200 : 100;
+  const extra = typeof a.score === "number" && Number.isFinite(a.score)
+    ? Math.max(0, Math.min(99, a.score - base)) : 0;
+  return { ...a, prioridade, natureza, score: base + extra };
+}
+export function ordenarAlertas360(alertas: readonly Alerta360[]): Alerta360[] {
+  return alertas.map(normalizarAlerta360).sort((a,b) =>
+    (b.score ?? 0) - (a.score ?? 0) || a.id.localeCompare(b.id));
+}
