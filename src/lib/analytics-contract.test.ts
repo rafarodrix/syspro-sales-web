@@ -19,3 +19,29 @@ describe("contratos analíticos", () => {
 it("não inventa ticket sem documentos", () => { expect(razaoObservada(0, 0)).toBeNull(); expect(razaoObservada(0, 2)).toBe(0); });
 it("distingue cobertura parcial e desconhecida", () => { expect(coberturaRentabilidade(80, 100)).toBe("partial"); expect(coberturaRentabilidade(0, 0)).toBe("unknown"); expect(coberturaRentabilidade(101, 100)).toBe("unknown"); });
 it("não presume cobertura da fonte", () => expect(serieDiaria("ticket", "A", { inicial: "2026-12-01", final: "2026-12-01" }, [{ data: "2026-12-01", total: null }])).toMatchObject({coverage:"unknown",points:[{status:"unavailable",value:null}]}));
+
+describe("conciliação independente", () => {
+  const base: import("./analytics-contract").EvidenciaMetrica = {
+    metricId: "faturamento", formulaVersion: "1", empresaId: "A",
+    periodo: { inicial: "2026-11-01", final: "2026-11-30" },
+    timezone: "America/Sao_Paulo", filtroKey: "todos",
+    coverage: "complete", observation: observacao(100),
+  };
+  it("concilia valores e detecta divergência", () => {
+    expect(conciliarMetrica(base, { ...base, observation: observacao(100.01) }).status).toBe("matched");
+    expect(conciliarMetrica(base, { ...base, observation: observacao(101) }).status).toBe("divergent");
+  });
+  it("recusa escopo, fórmula e filtros diferentes", () => {
+    for (const patch of [{ empresaId: "B" }, { formulaVersion: "2" }, { filtroKey: "outro" }]) {
+      expect(conciliarMetrica(base, { ...base, ...patch })).toEqual({ status: "not-comparable", reason: "context" });
+    }
+  });
+  it("recusa cobertura parcial e dados ausentes", () => {
+    expect(conciliarMetrica(base, { ...base, coverage: "partial" })).toEqual({ status: "not-comparable", reason: "coverage" });
+    expect(conciliarMetrica(base, { ...base, observation: observacao(null) })).toEqual({ status: "not-comparable", reason: "observation" });
+  });
+  it("não tolera diferença na contagem de documentos", () => {
+    const notas = { ...base, metricId: "notas" as const };
+    expect(conciliarMetrica(notas, { ...notas, observation: observacao(101) }).status).toBe("divergent");
+  });
+});
