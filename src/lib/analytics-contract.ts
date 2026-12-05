@@ -12,6 +12,8 @@ export type SerieAnalitica = {
   points: Array<{ at: string } & Observacao>;
 };
 export const METRICAS = {
+  margemAposEdv: {id:"margemAposEdv",unit:"%",grain:"recorte",formulaVersion:"1",definition:"Lucro após devoluções dividido pela receita líquida com custo de reposição válido.",source:"analise-margens.ts:montarAnaliseMargens"},
+  impactoLucroEdv: {id:"impactoLucroEdv",unit:"BRL",grain:"recorte",formulaVersion:"1",definition:"Lucro coberto após devoluções menos lucro coberto antes das devoluções.",source:"analise-margens.ts:montarAnaliseMargens"},
   clientesIdentificados: { id:"clientesIdentificados", unit:"clientes", grain:"recorte", formulaVersion:"1", definition:"Contagem de nomes distintos de clientes identificados, excluindo consumidores genéricos. Nome é uma aproximação da identidade cadastral.", source:"vendas.ts:resumoVendas" },
   produtosPorPedido: { id:"produtosPorPedido", unit:"produtos/documento", grain:"recorte", formulaVersion:"1", definition:"Média de códigos de produto distintos por documento faturado; indisponível sem documentos.", source:"vendas.ts:resumoVendas" },
   faturamento: { id: "faturamento", unit: "BRL", grain: "dia", formulaVersion: "1", definition: "Soma do valorItem no recorte de vendas autorizado.", source: "vendas.ts:resumoVendas/dadosPorMetrica" },
@@ -95,6 +97,8 @@ export function conciliarMetrica(
 
 /** Provisional acceptance thresholds in the declared metric unit, not display rounding. */
 export const TOLERANCIA_METRICA: Record<keyof typeof METRICAS, number> = {
+  margemAposEdv: 0.01,
+  impactoLucroEdv: 0.01,
   clientesIdentificados: 0,
   produtosPorPedido: 0.01,
   faturamento: 0.01,
@@ -128,9 +132,9 @@ export function indicadoresComerciais(resumo: Pick<import("./vendas").ResumoVend
 }
 
 export type IndicadorComercialId = keyof ReturnType<typeof indicadoresComerciais>;
-export type ContextoIndicador = { empresaId: string; empresaNome: string; periodo: PeriodoAnalitico };
+export type ContextoIndicador = { empresaId: string; empresaNome: string; periodo: PeriodoAnalitico; universo?: string };
 export type RastreabilidadeIndicador = {
-  metricId: IndicadorComercialId;
+  metricId: keyof typeof METRICAS;
   contexto: ContextoIndicador;
   observation: Observacao;
   coberturaFonte: Cobertura;
@@ -154,4 +158,18 @@ export function rastrearIndicador(metricId: IndicadorComercialId, resumo: Parame
     ? "/vendas?" + new URLSearchParams({empresa:contexto.empresaId,periodoInicial:contexto.periodo.inicial,periodoFinal:contexto.periodo.final}).toString()
     : undefined;
   return {metricId,contexto,observation:dados[metricId],coberturaFonte:"unknown",coberturaCusto:dados.coberturaCusto,bases,href};
+}
+
+/** Separate EDV/Kardex model; never substitute the commercial sales margin. */
+export function rastrearMargemEdv(metricId: "margemAposEdv" | "impactoLucroEdv", resumo: import("./analise-margens").ResumoAnaliseMargens, temCusto: boolean, contexto: ContextoIndicador): RastreabilidadeIndicador {
+  const valor = metricId === "margemAposEdv"
+    ? temCusto && resumo.faturamentoComCustoDepoisEdv > 0 ? resumo.margemDepoisEdv : null
+    : temCusto ? resumo.impactoLucroEdv : null;
+  const bases = [
+    {rotulo:"Lucro coberto antes das devoluções",valor:observacao(temCusto ? resumo.lucroAntesEdv : null),unidade:"BRL"},
+    {rotulo:"Lucro coberto após devoluções",valor:observacao(temCusto ? resumo.lucroDepoisEdv : null),unidade:"BRL"},
+    {rotulo:"Receita líquida com custo",valor:observacao(resumo.faturamentoComCustoDepoisEdv),unidade:"BRL"},
+    {rotulo:"Devoluções",valor:observacao(resumo.devolucoesEdv),unidade:"BRL"},
+  ];
+  return {metricId,contexto,observation:observacao(valor),coberturaFonte:"unknown",coberturaCusto:observacao(resumo.faturamentoDepoisEdv > 0 ? resumo.coberturaCusto : null),bases};
 }
