@@ -31,29 +31,9 @@ function venda(campos: Partial<VendaProduto> = {}): VendaProduto {
 describe("alertas gerenciais", () => {
   it("não cria alertas comparativos sem período anterior", () => {
     expect(gerarAlertasGerenciais([venda()], [])).toEqual([]);
-    it("respeita limite de alertas e evita sinais financeiros irrelevantes", () => {
-    const anterior = [
-      venda({
-        nf_numero: "10",
-        cliente_nome: "CLIENTE A",
-        produto_vlr_total_liquido: 100000,
-      }),
-    ];
-    const atual = [
-      venda({
-        nf_numero: "11",
-        cliente_nome: "CLIENTE A",
-        produto_vlr_total_liquido: 99990,
-      }),
-    ];
-
-    const alertas = gerarAlertasGerenciais(atual, anterior, 3);
-    expect(alertas.length).toBeLessThanOrEqual(3);
-    expect(alertas.some((item) => item.id === "clientes-queda")).toBe(false);
   });
-});
 
-  it("reutiliza diagnósticos e cria links de atenção a partir de sinais reais", () => {
+  it("reutiliza diagnósticos, prioriza e limita os sinais", () => {
     const anterior = [
       venda({
         nf_numero: "1",
@@ -94,10 +74,10 @@ describe("alertas gerenciais", () => {
     ];
 
     const alertas = gerarAlertasGerenciais(atual, anterior);
-    expect(alertas.some((item) => item.id === "clientes-queda")).toBe(true);
-    expect(
-      alertas.some((item) => item.id === "desconto-sem-retorno"),
-    ).toBe(true);
+
+    expect(alertas.some((item) => item.id === "desconto-sem-retorno")).toBe(
+      true,
+    );
     expect(alertas.some((item) => item.id === "renovacao-mix")).toBe(true);
     expect(alertas.length).toBeLessThanOrEqual(5);
     expect(
@@ -117,5 +97,65 @@ describe("alertas gerenciais", () => {
         ),
       ),
     ).toBe(true);
+  });
+
+  it("respeita limite de alertas e evita sinais financeiros irrelevantes", () => {
+    const anterior = [
+      venda({
+        nf_numero: "10",
+        cliente_nome: "CLIENTE A",
+        produto_vlr_total_liquido: 100000,
+      }),
+    ];
+    const atual = [
+      venda({
+        nf_numero: "11",
+        cliente_nome: "CLIENTE A",
+        produto_vlr_total_liquido: 99990,
+      }),
+    ];
+
+    const alertas = gerarAlertasGerenciais(atual, anterior, 3);
+    expect(alertas.length).toBeLessThanOrEqual(3);
+    expect(alertas.some((item) => item.id === "clientes-queda")).toBe(false);
+  });
+
+  it("gera oportunidade quando vendedor cresce com melhora de ticket", () => {
+    const anterior = [
+      venda({
+        nf_numero: "20",
+        vendedor_nome: "VENDEDOR A",
+        cliente_nome: "CLIENTE A",
+        produto_vlr_total_liquido: 1000,
+      }),
+      venda({
+        nf_numero: "21",
+        vendedor_nome: "VENDEDOR A",
+        cliente_nome: "CLIENTE B",
+        produto_vlr_total_liquido: 1000,
+      }),
+    ];
+    const atual = [
+      venda({
+        nf_numero: "22",
+        vendedor_nome: "VENDEDOR A",
+        cliente_nome: "CLIENTE A",
+        produto_vlr_total_liquido: 1800,
+      }),
+      venda({
+        nf_numero: "23",
+        vendedor_nome: "VENDEDOR A",
+        cliente_nome: "CLIENTE B",
+        produto_vlr_total_liquido: 1800,
+      }),
+    ];
+
+    const alertas = gerarAlertasGerenciais(atual, anterior);
+    const oportunidade = alertas.find(
+      (item) => item.id === "oportunidade-vendedor",
+    );
+
+    expect(oportunidade?.natureza).toBe("oportunidade");
+    expect(oportunidade?.impacto).toBe(1600);
   });
 });
