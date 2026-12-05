@@ -23,3 +23,6 @@ Não há mudança de rota do SysproServer nesta fase. Testes e benchmark precisa
 
 ## Contrato de não regressão de Compras
 Preservar integralmente janelas de Kardex, histórico de 30 dias, saldo até hoje, ordem de movimentos, critérios de ruptura, cobertura, curva, marcas, filtros e exportações. A fase de rentabilidade usa comercial-produtos.ts sem reconstruir estoque; comercial-dados-service.ts mantém a aquisição anterior. Não reduzir histórico ou filtrar EDVs no servidor sem comprovar a equivalência e a disponibilidade de marcas. Testes de paridade por grupo de estoque são gates obrigatórios, ainda não executados.
+
+## Nomenclatura comercial
+EDV é o código interno de devolução de venda. Interfaces, indicadores e exportações devem usar 'Devoluções de venda'. Estornos EDV reduzem a devolução efetiva; EDC permanece devolução de compra. Preservar identificadores e contratos de API existentes. Não descontar devoluções nos relatórios de vendas antes de confirmar que a fonte não as contempla.
