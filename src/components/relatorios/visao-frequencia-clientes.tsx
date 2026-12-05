@@ -428,7 +428,7 @@ export function VisaoFrequenciaClientes({
             visitas físicas.
           </p>
           <p>
-            A coluna "Dias no comparativo" mostra quantos dias distintos tiveram compra na janela comparada. "Vs. intervalo habitual" divide os dias sem compra pelo intervalo médio observado no período atual; 2,0x significa duas vezes o intervalo típico. Variações de frequência e faturamento comparam as janelas completas.
+            A coluna “Dias no comparativo” mostra quantos dias distintos tiveram compra na janela comparada. “Vs. intervalo habitual” divide os dias sem compra pelo intervalo médio observado no período atual; 2,0x significa duas vezes o intervalo típico. Variações de frequência e faturamento comparam as janelas completas.
             A variação de frequência usa taxas por 30 dias. — indica comparação
             sem base ou dado indisponível.
           </p>
@@ -438,7 +438,7 @@ export function VisaoFrequenciaClientes({
             última compra é a observada nas janelas consultadas.
           </p>
           <p>
-            A classe ABC é a do período atual. "Sem compra no comparativo" não comprova aquisição; "sem compra no atual" não comprova perda. Tendência e prioridade são regras explicáveis baseadas em situação, variação de frequência, classe ABC e recência relativa. Consumidor genérico
+            A classe ABC é a do período atual. “Sem compra no comparativo” não comprova aquisição; “sem compra no atual” não comprova perda. Tendência e prioridade são regras explicáveis baseadas em situação, variação de frequência, classe ABC e recência relativa. Consumidor genérico
             excluído: {formatarMoeda(relatorio.faturamentoNaoIdentificado)},
             mantido no Resumo.
           </p>
