@@ -355,3 +355,18 @@ describe("frequência de clientes", () => {
     ).toBeGreaterThanOrEqual(1);
   });
 });
+
+it("não classifica frequência desconhecida como estabilidade", () => {
+  const resultado = analisarFrequenciaClientes(
+    [venda("Ana", "2026-07-10")], [venda("Ana", "inválida")],
+    trimestre, anterior, true,
+  );
+  expect(resultado.itens[0].tendencia).toBe("sem-comparativo");
+});
+it("usa histórico anterior para recência de cliente sem compra atual", () => {
+  const resultado = analisarFrequenciaClientes(
+    [], [venda("Ana", "2026-06-01"), venda("Ana", "2026-06-11")],
+    trimestre, anterior, true,
+  );
+  expect(resultado.itens[0]).toMatchObject({ tendencia: "inativo", intervaloMedio: null, recenciaRelativa: 11.1 });
+});
