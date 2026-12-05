@@ -31,7 +31,27 @@ function venda(campos: Partial<VendaProduto> = {}): VendaProduto {
 describe("alertas gerenciais", () => {
   it("não cria alertas comparativos sem período anterior", () => {
     expect(gerarAlertasGerenciais([venda()], [])).toEqual([]);
+    it("respeita limite de alertas e evita sinais financeiros irrelevantes", () => {
+    const anterior = [
+      venda({
+        nf_numero: "10",
+        cliente_nome: "CLIENTE A",
+        produto_vlr_total_liquido: 100000,
+      }),
+    ];
+    const atual = [
+      venda({
+        nf_numero: "11",
+        cliente_nome: "CLIENTE A",
+        produto_vlr_total_liquido: 99990,
+      }),
+    ];
+
+    const alertas = gerarAlertasGerenciais(atual, anterior, 3);
+    expect(alertas.length).toBeLessThanOrEqual(3);
+    expect(alertas.some((item) => item.id === "clientes-queda")).toBe(false);
   });
+});
 
   it("reutiliza diagnósticos e cria links de atenção a partir de sinais reais", () => {
     const anterior = [
@@ -79,5 +99,23 @@ describe("alertas gerenciais", () => {
       alertas.some((item) => item.id === "desconto-sem-retorno"),
     ).toBe(true);
     expect(alertas.some((item) => item.id === "renovacao-mix")).toBe(true);
+    expect(alertas.length).toBeLessThanOrEqual(5);
+    expect(
+      alertas.every((item, index) =>
+        index === 0 ? true : alertas[index - 1].score >= item.score,
+      ),
+    ).toBe(true);
+    expect(
+      alertas.every((item) =>
+        ["alta", "media", "baixa"].includes(item.prioridade),
+      ),
+    ).toBe(true);
+    expect(
+      alertas.every((item) =>
+        ["risco", "oportunidade", "mudanca", "informativo"].includes(
+          item.natureza,
+        ),
+      ),
+    ).toBe(true);
   });
 });
