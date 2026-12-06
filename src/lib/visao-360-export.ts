@@ -13,7 +13,7 @@ export type Alerta360 = {
   prioridade?:"alta"|"media"|"baixa";
   score?:number;
   impacto?:number;
-  tipoImpacto?:"capital"|"vencido"|"variacao-receita"|"prejuizo";
+  tipoImpacto?:"capital"|"vencido"|"variacao-receita"|"prejuizo"|"receita-historica";
   acao?:string;
   evidencias?: { rotulo:string; referencia?:string; valor?:number; detalhe:string }[];
   totalEvidencias?:number;
