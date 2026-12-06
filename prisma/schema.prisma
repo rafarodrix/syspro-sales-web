@@ -128,6 +128,9 @@ model OportunidadeAcompanhamento {
   observacao String @default("")
   versao Int @default(1)
   atualizadoPor String
+  responsavelId String?
+  prazo String?
+  resolvidaEm DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
@@ -142,6 +145,10 @@ model OportunidadeEvento {
   estado String
   observacao String
   autorId String
+  autorNome String?
+  estadoAnterior String?
+  responsavelId String?
+  prazo String?
   createdAt DateTime @default(now())
   oportunidade OportunidadeAcompanhamento @relation(fields: [oportunidadeId], references: [id], onDelete: Cascade)
   @@index([oportunidadeId, createdAt])
