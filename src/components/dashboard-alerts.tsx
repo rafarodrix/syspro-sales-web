@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { EditorAcompanhamento, useAcompanhamento, type EscopoAcompanhamento } from "@/components/oportunidades-acompanhamento";
 import { formatarMoeda } from "@/lib/formatters";
 import {
   ArrowLeftRight,
@@ -17,11 +18,14 @@ export function DashboardAlerts({
   alertas,
   pendentes = 0,
   indisponiveis = 0,
+  escopo,
 }: {
   alertas: Alerta360[];
   pendentes?: number;
   indisponiveis?: number;
+  escopo?: EscopoAcompanhamento;
 }) {
+  const acompanhamento = useAcompanhamento(escopo);
   const ordenados = ordenarAlertas360(alertas);
   const [mostrarTodos, setMostrarTodos] = useState(false);
   const visiveis = mostrarTodos ? ordenados : ordenados.slice(0, 5);
@@ -57,6 +61,7 @@ export function DashboardAlerts({
       </summary>
 
       <div className="divide-y divide-linha border-t border-linha">
+        {acompanhamento.erro && <p className="p-3 text-xs text-muted-foreground" role="status">{acompanhamento.erro} <button type="button" className="min-h-11 text-primary" onClick={acompanhamento.recarregar}>Tentar novamente</button></p>}
         {visiveis.length ? (
           visiveis.map((alerta) => {
             const Icon =
@@ -116,6 +121,7 @@ export function DashboardAlerts({
                   {typeof alerta.impacto === "number" && Number.isFinite(alerta.impacto) && <p className="num text-xs font-medium">{alerta.tipoImpacto === "capital" ? "Capital conhecido nos itens" : alerta.tipoImpacto === "vencido" ? "Valor vencido no recorte" : alerta.tipoImpacto === "receita-historica" ? "Receita histórica" : alerta.tipoImpacto === "prejuizo" ? "Prejuízo bruto coberto" : alerta.tipoImpacto === "variacao-receita" ? "Variação de receita" : "Impacto observado"}: {formatarMoeda(alerta.impacto)}</p>}
                   {alerta.evidencias?.length ? <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 text-xs font-medium text-primary">Ver evidências ({alerta.evidencias.length} de {alerta.totalEvidencias ?? alerta.evidencias.length})</summary><ul className="space-y-2 border-l border-linha pl-3">{alerta.evidencias.map((e,i)=><li key={i} className="text-xs"><span className="font-medium">{e.rotulo}</span>{e.referencia ? ` · ${e.referencia}` : ""}<p className="text-muted-foreground">{e.detalhe}</p>{typeof e.valor === "number" && Number.isFinite(e.valor) && <p className="num">{formatarMoeda(e.valor)}</p>}</li>)}</ul></details> : null}
                   {alerta.acao && <p className="mt-1 text-xs text-muted-foreground">Ação sugerida: {alerta.acao}</p>}
+                  {escopo && acompanhamento.pronto && <EditorAcompanhamento key={JSON.stringify([escopo,alerta.id,acompanhamento.registros.find(r=>r.sinal===alerta.id)?.versao??0])} sinal={alerta.id} escopo={escopo} registro={acompanhamento.registros.find(r=>r.sinal===alerta.id)} publicar={acompanhamento.publicar} recarregar={acompanhamento.recarregar}/>}
                 </div>
                 <Link href={alerta.href} prefetch={false} className="shrink-0 text-xs text-primary hover:underline">Ver análise</Link>
               </div>
