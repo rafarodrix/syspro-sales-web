@@ -3,6 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 const port = 31987;
 const baseURL = `http://127.0.0.1:${port}`;
 
+// Playwright 1.56.1 requires this opt-in to route service-worker requests in Chromium.
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1";
+
 process.env.BETTER_AUTH_URL = baseURL;
 process.env.BETTER_AUTH_SECRET = "e2e-local-secret-with-at-least-32-characters";
 // E2E must never use a customer database, even when DATABASE_URL is inherited.

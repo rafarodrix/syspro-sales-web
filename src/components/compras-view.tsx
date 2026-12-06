@@ -227,7 +227,11 @@ export function ComprasView({
         <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
-      {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Alterações pendentes. Dados da última consulta: {periodoConsultado.inicial} a {periodoConsultado.final}.</p>}
+      {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && (
+        <p role="status" className="text-xs text-muted-foreground">
+          O período foi alterado. Clique em Consultar para atualizar os resultados. Dados exibidos: {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}.
+        </p>
+      )}
       {erro ? (
         <FeedbackState
           variant="error"
@@ -324,6 +328,7 @@ export function ComprasView({
       ) : null}
 
       <section className="flex min-w-0 flex-col gap-3" aria-label="Resultados da análise de compras">
+          {periodoConsultado && relatorio.itens.length > 0 ? (
           <DataFilterBar
             busca={busca}
             onBuscaChange={(valor) => {
@@ -384,6 +389,7 @@ export function ComprasView({
               }}
             />
           </DataFilterBar>
+          ) : null}
 
           {loading ? (
             <FeedbackState variant="loading" title="Consultando produtos" description="Combinando vendas, devoluções e movimentos de estoque." />
