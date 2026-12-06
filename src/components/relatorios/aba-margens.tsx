@@ -6,6 +6,7 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 import { FeedbackState } from "@/components/feedback-state";
 import { ActionMetricCard } from "@/components/analytics/action-metric-card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EstoqueProduto360 } from "./estoque-produto-360";
 import { SimuladorPreco } from "./simulador-preco";
 import { Drawer } from "@/components/ui/drawer";
 import {
@@ -320,6 +321,7 @@ export function AbaMargens({
                 ["Margem após devoluções", produtoSelecionado.margemDepoisEdv == null ? "—" : formatarPercentual(produtoSelecionado.margemDepoisEdv, 1)],
               ].map(([rotulo, valor]) => <div key={rotulo} className="border-t border-linha py-3 min-w-0"><dt className="text-xs text-muted-foreground">{rotulo}</dt><dd className="mt-1 num break-words font-semibold">{valor}</dd></div>)}
             </dl>
+            {produtoSelecionado.produtoId && <EstoqueProduto360 key={produtoChave} empresaId={produtoSelecionado.empresaId} produtoId={produtoSelecionado.produtoId} unidade={produtoSelecionado.unidade} periodo={periodo}/>}
             <SimuladorPreco key={produtoChave} custoInicial={produtoSelecionado.custoReposicaoMedio ?? 0} precoInicial={produtoSelecionado.quantidadeVendida > 0 ? produtoSelecionado.valorVendido / produtoSelecionado.quantidadeVendida : 0}/>
             <p className="text-xs leading-relaxed text-muted-foreground">Margem calculada somente pelo custo de reposição. O ID interno foi usado no relacionamento com o Kardex, mas não é exibido.</p>
           </div> : null}
