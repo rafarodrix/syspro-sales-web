@@ -56,6 +56,7 @@ import { Badge } from "@/components/ui/badge";
 import { ComparacaoPeriodo } from "@/components/relatorios/comparacao-periodo";
 import { DashboardAlerts } from "@/components/dashboard-alerts";
 import { FiltroRelatorio } from "@/components/relatorios/filtro-relatorio";
+import { oportunidadeRecuperacao } from "@/lib/oportunidades-clientes";
 import { gerarAlertasGerenciais } from "@/lib/alertas-gerenciais";
 import {
   resolverComparacao,
@@ -449,7 +450,9 @@ export function DashboardView({
 
   const empresaAtual = empresas.find((e) => e.id === empresaId);
   const contextoKpi = {empresaId, empresaNome: empresaId === "todas" ? "Todas as empresas autorizadas" : empresaId.includes(",") ? `Consolidado (${empresaId.split(",").length} empresas)` : empresaAtual?.razaoSocial ?? "Empresa selecionada", periodo: periodoConsultado};
+  const recuperacao = !loading && !erro && acessos360.relatorios && empresaId !== "todas" && !empresaId.includes(",") ? oportunidadeRecuperacao(vendas,vendasAnteriores,periodoConsultado,periodoAnterior,comparacaoDisponivel) : null;
   const alertas360:Alerta360[]=[
+    ...(recuperacao ? [{...recuperacao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:"clientes",periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})}] : []),
     ...(!loading&&!erro&&acessos360.relatorios?alertasGerenciais.map(a=>({id:"comercial-"+a.id,titulo:a.titulo,detalhe:a.detalhe,nivel:a.nivel,natureza:a.natureza,prioridade:a.prioridade,score:a.score,impacto:a.impacto,tipoImpacto:a.tipoImpacto,evidencias:a.evidencias,totalEvidencias:a.totalEvidencias,acao:a.acao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:a.relatorio,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})})):[]),
     ...(!loading?snapshot360.flatMap(d=>d.alertas):[])
   ];
