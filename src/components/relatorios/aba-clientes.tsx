@@ -1,3 +1,4 @@
+import { VisaoRfm } from "./visao-rfm";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
 import { CalendarDays, FileText, LayoutList } from "lucide-react";
@@ -59,7 +60,7 @@ export function AbaClientes({
   contexto,
   periodoAnterior,
 }: AbaClientesProps) {
-  const [visao, setVisao] = useState<"sintetico" | "analitico" | "frequencia">(
+  const [visao, setVisao] = useState<"sintetico" | "analitico" | "frequencia" | "rfm">(
     "sintetico",
   );
   const [origem, setOrigem] = useState<"sintetico" | "frequencia">("sintetico");
@@ -134,10 +135,11 @@ export function AbaClientes({
           icon: CalendarDays,
         },
         { value: "analitico", label: "Detalhamento", icon: FileText },
+        { value: "rfm", label: "RFM", icon: Users },
       ]}
       onViewChange={(proximaVisao) => {
         if (proximaVisao === "analitico" && visao !== "analitico")
-          setOrigem(visao);
+          setOrigem(visao === "frequencia" ? "frequencia" : "sintetico");
         setVisao(proximaVisao);
       }}
     />
@@ -259,7 +261,7 @@ export function AbaClientes({
     <div className="flex flex-col gap-4">
       {barraVisao}
       <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
-        <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />
+        {visao !== "rfm" && <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />}
         {visao === "sintetico" && <FiltroRelatorio
               rotulo="Ordenar clientes"
               valor={ordem}
@@ -468,7 +470,7 @@ export function AbaClientes({
           onAbrirNotas={abrirAnaliticoDoCliente}
         />
       </div>
-      ) : visao === "analitico" ? (<div>
+      ) : visao === "rfm" ? (<VisaoRfm vendas={vendas} periodo={contexto.periodo} busca={busca}/>) : visao === "analitico" ? (<div>
         <DetalhamentoClientes
           notas={notasFiltradas}
           anteriores={notasAnterioresFiltradas}
