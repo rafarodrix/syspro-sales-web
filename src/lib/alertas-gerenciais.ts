@@ -28,6 +28,9 @@ export interface AlertaGerencial {
   score: number;
   impacto?: number;
   acao?: string;
+  tipoImpacto?: "prejuizo" | "variacao-receita";
+  evidencias?: {rotulo:string; referencia?:string; valor?:number; detalhe:string}[];
+  totalEvidencias?: number;
   relatorio: "clientes" | "vendedores" | "curva-abc";
 }
 
@@ -127,6 +130,9 @@ export function gerarAlertasGerenciais(
       natureza,
       prioridade,
       impacto: prejuizo,
+      tipoImpacto: "prejuizo",
+      totalEvidencias: negativos.length,
+      evidencias: [...negativos].sort((a,b)=>a.lucroBruto-b.lucroBruto).slice(0,10).map(p=>({rotulo:p.produto,referencia:p.codigo,valor:p.lucroBruto,detalhe:`Lucro bruto coberto · cobertura de custo ${p.coberturaCusto.toFixed(1)}%`})),
       score: scoreAlerta(prioridade, prejuizo, referencia, 20),
       relatorio: "curva-abc",
     });
@@ -174,6 +180,7 @@ export function gerarAlertasGerenciais(
         const natureza: NaturezaAlertaGerencial = "risco";
         alertas.push({
           id: "clientes-queda",
+          tipoImpacto: "variacao-receita",
           titulo: `${clientes.queda.length} cliente${clientes.queda.length === 1 ? "" : "s"} entre os maiores impactos negativos`,
           detalhe: `Contribuição conjunta de ${impacto.toLocaleString(
             "pt-BR",
