@@ -32,7 +32,11 @@ export async function POST(request:Request) {
   const responder=(dados:unknown)=>NextResponse.json(dados,{headers:{"Cache-Control":"private, no-store"}});
   if(p.operacao==="listar"){
     const registros=await prisma.oportunidadeAcompanhamento.findMany({where:{empresaId:empresa.id,recorte},select:selecionar});
-    return responder({registros:registros.filter(r=>permitido(r.sinal))});
+    const autorizados=registros.filter(r=>permitido(r.sinal));
+    const ids=[...new Set(autorizados.flatMap(r=>r.responsavelId?[r.responsavelId]:[]))];
+    const usuarios=await prisma.user.findMany({where:{id:{in:ids},OR:[{role:"admin"},{empresas:{some:{empresaId:empresa.id}}}]},select:{id:true,name:true}});
+    const nomes=Object.fromEntries(usuarios.map(u=>[u.id,u.name]));
+    return responder({registros:autorizados.map(r=>({...r,responsavelNome:r.responsavelId?nomes[r.responsavelId]??"Responsável indisponível":null}))});
   }
   if(!permitido(p.sinal))return respostaErro("Sinal não permitido.",403);
   const permissao = permissaoOportunidade(p.sinal)!;
