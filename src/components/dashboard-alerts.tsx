@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { ResumoGestaoOportunidades } from "@/components/oportunidades-resumo";
+import { EditorAcompanhamento, useAcompanhamento, type EscopoAcompanhamento } from "@/components/oportunidades-acompanhamento";
 import { formatarMoeda } from "@/lib/formatters";
 import {
   ArrowLeftRight,
@@ -16,13 +19,17 @@ export function DashboardAlerts({
   alertas,
   pendentes = 0,
   indisponiveis = 0,
+  escopo,
 }: {
   alertas: Alerta360[];
   pendentes?: number;
   indisponiveis?: number;
+  escopo?: EscopoAcompanhamento;
 }) {
+  const acompanhamento = useAcompanhamento(escopo);
   const ordenados = ordenarAlertas360(alertas);
-  const visiveis = ordenados.slice(0, 5);
+  const [mostrarTodos, setMostrarTodos] = useState(false);
+  const visiveis = mostrarTodos ? ordenados : ordenados.slice(0, 5);
   const altos = ordenados.filter((item) => item.prioridade === "alta").length;
   const riscos = ordenados.filter((item) => item.natureza === "risco").length;
   const oportunidades = ordenados.filter(
@@ -36,7 +43,7 @@ export function DashboardAlerts({
         <div className="flex min-w-0 items-center gap-3">
           <BellRing className="size-5 shrink-0 text-primary" />
           <div>
-            <h2 className="text-sm font-semibold">Central de atenção</h2>
+            <h2 className="text-sm font-semibold">Central de oportunidades</h2>
             <p className="text-xs text-muted-foreground" role="status">
               {altos
                 ? `${altos} alta prioridade`
@@ -55,6 +62,8 @@ export function DashboardAlerts({
       </summary>
 
       <div className="divide-y divide-linha border-t border-linha">
+        {acompanhamento.erro && <p className="p-3 text-xs text-muted-foreground" role="status">{acompanhamento.erro} <button type="button" className="min-h-11 text-primary" onClick={acompanhamento.recarregar}>Tentar novamente</button></p>}
+        {escopo && acompanhamento.pronto && <ResumoGestaoOportunidades registros={acompanhamento.registros} alertas={alertas} escopo={escopo}/>}
         {visiveis.length ? (
           visiveis.map((alerta) => {
             const Icon =
@@ -69,12 +78,7 @@ export function DashboardAlerts({
                       : Info;
 
             return (
-              <Link
-                key={alerta.id}
-                href={alerta.href}
-                prefetch={false}
-                className="flex min-h-11 items-start gap-2 p-3 hover:bg-muted/40"
-              >
+              <div key={alerta.id} className="flex min-h-11 items-start gap-2 p-3">
                 <Icon
                   className={
                     alerta.natureza === "risco"
@@ -116,11 +120,13 @@ export function DashboardAlerts({
                   <p className="text-xs text-muted-foreground">
                     {alerta.detalhe}
                   </p>
-                  {typeof alerta.impacto === "number" && Number.isFinite(alerta.impacto) && <p className="num text-xs font-medium">Impacto observado: {formatarMoeda(alerta.impacto)}</p>}
+                  {typeof alerta.impacto === "number" && Number.isFinite(alerta.impacto) && <p className="num text-xs font-medium">{alerta.tipoImpacto === "capital" ? "Capital conhecido nos itens" : alerta.tipoImpacto === "vencido" ? "Valor vencido no recorte" : alerta.tipoImpacto === "receita-historica" ? "Receita histórica" : alerta.tipoImpacto === "prejuizo" ? "Prejuízo bruto coberto" : alerta.tipoImpacto === "variacao-receita" ? "Variação de receita" : "Impacto observado"}: {formatarMoeda(alerta.impacto)}</p>}
+                  {alerta.evidencias?.length ? <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 text-xs font-medium text-primary">Ver evidências ({alerta.evidencias.length} de {alerta.totalEvidencias ?? alerta.evidencias.length})</summary><ul className="space-y-2 border-l border-linha pl-3">{alerta.evidencias.map((e,i)=><li key={i} className="text-xs"><span className="font-medium">{e.rotulo}</span>{e.referencia ? ` · ${e.referencia}` : ""}<p className="text-muted-foreground">{e.detalhe}</p>{typeof e.valor === "number" && Number.isFinite(e.valor) && <p className="num">{formatarMoeda(e.valor)}</p>}</li>)}</ul></details> : null}
                   {alerta.acao && <p className="mt-1 text-xs text-muted-foreground">Ação sugerida: {alerta.acao}</p>}
+                  {escopo && acompanhamento.pronto && <EditorAcompanhamento key={JSON.stringify([escopo,alerta.id,acompanhamento.registros.find(r=>r.sinal===alerta.id)?.versao??0])} sinal={alerta.id} escopo={escopo} registro={acompanhamento.registros.find(r=>r.sinal===alerta.id)} publicar={acompanhamento.publicar} recarregar={acompanhamento.recarregar}/>}
                 </div>
-                <span className="text-xs text-primary">Ver análise</span>
-              </Link>
+                <Link href={alerta.href} prefetch={false} className="shrink-0 text-xs text-primary hover:underline">Ver análise</Link>
+              </div>
             );
           })
         ) : (
@@ -129,6 +135,7 @@ export function DashboardAlerts({
             ausência de problemas.
           </p>
         )}
+        {ordenados.length > 5 && <button type="button" className="min-h-11 w-full px-3 text-sm font-medium text-primary" aria-expanded={mostrarTodos} onClick={()=>setMostrarTodos(v=>!v)}>{mostrarTodos ? "Mostrar principais" : `Ver todos os ${ordenados.length} sinais`}</button>}
       </div>
     </details>
   );

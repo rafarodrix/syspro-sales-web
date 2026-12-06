@@ -13,7 +13,10 @@ export type Alerta360 = {
   prioridade?:"alta"|"media"|"baixa";
   score?:number;
   impacto?:number;
+  tipoImpacto?:"capital"|"vencido"|"variacao-receita"|"prejuizo"|"receita-historica";
   acao?:string;
+  evidencias?: { rotulo:string; referencia?:string; valor?:number; detalhe:string }[];
+  totalEvidencias?:number;
 };
 export type Dominio360Snapshot = {id:string;titulo:string;estado:"loading"|"error"|"ok"|"not-applicable";linhas:Linha360[];alertas:Alerta360[]};
 export function linhasComerciais360(resumo:ResumoVendas|null):Linha360[] {

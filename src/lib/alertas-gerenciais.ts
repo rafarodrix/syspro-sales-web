@@ -28,6 +28,9 @@ export interface AlertaGerencial {
   score: number;
   impacto?: number;
   acao?: string;
+  tipoImpacto?: "prejuizo" | "variacao-receita";
+  evidencias?: {rotulo:string; referencia?:string; valor?:number; detalhe:string}[];
+  totalEvidencias?: number;
   relatorio: "clientes" | "vendedores" | "curva-abc";
 }
 
@@ -127,6 +130,9 @@ export function gerarAlertasGerenciais(
       natureza,
       prioridade,
       impacto: prejuizo,
+      tipoImpacto: "prejuizo",
+      totalEvidencias: negativos.length,
+      evidencias: [...negativos].sort((a,b)=>a.lucroBruto-b.lucroBruto).slice(0,10).map(p=>({rotulo:p.produto,referencia:p.codigo,valor:p.lucroBruto,detalhe:`Lucro bruto coberto · cobertura de custo ${p.coberturaCusto.toFixed(1)}%`})),
       score: scoreAlerta(prioridade, prejuizo, referencia, 20),
       relatorio: "curva-abc",
     });
@@ -174,6 +180,9 @@ export function gerarAlertasGerenciais(
         const natureza: NaturezaAlertaGerencial = "risco";
         alertas.push({
           id: "clientes-queda",
+          tipoImpacto: "variacao-receita",
+          totalEvidencias: clientes.queda.length,
+          evidencias: clientes.queda.map(c=>({rotulo:c.nome,valor:c.diferenca,detalhe:`Receita anterior: ${c.anterior.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})} · atual: ${c.atual.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}`})),
           titulo: `${clientes.queda.length} cliente${clientes.queda.length === 1 ? "" : "s"} entre os maiores impactos negativos`,
           detalhe: `Contribuição conjunta de ${impacto.toLocaleString(
             "pt-BR",
@@ -207,6 +216,9 @@ export function gerarAlertasGerenciais(
       const natureza: NaturezaAlertaGerencial = "risco";
       alertas.push({
         id: "desconto-sem-retorno",
+        tipoImpacto:"variacao-receita",
+        totalEvidencias:descontos.length,
+        evidencias:descontos.map(d=>({rotulo:d.vendedor,valor:d.variacaoFaturamento,detalhe:`Aumento de desconto: ${d.aumentoPp.toFixed(1)} p.p. · indício, não causalidade`})),
         titulo: `${descontos.length} vendedor${descontos.length === 1 ? "" : "es"} com desconto maior sem crescimento de receita`,
         detalhe: `Maior sinal: ${descontos[0].vendedor}, +${descontos[0].aumentoPp.toLocaleString(
           "pt-BR",

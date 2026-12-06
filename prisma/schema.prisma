@@ -97,6 +97,7 @@ model Empresa {
   updatedAt            DateTime @updatedAt
 
   usuarios UserEmpresa[]
+  oportunidades OportunidadeAcompanhamento[]
 }
 
 // CNPJs permitidos por usuário
@@ -116,4 +117,39 @@ model SystemSettings {
   id String @id
   appearancePalette String @default("blue")
   appearanceBase String @default("original")
+}
+
+model OportunidadeAcompanhamento {
+  id String @id @default(cuid())
+  empresaId String
+  sinal String
+  recorte String
+  estado String @default("pendente")
+  observacao String @default("")
+  versao Int @default(1)
+  atualizadoPor String
+  responsavelId String?
+  prazo String?
+  resolvidaEm DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  eventos OportunidadeEvento[]
+  @@unique([empresaId, sinal, recorte])
+  @@index([empresaId, recorte])
+}
+
+model OportunidadeEvento {
+  id String @id @default(cuid())
+  oportunidadeId String
+  estado String
+  observacao String
+  autorId String
+  autorNome String?
+  estadoAnterior String?
+  responsavelId String?
+  prazo String?
+  createdAt DateTime @default(now())
+  oportunidade OportunidadeAcompanhamento @relation(fields: [oportunidadeId], references: [id], onDelete: Cascade)
+  @@index([oportunidadeId, createdAt])
 }
