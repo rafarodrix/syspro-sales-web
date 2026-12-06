@@ -666,7 +666,7 @@ export function DashboardView({
 
 
 
-      {!loading && <DashboardAlerts alertas={alertas360} pendentes={pendentes360} indisponiveis={snapshot360.filter(d=>d.estado==="error").length+(erro?1:0)}/>}
+      {!loading && <DashboardAlerts escopo={empresaId && empresaId !== "todas" && !empresaId.includes(",") && !comparando ? {empresaId,periodo:periodoConsultado,anterior:comparacaoDisponivel?periodoAnterior:undefined}:undefined} alertas={alertas360} pendentes={pendentes360} indisponiveis={snapshot360.filter(d=>d.estado==="error").length+(erro?1:0)}/>}
       {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado,revisao360])} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>}
 
       {!loading && !erro && vendas.length > 0 && <>
