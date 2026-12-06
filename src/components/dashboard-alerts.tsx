@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ResumoGestaoOportunidades } from "@/components/oportunidades-resumo";
 import { EditorAcompanhamento, useAcompanhamento, type EscopoAcompanhamento } from "@/components/oportunidades-acompanhamento";
 import { formatarMoeda } from "@/lib/formatters";
 import {
@@ -62,6 +63,7 @@ export function DashboardAlerts({
 
       <div className="divide-y divide-linha border-t border-linha">
         {acompanhamento.erro && <p className="p-3 text-xs text-muted-foreground" role="status">{acompanhamento.erro} <button type="button" className="min-h-11 text-primary" onClick={acompanhamento.recarregar}>Tentar novamente</button></p>}
+        {escopo && acompanhamento.pronto && <ResumoGestaoOportunidades registros={acompanhamento.registros} alertas={alertas} escopo={escopo}/>}
         {visiveis.length ? (
           visiveis.map((alerta) => {
             const Icon =
