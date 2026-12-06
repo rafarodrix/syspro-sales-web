@@ -71,12 +71,7 @@ export function DashboardAlerts({
                       : Info;
 
             return (
-              <Link
-                key={alerta.id}
-                href={alerta.href}
-                prefetch={false}
-                className="flex min-h-11 items-start gap-2 p-3 hover:bg-muted/40"
-              >
+              <div key={alerta.id} className="flex min-h-11 items-start gap-2 p-3">
                 <Icon
                   className={
                     alerta.natureza === "risco"
@@ -119,10 +114,11 @@ export function DashboardAlerts({
                     {alerta.detalhe}
                   </p>
                   {typeof alerta.impacto === "number" && Number.isFinite(alerta.impacto) && <p className="num text-xs font-medium">{alerta.tipoImpacto === "capital" ? "Capital conhecido nos itens" : alerta.tipoImpacto === "vencido" ? "Valor vencido no recorte" : "Impacto observado"}: {formatarMoeda(alerta.impacto)}</p>}
+                  {alerta.evidencias?.length ? <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 text-xs font-medium text-primary">Ver evidências ({alerta.evidencias.length} de {alerta.totalEvidencias ?? alerta.evidencias.length})</summary><ul className="space-y-2 border-l border-linha pl-3">{alerta.evidencias.map((e,i)=><li key={i} className="text-xs"><span className="font-medium">{e.rotulo}</span>{e.referencia ? ` · ${e.referencia}` : ""}<p className="text-muted-foreground">{e.detalhe}</p>{typeof e.valor === "number" && Number.isFinite(e.valor) && <p className="num">{formatarMoeda(e.valor)}</p>}</li>)}</ul></details> : null}
                   {alerta.acao && <p className="mt-1 text-xs text-muted-foreground">Ação sugerida: {alerta.acao}</p>}
                 </div>
-                <span className="text-xs text-primary">Ver análise</span>
-              </Link>
+                <Link href={alerta.href} prefetch={false} className="shrink-0 text-xs text-primary hover:underline">Ver análise</Link>
+              </div>
             );
           })
         ) : (
