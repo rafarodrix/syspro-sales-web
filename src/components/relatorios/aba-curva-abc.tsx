@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Factory, Package } from "lucide-react";
+import { VisaoAbcXyz } from "./visao-abc-xyz";
+import { useReportContext } from "./report-context";
+import { Factory, Package, Grid3X3 } from "lucide-react";
 
 import { ReportTable } from "./report-table";
 import { ClasseBadge } from "./ui/classe-badge";
@@ -68,8 +70,9 @@ export function AbaCurvaABC({
   onMetricaChange,
   vendas = [],
 }: AbaCurvaABCProps) {
-  const [visao, setVisao] = useState<"produto" | "fornecedor">("produto");
+  const [visao, setVisao] = useState<"produto" | "fornecedor" | "xyz">("produto");
 
+  const contexto = useReportContext();
   const curvaFornecedor = useMemo(() => curvaAbcPorFornecedor(vendas, metrica), [vendas, metrica]);
   const fornecedoresFiltrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -99,24 +102,25 @@ export function AbaCurvaABC({
             options={[
               { value: "produto", label: "Produto", icon: Package },
               { value: "fornecedor", label: "Fornecedor", icon: Factory },
+              { value: "xyz", label: "ABC/XYZ", icon: Grid3X3 },
             ]}
-            onViewChange={(proxima) => setVisao(proxima as "produto" | "fornecedor")}
+            onViewChange={(proxima) => setVisao(proxima as "produto" | "fornecedor" | "xyz")}
             ariaLabel="Curva ABC por"
           />
         </ReportBarraVisao>
         <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
           <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />
-          <FiltroRelatorio
+          {visao !== "xyz" && <FiltroRelatorio
             rotulo="Classificar curva por"
             valor={metrica}
             onChange={(valor) => onMetricaChange(valor as MetricaCurvaABC)}
             opcoes={(Object.entries(ROTULOS_METRICA) as [MetricaCurvaABC, string][]).map(
               ([valor, rotulo]) => ({ valor, rotulo }),
             )}
-          />
+          />}
         </DataFilterBar>
 
-        {visao === "produto" ? (
+        {visao === "xyz" ? (contexto ? <VisaoAbcXyz vendas={vendas} periodo={contexto.contexto.periodo} busca={busca} classe={classe}/> : <p>Período indisponível.</p>) : visao === "produto" ? (
           <>
             <ReportTable
               caption="Curva ABC de produtos"
