@@ -31,6 +31,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+export interface GrupoRow {
+  id: string;
+  nome: string;
+  baseUrl: string;
+  useIis: boolean;
+}
+
 export interface EmpresaRow {
   id: string;
   cnpj: string;
@@ -40,6 +47,12 @@ export interface EmpresaRow {
   sysproBaseUrl: string;
   sysproUseIis: boolean;
   tokenConfigurado: boolean;
+  grupoId?: string | null;
+  grupoNome?: string | null;
+  grupoBaseUrl?: string | null;
+  grupoUseIis?: boolean | null;
+  baseUrlOverride?: string | null;
+  useIisOverride?: boolean | null;
   coberturaCriticaDias: number;
   coberturaAtencaoDias: number;
   coberturaExcessoDias: number;
@@ -49,6 +62,7 @@ export interface EmpresaRow {
 
 interface Props {
   empresas: EmpresaRow[];
+  grupos: GrupoRow[];
 }
 
 interface TesteResultado {
@@ -79,7 +93,7 @@ function limitesCoberturaValidos(critico: number, atencao: number, excesso: numb
     && atencao < excesso;
 }
 
-export function ConfiguracaoClient({ empresas }: Props) {
+export function ConfiguracaoClient({ empresas, grupos }: Props) {
   const router = useRouter();
   const [cadastroAberto, setCadastroAberto] = useState(false);
   const [busca, setBusca] = useState("");
@@ -94,6 +108,8 @@ export function ConfiguracaoClient({ empresas }: Props) {
   const [codigo, setCodigo] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [useIis, setUseIis] = useState("false");
+  const [grupoId, setGrupoId] = useState("");
+  const [sobrescreverConexao, setSobrescreverConexao] = useState(false);
   const [token, setToken] = useState("");
   const [removerToken, setRemoverToken] = useState(false);
   const [ativa, setAtiva] = useState(true);
@@ -152,6 +168,10 @@ export function ConfiguracaoClient({ empresas }: Props) {
     setCodigo(empresa?.empresaCodigo ?? "");
     setBaseUrl(empresa?.sysproBaseUrl ?? "");
     setUseIis(empresa?.sysproUseIis ? "true" : "false");
+    setGrupoId(empresa?.grupoId ?? "");
+    setSobrescreverConexao(Boolean(empresa?.baseUrlOverride || empresa?.useIisOverride != null));
+    if (empresa?.baseUrlOverride) setBaseUrl(empresa.baseUrlOverride);
+    if (empresa?.useIisOverride != null) setUseIis(empresa.useIisOverride ? "true" : "false");
     setToken("");
     setRemoverToken(false);
     setAtiva(empresa?.ativa ?? true);
@@ -175,8 +195,12 @@ export function ConfiguracaoClient({ empresas }: Props) {
     evento.preventDefault();
     if (envio.current) return;
     const limpoCnpj = cnpj.replace(/\D/g, "");
-    if (limpoCnpj.length !== 14 || !razao.trim() || !codigo.trim() || !baseUrl.trim()) {
-      toast.error("Informe CNPJ, razão social, código Syspro e endereço do servidor.");
+    const usaGrupo = Boolean(grupoId);
+    const precisaOrigemPropria = !usaGrupo || sobrescreverConexao;
+    if (limpoCnpj.length !== 14 || !razao.trim() || !codigo.trim() || (precisaOrigemPropria && !baseUrl.trim())) {
+      toast.error(usaGrupo && !sobrescreverConexao
+        ? "Informe CNPJ, razão social, código Syspro e o grupo corporativo."
+        : "Informe CNPJ, razão social, código Syspro e endereço do servidor.");
       return;
     }
     if (!limitesCoberturaValidos(coberturaCritica, coberturaAtencao, coberturaExcesso, coberturaCompra)) {
@@ -195,8 +219,13 @@ export function ConfiguracaoClient({ empresas }: Props) {
           cnpj: limpoCnpj,
           razaoSocial: razao.trim(),
           empresaCodigo: codigo.trim(),
-          sysproBaseUrl: baseUrl.trim(),
-          sysproUseIis: useIis === "true",
+          ...(usaGrupo
+            ? {
+                grupoId,
+                baseUrlOverride: sobrescreverConexao ? baseUrl.trim() : null,
+                useIisOverride: sobrescreverConexao ? useIis === "true" : null,
+              }
+            : { grupoId: null, baseUrlOverride: null, useIisOverride: null, sysproBaseUrl: baseUrl.trim(), sysproUseIis: useIis === "true" }),
           ...(removerToken ? {sysproToken: ""} : token.trim() ? {sysproToken: token.trim()} : {}),
           coberturaCriticaDias: coberturaCritica,
           coberturaAtencaoDias: coberturaAtencao,
@@ -267,13 +296,29 @@ export function ConfiguracaoClient({ empresas }: Props) {
             </section>
             <section aria-labelledby="empresa-integracao" className="space-y-3 border-t border-linha pt-4">
               <h3 id="empresa-integracao" className="titulo-secao">Integração Syspro</h3>
-              <div className="space-y-2"><Label htmlFor="empresa-url">URL da API Syspro</Label><Input id="empresa-url" required value={baseUrl} onChange={e => setBaseUrl(e.target.value)} placeholder="https://servidor:porta" autoComplete="off" /></div>
-              <div className="space-y-2"><Label htmlFor="empresa-iis">Modo de conexão</Label><select id="empresa-iis" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base sm:text-sm" value={useIis} onChange={e => setUseIis(e.target.value)}><option value="false">Direto (sem IIS)</option><option value="true">Com IIS</option></select></div>
+              <div className="space-y-2">
+                <Label htmlFor="empresa-grupo">Grupo corporativo</Label>
+                <select id="empresa-grupo" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base sm:text-sm" value={grupoId} onChange={e => setGrupoId(e.target.value)}>
+                  <option value="">Sem grupo (conexão própria)</option>
+                  {grupos.map(g => <option key={g.id} value={g.id}>{g.nome} · {g.baseUrl} · {g.useIis ? "IIS" : "Direto"}</option>)}
+                </select>
+                <p className="text-xs text-muted-foreground">A origem (DDNS) e o modo vêm do grupo. O token é sempre desta empresa (CNPJ).</p>
+              </div>
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" checked={sobrescreverConexao} onChange={e => setSobrescreverConexao(e.target.checked)} className="size-4 accent-primary" />
+                Sobrescrever a conexão do grupo nesta empresa
+              </label>
+              {(sobrescreverConexao || !grupoId) && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2"><Label htmlFor="empresa-url">URL da API Syspro</Label><Input id="empresa-url" value={baseUrl} onChange={e => setBaseUrl(e.target.value)} placeholder="https://servidor:porta" autoComplete="off" /></div>
+                  <div className="space-y-2"><Label htmlFor="empresa-iis">Modo de conexão</Label><select id="empresa-iis" className="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base sm:text-sm" value={useIis} onChange={e => setUseIis(e.target.value)}><option value="false">Direto (sem IIS)</option><option value="true">Com IIS</option></select></div>
+                </div>
+              )}
               <div className="space-y-2"><Label htmlFor="empresa-token">Token da API Syspro</Label>
                 {empresaParaEditar && <p className="text-xs text-muted-foreground">{empresaParaEditar.tokenConfigurado ? "Credencial configurada. O valor não é exibido." : "Nenhuma credencial configurada."}</p>}
                 <Input id="empresa-token" type="password" autoComplete="new-password" maxLength={200} disabled={salvando || removerToken} value={token} onChange={e => setToken(e.target.value)} placeholder="Novo token (opcional)" />
-                {empresaParaEditar && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={removerToken} onChange={e => {setRemoverToken(e.target.checked);setToken("");}} className="size-4 accent-primary" /> Remover credencial do servidor</label>}
-                <p className="text-xs text-muted-foreground">Em branco: mantém o token da origem ou usa o do destino. Alterar ou remover afeta todas as filiais da mesma origem e modo.</p>
+                {empresaParaEditar && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={removerToken} onChange={e => {setRemoverToken(e.target.checked);setToken("");}} className="size-4 accent-primary" /> Remover credencial desta empresa</label>}
+                <p className="text-xs text-muted-foreground">Em branco: mantém a credencial atual desta empresa. O token é exclusivo do CNPJ e fica cifrado no banco.</p>
               </div>
             </section>
             <section aria-labelledby="empresa-estoque" className="space-y-3 border-t border-linha pt-4">
@@ -306,7 +351,7 @@ export function ConfiguracaoClient({ empresas }: Props) {
         <ReportTable label="empresas" preferenceId="admin-empresas" data={filtradas} rowKey={e => e.id} showExport={false} ordenacaoInicial={{ id: "empresa", descending: false }}
           columns={[
             { id: "empresa", header: "Empresa", kind: "name", value: e => e.razaoSocial, cell: e => <div><span className="block font-medium">{e.razaoSocial}</span><span className="block num text-xs text-muted-foreground">{formatarCnpj(e.cnpj)} · cód. {e.empresaCodigo}</span></div> },
-            { id: "servidor", header: "Servidor", kind: "name", value: e => e.sysproBaseUrl, cell: e => <div><span className="block max-w-64 truncate" title={e.sysproBaseUrl}>{e.sysproBaseUrl || "Não configurado"}</span><span className="text-xs text-muted-foreground">{e.sysproUseIis ? "IIS" : "Direto"} · {e.tokenConfigurado ? "Token configurado" : "Sem token"}</span></div> },
+            { id: "servidor", header: "Servidor", kind: "name", value: e => e.grupoBaseUrl ?? e.sysproBaseUrl, cell: e => { const url = e.baseUrlOverride || e.grupoBaseUrl || e.sysproBaseUrl; const modo = (e.useIisOverride ?? e.grupoUseIis ?? e.sysproUseIis) ? "IIS" : "Direto"; return <div><span className="block max-w-64 truncate" title={url}>{url || "Não configurado"}</span><span className="text-xs text-muted-foreground">{e.grupoNome ? `${e.grupoNome} · ` : ""}{modo} · {e.tokenConfigurado ? "Token do CNPJ configurado" : "Sem token"}</span></div>; } },
             { id: "status", header: "Status", kind: "name", value: e => e.ativa ? "Ativa" : "Inativa", cell: e => <span className={e.ativa ? "text-positivo" : "text-muted-foreground"}>{e.ativa ? "Ativa" : "Inativa"}</span> },
             { id: "diagnostico", header: "Conexão", kind: "name", cell: e => { const teste = resultadoTestePorEmpresa[e.id]; return <span className={teste ? teste.ok ? "text-positivo" : "text-negativo" : "text-muted-foreground"}>{empresaTestandoId === e.id ? "Testando..." : teste ? teste.ok ? "Confirmada" : "Falhou" : "Não testada"}</span>; } },
             { id: "acoes", header: "Ações", cell: e => <div className="flex justify-end"><DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 sm:size-9" aria-label={`Ações de ${e.razaoSocial}`}><Ellipsis /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-52"><DropdownMenuItem onSelect={() => abrirFormulario(e)}><Edit2 />Editar</DropdownMenuItem><DropdownMenuItem disabled={empresaTestandoId !== null} onSelect={() => { setDiagnosticoId(e.id); void testarConexaoEmpresa(e); }}><Activity />Testar conexão</DropdownMenuItem><DropdownMenuItem disabled={empresaTestandoId !== null} onSelect={() => void alternarAtiva(e)}>{e.ativa ? "Desativar" : "Ativar"}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setEmpresaParaExcluir(e)}><Trash2 />Excluir</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },

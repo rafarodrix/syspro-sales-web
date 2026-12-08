@@ -2,16 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, validarJson } from "@/lib/api-route";
 import { prisma } from "@/lib/database";
 import { invalidarCachesSyspro } from "@/lib/syspro-cache-policy";
-import { mesmoServidor, tokenDoServidor } from "@/lib/servidor-syspro";
+import { cifrarTokenSyspro, chaveCredencialValida } from "@/lib/credencial-syspro";
 import { empresaCreateSchema, empresaUpdateSchema, limitesEstoqueEmpresaSchema } from "@/lib/validations";
 
-/** O token pertence ao servidor Syspro: todas as filiais da mesma origem o compartilham. */
-async function filiaisDoServidor(tx: Pick<typeof prisma, "empresa">, origem: { baseUrl?: string | null; useIis?: boolean | null }) {
-  const todas = await tx.empresa.findMany({
-    select: { id: true, sysproBaseUrl: true, sysproUseIis: true, sysproToken: true },
-  });
-  return todas.filter((empresa) =>
-    mesmoServidor({ baseUrl: empresa.sysproBaseUrl, useIis: empresa.sysproUseIis }, origem));
+/**
+ * A CONEXÃO (origem/DDNS e modo) é herdada do grupo corporativo e pode ser
+ * sobrescrita na empresa. A CREDENCIAL é sempre por CNPJ e guardada cifrada em
+ * `tokenCifrado` — não existe herança de token entre filiais.
+ */
+function erroCriptografia() {
+  return NextResponse.json(
+    { error: "SYSPRO_CREDENTIAL_KEY ausente ou inválida no servidor: não é possível gravar a credencial." },
+    { status: 500 },
+  );
 }
 
 export async function POST(request: NextRequest) {
@@ -31,6 +34,9 @@ export async function POST(request: NextRequest) {
     sysproBaseUrl,
     sysproUseIis,
     sysproToken,
+    grupoId,
+    baseUrlOverride,
+    useIisOverride,
     coberturaCriticaDias,
     coberturaAtencaoDias,
     coberturaExcessoDias,
@@ -38,18 +44,25 @@ export async function POST(request: NextRequest) {
     grupoEstoquePadrao,
   } = json.value;
 
+  const token = String(sysproToken ?? "").trim();
+  if (token && !chaveCredencialValida()) return erroCriptografia();
+  if (grupoId) {
+    const grupo = await prisma.grupoSyspro.findUnique({ where: { id: grupoId }, select: { id: true } });
+    if (!grupo) return NextResponse.json({ error: "Grupo corporativo não encontrado." }, { status: 404 });
+  }
+
   try {
     const empresa = await prisma.$transaction(async tx => {
-      const irmaos = await filiaisDoServidor(tx, { baseUrl: sysproBaseUrl, useIis: sysproUseIis });
-      const tokenServidor = tokenDoServidor(sysproToken, irmaos);
       const criada = await tx.empresa.create({
         data: {
           cnpj,
           razaoSocial,
           empresaCodigo,
-          sysproBaseUrl,
+          sysproBaseUrl: sysproBaseUrl ?? "http://localhost:8080",
           sysproUseIis,
-          sysproToken: tokenServidor,
+          grupoId: grupoId ?? null,
+          baseUrlOverride: baseUrlOverride ?? null,
+          useIisOverride: useIisOverride ?? null,
           coberturaCriticaDias,
           coberturaAtencaoDias,
           coberturaExcessoDias,
@@ -57,10 +70,10 @@ export async function POST(request: NextRequest) {
           grupoEstoquePadrao,
         },
       });
-      if (tokenServidor && irmaos.length > 0) {
-        await tx.empresa.updateMany({
-          where: { id: { in: irmaos.map((item) => item.id) } },
-          data: { sysproToken: tokenServidor },
+      if (token) {
+        await tx.empresa.update({
+          where: { id: criada.id },
+          data: { tokenCifrado: cifrarTokenSyspro(token, criada.id) },
         });
       }
       return criada;
@@ -93,12 +106,19 @@ export async function PATCH(request: NextRequest) {
     sysproBaseUrl,
     sysproUseIis,
     sysproToken,
+    grupoId,
+    baseUrlOverride,
+    useIisOverride,
     coberturaCriticaDias,
     coberturaAtencaoDias,
     coberturaExcessoDias,
     coberturaCompraDias,
     grupoEstoquePadrao,
   } = json.value;
+
+  const tokenInformado = sysproToken !== undefined;
+  const tokenNovo = String(sysproToken ?? "").trim();
+  if (tokenInformado && tokenNovo && !chaveCredencialValida()) return erroCriptografia();
 
   try {
     const resultado = await prisma.$transaction(async tx => {
@@ -133,18 +153,10 @@ export async function PATCH(request: NextRequest) {
         }
       }
 
-      // O token vale para o servidor: ao salvar aqui, replica nas outras filiais
-      // da mesma origem para não deixar uma filial autenticada e outra não.
-      const tokenInformado = sysproToken !== undefined;
-    
-      const origemFinal = {
-        baseUrl: sysproBaseUrl ?? existente.sysproBaseUrl,
-        useIis: sysproUseIis ?? existente.sysproUseIis,
-      };
-      const irmaos = (await filiaisDoServidor(tx, origemFinal)).filter((item) => item.id !== id);
-
-      const mudouServidor = !mesmoServidor({ baseUrl: existente.sysproBaseUrl, useIis: existente.sysproUseIis }, origemFinal);
-      const tokenServidor = tokenInformado ? (String(sysproToken ?? "").trim() || null) : mudouServidor ? tokenDoServidor(null, irmaos) : existente.sysproToken;
+      if (grupoId) {
+        const grupo = await tx.grupoSyspro.findUnique({ where: { id: grupoId }, select: { id: true } });
+        if (!grupo) return NextResponse.json({ error: "Grupo corporativo não encontrado." }, { status: 404 });
+      }
 
       await tx.empresa.update({
         where: { id },
@@ -155,7 +167,10 @@ export async function PATCH(request: NextRequest) {
           ...(ativa !== undefined ? { ativa } : {}),
           ...(sysproBaseUrl !== undefined ? { sysproBaseUrl } : {}),
           ...(sysproUseIis !== undefined ? { sysproUseIis } : {}),
-          sysproToken: tokenServidor,
+          ...(grupoId !== undefined ? { grupoId } : {}),
+          ...(baseUrlOverride !== undefined ? { baseUrlOverride } : {}),
+          ...(useIisOverride !== undefined ? { useIisOverride } : {}),
+          ...(tokenInformado ? { tokenCifrado: tokenNovo ? cifrarTokenSyspro(tokenNovo, id) : null, sysproToken: null } : {}),
           ...(coberturaCriticaDias !== undefined ? { coberturaCriticaDias } : {}),
           ...(coberturaAtencaoDias !== undefined ? { coberturaAtencaoDias } : {}),
           ...(coberturaExcessoDias !== undefined ? { coberturaExcessoDias } : {}),
@@ -163,14 +178,6 @@ export async function PATCH(request: NextRequest) {
           ...(grupoEstoquePadrao !== undefined ? { grupoEstoquePadrao } : {}),
         },
       });
-
-      // Limpar o token também precisa valer para o servidor inteiro.
-      if (tokenInformado && irmaos.length > 0) {
-        await tx.empresa.updateMany({
-          where: { id: { in: irmaos.map((item) => item.id) } },
-          data: { sysproToken: tokenServidor },
-        });
-      }
 
       return NextResponse.json({ ok: true });
     });

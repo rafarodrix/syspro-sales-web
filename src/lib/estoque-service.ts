@@ -7,6 +7,7 @@ import {
 } from "@/lib/kardex";
 import { dataInputParaSyspro } from "@/lib/vendas";
 import type { EmpresaInfo } from "@/lib/sales-service";
+import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 
@@ -37,7 +38,8 @@ export async function obterMovimentosEstoque({
   if (!validarPeriodoKardex(dtInicial, dtFinal)) {
     throw new EstoqueQueryError("Informe um período válido para consultar o Kardex.", 400);
   }
-  if (!empresa.sysproBaseUrl) {
+  const configuracao = resolverConfiguracaoSyspro(empresa);
+  if (!configuracao.baseUrl) {
     throw new EstoqueQueryError("A empresa selecionada não possui uma origem Syspro configurada.", 400);
   }
 
@@ -48,9 +50,9 @@ export async function obterMovimentosEstoque({
   const dados = await consultarSysproAdaptativamente(
     { inicial: dtInicial, final: dtFinal },
     (janela) => consultarKardex({
-      baseUrl: empresa.sysproBaseUrl!,
-      useIis: empresa.sysproUseIis === true,
-      token: empresa.sysproToken ?? null,
+      baseUrl: configuracao.baseUrl,
+      useIis: configuracao.useIis,
+      token: configuracao.token,
     }, {
       dtInicial: paraSyspro(janela.inicial),
       dtFinal: paraSyspro(janela.final),

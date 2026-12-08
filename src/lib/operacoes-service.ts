@@ -6,6 +6,7 @@ import { consultarProducao, consultarTitulosPagar, consultarTitulosReceber, Sysp
 import { normalizarTitulo, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
 import { normalizarProducao, type ProducaoNormalizada } from "@/lib/producao";
 import type { EmpresaInfo } from "@/lib/sales-service";
+import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
 
 type Snapshot<T> = { itens: T[]; consultadoEm: string; ignoradosPorEmpresa: number };
 const invalidado = () => new SysproApiError("A configuração mudou durante a consulta. Consulte novamente.", 409);
@@ -24,8 +25,9 @@ async function consultarAutorizado<T>(
   const janela = { inicial: normalizarDataIso(opcoes.dtInicial), final: normalizarDataIso(opcoes.dtFinal) };
   const erro = erroPeriodo(janela);
   if (erro) throw new SysproApiError(erro, 400);
-  if (!empresa.sysproBaseUrl) throw new SysproApiError("Origem Syspro não configurada.", 400);
-  const config = { baseUrl: empresa.sysproBaseUrl, useIis: Boolean(empresa.sysproUseIis), token: empresa.sysproToken };
+  const configuracao = resolverConfiguracaoSyspro(empresa);
+  if (!configuracao.baseUrl) throw new SysproApiError("Origem Syspro não configurada.", 400);
+  const config = { baseUrl: configuracao.baseUrl, useIis: configuracao.useIis, token: configuracao.token };
   const chave = chaveConsultaSyspro(empresa, janela.inicial, janela.final, filtros);
   // A consulta compartilhada não pertence ao sinal de um consumidor individual.
   return cache.consultar(chave, async () => {

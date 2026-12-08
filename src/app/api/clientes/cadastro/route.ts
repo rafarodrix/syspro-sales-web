@@ -5,6 +5,7 @@ import { prisma } from "@/lib/database";
 import { temAcessoTodasEmpresas } from "@/lib/role-permissions";
 import { consultarDinamicaSyspro, SysproApiError } from "@/lib/syspro-api";
 import { vendasQuerySchema } from "@/lib/validations";
+import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
 
 /**
  * Cadastro de clientes com telefone.
@@ -54,8 +55,9 @@ export async function POST(request: NextRequest) {
       "where p.nome is not null",
     ].join("\n");
 
+    const configuracao = resolverConfiguracaoSyspro(empresa);
     const linhas = await consultarDinamicaSyspro({
-      baseUrl: empresa.sysproBaseUrl, useIis: Boolean(empresa.sysproUseIis), token: empresa.sysproToken,
+      baseUrl: configuracao.baseUrl, useIis: configuracao.useIis, token: configuracao.token,
     }, sql, request.signal);
 
     const porCliente = new Map<string, { id: string; nome: string; telefone: string; tipo: string }>();

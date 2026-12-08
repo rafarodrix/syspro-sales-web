@@ -86,8 +86,16 @@ model Empresa {
   ativa                Boolean  @default(true)
   sysproBaseUrl        String   @default("http://localhost:8080")
   sysproUseIis        Boolean  @default(false)
-  /// Token Bearer exigido pelo SysproServer novo nas rotas /api/exporta
+  /// Token Bearer exigido pelo SysproServer novo nas rotas /api/exporta — legado em claro, removido após a contração
   sysproToken         String?
+  /// Token cifrado (AES-256-GCM, AAD amarrada ao id desta empresa). Fonte oficial após a migração.
+  tokenCifrado        String?
+  /// Vínculo ao grupo corporativo: o grupo fornece origem e modo por herança.
+  grupoId             String?
+  /// Sobrescreve a origem herdada do grupo (quando preenchido).
+  baseUrlOverride     String?
+  /// Sobrescreve o modo de comunicação herdado do grupo (quando preenchido).
+  useIisOverride      Boolean?
   coberturaCriticaDias Int      @default(7)
   coberturaAtencaoDias Int      @default(15)
   coberturaExcessoDias Int      @default(90)
@@ -98,6 +106,27 @@ model Empresa {
 
   usuarios UserEmpresa[]
   oportunidades OportunidadeAcompanhamento[]
+  grupo        GrupoSyspro? @relation(fields: [grupoId], references: [id], onDelete: SetNull)
+  @@index([grupoId])
+}
+
+// ============================================================
+// GRUPO CORPORATIVO SYSPro
+// ============================================================
+
+/// Grupo corporativo (matriz/filial ou lojas que pertencem ao mesmo dono).
+/// Guarda apenas a CONEXÃO; a credencial é sempre por CNPJ (Empresa.tokenCifrado).
+model GrupoSyspro {
+  id        String   @id @default(cuid())
+  nome      String
+  baseUrl   String
+  useIis    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empresas  Empresa[]
+
+  @@unique([baseUrl, useIis])
 }
 
 // CNPJs permitidos por usuário

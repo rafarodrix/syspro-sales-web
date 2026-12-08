@@ -3,6 +3,7 @@ import { aplicarLimite, autenticarApi, buscarEmpresaAutorizada, validarJson } fr
 import { obterPedidos } from "@/lib/pedidos-service";
 import { SysproApiError } from "@/lib/syspro-api";
 import { vendasQuerySchema } from "@/lib/validations";
+import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
 
 export async function POST(request: NextRequest) {
   const autenticacao = await autenticarApi("entregas:visualizar", "Perfil sem permissão para consultar a análise de entregas.");
@@ -27,13 +28,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Empresa não encontrada ou não liberada." }, { status: 403 });
   }
 
+  const configuracao = resolverConfiguracaoSyspro(empresa);
+
   try {
     const pedidos = await obterPedidos({
       empresa: {
         id: empresa.id,
-        baseUrl: empresa.sysproBaseUrl,
-        useIis: empresa.sysproUseIis === true,
-        token: empresa.sysproToken ?? null,
+        baseUrl: configuracao.baseUrl,
+        useIis: configuracao.useIis,
+        token: configuracao.token,
         empresaCodigo: empresa.empresaCodigo,
       },
       inicial: dtInicial,

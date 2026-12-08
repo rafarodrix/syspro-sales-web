@@ -83,6 +83,7 @@ export async function buscarEmpresaAutorizada(
   empresaId: string,
 ) {
   return prisma.empresa.findFirst({
+    include: { grupo: true },
     where: {
       id: empresaId,
       ativa: true,

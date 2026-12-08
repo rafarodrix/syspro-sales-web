@@ -13,6 +13,7 @@ const carregarContextoAutenticado = cache(async () => {
 
   const isAdmin = temAcessoTodasEmpresas(userRole);
   const empresas = await prisma.empresa.findMany({
+    include: { grupo: true },
     where: isAdmin
       ? { ativa: true }
       : {

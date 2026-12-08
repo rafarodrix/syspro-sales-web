@@ -152,6 +152,7 @@ describe("helpers de rota da API", () => {
       "empresa-1",
     );
     expect(mocks.findFirst).toHaveBeenLastCalledWith({
+      include: { grupo: true },
       where: {
         id: "empresa-1",
         ativa: true,
@@ -164,6 +165,7 @@ describe("helpers de rota da API", () => {
       "empresa-1",
     );
     expect(mocks.findFirst).toHaveBeenLastCalledWith({
+      include: { grupo: true },
       where: { id: "empresa-1", ativa: true },
     });
   });

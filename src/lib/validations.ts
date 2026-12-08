@@ -109,15 +109,24 @@ export const empresaCreateSchema = z.object({
   cnpj: z.string().transform((val) => val.replace(/\D/g, "")).pipe(z.string().length(14, "CNPJ deve conter exatamente 14 digitos.")),
   razaoSocial: z.string().trim().min(2, "Razao Social e obrigatoria."),
   empresaCodigo: z.string().trim().min(1, "Codigo da empresa no Syspro e obrigatorio."),
-  sysproBaseUrl: z.string().trim().min(1, "Informe a origem da API Syspro.").transform((val) => sanitizarSysproUrl(val)),
+  // A origem pode vir do grupo corporativo; só é obrigatória quando não há grupo.
+  sysproBaseUrl: z.string().trim().optional().transform((val) => (val !== undefined && val !== "" ? sanitizarSysproUrl(val) : undefined)),
   sysproUseIis: z.boolean().default(false),
-  sysproToken: z.string().trim().max(200).optional().transform((val) => (val ? val : null)),
+  sysproToken: z.string().trim().max(500).optional().transform((val) => (val ? val : null)),
+  grupoId: z.string().trim().min(1).optional().nullable(),
+  baseUrlOverride: z.string().trim().optional().nullable().transform((val) => (val ? sanitizarSysproUrl(val) : val === "" ? null : undefined)),
+  useIisOverride: z.boolean().optional().nullable(),
   coberturaCriticaDias: diasCoberturaSchema.default(7),
   coberturaAtencaoDias: diasCoberturaSchema.default(15),
   coberturaExcessoDias: diasCoberturaSchema.default(90),
   coberturaCompraDias: diasCoberturaSchema.default(30),
   grupoEstoquePadrao: z.string().trim().max(200).default("GERAL"),
-}).superRefine(validarOrdemCobertura);
+}).superRefine((valor, ctx) => {
+  validarOrdemCobertura(valor, ctx);
+  if (!valor.sysproBaseUrl && !valor.grupoId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Informe o grupo corporativo ou a origem da API Syspro.", path: ["sysproBaseUrl"] });
+  }
+});
 
 export const empresaUpdateSchema = z.object({
   id: z.string().min(1, "ID do usuario e obrigatorio."),
@@ -127,7 +136,10 @@ export const empresaUpdateSchema = z.object({
   ativa: z.boolean().optional(),
   sysproBaseUrl: z.string().optional().transform((val) => (val !== undefined ? sanitizarSysproUrl(val) : undefined)),
   sysproUseIis: z.boolean().optional(),
-  sysproToken: z.string().trim().max(200).optional().transform((val) => (val === undefined ? undefined : val ? val : null)),
+  sysproToken: z.string().trim().max(500).optional().transform((val) => (val === undefined ? undefined : val ? val : null)),
+  grupoId: z.string().trim().min(1).nullable().optional(),
+  baseUrlOverride: z.string().trim().nullable().optional().transform((val) => (val ? sanitizarSysproUrl(val) : val)),
+  useIisOverride: z.boolean().nullable().optional(),
   coberturaCriticaDias: diasCoberturaSchema.optional(),
   coberturaAtencaoDias: diasCoberturaSchema.optional(),
   coberturaExcessoDias: diasCoberturaSchema.optional(),

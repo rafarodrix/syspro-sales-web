@@ -3,6 +3,7 @@ import { aplicarLimite, autenticarApi, buscarEmpresaAutorizada, validarJson } fr
 import { SysproApiError } from "@/lib/syspro-api";
 import { obterTitulos } from "@/lib/operacoes-service";
 import { resumirTitulos, type CategoriaTitulo } from "@/lib/titulos";
+import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
 
 import { z } from "zod";
 
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
         { status: 403 },
       );
     }
-    if (!empresa.sysproBaseUrl) {
+    if (!resolverConfiguracaoSyspro(empresa).baseUrl) {
       return NextResponse.json(
         { error: "A empresa selecionada não possui uma origem Syspro configurada." },
         { status: 400 },

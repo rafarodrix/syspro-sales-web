@@ -5,6 +5,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
 import { medirOperacao, registrarEvento } from "@/lib/observability";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
+import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
 
 export interface EmpresaInfo {
   id: string;
@@ -14,6 +15,12 @@ export interface EmpresaInfo {
   sysproBaseUrl?: string | null;
   sysproUseIis?: boolean | null;
   sysproToken?: string | null;
+  /** Conexão herdada do grupo corporativo (origem e modo). */
+  grupo?: { id?: string; nome?: string; baseUrl: string; useIis: boolean } | null;
+  baseUrlOverride?: string | null;
+  useIisOverride?: boolean | null;
+  /** Tokens ficam cifrados por CNPJ; `sysproToken` permanece só como legado. */
+  tokenCifrado?: string | null;
   grupoEstoquePadrao?: string | null;
   /** Cobertura alvo (dias) usada pela visão 360 e pela sugestão de compra. */
   coberturaCompraDias?: number | null;
@@ -130,7 +137,8 @@ export async function obterVendas({
   const consultarEmpresa = async (emp: EmpresaInfo): Promise<VendaComEmpresa[]> => {
     signal?.throwIfAborted();
     if (geracaoRequisicao !== vendasCache.generation) throw new SalesIntegrationError("A configuração mudou durante a consulta. Consulte novamente.");
-    const baseUrl = emp.sysproBaseUrl?.trim();
+    const configuracao = resolverConfiguracaoSyspro(emp);
+    const baseUrl = configuracao.baseUrl;
     if (!baseUrl) throw new SalesIntegrationError(`A filial ${emp.razaoSocial} não possui servidor Syspro configurado. A consulta não foi consolidada para evitar totais incompletos.`);
 
     const cacheKey = chaveConsultaSyspro(emp, dtIniNormalizada, dtFimNormalizada);
@@ -142,8 +150,8 @@ export async function obterVendas({
       try {
         const config = {
           baseUrl,
-          useIis: emp.sysproUseIis === true,
-          token: emp.sysproToken ?? null,
+          useIis: configuracao.useIis,
+          token: configuracao.token,
         };
 
         const dados = await consultarServidor(config);
