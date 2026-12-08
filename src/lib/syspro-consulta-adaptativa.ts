@@ -49,7 +49,10 @@ export async function consultarSysproAdaptativamente<T>(
 
     const resultado: T[] = [];
     for (const parte of partes) {
-      resultado.push(...await consultarSysproAdaptativamente(parte, consultar));
+      // Não usar push(...array): com Kardex de período longo a janela devolve
+      // dezenas de milhares de itens e o spread estoura a pilha de chamadas
+      // ("Maximum call stack size exceeded") — erro que virava 502 na rota.
+      for (const item of await consultarSysproAdaptativamente(parte, consultar)) resultado.push(item);
     }
     return resultado;
   }

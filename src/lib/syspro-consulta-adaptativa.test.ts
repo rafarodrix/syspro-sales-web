@@ -34,4 +34,18 @@ describe("consulta adaptativa do Syspro", () => {
       async () => { throw erro; },
     )).rejects.toBe(erro);
   });
+
+  it("concatena janelas grandes sem estourar a pilha de chamadas", async () => {
+    // Kardex de período longo devolve dezenas de milhares de linhas por janela:
+    // push(...array) estourava a pilha e a rota respondia 502.
+    const grande = Array.from({ length: 200_000 }, (_, i) => i);
+    const consultar = async (janela: { inicial: string; final: string }) => {
+      if (janela.inicial === "01/01/2026") throw new SysproApiError("A resposta da API Syspro excede o limite permitido.", 502);
+      return grande;
+    };
+    const resultado = await consultarSysproAdaptativamente({ inicial: "01/01/2026", final: "02/01/2026" }, consultar);
+    expect(resultado).toHaveLength(400_000);
+    expect(resultado[0]).toBe(0);
+    expect(resultado.at(-1)).toBe(199_999);
+  });
 });
