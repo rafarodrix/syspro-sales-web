@@ -21,6 +21,9 @@ import {
   calcularCurvaABC,
   concentracaoTopN,
   dadosPorMetricaComparativa,
+  agregarMetricasDiarias,
+  selecionarMetricaDiaria,
+  compararMetricasDiarias,
   maioresCrescimentosProdutos,
   produtosMaisVendidos,
   resumoVendas,
@@ -328,6 +331,31 @@ describe("métricas de gestão (comparativo e concentração)", () => {
     expect(variacoes.faturamento.percentual).toBe(100);
     expect(variacoes.notas.diferenca).toBe(0);
     expect(variacoes.clientes.diferenca).toBe(0);
+  });
+
+  it("agrega todas as métricas diárias sem confundir documentos de filiais", () => {
+    const vendas = [
+      vendaBase({ empresa_codigo: "1", nf_numero: "100", produto_qtde: 2, produto_vlr_total_liquido: 90 }),
+      vendaBase({ empresa_codigo: "1", nf_numero: "100", produto_qtde: 1, produto_vlr_total_liquido: 30 }),
+      vendaBase({ empresa_codigo: "2", nf_numero: "100", produto_qtde: 3, produto_vlr_total_liquido: 60 }),
+      vendaBase({ nf_dt_emissao: "inválida", produto_vlr_total_liquido: 999 }),
+    ];
+    const dias = agregarMetricasDiarias(vendas);
+    expect(dias).toEqual([{ data: "2026-09-01", faturamento: 180, notas: 2, itens: 6, ticket: 90 }]);
+    const periodo = { inicial: "2026-09-01", final: "2026-09-02" };
+    for (const [metrica, total] of [["faturamento", 180], ["notas", 2], ["itens", 6], ["ticket", 90]] as const) {
+      expect(selecionarMetricaDiaria(dias, metrica, periodo).map(p => p.total)).toEqual([total, 0]);
+      expect(compararMetricasDiarias(dias, [], metrica, periodo).map(p => p.totalAnterior)).toEqual([undefined, undefined]);
+    }
+  });
+
+  it("calcula o fator de custo uma vez por item na evolução diária e mensal", () => {
+    let chamadas = 0;
+    const vendas = [vendaBase({ produto_vlr_custo_reposicao: 40, produto_vlr_total_liquido: 100 })];
+    const resultado = analiseEvolucaoVendas(vendas, undefined, () => { chamadas++; return 1; });
+    expect(chamadas).toBe(1);
+    expect(resultado.diario[0]).toMatchObject({ faturamento: 100, custoReposicao: 40, lucroBruto: 60 });
+    expect(resultado.mensal[0]).toMatchObject({ faturamento: 100, custoReposicao: 40, lucroBruto: 60 });
   });
 
   it("alinha a série anterior pelo dia relativo mesmo quando faltam datas", () => {
