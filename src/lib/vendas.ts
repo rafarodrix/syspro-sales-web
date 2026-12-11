@@ -475,6 +475,7 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
   const cidades = new Map<string, number>();
   const skusPorNotaMap = new Map<string, Set<string>>();
 
+  const rentabilidade = novoAcumuladorRentabilidade();
   let faturamento = 0;
   let faturamentoBruto = 0;
   let descontos = 0;
@@ -489,11 +490,12 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
     const st = paraNumero(venda.produto_vlr_icms_stb);
     const qtd = paraNumero(venda.produto_qtde);
     const chaveNota = chaveDaNota(venda);
-    const sku = `${String(venda.produto_id ?? "").trim()}|${venda.produto_descricao?.trim() ?? ""}`;
+    const sku = normalizarCodigoProduto(venda.produto_id);
     const skusDaNota = skusPorNotaMap.get(chaveNota) ?? new Set<string>();
     skusDaNota.add(sku);
     skusPorNotaMap.set(chaveNota, skusDaNota);
 
+    acumularRentabilidade(rentabilidade, venda);
     faturamento += total;
     faturamentoBruto += valorBrutoItem(venda);
     descontos += desc;
@@ -516,14 +518,13 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
     }
   }
 
-  const notasAgrupadas = agruparVendasPorNota(vendas);
-  const totalNotas = notasAgrupadas.length;
+  // A chave e a normalização são as mesmas do agrupamento detalhado.
+  // O resumo não precisa materializar, ordenar ou recalcular margem por nota.
+  const totalNotas = skusPorNotaMap.size;
   const ticketMedio = totalNotas ? faturamento / totalNotas : 0;
   const itensPorNota = totalNotas ? quantidadeItens / totalNotas : 0;
-  const totalSkusNasNotas = notasAgrupadas.reduce(
-    (total, nota) => total + new Set(nota.itens.map((item) => normalizarCodigoProduto(item.produto_id))).size,
-    0,
-  );
+  let totalSkusNasNotas = 0;
+  for (const skus of skusPorNotaMap.values()) totalSkusNasNotas += skus.size;
   const skusPorNota = totalNotas ? totalSkusNasNotas / totalNotas : 0;
   const taxaDesconto = calcularPercentual(descontos, faturamentoBruto);
   const taxaFrete = calcularPercentual(frete, faturamento);
@@ -539,7 +540,7 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
   const totalClientes = clienteNotasCount.size;
   const percentualRecorrencia =
     clientesCadastradosCount > 0 ? (clientesRecorrentes / clientesCadastradosCount) * 100 : 0;
-  const margens = resumirMargens(vendas);
+  const margens = finalizarRentabilidade(rentabilidade);
 
   return {
     faturamento,
