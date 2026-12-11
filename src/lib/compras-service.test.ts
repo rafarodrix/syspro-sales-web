@@ -125,6 +125,7 @@ describe("orquestração do relatório de compras", () => {
       ],
       { inicial: "2026-09-01", final: "2026-09-30" },
       { grupoEstoquePadrao: empresa.grupoEstoquePadrao },
+      "2026-10-19",
     );
     expect(resultado).toEqual({ itens: [], resumo: { totalProdutos: 0 } });
   });
@@ -146,6 +147,7 @@ describe("orquestração do relatório de compras", () => {
       [],
       { inicial: "2027-01-01", final: "2027-01-31" },
       { grupoEstoquePadrao: empresa.grupoEstoquePadrao },
+      "2026-10-19",
     );
   });
 
@@ -230,6 +232,7 @@ describe("orquestração do relatório de compras", () => {
       ],
       { inicial: "2026-09-01", final: "2026-09-30" },
       { grupoEstoquePadrao: empresa.grupoEstoquePadrao },
+      "2026-10-19",
     );
   });
 
@@ -249,6 +252,7 @@ describe("orquestração do relatório de compras", () => {
       [],
       { inicial: "2026-09-01", final: "2026-09-30" },
       { grupoEstoquePadrao: empresa.grupoEstoquePadrao },
+      "2026-10-19",
     );
   });
 
@@ -283,6 +287,7 @@ describe("orquestração do relatório de compras", () => {
       ],
       { inicial: "2026-09-01", final: "2026-09-30" },
       { grupoEstoquePadrao: empresa.grupoEstoquePadrao },
+      "2026-10-19",
     );
   });
 
@@ -316,6 +321,7 @@ describe("orquestração do relatório de compras", () => {
       [],
       { inicial: "2026-09-01", final: "2026-09-30" },
       { grupoEstoquePadrao: empresa.grupoEstoquePadrao },
+      "2026-10-19",
     );
   });
 });
