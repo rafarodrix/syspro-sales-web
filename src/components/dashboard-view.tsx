@@ -294,8 +294,9 @@ export function DashboardView({
       comparacaoDisponivel ? vendasAnteriores : [],
       Number.POSITIVE_INFINITY,
       comparacaoDisponivel,
+      { produtos: produtosConsolidados, resumo, faturamentoAtual: resumo.faturamento, faturamentoAnterior: comparacaoDisponivel ? resumoAnterior?.faturamento : undefined },
     ),
-    [vendas, vendasAnteriores, comparacaoDisponivel],
+    [vendas, vendasAnteriores, comparacaoDisponivel, produtosConsolidados, resumo, resumoAnterior],
   );
 
   const periodoAnteriorFormatado = useMemo(() => {
