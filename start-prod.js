@@ -80,7 +80,7 @@ process.env.HOSTNAME = HOST;
 process.env.NODE_ENV = "production";
 process.env.DATABASE_URL = resolverDatabaseUrl(process.env.DATABASE_URL);
 // Use the installation directory and the absolute database URL before changing cwd.
-const { backup } = require("./scripts/backup-sqlite.cjs");
+const { backup } = require("./scripts/backup-sqlite.mjs");
 const backupDir = process.env.SYSPRO_BACKUP_DIR;
 if (backupDir) process.env.SYSPRO_BACKUP_DIR = path.resolve(installDir, backupDir);
 let backupRunning = false;
