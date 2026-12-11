@@ -58,6 +58,7 @@ export async function obterMovimentosEstoque({
       dtFinal: paraSyspro(janela.final),
       codigoAuxiliar: codigoAuxiliar?.trim() || undefined,
     }, consultaSignal),
+    consultaSignal,
   );
 
   return dados
