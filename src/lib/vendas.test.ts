@@ -188,6 +188,31 @@ describe("cálculos de vendas", () => {
     expect(calcularCurvaABC(vendas).itens).toHaveLength(1);
   });
 
+  it("preserva os mesmos valores no ranking e na curva ABC por produto", () => {
+    const vendas = [
+      vendaBase({ produto_id: " p1 ", produto_descricao: "", produto_departamento: "", produto_vlr_total_liquido: 100, produto_vlr_custo_reposicao: 30 }),
+      vendaBase({ produto_id: "P1", produto_descricao: "Outro nome", produto_vlr_total_liquido: -20, produto_vlr_custo_reposicao: undefined }),
+      vendaBase({ produto_id: "P2", produto_vlr_total_liquido: 0, produto_vlr_custo_reposicao: 10 }),
+    ];
+    const ranking = produtosMaisVendidos(vendas);
+    for (const metrica of ["faturamento", "lucro", "quantidade", "custo"] as const) {
+      const abc = calcularCurvaABC(vendas, metrica);
+      expect(abc.totalItens).toBe(ranking.length);
+      for (const item of abc.itens) {
+        const rank = ranking.find(p => p.id === item.id)!;
+        expect(item).toMatchObject({
+          total: rank.faturamento, quantidade: rank.quantidade,
+          lucroBruto: rank.lucroBruto, custoReposicao: rank.custoReposicao,
+          margemBruta: rank.margemBruta, coberturaCusto: rank.coberturaCusto,
+        });
+      }
+    }
+    expect(ranking.find(p => p.id === "P1")?.produto).toBe("Produto não identificado");
+    expect(calcularCurvaABC(vendas).itens.find(p => p.id === "P1")).toMatchObject({
+      produto: "Produto sem descrição", departamento: "Sem departamento",
+    });
+  });
+
   it("classifica produtos por faturamento ou lucro usando custo de reposição", () => {
     const vendas = [
       vendaBase({
