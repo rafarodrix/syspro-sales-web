@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { BuildUpdateNotice, ConnectionStatus, InstallGuide, AppDiagnostics } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
 import { CommandPalette } from "@/components/command-palette";
-import { itensGerais, itensAdministracao, relatoriosVendas } from "@/lib/navigation";
+import { itensGerais, itensAdministracao, relatoriosVendas, criarLinkNavegacao } from "@/lib/navigation";
 import { nomesPerfis, temPermissao } from "@/lib/role-permissions";
 
 interface Empresa {
@@ -141,38 +141,8 @@ export function AppShell({
         ? "/estoque"
         : destinoRelatorios;
 
-  function criarLinkComEmpresa(hrefBase: string) {
-    const [path, query] = hrefBase.split("?");
-    const params = new URLSearchParams(query || "");
-
-    if (empresaSelecionada) {
-      params.set("empresa", empresaSelecionada);
-    }
-
-    // Dentro da central de relatórios, carrega o período consultado para o
-    // próximo relatório. Ao entrar em /relatorios vindo de outra área, esses
-    // parâmetros não existem e o servidor usa o mês atual como padrão.
-    if (["/dashboard","/vendas","/relatorios"].includes(pathname) && ["/dashboard","/vendas","/relatorios","/relatorios/compras","/relatorios/entregas","/financeiro/pagar","/financeiro/receber"].includes(path)) {
-      const periodoInicial = searchParams.get("periodoInicial");
-      const periodoFinal = searchParams.get("periodoFinal");
-      const comparacao = searchParams.get("comparacao");
-      const comparacaoInicial = searchParams.get("comparacaoInicial");
-      const comparacaoFinal = searchParams.get("comparacaoFinal");
-      if (periodoInicial && periodoFinal) {
-        params.set("periodoInicial", periodoInicial);
-        params.set("periodoFinal", periodoFinal);
-      }
-      if (comparacao) {
-        params.set("comparacao", comparacao);
-      }
-      if (comparacao === "personalizado" && comparacaoInicial && comparacaoFinal) {
-        params.set("comparacaoInicial", comparacaoInicial);
-        params.set("comparacaoFinal", comparacaoFinal);
-      }
-    }
-
-    const queryString = params.toString();
-    return queryString ? `${path}?${queryString}` : path;
+  function criarLinkComEmpresa(href: string) {
+    return criarLinkNavegacao(href, { pathname, empresa: empresaSelecionada, searchParams });
   }
 
   const linksGerais = itensGerais.filter(item => temPermissao(userRole, item.permissao))
@@ -399,7 +369,7 @@ export function AppShell({
           {/* Lado Direito: Pesquisa e seleção de empresas */}
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 shrink">
             <div className="hidden sm:block shrink-0">
-            <CommandPalette userRole={userRole} />
+            <CommandPalette userRole={userRole} criarLink={criarLinkComEmpresa} />
             </div>
 
             {empresas.length > 1 && (
