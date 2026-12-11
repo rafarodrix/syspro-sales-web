@@ -6,7 +6,7 @@ import { decifrarTokenSyspro, chaveCredencialValida } from "@/lib/credencial-sys
  * Cascata (mais específico primeiro):
  *   origem .... baseUrlOverride  ?? grupo.baseUrl  ?? sysproBaseUrl (legado)
  *   modo ...... useIisOverride   ?? grupo.useIis   ?? sysproUseIis  (legado)
- *   token ..... tokenCifrado     ?? sysproToken    (legado, em claro)
+ *   token ..... tokenCifrado (sem fallback em claro)
  *
  * A credencial é sempre da empresa (CNPJ). O grupo nunca fornece token.
  */
@@ -30,7 +30,7 @@ export interface EmpresaComConexao {
 }
 
 export type FonteConexao = "empresa" | "grupo" | "legado";
-export type FonteToken = "cifrado" | "legado" | "ausente";
+export type FonteToken = "cifrado" | "legado" | "ausente" | "invalido";
 
 export interface ConfiguracaoSysproResolvida {
   baseUrl: string;
@@ -73,21 +73,19 @@ export function resolverConfiguracaoSyspro(
   let token: string | null = null;
   let fonteToken: FonteToken = "ausente";
   const cifrado = limpar(empresa.tokenCifrado);
-  if (cifrado && chaveCredencialValida(chave)) {
-    try {
-      token = decifrarTokenSyspro(cifrado, empresa.id, chave);
-      fonteToken = "cifrado";
-    } catch {
-      // Chave trocada ou envelope inválido: cai para o legado para não derrubar a consulta.
-      token = null;
+  if (cifrado) {
+    fonteToken = "invalido";
+    if (chaveCredencialValida(chave)) {
+      try {
+        token = decifrarTokenSyspro(cifrado, empresa.id, chave);
+        fonteToken = "cifrado";
+      } catch {
+        // Fail closed: never use a plaintext credential after authentication failure.
+      }
     }
-  }
-  if (!token) {
-    const legado = limpar(empresa.sysproToken);
-    if (legado) {
-      token = legado;
-      fonteToken = "legado";
-    }
+  } else if (limpar(empresa.sysproToken)) {
+    // Keep the diagnostic until the migration is completed, not the fallback.
+    fonteToken = "legado";
   }
 
   return {
