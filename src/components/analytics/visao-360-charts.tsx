@@ -35,7 +35,7 @@ export function Visao360Charts({vendas,anteriores,periodo,produtos,faturamentoAt
  const calor=new Map(d.sazonalidade.map(i=>[i.mes+"|"+i.indice,i]));
  const max=d.sazonalidade.reduce((m,i)=>Math.max(m,Math.abs(i.faturamentoMedioPorOcorrencia)),0);
  const matriz=d.matriz.slice(0,100);
- return <section className="min-w-0 space-y-4" aria-label="Inteligência de resultados"
+ return <section className="min-w-0 space-y-4" aria-label="Inteligência de resultados">
  <Painel titulo="Receita e rentabilidade diária" nota="Lucro e margem consideram apenas itens com custo conhecido. Dias sem base de custo não recebem zero.">
  <div role="group" aria-label="Métrica de rentabilidade" className="flex flex-wrap gap-1">{(["receita","lucro","margem"] as const).map(m=><button type="button" key={m} aria-pressed={metrica===m} onClick={()=>setMetrica(m)} className={`min-h-11 rounded-md px-3 text-xs font-medium sm:min-h-9 ${metrica===m?"bg-secondary text-secondary-foreground":"text-muted-foreground hover:bg-muted"}`}>{m==="receita"?"Receita":m==="lucro"?"Lucro bruto":"Margem bruta"}</button>)}</div>
  <div className="h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={d.evolucao}><CartesianGrid vertical={false} stroke="var(--linha)"/><XAxis dataKey="data" tick={tick} minTickGap={25}/><YAxis tick={tick} tickFormatter={f} width={88}/><Tooltip contentStyle={tooltipStyle} formatter={v=>fmt(v,f)}/><ReferenceLine y={0} stroke="var(--linha)"/><Line dataKey={metrica} name={metrica==="receita"?"Receita":metrica==="lucro"?"Lucro bruto":"Margem bruta"} stroke="var(--primary)" strokeWidth={2} type="linear" connectNulls={false} dot={false} isAnimationActive={false}/></LineChart></ResponsiveContainer></div>
