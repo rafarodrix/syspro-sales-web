@@ -35,6 +35,19 @@ describe("consulta adaptativa do Syspro", () => {
     )).rejects.toBe(erro);
   });
 
+  it("não inicia outra janela quando a consulta é cancelada", async () => {
+    const controller = new AbortController();
+    const consultar = vi.fn(async (janela: { inicial: string; final: string }) => {
+      if (janela.inicial === "01/10/2026") throw new SysproApiError("A resposta da API Syspro excede o limite permitido.", 502);
+      controller.abort();
+      return [1];
+    });
+    await expect(consultarSysproAdaptativamente(
+      { inicial: "01/10/2026", final: "04/10/2026" }, consultar, controller.signal,
+    )).rejects.toMatchObject({ name: "AbortError" });
+    expect(consultar).toHaveBeenCalledTimes(2);
+  });
+
   it("concatena janelas grandes sem estourar a pilha de chamadas", async () => {
     // Kardex de período longo devolve dezenas de milhares de linhas por janela:
     // push(...array) estourava a pilha e a rota respondia 502.
