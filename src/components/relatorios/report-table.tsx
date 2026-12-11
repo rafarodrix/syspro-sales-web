@@ -2,7 +2,7 @@
 
 import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Settings2, ArrowUp, ArrowDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   TableBody,
   TableCell,
@@ -11,7 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TablePagination } from "@/components/table-pagination";
-import { paginarRegistros, tamanhoPaginaValido, TAMANHO_PAGINA_PADRAO } from "@/lib/pagination";
+import { paginarRegistros, tamanhoPaginaValido } from "@/lib/pagination";
 import { TableEmptyState } from "@/components/table-empty-state";
 import { authClient } from "@/lib/auth-client";
 import { useTablePreferences } from "@/hooks/use-table-preferences";
@@ -24,7 +24,7 @@ import { useBarraRelatorio } from "./report-barra";
 import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { TableControls } from "./table-controls";
 
 import { MIN_LARGURA, MAX_LARGURA, limitarLargura, ordenarRegistros, ordenarColunas, moverColuna, alternarColuna } from "@/lib/table-engine";
 
@@ -250,50 +250,19 @@ export function ReportTable<T>({
               }),
             )}
           /> : null}
-          {temControles ? <>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Preferências da tabela" disabled={!preferenciasProntas}>
-                  <Settings2 className="size-3.5" aria-hidden /> <span>Visualização</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw_-_2rem)]">
-                <DropdownMenuLabel>Densidade</DropdownMenuLabel>
-                <DropdownMenuCheckboxItem checked={density === "compacta"} onCheckedChange={checked => setDensity(checked ? "compacta" : "confortavel")} onSelect={evento => evento.preventDefault()}>Compacta</DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem checked={density === "confortavel"} onCheckedChange={checked => setDensity(checked ? "confortavel" : "compacta")} onSelect={evento => evento.preventDefault()}>Confortável</DropdownMenuCheckboxItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Colunas · {visibleColumns.length} de {columns.length}</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); setOrdemColunas(columns.map(c => c.id)); setLarguras({}); setSort(ordenacaoInicial); setSize(TAMANHO_PAGINA_PADRAO); setDensity("confortavel"); setPage(1); }}>
-                  Restaurar padrão da tabela
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {colunasOrdenadas.map(column => {
-                  const checked = visibleColumns.some(item => item.id === column.id);
-                  return <DropdownMenuCheckboxItem key={column.id} checked={checked} disabled={checked && visibleColumns.length === 1}
-                    onSelect={evento => evento.preventDefault()}
-                    onCheckedChange={marcado => setVisibleColumnIds(current => {
-                      const idsValidos = (chaveCarregada === identidadePreferencia ? current : visibilidadePadrao).filter(id => columns.some(item => item.id === id));
-                      const base = idsValidos.length ? idsValidos : columns.map(item => item.id);
-                      return alternarColuna(base, column.id, marcado);
-                    })}>
-                    {headerText(column.header)}
-                  </DropdownMenuCheckboxItem>;
-                })}
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Ordem das colunas</DropdownMenuLabel>
-                {colunasOrdenadas.map((column, index) => (
-                  <Fragment key={column.id}>
-                    <DropdownMenuItem disabled={index === 0} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => moverColuna(atual, column.id, -1)); }}>
-                      <ArrowUp aria-hidden className="size-3.5" /> Antecipar {headerText(column.header)}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={index === colunasOrdenadas.length - 1} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => moverColuna(atual, column.id, 1)); }}>
-                      <ArrowDown aria-hidden className="size-3.5" /> Adiar {headerText(column.header)}
-                    </DropdownMenuItem>
-                  </Fragment>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </> : null}
+          {temControles && <TableControls
+            pronto={preferenciasProntas}
+            density={density}
+            columns={colunasOrdenadas.map(column => ({ id: column.id, label: headerText(column.header) }))}
+            visibleIds={visibleColumns.map(column => column.id)}
+            onDensity={setDensity}
+            onVisibility={(id, marcado) => setVisibleColumnIds(current => {
+              const idsValidos = current.filter(atual => columns.some(column => column.id === atual));
+              return alternarColuna(idsValidos.length ? idsValidos : columns.map(column => column.id), id, marcado);
+            })}
+            onMove={(id, direction) => setOrdemColunas(atual => moverColuna(atual, id, direction))}
+            onReset={() => { preferencias.restaurarPadrao(); setPage(1); }}
+          />}
           {acoesExtras}
         </ReportToolbar>
         ); return barra?.slot ? createPortal(conteudo, barra.slot) : conteudo; })()}
