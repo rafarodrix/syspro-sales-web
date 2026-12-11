@@ -140,6 +140,31 @@ describe("cálculos de vendas", () => {
     });
   });
 
+  it("preserva paridade do resumo com notas detalhadas e margem em múltiplas empresas", () => {
+    const vendas = [
+      vendaBase({ empresa_codigo: "1", nf_numero: "100", produto_id: " P1 ", produto_vlr_total_liquido: 100, produto_vlr_custo_reposicao: 40 }),
+      vendaBase({ empresa_codigo: "1", nf_numero: "100", produto_id: "p1", produto_descricao: "Nome novo", produto_vlr_total_liquido: 50, produto_vlr_custo_reposicao: 20 }),
+      vendaBase({ empresa_codigo: "2", nf_numero: "100", produto_id: "P2", produto_vlr_total_liquido: 200, produto_vlr_custo_reposicao: undefined }),
+      vendaBase({ empresa_codigo: "1", nf_numero: "100", nf_modelo: "65", produto_id: "P3", produto_vlr_total_liquido: 0 }),
+    ];
+    const notas = agruparVendasPorNota(vendas);
+    const resumo = resumoVendas(vendas);
+    expect(resumo).toMatchObject({
+      notas: 3, faturamento: 350, quantidadeItens: 4,
+      skusPorNota: 1, ticketMedio: 350 / 3,
+      ...resumirMargens(vendas),
+    });
+    expect(resumo.notas).toBe(notas.length);
+    expect(resumo.faturamento).toBe(notas.reduce((total, nota) => total + nota.total, 0));
+  });
+
+  it("preserva indicadores do recorte vazio", () => {
+    expect(resumoVendas([])).toMatchObject({
+      notas: 0, faturamento: 0, ticketMedio: 0, skusPorNota: 0,
+      itensPorNota: 0, ...resumirMargens([]),
+    });
+  });
+
   it("calcula recorrencia somente sobre clientes identificados", () => {
     const resumo = resumoVendas([
       vendaBase({ nf_numero: "1", cliente_nome: "Cliente A" }),
