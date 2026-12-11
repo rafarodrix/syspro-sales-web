@@ -47,3 +47,23 @@ export function reconciliarPreferencias<T>(
     })),
   };
 }
+
+/** Order by persistent IDs, retaining new columns in their declared order. */
+export function ordenarColunas<T extends { id: string }>(columns: readonly T[], ordem: readonly string[]): T[] {
+  const posicoes = new Map(ordem.map((id, index) => [id, index]));
+  return [...columns].sort((a, b) => (posicoes.get(a.id) ?? Infinity) - (posicoes.get(b.id) ?? Infinity));
+}
+
+export function moverColuna(ordem: readonly string[], id: string, deslocamento: -1 | 1): string[] {
+  const indice = ordem.indexOf(id);
+  const destino = indice + deslocamento;
+  if (indice < 0 || destino < 0 || destino >= ordem.length) return [...ordem];
+  const proxima = [...ordem];
+  [proxima[indice], proxima[destino]] = [proxima[destino], proxima[indice]];
+  return proxima;
+}
+
+export function alternarColuna(ids: readonly string[], id: string, visivel: boolean): string[] {
+  if (visivel) return [...new Set([...ids, id])];
+  return ids.length <= 1 ? [...ids] : ids.filter(atual => atual !== id);
+}
