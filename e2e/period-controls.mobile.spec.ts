@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 for (const width of [320, 390, 768, 1440]) {
   for (const theme of ["light", "dark"] as const) {
-    test(`Controles de período: ${width}px / ${theme}`, async ({ page }) => {
+    test(`Controles de período: ${width}px / ${theme}`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto("/vendas");
@@ -25,6 +25,13 @@ for (const width of [320, 390, 768, 1440]) {
       await page.keyboard.press("Escape");
       await expect(seletor).toBeFocused();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+      await expect(inicial).toHaveAccessibleName("Data inicial");
+      await expect(final).toHaveAccessibleName("Data final");
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await testInfo.attach(`periodo-${width}-${theme}`, {
+        body: await page.screenshot({ animations: "disabled", caret: "hide" }),
+        contentType: "image/png",
+      });
     });
   }
 }
