@@ -183,7 +183,7 @@ export function ReportTable<T>({
   const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles);
   const sorted = useMemo(() => ordenarRegistros(data, columns, sort), [data, columns, sort]);
   const recorte = useMemo(() => paginarRegistros(sorted, page, size), [sorted, page, size]);
-  const totais = useMemo(() => sorted.length && resumo ? resumo(sorted) : null, [sorted, resumo]);
+  const totais = useMemo(() => resumo && sorted.length ? resumo(sorted) : { label: `${sorted.length.toLocaleString("pt-BR")} ${label}`, itens: [] }, [sorted, resumo, label]);
   useEffect(() => {
     if (page === recorte.pagina) return;
     let ativo = true;
