@@ -2024,10 +2024,12 @@ export function calcularVariacoesPeriodo(
   vendasAtuais: VendaProduto[],
   vendasAnteriores: VendaProduto[],
 ): VariacoesPeriodoVendas {
-  const atual = resumoVendas(vendasAtuais);
-  const anterior = resumoVendas(vendasAnteriores);
+  return compararResumosVendas(resumoVendas(vendasAtuais), resumoVendas(vendasAnteriores), vendasAnteriores.length > 0);
+}
+
+export function compararResumosVendas(atual: ResumoVendas, anterior: ResumoVendas, temAnterior: boolean): VariacoesPeriodoVendas {
   return {
-    temAnterior: vendasAnteriores.length > 0,
+    temAnterior,
     faturamento: calcularVariacao(atual.faturamento, anterior.faturamento),
     notas: calcularVariacao(atual.notas, anterior.notas),
     ticketMedio: calcularVariacao(atual.ticketMedio, anterior.ticketMedio),
@@ -2405,8 +2407,10 @@ export function classeAPerdendoParticipacao(
   vendasAnteriores: VendaProduto[],
   limite = 5,
 ): QuedaParticipacaoClasseA[] {
-  const atual = calcularCurvaABC(vendasAtuais);
-  const anterior = calcularCurvaABC(vendasAnteriores);
+  return compararParticipacaoClasseA(calcularCurvaABC(vendasAtuais), calcularCurvaABC(vendasAnteriores), limite);
+}
+
+export function compararParticipacaoClasseA(atual: RelatorioCurvaABC, anterior: RelatorioCurvaABC, limite = 5): QuedaParticipacaoClasseA[] {
   const anteriorMap = new Map(
     anterior.itens.map((item) => [`${item.id}|${item.produto}`, item]),
   );
@@ -2444,8 +2448,12 @@ export function mudancaMixTopProdutos(
   vendasAnteriores: VendaProduto[],
   topN = 10,
 ): MudancaMixTop {
-  const atual = calcularCurvaABC(vendasAtuais).itens.slice(0, topN);
-  const anterior = calcularCurvaABC(vendasAnteriores).itens.slice(0, topN);
+  return compararMixABC(calcularCurvaABC(vendasAtuais), calcularCurvaABC(vendasAnteriores), topN);
+}
+
+export function compararMixABC(abcAtual: RelatorioCurvaABC, abcAnterior: RelatorioCurvaABC, topN = 10): MudancaMixTop {
+  const atual = abcAtual.itens.slice(0, topN);
+  const anterior = abcAnterior.itens.slice(0, topN);
   const chavesAnterior = new Set(
     anterior.map((item) => `${item.id}|${item.produto}`),
   );
