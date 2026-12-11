@@ -614,10 +614,10 @@ export function VendasView({
                       value: (nota) => nota.numero,
                       cell: (nota) => (
                         <div className="flex flex-col">
-                          <span className="font-mono text-xs font-bold text-foreground">{nota.numero}</span>
+                          <span className="tabular-nums text-xs font-semibold text-foreground">{nota.numero}</span>
                           {nota.empresaNome ? (
                             <span
-                              className="max-w-[140px] truncate font-sans text-[11px] font-medium text-primary"
+                              className="max-w-full break-words text-xs text-muted-foreground"
                               title={nota.empresaNome}
                             >
                               {nota.empresaNome}
@@ -632,7 +632,7 @@ export function VendasView({
                       kind: "date",
                       value: (nota) => /^\d{2}\/\d{2}\/\d{4}$/.test(nota.emissao) ? nota.emissao.split("/").reverse().join("-") : nota.emissao,
                       cell: (nota) => (
-                        <span className="font-mono text-xs text-muted-foreground">
+                        <span className="tabular-nums text-xs text-muted-foreground">
                           {formatarDataBr(nota.emissao)}
                         </span>
                       ),
@@ -644,7 +644,7 @@ export function VendasView({
                       value: (nota) => nota.cliente,
                       cell: (nota) => (
                         <>
-                          <div className="max-w-[240px] truncate text-xs font-semibold text-foreground" title={nota.cliente}>
+                          <div className="min-w-0 break-words text-xs font-medium text-foreground" title={nota.cliente}>
                             {nota.cliente}
                           </div>
                           {nota.cidade || nota.uf ? (
