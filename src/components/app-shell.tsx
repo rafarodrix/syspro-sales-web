@@ -291,7 +291,7 @@ export function AppShell({
         }`}
       >
         {/* Marca Trilink e origem dos dados */}
-        <div className="flex h-20 shrink-0 items-center justify-center border-b border-border/60 px-3.5">
+        <div className="flex h-16 shrink-0 items-center justify-center border-b border-border/60 px-3.5">
           <Link prefetch={false}
             href={criarLinkComEmpresa(destinoInicial)}
             aria-label="Trilink — início, dados Syspro ERP"
@@ -328,7 +328,7 @@ export function AppShell({
         </div>
 
         {/* Links de Navegação */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-5">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-3">
           {renderLinksGerais()}
 
           {renderRelatorios()}
@@ -378,7 +378,7 @@ export function AppShell({
       {/* ========================================================= */}
       <div className="app-shell-content flex flex-1 flex-col min-w-0 h-full overflow-hidden">
         {/* Topbar Executiva com Layout Flex Protegido contra Colisões */}
-        <header className="shrink-0 flex min-h-14 lg:h-16 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
+        <header className="shrink-0 flex min-h-14 lg:h-14 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <Link href={criarLinkComEmpresa(destinoInicial)} prefetch={false} aria-label="Trilink — início, Syspro ERP" className="flex min-h-11 min-w-0 flex-col justify-center gap-0.5 lg:hidden"><Image src="/logo-escura.png" alt="Trilink" width={128} height={36} className="h-6 w-auto max-w-full object-contain dark:hidden"/><Image src="/logo-clara.png" alt="Trilink" width={128} height={36} className="hidden h-6 w-auto max-w-full object-contain dark:block"/><span className="truncate text-[10px] text-muted-foreground">Syspro ERP</span></Link>
@@ -417,7 +417,7 @@ export function AppShell({
         <BuildUpdateNotice />
 
         {/* Área de Visualização do Conteúdo */}
-        <main className="app-shell-main min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 pb-4 lg:pb-8 flex flex-col justify-between">
+        <main className="app-shell-main min-h-0 flex-1 overflow-y-auto p-3 sm:p-5 lg:p-6 pb-4 lg:pb-6 flex flex-col justify-between">
           <div className="w-full min-w-0 flex-1">
             {children}
           </div>
