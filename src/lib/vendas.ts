@@ -568,56 +568,41 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
   };
 }
 
+/** Consolidação canônica por produto; a apresentação define os rótulos e a métrica. */
+function consolidarProdutosVenda(vendas: VendaProduto[]) {
+  const produtos = new Map<string, {
+    id: string; codigo: string; produto?: string; departamento?: string;
+    un: string; quantidade: number; rentabilidade: AcumuladorRentabilidade;
+  }>();
+  for (const venda of vendas) {
+    const id = normalizarCodigoProduto(venda.produto_id);
+    let atual = produtos.get(id);
+    if (!atual) {
+      atual = {
+        id, codigo: venda.produto_codigo_auxiliar?.trim() || "",
+        produto: venda.produto_descricao?.trim(),
+        departamento: venda.produto_departamento?.trim(),
+        un: venda.produto_un?.trim() || "UN",
+        quantidade: 0, rentabilidade: novoAcumuladorRentabilidade(),
+      };
+      produtos.set(id, atual);
+    }
+    atual.quantidade += paraNumero(venda.produto_qtde);
+    acumularRentabilidade(atual.rentabilidade, venda);
+  }
+  return [...produtos.values()].map(({ rentabilidade, ...produto }) => ({
+    ...produto, faturamento: rentabilidade.faturamento,
+    ...finalizarRentabilidade(rentabilidade),
+  }));
+}
+
 export function produtosMaisVendidos(
   vendas: VendaProduto[],
   limite = 6,
   metrica: "faturamento" | "lucro" = "faturamento",
 ): ProdutoRankeado[] {
-  const produtosMap = new Map<
-    string,
-    {
-      id: string;
-      codigo: string;
-      produto: string;
-      faturamento: number;
-      quantidade: number;
-      departamento?: string;
-      un: string;
-      rentabilidade: AcumuladorRentabilidade;
-    }
-  >();
-
-  for (const venda of vendas) {
-    const id = normalizarCodigoProduto(venda.produto_id);
-    const nome = venda.produto_descricao?.trim() || "Produto não identificado";
-    const chave = id;
-    const total = valorItem(venda);
-    const qtd = paraNumero(venda.produto_qtde);
-
-    const atual = produtosMap.get(chave);
-    if (atual) {
-      atual.faturamento += total;
-      atual.quantidade += qtd;
-      acumularRentabilidade(atual.rentabilidade, venda);
-    } else {
-      const rentabilidade = novoAcumuladorRentabilidade();
-      acumularRentabilidade(rentabilidade, venda);
-      produtosMap.set(chave, {
-        id,
-        codigo: venda.produto_codigo_auxiliar?.trim() || "",
-        produto: nome,
-        faturamento: total,
-        quantidade: qtd,
-        departamento: venda.produto_departamento?.trim(),
-        un: venda.produto_un?.trim() || "UN",
-        rentabilidade,
-      });
-    }
-  }
-
-  const consolidados = [...produtosMap.values()].map(({ rentabilidade, ...p }) => ({
-    ...p,
-    ...finalizarRentabilidade(rentabilidade),
+  const consolidados = consolidarProdutosVenda(vendas).map(p => ({
+    ...p, produto: p.produto || "Produto não identificado",
   }));
   const totalMetrica = consolidados.reduce(
     (total, item) => total + Math.max(0, metrica === "lucro" ? item.lucroBruto : item.faturamento),
@@ -644,48 +629,6 @@ export function calcularCurvaABC(
   vendas: VendaProduto[],
   metrica: MetricaCurvaABC = "faturamento",
 ): RelatorioCurvaABC {
-  const produtosMap = new Map<
-    string,
-    {
-      id: string;
-      codigoReferencia: string;
-      produto: string;
-      departamento: string;
-      un: string;
-      quantidade: number;
-      total: number;
-      rentabilidade: AcumuladorRentabilidade;
-    }
-  >();
-
-  for (const venda of vendas) {
-    const id = normalizarCodigoProduto(venda.produto_id);
-    const nome = venda.produto_descricao?.trim() || "Produto sem descrição";
-    const chave = id;
-    const total = valorItem(venda);
-    const qtd = paraNumero(venda.produto_qtde);
-
-    const atual = produtosMap.get(chave);
-    if (atual) {
-      atual.total += total;
-      atual.quantidade += qtd;
-      acumularRentabilidade(atual.rentabilidade, venda);
-    } else {
-      const rentabilidade = novoAcumuladorRentabilidade();
-      acumularRentabilidade(rentabilidade, venda);
-      produtosMap.set(chave, {
-        id,
-        codigoReferencia: venda.produto_codigo_auxiliar?.trim() || "",
-        produto: nome,
-        departamento: venda.produto_departamento?.trim() || "Sem departamento",
-        un: venda.produto_un?.trim() || "UN",
-        quantidade: qtd,
-        total,
-        rentabilidade,
-      });
-    }
-  }
-
   const valorDaMetrica = (
     item: { total: number; quantidade: number } & IndicadoresRentabilidade,
   ) => {
@@ -694,14 +637,16 @@ export function calcularCurvaABC(
     if (metrica === "custo") return Math.max(0, item.custoReposicao);
     return Math.max(0, item.total);
   };
-  const produtosOrdenados = [...produtosMap.values()]
-    .map(({ rentabilidade, ...produto }) => {
-      const indicadores = finalizarRentabilidade(rentabilidade);
-      return {
+  const produtosOrdenados = consolidarProdutosVenda(vendas)
+    .map(({ codigo, faturamento, ...produto }) => {
+      const item = {
         ...produto,
-        ...indicadores,
-        valorClassificacao: valorDaMetrica({ ...produto, ...indicadores }),
+        codigoReferencia: codigo,
+        produto: produto.produto || "Produto sem descrição",
+        departamento: produto.departamento || "Sem departamento",
+        total: faturamento,
       };
+      return { ...item, valorClassificacao: valorDaMetrica(item) };
     })
     .sort((a, b) => b.valorClassificacao - a.valorClassificacao);
   const valorTotal = produtosOrdenados.reduce(
