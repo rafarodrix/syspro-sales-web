@@ -6,6 +6,7 @@ import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa
 import { medirOperacao, registrarEvento } from "@/lib/observability";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
+import { aguardarConsulta } from "@/lib/consulta-compartilhada";
 
 export interface EmpresaInfo {
   id: string;
@@ -118,20 +119,42 @@ export async function obterVendas({
 
   // Compartilhamento restrito a esta consulta autorizada: não persistir linhas
   // brutas de outras filiais nem compartilhar credenciais entre requisições.
-  const consultasPorServidor = new Map<string, Promise<VendaProduto[]>>();
-  function consultarServidor(config: { baseUrl: string; useIis: boolean; token: string | null }) {
+  type ConsultaServidor = {
+    controller: AbortController;
+    promessa: Promise<VendaProduto[]>;
+    consumidores: number;
+    concluida: boolean;
+  };
+  const consultasPorServidor = new Map<string, ConsultaServidor>();
+  function consultarServidor(config: { baseUrl: string; useIis: boolean; token: string | null }, consultaSignal: AbortSignal) {
+    consultaSignal.throwIfAborted();
     const chave = JSON.stringify([config.baseUrl.replace(/\/+$/, ""), config.useIis, config.token]);
-    const existente = consultasPorServidor.get(chave);
-    if (existente) return existente;
-    const consulta = consultarSysproAdaptativamente(
-      { inicial: dtIniNormalizada, final: dtFimNormalizada },
-      janela => consultarVendas(config, {
-        dtInicial: janela.inicial,
-        dtFinal: janela.final,
-      }),
-    );
-    consultasPorServidor.set(chave, consulta);
-    return consulta;
+    let voo = consultasPorServidor.get(chave);
+    if (!voo) {
+      const controller = new AbortController();
+      const nova: ConsultaServidor = {
+        controller, consumidores: 0, concluida: false,
+        promessa: Promise.resolve().then(() => consultarSysproAdaptativamente(
+          { inicial: dtIniNormalizada, final: dtFimNormalizada },
+          janela => consultarVendas(config, {
+            dtInicial: janela.inicial,
+            dtFinal: janela.final,
+          }, controller.signal),
+          controller.signal,
+        )).finally(() => { nova.concluida = true; }),
+      };
+      consultasPorServidor.set(chave, nova);
+      voo = nova;
+    }
+    const atual = voo;
+    atual.consumidores++;
+    return aguardarConsulta(atual.promessa, consultaSignal).finally(() => {
+      atual.consumidores--;
+      if (!atual.concluida && atual.consumidores === 0) {
+        if (consultasPorServidor.get(chave) === atual) consultasPorServidor.delete(chave);
+        atual.controller.abort(new DOMException("Consulta sem filiais consumidoras.", "AbortError"));
+      }
+    });
   }
 
   const consultarEmpresa = async (emp: EmpresaInfo): Promise<VendaComEmpresa[]> => {
@@ -142,7 +165,7 @@ export async function obterVendas({
     if (!baseUrl) throw new SalesIntegrationError(`A filial ${emp.razaoSocial} não possui servidor Syspro configurado. A consulta não foi consolidada para evitar totais incompletos.`);
 
     const cacheKey = chaveConsultaSyspro(emp, dtIniNormalizada, dtFimNormalizada);
-    return vendasCache.consultar(cacheKey, () => medirOperacao("sales_query", {
+    return vendasCache.consultar(cacheKey, (consultaSignal) => medirOperacao("sales_query", {
       empresaId: emp.id,
       periodoInicial: dtIniNormalizada,
       periodoFinal: dtFimNormalizada,
@@ -154,7 +177,8 @@ export async function obterVendas({
           token: configuracao.token,
         };
 
-        const dados = await consultarServidor(config);
+        const dados = await consultarServidor(config, consultaSignal);
+        consultaSignal.throwIfAborted();
 
         const filtradas: VendaComEmpresa[] = dados
           .filter((v) => mesmaEmpresaCodigo(v.empresa_codigo, emp.empresaCodigo))
@@ -167,6 +191,7 @@ export async function obterVendas({
 
         return filtradas;
       } catch (err) {
+        consultaSignal.throwIfAborted();
         registrarEvento("sales_integration_failure", { empresaId: emp.id, status: (err as { status?: number } | null)?.status });
         // 401 é configuração, não indisponibilidade: a mensagem precisa dizer isso.
         const status = (err as { status?: number } | null)?.status;
