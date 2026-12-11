@@ -17,6 +17,7 @@ import {
 import { salvarWorkspace } from "@/app/actions/workspace";
 import { PreferenceQueue } from "@/lib/preference-queue";
 import { toast } from "sonner";
+import { CompanyHealth } from "@/components/company-health";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
 import { Palette } from "lucide-react";
 import { ThemeMenuItems } from "@/components/theme-menu-items";
@@ -359,6 +360,7 @@ export function AppShell({
           </div>
         </header>
         <ConnectionStatus />
+        <CompanyHealth key={userId} empresas={empresas} selecionada={empresaSelecionada} />
         <BuildUpdateNotice />
 
         {/* Área de Visualização do Conteúdo */}
