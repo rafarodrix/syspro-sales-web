@@ -57,7 +57,7 @@ async function main() {
     const nome = nomeSugerido(host, grupo.empresas.map((e) => e.razaoSocial));
     console.log(`\n[grupo] ${nome} · ${grupo.baseUrl} · ${grupo.useIis ? "IIS" : "direto"} · ${grupo.empresas.length} empresa(s)`);
 
-    let registro = aplicar
+    const registro = aplicar
       ? await prisma.grupoSyspro.upsert({
           where: { baseUrl_useIis: { baseUrl: grupo.baseUrl, useIis: grupo.useIis } },
           create: { nome, baseUrl: grupo.baseUrl, useIis: grupo.useIis },

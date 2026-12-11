@@ -1,18 +1,8 @@
-# Operação e confiabilidade
-## Integrações
-Identificar proprietário, contrato real, credenciais, evento, chave idempotente, estado persistido e limite do provedor. Autorizar antes do efeito; validar assinatura de webhook quando aplicável. Separar recebimento, decisão e efeito; deduplicação persistida e lease/lock quando concorrência exigir. Timeout, cancelamento, backoff/jitter, retry limitado e Retry-After quando aplicável; classificar falha permanente. ACK/checkpoint somente quando recuperação estiver garantida e efeito confirmado conforme contrato. Reconciliar efeito incerto antes de repetir. Fila limitada, descarte explícito e observabilidade; não criar serviço/broker sem evidência.
-## Instalação e atualização
-Inventariar versões, configuração, espaço, rede, roles, volumes e dependências. Build não executa migration; ferramentas privadas fora do runtime. Provisionamento restrito e idempotente, concorrência controlada, credenciais fora de Git, privilégios administrativos separados. Validar instalação limpa e upgrade descartável; confirmar schema e dados, health e smoke funcional. Não usar banco ou serviços reais sem autorização.
-## Backup, restore e rollback
-Definir dados/volumes, roles, segredos e dependências externas a recuperar; política de retenção e recuperação conforme objetivo local. Proteger cópia e chave separadamente; checksum não é confidencialidade. Testar restauração em ambiente descartável, verificar integridade e acesso, preservar originais. Rollback de imagem não garante reversão de schema; definir compatibilidade e recuperação antes de alterar. Não restaurar sobre produção automaticamente.
-## Infra e observabilidade
-Conferir Dockerfile/Compose, targets e limites reais; medir CPU/RAM/IO, espaço, latência e erros. Correlation ID, timestamps, estado e motivo da última falha; redigir segredos. Healthcheck não substitui smoke. Dokploy/Vercel seguem procedimentos do produto; não criar nova infraestrutura nem reiniciar serviços sem diagnóstico. Preservar gates CI e separação de build/deploy.
-Fontes: [Docker build best practices](https://docs.docker.com/build/building/best-practices/), [multi-stage](https://docs.docker.com/build/building/multi-stage/).
+# Operação e confiabilidade — índice
+Leia integrações para workers/webhooks; deployment-recovery e upgrade para mudanças de infraestrutura, conforme impacto. Não tratar índice como leitura das regras.
 
-## Evidência de scanners e isolamento
-- Preservar relatório de scanner mesmo com exit-code não zero; publicação e análise são gates distintos. Se plataforma de code scanning não estiver habilitada, usar artefato privado com retenção definida e acesso restrito. Manter severidades, código de saída e critérios originais; ausência de relatório bloqueia diagnóstico de findings. Registrar versão, base, SHA, pacote afetado e versão corrigida; não inventar CVE. Não subir relatórios sensíveis fora do escopo autorizado.
-- Ferramentas privadas de desenvolvimento ficam fora de workspaces de aplicação, lock raiz, imagem e contexto de build quando não necessárias. Validar globs, instalações limpas e runners separados; não adicionar credencial cross-repo para corrigir vazamento de dependência. Testes exclusivos do toolkit permanecem no gate local; testes de produto não dependem de instalá-lo.
-
-## Atualização automatizada com evidência
-Eliminar confirmações manuais que apenas declaram fatos verificáveis, não a autorização de produção. Um coordenador exclusivo deve validar alvo e journal, bloquear novas escritas de todos os consumidores conhecidos, drenar ou terminar sessões com rollback, verificar ausência de escritores e transações preparadas, criar backup verificável, aplicar somente migrations pendentes, verificar schema, privilégios e configuração, então liberar serviços. Não pressupor que depends_on para containers antigos. Não expor docker.sock ou administrador ao runtime. Persistir estado de manutenção ou mecanismo equivalente recuperável; falha deve impedir migration sem backup e impedir reabertura incompatível. Testar falhas em cada etapa, recuperação após interrupção e upgrade repetido. Distinguir bloqueio de conexões de parada física; compatibilidade com versão anterior é necessária durante troca de containers. Backup local exige cópia externa protegida e restore ensaiado; não confundir checksum com recuperação. Uma execução bem-sucedida não prova concorrência ou recuperação.
-Usar logs estruturados por etapa e códigos sanitizados; health de processo não comprova funcionamento de consultas autenticadas. Validar smoke funcional sob identidade e role de runtime, inclusive colunas e funções. Contratos de provedores exigem evidência oficial e fixture sanitizada real antes de afirmar homologação; nunca adivinhar identidade ou aceitar token não verificado.
+- [integrations](operations/integrations.md)
+- [deployment-recovery](operations/deployment-recovery.md)
+- [scanner-isolation](operations/scanner-isolation.md)
+- [upgrade](operations/upgrade.md)
+- [observability](operations/observability.md)

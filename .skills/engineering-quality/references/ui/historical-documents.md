@@ -1,0 +1,7 @@
+# Documentos históricos e marcos operacionais — AutoCar
+- Separar configuração vigente, condições negociadas, registro histórico concedido e representação documental. Vincular o snapshot à entidade imutável de fechamento, não ao agregado reaberto; estorno não sobrescreve a versão anterior.
+- Diferenciar faturamento, conclusão do serviço e entrega efetiva quando representarem eventos distintos no negócio. Quando o contrato operacional define o fechamento como entrega efetiva (AutoCar), registrar ambos atomicamente e não criar confirmação posterior redundante. Não inferir entrega pela previsão. Se houver faturamento antecipado, exigir marco de entrega autorizado, auditado e idempotente.
+- Ausência de regra específica deve ser representada por null quando o domínio exige herança. Não usar zero ou valor padrão para simular ausência; não manter heurísticas e renderizadores concorrentes em produto novo. Regras gerais e exceções devem ser distinguíveis no documento.
+- Evidência inicial: AutoCar 3524f20 e d8e237e. Validação transacional, concorrência, migração e renderização real pendentes; não declarar homologação sem execução.
+
+- Ações de conclusão com emissão documental: oferecer atalho para abrir o documento após a confirmação bem-sucedida da transação, reutilizando a mesma consulta autorizada e o mesmo visualizador. Falha de visualização não deve repetir nem desfazer faturamento. Não prometer impressão silenciosa quando o navegador exige interação. Evidência de implementação: AutoCar ff2d304; validação pendente.

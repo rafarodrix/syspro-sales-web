@@ -12,10 +12,10 @@
   ],
   "managed": {
     "source": "rafarodrix/Engineering-Core",
-    "revision": "7307e5864671fac782bef67e398935d1c4f6acc4",
     "skills": [
       "engineering-governance",
       "engineering-quality"
-    ]
+    ],
+    "revision": "8cabc817cfba99739fcac6150cbd838111be6da0"
   }
 }

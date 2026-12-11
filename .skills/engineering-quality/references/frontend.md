@@ -1,0 +1,7 @@
+# Engenharia frontend
+Roteamento: UI e experiência em [ui](ui.md), contratos de tabela/formulário em templates; [React/Next](profiles/nextjs.md) apenas quando instalado. Esta referência trata fronteiras independentes do framework.
+- Separar estado de interação, estado derivado, dados remotos e preferências persistidas; uma autoridade por informação. Definir chave canônica, identidade, escopo, invalidação e concorrência. Não duplicar store, consulta ou formulário para variantes responsivas.
+- Definir entrada e saída de cada fronteira de renderização; minimizar dados serializados e código privilegiado no cliente. A UI não autoriza operações. Testar estados de erro, carregamento, vazio, dados antigos, cancelamento e troca de identidade.
+- Medir baseline de tarefa, tráfego, latência, bundle, hidratação e métricas de campo quando disponíveis. Não prescrever cache, virtualização, streaming ou biblioteca sem problema medido. Preservar acessibilidade, precisão e contrato de dados.
+- Verificar teclado, foco, dispositivos, temas e interação real usando runner existente; auditoria estática ou snapshot não substitui comportamento. Aplicar contrato de UI, não duplicar tokens/componentes. Investigar imports client/server e consumidores antes de remover legado.
+Fontes de investigação, 09/12/2026: https://react.dev/learn/thinking-in-react ; https://react.dev/reference/rules ; https://web.dev/articles/vitals . Verificar versões e alternativas.

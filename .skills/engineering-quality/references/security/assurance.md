@@ -1,0 +1,2 @@
+# Verificação orientada a requisitos
+Usar OWASP ASVS como catálogo candidato de controles verificáveis por risco e superfície; registrar versão, requisitos aplicáveis, não aplicabilidade justificada, evidência e lacunas. Não presumir certificação por checklist, scanner ou presença de biblioteca. Selecionar controles sobre cadeia de software e procedência conforme SLSA e infraestrutura real; não declarar nível sem verificar todos os requisitos correspondentes. Fontes consultadas em 09/12/2026: https://owasp.org/projects/asvs/ ; https://slsa.dev/spec/v1.2/ .
