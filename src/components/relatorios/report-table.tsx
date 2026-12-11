@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Settings2, ArrowUp, ArrowDown } from "lucide-react";
 import {
@@ -24,6 +24,12 @@ import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+
+const MIN_LARGURA = 80;
+const MAX_LARGURA = 720;
+function limitarLargura(valor: number) {
+  return Math.max(MIN_LARGURA, Math.min(MAX_LARGURA, Math.round(valor)));
+}
 
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -143,6 +149,9 @@ export function ReportTable<T>({
   const [density, setDensity] = useState<"compacta" | "confortavel">("confortavel");
   const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>(() => columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id));
   const [ordemColunas, setOrdemColunas] = useState<string[]>(() => columns.map(c => c.id));
+  const [larguras, setLarguras] = useState<Record<string, number>>({});
+  const [arraste, setArraste] = useState<{ identidade: string; id: string; largura: number } | null>(null);
+  const gesto = useRef<{ identidade: string; id: string; ponteiro: number; x: number; largura: number } | null>(null);
   const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
   const preferenceKey = report
     ? `syspro:report-table:v3:${report.preferenceScope}:${preferenceId ?? caption ?? label}`
@@ -164,6 +173,7 @@ export function ReportTable<T>({
           /** Colunas que o usuário escondeu — novas colunas aparecem por padrão. */
           hiddenColumnIds?: string[];
           ordemColunas?: string[];
+          larguras?: Record<string, unknown>;
         } | null;
         setSort(saved?.sort === null ? null : saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id && typeof column.value === "function") ? saved.sort : ordenacaoInicial);
         setSize(tamanhoPaginaValido(saved?.size));
@@ -174,6 +184,10 @@ export function ReportTable<T>({
         const ids = columns.map(c => c.id);
         const ordem = Array.isArray(saved?.ordemColunas) ? saved.ordemColunas.filter(id => ids.includes(id)) : [];
         setOrdemColunas([...new Set([...ordem, ...ids])]);
+        setLarguras(Object.fromEntries(ids.flatMap(id => {
+          const largura = saved?.larguras && Object.hasOwn(saved.larguras, id) ? saved.larguras[id] : undefined;
+          return typeof largura === "number" && Number.isFinite(largura) ? [[id, limitarLargura(largura)]] : [];
+        })));
         const escondidas = Array.isArray(saved?.hiddenColumnIds) ? saved.hiddenColumnIds.filter((id) =>
           columns.some((column) => column.id === id),
         ) : hiddenColumnIds;
@@ -188,6 +202,7 @@ export function ReportTable<T>({
         setDetalhesAbertos({});
         setVisibleColumnIds(visibilidadePadrao);
         setOrdemColunas(columns.map(c => c.id));
+        setLarguras({});
       } finally {
         // Só libera a gravação depois de ler a preferência DESTA tabela; senão o
         // efeito de salvar grava a visibilidade antiga (de outra visão) e esconde
@@ -209,10 +224,11 @@ export function ReportTable<T>({
         size,
         density,
         ordemColunas,
+        larguras,
         hiddenColumnIds: (JSON.parse(columnIdsKey) as string[]).filter(id => !visibleColumnIds.includes(id)),
       }),
     ); } catch { /* Preferências locais indisponíveis não impedem consulta. */ }
-  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columnIdsKey, ordemColunas]);
+  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columnIdsKey, ordemColunas, larguras]);
 
   const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
   const ordemAtual = chaveCarregada === identidadePreferencia ? ordemColunas : columns.map(c => c.id);
@@ -220,6 +236,14 @@ export function ReportTable<T>({
   const selecionadas = colunasOrdenadas.filter(column => idsAtuais.includes(column.id));
   const visibleColumns = selecionadas.length ? selecionadas : columns;
   const preferenciasProntas = chaveCarregada === identidadePreferencia;
+  function larguraColuna(id: string) {
+    if (!preferenciasProntas) return undefined;
+    return arraste?.identidade === identidadePreferencia && arraste.id === id ? arraste.largura : larguras[id];
+  }
+  function estiloColuna(id: string) {
+    const width = larguraColuna(id);
+    return width === undefined ? undefined : { width, minWidth: width, maxWidth: width };
+  }
   const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.every(column => column.value);
   const temControles = Boolean(report) || controlesTabela;
   const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles);
@@ -319,7 +343,7 @@ export function ReportTable<T>({
                 <DropdownMenuCheckboxItem checked={density === "confortavel"} onCheckedChange={checked => setDensity(checked ? "confortavel" : "compacta")} onSelect={evento => evento.preventDefault()}>Confortável</DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Colunas · {visibleColumns.length} de {columns.length}</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); setOrdemColunas(columns.map(c => c.id)); setSort(ordenacaoInicial); setSize(TAMANHO_PAGINA_PADRAO); setDensity("confortavel"); setPage(1); }}>
+                <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); setOrdemColunas(columns.map(c => c.id)); setLarguras({}); setSort(ordenacaoInicial); setSize(TAMANHO_PAGINA_PADRAO); setDensity("confortavel"); setPage(1); }}>
                   Restaurar padrão da tabela
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -369,7 +393,8 @@ export function ReportTable<T>({
               <TableHead
                 key={column.id}
                 scope="col"
-                className={classes(column, index, true)}
+                className={cn(classes(column, index, true), "relative", temControles && "pr-4")}
+                style={estiloColuna(column.id)}
                 aria-sort={
                   sort?.id === column.id
                     ? sort.descending
@@ -408,6 +433,52 @@ export function ReportTable<T>({
                   </button>
                 ) : (
                   column.header
+                )}
+                {temControles && preferenciasProntas && (
+                  <span
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={`Largura de ${headerText(column.header)}`}
+                    aria-valuemin={MIN_LARGURA}
+                    aria-valuemax={MAX_LARGURA}
+                    aria-valuenow={larguraColuna(column.id)}
+                    tabIndex={0}
+                    title="Arraste ou use as setas para ajustar a largura"
+                    className="no-print absolute inset-y-0 right-0 z-30 w-3 cursor-col-resize touch-none select-none hover:bg-primary/15 focus-visible:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
+                    onPointerDown={event => {
+                      if (event.button !== 0 || !event.isPrimary) return;
+                      event.preventDefault();
+                      const largura = event.currentTarget.parentElement!.getBoundingClientRect().width;
+                      gesto.current = { identidade: identidadePreferencia, id: column.id, ponteiro: event.pointerId, x: event.clientX, largura };
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      setArraste({ identidade: identidadePreferencia, id: column.id, largura: limitarLargura(largura) });
+                    }}
+                    onPointerMove={event => {
+                      const g = gesto.current;
+                      if (!g || g.ponteiro !== event.pointerId || g.identidade !== identidadePreferencia || g.id !== column.id) return;
+                      setArraste({ identidade: g.identidade, id: g.id, largura: limitarLargura(g.largura + event.clientX - g.x) });
+                    }}
+                    onPointerUp={event => {
+                      const g = gesto.current;
+                      if (!g || g.ponteiro !== event.pointerId || g.id !== column.id) return;
+                      gesto.current = null;
+                      setArraste(null);
+                      if (g.identidade === identidadePreferencia) setLarguras(atual => ({ ...atual, [g.id]: limitarLargura(g.largura + event.clientX - g.x) }));
+                    }}
+                    onLostPointerCapture={event => {
+                      if (gesto.current?.ponteiro === event.pointerId) { gesto.current = null; setArraste(null); }
+                    }}
+                    onPointerCancel={event => {
+                      if (gesto.current?.ponteiro === event.pointerId) { gesto.current = null; setArraste(null); }
+                    }}
+                    onKeyDown={event => {
+                      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                      event.preventDefault();
+                      const largura = event.currentTarget.parentElement!.getBoundingClientRect().width;
+                      const proxima = event.key === "Home" ? MIN_LARGURA : event.key === "End" ? MAX_LARGURA : largura + (event.key === "ArrowRight" ? 16 : -16);
+                      setLarguras(atual => ({ ...atual, [column.id]: limitarLargura(proxima) }));
+                    }}
+                  />
                 )}
               </TableHead>
             ))}
@@ -452,7 +523,7 @@ export function ReportTable<T>({
                   </TableCell>
                 ) : null}
                 {visibleColumns.map((column, index) => (
-                  <TableCell key={column.id} className={cn(classes(column, index), density === "compacta" && "py-1")}>
+                  <TableCell key={column.id} style={estiloColuna(column.id)} className={cn(classes(column, index), density === "compacta" && "py-1", larguraColuna(column.id) !== undefined && "overflow-hidden whitespace-normal [overflow-wrap:anywhere]")}>
                     {column.cell(row, rowIndex)}
                   </TableCell>
                 ))}
