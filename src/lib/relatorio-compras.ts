@@ -91,6 +91,7 @@ export function montarRelatorioCompras(
   movimentos: MovimentoKardex[],
   periodo: { inicial: string; final: string },
   empresa?: { grupoEstoquePadrao?: string | null },
+  hoje?: string,
 ): RelatorioCompras {
   const porProduto = new Map<
     string,
@@ -229,7 +230,20 @@ export function montarRelatorioCompras(
     }
   });
 
-  const diasPeriodo = calcularDiasInclusivos(periodo.inicial, periodo.final);
+  // Projeções usam somente dias civis encerrados; totais comerciais permanecem integrais.
+  const limite = hoje && periodo.final >= hoje ? new Date(hoje + "T00:00:00Z") : null;
+  if (limite) limite.setUTCDate(limite.getUTCDate() - 1);
+  const periodoDemanda = { inicial: periodo.inicial, final: limite ? limite.toISOString().slice(0, 10) : periodo.final };
+  const diasPeriodo = periodoDemanda.final >= periodoDemanda.inicial ? calcularDiasInclusivos(periodoDemanda.inicial, periodoDemanda.final) : 0;
+  const demandaHistorica = new Map<string, number>();
+  for (const venda of vendas) {
+    const data = normalizarDataIso(venda.nf_dt_emissao);
+    if (data < periodoDemanda.inicial || data > periodoDemanda.final) continue;
+    const id = normalizarCodigoProduto(venda.produto_id, "");
+    const quantidade = Number(venda.produto_qtde);
+    if (id && Number.isFinite(quantidade)) demandaHistorica.set(id, (demandaHistorica.get(id) ?? 0) + quantidade);
+  }
+  const devolucoesHistoricas = limite ? agregarDevolucoesComerciais(movimentos, periodoDemanda, empresa?.grupoEstoquePadrao) : devolucoes;
   for (const [produtoId, item] of porProduto.entries()) {
     if (item.saldosPorGrupo?.size) {
       item.estoqueAtual = [...item.saldosPorGrupo.values()].reduce(
@@ -242,7 +256,7 @@ export function montarRelatorioCompras(
     // Sem ruptura no período a base é o período inteiro e o resultado não muda.
     const diasEstoque = reconstruirDiasEstoque(
       movimentosPorProduto.get(produtoId) ?? [],
-      periodo,
+      periodoDemanda,
       empresa,
     );
     const baseDias = diasBaseDemanda(diasEstoque, diasPeriodo);
@@ -250,8 +264,9 @@ export function montarRelatorioCompras(
     item.diasEmRuptura = diasEstoque.diasEmRuptura;
   item.diasConsiderados = diasEstoque.diasConsiderados;
     item.semBaseEstoque = semBaseDeEstoque(diasEstoque);
-    item.mediaDiaria = baseDias > 0 ? item.demandaLiquida / baseDias : 0;
-    item.coberturaDias = calcularCoberturaEstoque(item.estoqueAtual, item.demandaLiquida, baseDias);
+    const demanda = limite ? Math.max(0, (demandaHistorica.get(produtoId) ?? 0) - (devolucoesHistoricas.get(produtoId)?.quantidadeDevolvida ?? 0)) : item.demandaLiquida;
+    item.mediaDiaria = baseDias > 0 ? demanda / baseDias : 0;
+    item.coberturaDias = calcularCoberturaEstoque(item.estoqueAtual, demanda, baseDias);
     item.custoEstoqueAquisicao = item.estoqueAtual === null || item.custoAquisicaoMedio == null
       ? null
       : item.custoAquisicaoMedio * item.estoqueAtual;
