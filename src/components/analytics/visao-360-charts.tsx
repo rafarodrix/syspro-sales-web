@@ -6,6 +6,7 @@ import { GraficoBarras } from "./grafico";
 import { tooltipStyle } from "@/lib/chart-format";
 import { analises360, type Barra360 } from "@/lib/visao-360-analytics";
 import { formatarMoeda,formatarPercentual } from "@/lib/formatters";
+import type { ProdutoConsolidado } from "@/lib/vendas";
 import type { VendaProduto } from "@/lib/syspro-api";
 import type { PeriodoAnalitico } from "@/lib/analytics-contract";
 const moeda=(v:number)=>formatarMoeda(v);
@@ -25,9 +26,9 @@ function Pareto({dados,titulo}:{dados:ReturnType<typeof analises360>["produtos"]
 export function Distribuicao360({titulo,dados,formato="numero"}:{titulo:string;dados:Barra360[];formato?:"numero"|"moeda"}) {
  return <div className="space-y-2"><h4 className="text-sm font-medium">{titulo}</h4>{dados.length?<GraficoBarras dados={dados} rotulo={titulo} formato={formato} altura={Math.max(180,dados.length*34)}/>:<p className="text-xs text-muted-foreground">Sem categorias observadas.</p>}</div>;
 }
-export function Visao360Charts({vendas,anteriores,periodo}:{vendas:VendaProduto[];anteriores:VendaProduto[]|null;periodo:PeriodoAnalitico}) {
+export function Visao360Charts({vendas,anteriores,periodo,produtos,faturamentoAtual,faturamentoAnterior}:{vendas:VendaProduto[];anteriores:VendaProduto[]|null;periodo:PeriodoAnalitico;produtos:readonly ProdutoConsolidado[];faturamentoAtual:number;faturamentoAnterior?:number}) {
  const [metrica,setMetrica]=useState<"receita"|"lucro"|"margem">("lucro");
- const d=useMemo(()=>analises360(vendas,anteriores,periodo),[vendas,anteriores,periodo]);
+ const d=useMemo(()=>analises360(vendas,anteriores,periodo,{produtos,faturamentoAtual,faturamentoAnterior}),[vendas,anteriores,periodo,produtos,faturamentoAtual,faturamentoAnterior]);
  const f=metrica==="margem"?pct:moeda;
  const meses=[...new Set(d.sazonalidade.map(i=>i.mes))].sort();
  const dias=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
