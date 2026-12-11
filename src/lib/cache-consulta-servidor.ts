@@ -22,6 +22,7 @@ export class CacheConsultaServidor<T> {
   constructor(private readonly politica: {
     dominio: string; ttlMs: number; maxEntradas: number; maxPeso: number;
     peso: (data: T) => number; erroInvalidacao: () => Error;
+    maxEmVoo?: number; erroSobrecarga?: () => Error;
   }) {}
 
   get generation() { return this.geracao; }
@@ -31,7 +32,7 @@ export class CacheConsultaServidor<T> {
     this.cache.clear();
     this.emVoo.clear();
     for (const voo of this.ativos) voo.controller.abort(this.politica.erroInvalidacao());
-    this.ativos.clear();
+    // A vaga permanece ocupada até a operação realmente terminar.
   }
 
   private limpar() {
@@ -79,6 +80,10 @@ export class CacheConsultaServidor<T> {
       registrarEvento("syspro_inflight_join", campos);
       return this.acompanhar(chave, existente, opcoes.signal);
     }
+    if (this.ativos.size >= (this.politica.maxEmVoo ?? 64)) {
+      registrarEvento("syspro_cache_overload", { ...campos, ativos: this.ativos.size });
+      return Promise.reject(this.politica.erroSobrecarga?.() ?? new Error("Limite de consultas simultâneas atingido."));
+    }
     if (opcoes.forcar) this.cache.delete(chave);
     registrarEvento("syspro_cache_miss", campos);
     const geracao = this.geracao;
@@ -89,14 +94,14 @@ export class CacheConsultaServidor<T> {
         controller.signal.throwIfAborted();
         return buscar(controller.signal);
       }).then(data => {
-      if (geracao !== this.geracao) throw this.politica.erroInvalidacao();
-      controller.signal.throwIfAborted();
-      if (this.emVoo.get(chave) === voo) {
-        const peso = this.politica.peso(data);
-        if (peso <= this.politica.maxPeso) this.cache.set(chave, { data, timestamp: Date.now(), peso });
-        this.limpar();
-      }
-      return data;
+        if (geracao !== this.geracao) throw this.politica.erroInvalidacao();
+        controller.signal.throwIfAborted();
+        if (this.emVoo.get(chave) === voo) {
+          const peso = this.politica.peso(data);
+          if (Number.isFinite(peso) && peso >= 0 && peso <= this.politica.maxPeso) this.cache.set(chave, { data, timestamp: Date.now(), peso });
+          this.limpar();
+        }
+        return data;
       }).finally(() => {
         voo.concluido = true;
         this.ativos.delete(voo);
