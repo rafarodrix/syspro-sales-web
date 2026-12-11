@@ -18,8 +18,8 @@ import {
 } from "lucide-react";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import {
-  dadosPorMetricaComparativa,
-  dadosPorMetrica,
+  agregarMetricasDiarias,
+  compararMetricasDiarias,
   type MetricaDeVendas,
   produtosMaisVendidos,
   analiseEmpresas,
@@ -257,30 +257,17 @@ export function DashboardView({
     [resumo.lucroBruto, resumo.faturamentoComCusto, resumo.coberturaCusto, resumoAnterior],
   );
 
+  const metricasDiarias = useMemo(() => agregarMetricasDiarias(vendas), [vendas]);
+  const metricasDiariasAnteriores = useMemo(
+    () => comparacaoDisponivel ? agregarMetricasDiarias(vendasAnteriores) : [],
+    [vendasAnteriores, comparacaoDisponivel],
+  );
   const serieDaMetrica = useMemo(
-    () =>
-      comparacaoDisponivel
-        ? dadosPorMetricaComparativa(
-            vendas,
-            vendasAnteriores,
-            metrica,
-            periodoConsultado,
-            periodoAnterior,
-          )
-        : dadosPorMetricaComparativa(
-            vendas,
-            [],
-            metrica,
-            periodoConsultado,
-          ).map(ponto => ({data: ponto.data, rotulo: ponto.rotulo, total: ponto.total})),
-    [
-      metrica,
-      vendas,
-      vendasAnteriores,
-      comparacaoDisponivel,
-      periodoConsultado,
-      periodoAnterior,
-    ],
+    () => compararMetricasDiarias(
+      metricasDiarias, metricasDiariasAnteriores, metrica,
+      periodoConsultado, comparacaoDisponivel ? periodoAnterior : undefined,
+    ),
+    [metricasDiarias, metricasDiariasAnteriores, metrica, periodoConsultado, periodoAnterior, comparacaoDisponivel],
   );
 
   const topProdutos = useMemo(
@@ -288,15 +275,14 @@ export function DashboardView({
     [vendas, metricaTopProdutos],
   );
   const destaques = useMemo(() => calcularDestaques(vendas, resumo), [vendas, resumo]);
-  const sparklineFaturamento = useMemo(() => {
-    return dadosPorMetrica(vendas, "faturamento").map((p) => p.total);
-  }, [vendas]);
-
-  const sparklineTicket = useMemo(() => dadosPorMetrica(vendas, "ticket").map((p) => p.total), [vendas]);
-
-  const sparklinePedidos = useMemo(() => {
-    return dadosPorMetrica(vendas, "notas").map((p) => p.total);
-  }, [vendas]);
+  const sparklines = useMemo(() => ({
+    faturamento: metricasDiarias.map(p => p.faturamento),
+    ticket: metricasDiarias.map(p => p.ticket),
+    pedidos: metricasDiarias.map(p => p.notas),
+  }), [metricasDiarias]);
+  const sparklineFaturamento = sparklines.faturamento;
+  const sparklineTicket = sparklines.ticket;
+  const sparklinePedidos = sparklines.pedidos;
 
   const rankingPorEmpresa = useMemo(() => analiseEmpresas(vendas), [vendas]);
 
