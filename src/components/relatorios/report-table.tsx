@@ -2,7 +2,7 @@
 
 import { Fragment, isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Settings2 } from "lucide-react";
+import { ChevronDown, Settings2, ArrowUp, ArrowDown } from "lucide-react";
 import {
   TableBody,
   TableCell,
@@ -142,6 +142,7 @@ export function ReportTable<T>({
   const [size, setSize] = useState(TAMANHO_PAGINA_PADRAO);
   const [density, setDensity] = useState<"compacta" | "confortavel">("confortavel");
   const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>(() => columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id));
+  const [ordemColunas, setOrdemColunas] = useState<string[]>(() => columns.map(c => c.id));
   const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
   const preferenceKey = report
     ? `syspro:report-table:v3:${report.preferenceScope}:${preferenceId ?? caption ?? label}`
@@ -162,6 +163,7 @@ export function ReportTable<T>({
           density?: "compacta" | "confortavel";
           /** Colunas que o usuário escondeu — novas colunas aparecem por padrão. */
           hiddenColumnIds?: string[];
+          ordemColunas?: string[];
         } | null;
         setSort(saved?.sort === null ? null : saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id && typeof column.value === "function") ? saved.sort : ordenacaoInicial);
         setSize(tamanhoPaginaValido(saved?.size));
@@ -169,6 +171,9 @@ export function ReportTable<T>({
         setPage(1);
         setChaveDrawer(null);
         setDetalhesAbertos({});
+        const ids = columns.map(c => c.id);
+        const ordem = Array.isArray(saved?.ordemColunas) ? saved.ordemColunas.filter(id => ids.includes(id)) : [];
+        setOrdemColunas([...new Set([...ordem, ...ids])]);
         const escondidas = Array.isArray(saved?.hiddenColumnIds) ? saved.hiddenColumnIds.filter((id) =>
           columns.some((column) => column.id === id),
         ) : hiddenColumnIds;
@@ -182,6 +187,7 @@ export function ReportTable<T>({
         setChaveDrawer(null);
         setDetalhesAbertos({});
         setVisibleColumnIds(visibilidadePadrao);
+        setOrdemColunas(columns.map(c => c.id));
       } finally {
         // Só libera a gravação depois de ler a preferência DESTA tabela; senão o
         // efeito de salvar grava a visibilidade antiga (de outra visão) e esconde
@@ -202,13 +208,16 @@ export function ReportTable<T>({
         sort,
         size,
         density,
+        ordemColunas,
         hiddenColumnIds: (JSON.parse(columnIdsKey) as string[]).filter(id => !visibleColumnIds.includes(id)),
       }),
     ); } catch { /* Preferências locais indisponíveis não impedem consulta. */ }
-  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columnIdsKey]);
+  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columnIdsKey, ordemColunas]);
 
   const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
-  const selecionadas = columns.filter(column => idsAtuais.includes(column.id));
+  const ordemAtual = chaveCarregada === identidadePreferencia ? ordemColunas : columns.map(c => c.id);
+  const colunasOrdenadas = [...columns].sort((a, b) => ordemAtual.indexOf(a.id) - ordemAtual.indexOf(b.id));
+  const selecionadas = colunasOrdenadas.filter(column => idsAtuais.includes(column.id));
   const visibleColumns = selecionadas.length ? selecionadas : columns;
   const preferenciasProntas = chaveCarregada === identidadePreferencia;
   const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.every(column => column.value);
@@ -310,11 +319,11 @@ export function ReportTable<T>({
                 <DropdownMenuCheckboxItem checked={density === "confortavel"} onCheckedChange={checked => setDensity(checked ? "confortavel" : "compacta")} onSelect={evento => evento.preventDefault()}>Confortável</DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Colunas · {visibleColumns.length} de {columns.length}</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); setSort(ordenacaoInicial); setSize(TAMANHO_PAGINA_PADRAO); setDensity("confortavel"); setPage(1); }}>
+                <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); setOrdemColunas(columns.map(c => c.id)); setSort(ordenacaoInicial); setSize(TAMANHO_PAGINA_PADRAO); setDensity("confortavel"); setPage(1); }}>
                   Restaurar padrão da tabela
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                {columns.map(column => {
+                {colunasOrdenadas.map(column => {
                   const checked = visibleColumns.some(item => item.id === column.id);
                   return <DropdownMenuCheckboxItem key={column.id} checked={checked} disabled={checked && visibleColumns.length === 1}
                     onSelect={evento => evento.preventDefault()}
@@ -327,6 +336,18 @@ export function ReportTable<T>({
                     {headerText(column.header)}
                   </DropdownMenuCheckboxItem>;
                 })}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Ordem das colunas</DropdownMenuLabel>
+                {colunasOrdenadas.map((column, index) => (
+                  <Fragment key={column.id}>
+                    <DropdownMenuItem disabled={index === 0} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => { const ordem = [...atual]; const i = ordem.indexOf(column.id); if (i > 0) [ordem[i-1], ordem[i]] = [ordem[i], ordem[i-1]]; return ordem; }); }}>
+                      <ArrowUp aria-hidden className="size-3.5" /> Antecipar {headerText(column.header)}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={index === colunasOrdenadas.length - 1} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => { const ordem = [...atual]; const i = ordem.indexOf(column.id); if (i >= 0 && i < ordem.length - 1) [ordem[i], ordem[i+1]] = [ordem[i+1], ordem[i]]; return ordem; }); }}>
+                      <ArrowDown aria-hidden className="size-3.5" /> Adiar {headerText(column.header)}
+                    </DropdownMenuItem>
+                  </Fragment>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </> : null}
