@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buscarComandos, criarLinkNavegacao } from "./navigation";
+import { buscarComandos, criarLinkNavegacao, breadcrumbNavegacao, rotaAtiva, gruposRelatoriosPermitidos } from "./navigation";
 
 describe("Navigation Core", () => {
   it("preserva empresa, período e comparação personalizada", () => {
@@ -27,5 +27,22 @@ describe("Navigation Core", () => {
     expect(buscarComandos("analise_compras", "").map(i => i.id)).toEqual(["compras"]);
     expect(buscarComandos("vendas", "usuarios")).toEqual([]);
     expect(buscarComandos("desconhecido", "")).toEqual([]);
+  });
+});
+
+describe("catálogo e navegação ativa", () => {
+  it("distingue abas do mesmo relatório", () => {
+    expect(rotaAtiva("/relatorios?aba=clientes", "/relatorios", "clientes")).toBe(true);
+    expect(rotaAtiva("/relatorios?aba=clientes", "/relatorios", "margens")).toBe(false);
+  });
+  it("resolve entrega e breadcrumbs pelo catálogo", () => {
+    expect(breadcrumbNavegacao("/dashboard", "")).toEqual({ secao: "Visão Geral", pagina: "Visão 360°" });
+    expect(breadcrumbNavegacao("/relatorios/pedidos", "")).toEqual({ secao: "Relatórios / Entrega", pagina: "Análise de Entrega" });
+    expect(breadcrumbNavegacao("/relatorios", "clientes")).toEqual({ secao: "Relatórios", pagina: "Clientes" });
+  });
+  it("exibe exclusivamente grupos autorizados", () => {
+    const grupos = gruposRelatoriosPermitidos("analise_compras", "/relatorios/compras", "");
+    expect(grupos.map(g => g.label)).toEqual(["Compras"]);
+    expect(grupos[0].links[0].ativo).toBe(true);
   });
 });
