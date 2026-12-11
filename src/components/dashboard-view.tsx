@@ -455,7 +455,7 @@ export function DashboardView({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {arquivo360&&!loading&&!comparando&&pendentes360===0&&<PdfShareDialog arquivo={arquivo360} onClose={()=>setArquivo360(null)}/>}
       <PageHeader
         titulo="Visão 360°"
@@ -664,7 +664,7 @@ export function DashboardView({
         <Card className="min-w-0 border-0 shadow-none xl:col-span-8 flex flex-col justify-between">
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
             <div>
-              <CardTitle className="text-base font-bold text-foreground">
+              <CardTitle className="text-base font-semibold text-foreground">
                 Evolução diária
               </CardTitle>
               <CardDescription className="text-xs">
@@ -677,9 +677,9 @@ export function DashboardView({
 
             <div className="flex w-full min-w-0 flex-wrap items-center gap-1 rounded-lg bg-muted/40 p-1 sm:w-auto sm:self-auto">
               {[
-                { id: "faturamento", label: "Faturamento (R$)" },
+                { id: "faturamento", label: "Faturamento" },
                 { id: "notas", label: "Pedidos / NF" },
-                { id: "ticket", label: "Ticket Médio" },
+                { id: "ticket", label: "Ticket médio" },
               ].map((m) => (
                 <button
                   key={m.id}
@@ -725,14 +725,14 @@ export function DashboardView({
           <CardContent className="flex flex-1 flex-col divide-y divide-linha p-0">
             {destaques.melhorDia ? (
               <div className="px-3 py-2.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Melhor Dia de Vendas
+                <span className="text-xs font-medium text-muted-foreground">
+                  Melhor dia de vendas
                 </span>
                 <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
-                  <span className="font-mono font-bold text-foreground text-sm">
+                  <span className="tabular-nums font-semibold text-foreground text-sm">
                     {destaques.melhorDia.data.split("-").reverse().join("/")}
                   </span>
-                  <span className="num font-semibold text-primary text-base">
+                  <span className="num font-semibold text-foreground text-base">
                     {formatarMoeda(destaques.melhorDia.total)}
                   </span>
                 </div>
@@ -745,7 +745,7 @@ export function DashboardView({
             {destaques.maiorVenda ? (
               <div className="px-3 py-2.5">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Maior Pedido / NF
+                  Maior pedido / NF
                 </span>
                 <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
                   <span className="min-w-0 flex-1 break-words font-medium text-foreground text-xs" title={destaques.maiorVenda.cliente}>
@@ -767,7 +767,7 @@ export function DashboardView({
                   Melhor vendedor
                 </span>
                 <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
-                  <span className="font-semibold text-foreground text-xs truncate max-w-[150px]">
+                  <span className="min-w-0 flex-1 break-words font-medium text-foreground text-xs">
                     {destaques.topVendedor.nome}
                   </span>
                   <span className="num font-semibold text-foreground text-sm">
@@ -856,6 +856,7 @@ export function DashboardView({
                 </CardTitle>
                 <FiltroRelatorio
                   rotulo="Métrica dos produtos"
+                  largura="w-36"
                   valor={metricaTopProdutos}
                   onChange={(valor) => setMetricaTopProdutos(valor as "faturamento" | "lucro")}
                   opcoes={[
