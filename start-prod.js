@@ -79,5 +79,24 @@ process.env.PORT = PORT;
 process.env.HOSTNAME = HOST;
 process.env.NODE_ENV = "production";
 process.env.DATABASE_URL = resolverDatabaseUrl(process.env.DATABASE_URL);
+// Use the installation directory and the absolute database URL before changing cwd.
+const { backup } = require("./scripts/backup-sqlite.cjs");
+const backupDir = process.env.SYSPRO_BACKUP_DIR;
+if (backupDir) process.env.SYSPRO_BACKUP_DIR = path.resolve(installDir, backupDir);
+let backupRunning = false;
+let lastBackup = 0;
+async function backupPeriodico() {
+  if (backupRunning || Date.now() - lastBackup < 24 * 60 * 60 * 1000) return;
+  backupRunning = true;
+  try {
+    const target = await backup({ required: true });
+    if (target) lastBackup = Date.now();
+  } catch (error) {
+    console.error("[backup] Falha:", error.message);
+  } finally { backupRunning = false; }
+}
+const backupTimer = setInterval(() => void backupPeriodico(), 60 * 60 * 1000);
+backupTimer.unref();
+void backupPeriodico();
 process.chdir(standaloneDir);
 require(path.join(standaloneDir, "server.js"));
