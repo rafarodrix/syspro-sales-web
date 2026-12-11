@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { executarConsultaSyspro, LIMITE_GLOBAL_SYSPRO } from "./syspro-concorrencia";
+import { executarConsultaSyspro, LIMITE_GLOBAL_SYSPRO, FilaSysproOcupada } from "./syspro-concorrencia";
 
 function gate() {
   let release!: () => void;
@@ -48,6 +48,28 @@ describe("concorrência Syspro", () => {
     await Promise.all([a,b]);
     expect(tarefa).not.toHaveBeenCalled();
     await expect(executarConsultaSyspro("https://erp-b.test", tarefa)).resolves.toBe(1);
+  });
+
+  it("rejeita sobrecarga por origem e recupera capacidade após cancelamento", async () => {
+    const g = gate();
+    const origem = "https://erp-overload.test";
+    const controller = new AbortController();
+    const tarefa = vi.fn(() => g.promise);
+    const ativas = [executarConsultaSyspro(origem, tarefa), executarConsultaSyspro(origem, tarefa)];
+    const espera = Array.from({ length: 32 }, () => executarConsultaSyspro(origem, tarefa, controller.signal));
+    const resultados = Promise.allSettled(espera);
+    try {
+      await expect(executarConsultaSyspro(origem, tarefa)).rejects.toBeInstanceOf(FilaSysproOcupada);
+      controller.abort();
+      expect((await resultados).every(r => r.status === "rejected")).toBe(true);
+      expect(tarefa).toHaveBeenCalledTimes(2);
+    } finally {
+      controller.abort();
+      g.release();
+      await Promise.all(ativas);
+      await resultados;
+    }
+    await expect(executarConsultaSyspro(origem, async () => 1)).resolves.toBe(1);
   });
 
   it("não bloqueia outra origem e libera vaga após erro", async () => {
