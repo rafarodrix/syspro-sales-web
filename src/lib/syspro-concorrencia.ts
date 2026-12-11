@@ -1,5 +1,12 @@
 import { registrarEvento } from "@/lib/observability";
 
+export class FilaSysproOcupada extends Error {
+  constructor() {
+    super("Fila de consultas Syspro ocupada. Tente novamente em instantes.");
+    this.name = "FilaSysproOcupada";
+  }
+}
+
 export const LIMITE_GLOBAL_SYSPRO = 6;
 const LIMITE_ORIGEM = 2;
 const MAX_ESPERA_ORIGEM = 32;
@@ -33,13 +40,17 @@ export async function executarConsultaSyspro<T>(baseUrl: string, tarefa: () => P
   } else {
     if (fila.length >= MAX_ESPERA_GLOBAL || fila.filter(p => p.origem === origem).length >= MAX_ESPERA_ORIGEM) {
       registrarEvento("syspro_queue_full", { ativos, espera: fila.length });
-      throw new Error("Fila de consultas Syspro ocupada.");
+      throw new FilaSysproOcupada();
     }
     await new Promise<void>((resolve, reject) => {
       const cancelar = () => {
         const i = fila.indexOf(pedido);
-        if (i >= 0) fila.splice(i, 1);
+        if (i < 0) return;
+        fila.splice(i, 1);
+        signal?.removeEventListener("abort", cancelar);
+        registrarEvento("syspro_queue_cancelled", { waitMs: Math.round(performance.now() - inicio), ativos, espera: fila.length });
         reject(signal?.reason);
+        despachar();
       };
       const pedido: Pedido = { origem, iniciar: () => {
         signal?.removeEventListener("abort", cancelar);
@@ -47,6 +58,7 @@ export async function executarConsultaSyspro<T>(baseUrl: string, tarefa: () => P
       } };
       fila.push(pedido);
       signal?.addEventListener("abort", cancelar, { once: true });
+      if (signal?.aborted) cancelar();
     });
   }
   try {
