@@ -575,7 +575,7 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
 }
 
 /** Consolidação canônica por produto; a apresentação define os rótulos e a métrica. */
-function consolidarProdutosVenda(vendas: VendaProduto[]) {
+export function consolidarProdutosVenda(vendas: readonly VendaProduto[]) {
   const produtos = new Map<string, {
     id: string; codigo: string; produto?: string; departamento?: string;
     un: string; quantidade: number; rentabilidade: AcumuladorRentabilidade;
@@ -607,7 +607,17 @@ export function produtosMaisVendidos(
   limite = 6,
   metrica: "faturamento" | "lucro" = "faturamento",
 ): ProdutoRankeado[] {
-  const consolidados = consolidarProdutosVenda(vendas).map(p => ({
+  return rankearProdutosConsolidados(consolidarProdutosVenda(vendas), limite, metrica);
+}
+
+export type ProdutoConsolidado = ReturnType<typeof consolidarProdutosVenda>[number];
+
+export function rankearProdutosConsolidados(
+  produtos: readonly ProdutoConsolidado[],
+  limite = 6,
+  metrica: "faturamento" | "lucro" = "faturamento",
+): ProdutoRankeado[] {
+  const consolidados = produtos.map(p => ({
     ...p, produto: p.produto || "Produto não identificado",
   }));
   const totalMetrica = consolidados.reduce(
@@ -635,6 +645,13 @@ export function calcularCurvaABC(
   vendas: VendaProduto[],
   metrica: MetricaCurvaABC = "faturamento",
 ): RelatorioCurvaABC {
+  return classificarProdutosABC(consolidarProdutosVenda(vendas), metrica);
+}
+
+export function classificarProdutosABC(
+  produtos: readonly ProdutoConsolidado[],
+  metrica: MetricaCurvaABC = "faturamento",
+): RelatorioCurvaABC {
   const valorDaMetrica = (
     item: { total: number; quantidade: number } & IndicadoresRentabilidade,
   ) => {
@@ -643,7 +660,7 @@ export function calcularCurvaABC(
     if (metrica === "custo") return Math.max(0, item.custoReposicao);
     return Math.max(0, item.total);
   };
-  const produtosOrdenados = consolidarProdutosVenda(vendas)
+  const produtosOrdenados = produtos
     .map(({ codigo, faturamento, ...produto }) => {
       const item = {
         ...produto,
