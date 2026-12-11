@@ -46,7 +46,7 @@ export async function obterMovimentosEstoque({
   const paraSyspro = (data: string) => data.includes("-") ? dataInputParaSyspro(data) : data;
   const codigoNormalizado = codigoAuxiliar?.trim().toLocaleUpperCase("pt-BR");
   const chave = chaveConsultaSyspro(empresa, dtInicial, dtFinal, [codigoAuxiliar?.trim() ?? null]);
-  return cacheEstoque.consultar(chave, async () => {
+  return cacheEstoque.consultar(chave, async (consultaSignal) => {
   const dados = await consultarSysproAdaptativamente(
     { inicial: dtInicial, final: dtFinal },
     (janela) => consultarKardex({
@@ -57,7 +57,7 @@ export async function obterMovimentosEstoque({
       dtInicial: paraSyspro(janela.inicial),
       dtFinal: paraSyspro(janela.final),
       codigoAuxiliar: codigoAuxiliar?.trim() || undefined,
-    }, undefined),
+    }, consultaSignal),
   );
 
   return dados
