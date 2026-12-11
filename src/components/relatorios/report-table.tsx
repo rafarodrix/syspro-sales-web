@@ -27,11 +27,7 @@ import { formatarDataInputParaBR } from "@/lib/vendas";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 
-const MIN_LARGURA = 80;
-const MAX_LARGURA = 720;
-function limitarLargura(valor: number) {
-  return Math.max(MIN_LARGURA, Math.min(MAX_LARGURA, Math.round(valor)));
-}
+import { MIN_LARGURA, MAX_LARGURA, limitarLargura, ordenarRegistros, reconciliarPreferencias } from "@/lib/table-engine";
 
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -180,24 +176,16 @@ export function ReportTable<T>({
         if (!ativo) return;
         persistir = resposta.ok;
         const saved = resposta.ok ? resposta.configuracao : null;
-        setSort(saved?.sort === null ? null : saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id && typeof column.value === "function") ? saved.sort : ordenacaoInicial);
-        setSize(tamanhoPaginaValido(saved?.size));
-        setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
+        const estado = reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, saved);
+        setSort(estado.sort);
+        setSize(estado.size);
+        setDensity(estado.density);
         setPage(1);
         setChaveDrawer(null);
         setDetalhesAbertos({});
-        const ids = columns.map(c => c.id);
-        const ordem = Array.isArray(saved?.ordemColunas) ? saved.ordemColunas.filter(id => ids.includes(id)) : [];
-        setOrdemColunas([...new Set([...ordem, ...ids])]);
-        setLarguras(Object.fromEntries(ids.flatMap(id => {
-          const largura = saved?.larguras && Object.hasOwn(saved.larguras, id) ? saved.larguras[id] : undefined;
-          return typeof largura === "number" && Number.isFinite(largura) ? [[id, limitarLargura(largura)]] : [];
-        })));
-        const escondidas = Array.isArray(saved?.hiddenColumnIds) ? saved.hiddenColumnIds.filter((id) =>
-          columns.some((column) => column.id === id),
-        ) : hiddenColumnIds;
-        const visiveis = columns.filter(column => !escondidas.includes(column.id)).map(column => column.id);
-        setVisibleColumnIds(visiveis.length ? visiveis : columns.map(column => column.id));
+        setOrdemColunas(estado.ordemColunas);
+        setLarguras(estado.larguras);
+        setVisibleColumnIds(estado.visibleColumnIds);
       } catch {
         if (!ativo) return;
         setSort(ordenacaoInicial);
@@ -263,21 +251,7 @@ export function ReportTable<T>({
   const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.every(column => column.value);
   const temControles = Boolean(report) || controlesTabela;
   const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles);
-  const sorted = useMemo(() => {
-    const value = columns.find((column) => column.id === sort?.id)?.value;
-    if (!value || !sort) return data;
-    return [...data].sort((a, b) => {
-      const av = value(a),
-        bv = value(b);
-      if (av == null) return bv == null ? 0 : 1;
-      if (bv == null) return -1;
-      const result =
-        typeof av === "number" && typeof bv === "number"
-          ? av - bv
-          : String(av).localeCompare(String(bv), "pt-BR", { numeric: true });
-      return sort.descending ? -result : result;
-    });
-  }, [data, columns, sort]);
+  const sorted = useMemo(() => ordenarRegistros(data, columns, sort), [data, columns, sort]);
   const recorte = useMemo(() => paginarRegistros(sorted, page, size), [sorted, page, size]);
   const totais = useMemo(() => sorted.length && resumo ? resumo(sorted) : null, [sorted, resumo]);
   useEffect(() => {
