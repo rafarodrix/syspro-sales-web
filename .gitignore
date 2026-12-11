@@ -64,3 +64,8 @@ tmp/
 /tools/engineering/node_modules/
 /.engineering-sync-lock/
 /.engineering-stage-*/
+
+# Local database backups (may contain confidential data)
+/backups/
+*.backup.sqlite
+*.backup.sqlite.partial

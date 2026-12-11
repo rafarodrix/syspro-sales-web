@@ -1,12 +1,10 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  ShoppingBasket,
-  Truck,
   BarChart3,
   Wallet,
   ChevronLeft,
@@ -16,6 +14,10 @@ import {
   KeyRound,
   LogOut,
 } from "lucide-react";
+import { salvarWorkspace } from "@/app/actions/workspace";
+import { PreferenceQueue } from "@/lib/preference-queue";
+import { toast } from "sonner";
+import { CompanyHealth } from "@/components/company-health";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
 import { Palette } from "lucide-react";
 import { ThemeMenuItems } from "@/components/theme-menu-items";
@@ -26,8 +28,8 @@ import { Button } from "@/components/ui/button";
 import { BuildUpdateNotice, ConnectionStatus, InstallGuide, AppDiagnostics } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
 import { CommandPalette } from "@/components/command-palette";
-import { itensGerais, itensAdministracao, relatoriosVendas } from "@/lib/navigation";
-import { nomesPerfis, temPermissao } from "@/lib/role-permissions";
+import { itensGerais, itensAdministracao, criarLinkNavegacao, breadcrumbNavegacao, gruposRelatoriosPermitidos } from "@/lib/navigation";
+import { nomesPerfis, temPermissao, rotaInicialPermitida } from "@/lib/role-permissions";
 
 interface Empresa {
   id: string;
@@ -35,16 +37,17 @@ interface Empresa {
   razaoSocial: string;
 }
 
+const filaWorkspace = new PreferenceQueue();
+
 interface AppShellProps {
   userId: string;
+  workspaceInicial: { workspaceSidebarCollapsed: boolean; workspaceReportsExpanded: boolean };
   userName: string;
   userRole: string;
   empresas: Empresa[];
   empresaSelecionada?: string;
   children: React.ReactNode;
 }
-
-const relatoriosSubLinks = relatoriosVendas;
 
 function corDominio(href: string) {
   if (href.startsWith("/financeiro") || href.includes("aba=financeiro")) return "text-dominio-financeiro";
@@ -64,6 +67,7 @@ function extrairIniciais(nome: string): string {
 
 export function AppShell({
   userId,
+  workspaceInicial,
   userName,
   userRole,
   empresas,
@@ -76,53 +80,38 @@ export function AppShell({
 
   const [senhaAberta, setSenhaAberta] = useState(false);
   const { loading: saindo, sair } = useLogout();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(workspaceInicial.workspaceSidebarCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [relatoriosOpen, setRelatoriosOpen] = useState(true);
+  const [relatoriosOpen, setRelatoriosOpen] = useState(workspaceInicial.workspaceReportsExpanded);
   const abrirMenuRef = useRef<HTMLButtonElement>(null);
 
-  // Carregar preferência salva
-  useEffect(() => {
-    let saved: string | null;
-    try { saved = localStorage.getItem("syspro:sidebar:v2:"+userId); } catch { return; }
-    if (saved === null) return;
-    const frame = requestAnimationFrame(() => setCollapsed(saved === "true"));
-    return () => cancelAnimationFrame(frame);
-  }, [userId]);
+  function persistirWorkspace(alteracao: Partial<AppShellProps["workspaceInicial"]>) {
+    void filaWorkspace.executar(userId, async () => {
+      try {
+        if (!await salvarWorkspace(userId, alteracao)) throw new Error("Preferência não salva");
+      } catch {
+        toast.error("Não foi possível salvar a preferência de navegação.", {
+          action: { label: "Tentar novamente", onClick: () => persistirWorkspace(alteracao) },
+        });
+      }
+    });
+  }
 
   function toggleCollapse() {
     const next = !collapsed;
     setCollapsed(next);
-    try { localStorage.setItem("syspro:sidebar:v2:"+userId, String(next)); } catch { /* Preference storage may be unavailable. */ }
+    persistirWorkspace({ workspaceSidebarCollapsed: next });
   }
 
-  // Determinar breadcrumb da página atual
-  const breadcrumb = useMemo(() => {
-    if (pathname.startsWith("/dashboard")) return { secao: "Visão Geral", pagina: "Visão 360°" };
-    if (pathname.startsWith("/vendas")) return { secao: "Comercial", pagina: "Consulta de Vendas" };
-    if (pathname.startsWith("/estoque")) return { secao: "Estoque", pagina: "Movimentações / Kardex" };
-    if (pathname.startsWith("/relatorios/compras")) {
-      return { secao: "Relatórios / Compras", pagina: "Análise de Compras" };
-    }
-    if (pathname.startsWith("/relatorios/entregas") || pathname.startsWith("/relatorios/pedidos")) {
-      return { secao: "Relatórios / Entrega", pagina: "Análise de Entrega" };
-    }
-    if (pathname.startsWith("/relatorios")) {
-      const relatorio = relatoriosSubLinks.find((r) => r.id === abaAtiva);
-      return { secao: "Relatórios", pagina: relatorio ? relatorio.label : "Central de Relatórios" };
-    }
-    if (pathname.startsWith("/usuarios")) return { secao: "Administração", pagina: "Gestão de Usuários" };
-    if (pathname.startsWith("/configuracoes")) return { secao: "Administração", pagina: "Configurações" };
-    if (pathname.startsWith("/financeiro/pagar")) return { secao: "Financeiro", pagina: "Contas a pagar" };
-    if (pathname.startsWith("/financeiro/receber")) return { secao: "Financeiro", pagina: "Contas a receber" };
-    if (pathname.startsWith("/producao")) return { secao: "Geral", pagina: "Produção" };
-    return { secao: "Syspro ERP", pagina: "Visão Geral" };
-  }, [pathname, abaAtiva]);
+  function toggleRelatorios() {
+    const next = !relatoriosOpen;
+    setRelatoriosOpen(next);
+    persistirWorkspace({ workspaceReportsExpanded: next });
+  }
 
-  const podeVerDashboard = temPermissao(userRole, "dashboard:visualizar");
-  const podeVerVendas = temPermissao(userRole, "vendas:visualizar");
+  const breadcrumb = breadcrumbNavegacao(pathname, abaAtiva);
+
   const podeVerRelatorios = temPermissao(userRole, "relatorios:visualizar");
-  const podeVerEstoque = temPermissao(userRole, "estoque:visualizar");
   const podeVerCompras = temPermissao(userRole, "compras:visualizar");
   const podeVerEntregas = temPermissao(userRole, "entregas:visualizar");
   const podeVerAlgumRelatorio = podeVerRelatorios || podeVerCompras || podeVerEntregas;
@@ -133,46 +122,10 @@ export function AppShell({
     : podeVerCompras
       ? "/relatorios/compras"
       : "/relatorios/entregas";
-  const destinoInicial = podeVerDashboard
-    ? "/dashboard"
-    : podeVerVendas
-      ? "/vendas"
-      : podeVerEstoque
-        ? "/estoque"
-        : destinoRelatorios;
+  const destinoInicial = rotaInicialPermitida(userRole);
 
-  function criarLinkComEmpresa(hrefBase: string) {
-    const [path, query] = hrefBase.split("?");
-    const params = new URLSearchParams(query || "");
-
-    if (empresaSelecionada) {
-      params.set("empresa", empresaSelecionada);
-    }
-
-    // Dentro da central de relatórios, carrega o período consultado para o
-    // próximo relatório. Ao entrar em /relatorios vindo de outra área, esses
-    // parâmetros não existem e o servidor usa o mês atual como padrão.
-    if (["/dashboard","/vendas","/relatorios"].includes(pathname) && ["/dashboard","/vendas","/relatorios","/relatorios/compras","/relatorios/entregas","/financeiro/pagar","/financeiro/receber"].includes(path)) {
-      const periodoInicial = searchParams.get("periodoInicial");
-      const periodoFinal = searchParams.get("periodoFinal");
-      const comparacao = searchParams.get("comparacao");
-      const comparacaoInicial = searchParams.get("comparacaoInicial");
-      const comparacaoFinal = searchParams.get("comparacaoFinal");
-      if (periodoInicial && periodoFinal) {
-        params.set("periodoInicial", periodoInicial);
-        params.set("periodoFinal", periodoFinal);
-      }
-      if (comparacao) {
-        params.set("comparacao", comparacao);
-      }
-      if (comparacao === "personalizado" && comparacaoInicial && comparacaoFinal) {
-        params.set("comparacaoInicial", comparacaoInicial);
-        params.set("comparacaoFinal", comparacaoFinal);
-      }
-    }
-
-    const queryString = params.toString();
-    return queryString ? `${path}?${queryString}` : path;
+  function criarLinkComEmpresa(href: string) {
+    return criarLinkNavegacao(href, { pathname, empresa: empresaSelecionada, searchParams });
   }
 
   const linksGerais = itensGerais.filter(item => temPermissao(userRole, item.permissao))
@@ -200,14 +153,7 @@ export function AppShell({
   function renderRelatorios(mobile = false) {
     if (!podeVerAlgumRelatorio) return null;
     const compacto = collapsed && !mobile;
-    const grupos = [
-      { label: "Vendas", links: podeVerRelatorios ? relatoriosVendas.map(item => ({
-        href: `/relatorios?aba=${item.id}`, label: item.label, icon: item.icone,
-        ativo: pathname === "/relatorios" && abaAtiva === item.id,
-      })) : [] },
-      { label: "Compras", links: podeVerCompras ? [{ href: "/relatorios/compras", label: "Análise de Compras", icon: ShoppingBasket, ativo: pathname === "/relatorios/compras" }] : [] },
-      { label: "Entrega", links: podeVerEntregas ? [{ href: "/relatorios/entregas", label: "Análise de Entrega", icon: Truck, ativo: pathname === "/relatorios/entregas" }] : [] },
-    ];
+    const grupos = gruposRelatoriosPermitidos(userRole, pathname, abaAtiva);
     const classe = (ativo: boolean) => `flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs ${mobile ? "min-h-11" : ""} ${ativo ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`;
     return (
       <nav aria-label="Relatórios" className="space-y-1">
@@ -219,11 +165,11 @@ export function AppShell({
         ) : (
           <>
             {mobile ? <span className="block px-2.5 text-xs font-semibold text-muted-foreground">Relatórios</span> :
-              <button type="button" aria-expanded={relatoriosOpen} onClick={() => setRelatoriosOpen(v => !v)}
+              <button type="button" aria-expanded={relatoriosOpen} onClick={toggleRelatorios}
                 className="flex w-full items-center justify-between px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 Relatórios <ChevronDown className={`size-3 ${relatoriosOpen ? "" : "-rotate-90"}`} aria-hidden />
               </button>}
-            {(mobile || relatoriosOpen) && grupos.filter(g => g.links.length).map(g => (
+            {(mobile || relatoriosOpen) && grupos.map(g => (
               <div key={g.label} className="space-y-0.5">
                 <span className="block px-2.5 pt-2 text-[length:var(--texto-xs)] font-medium text-muted-foreground">{g.label}</span>
                 {g.links.map(({href,label,icon: Icone,ativo}) => (
@@ -399,7 +345,7 @@ export function AppShell({
           {/* Lado Direito: Pesquisa e seleção de empresas */}
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5 shrink">
             <div className="hidden sm:block shrink-0">
-            <CommandPalette userRole={userRole} />
+            <CommandPalette userRole={userRole} criarLink={criarLinkComEmpresa} />
             </div>
 
             {empresas.length > 1 && (
@@ -414,6 +360,7 @@ export function AppShell({
           </div>
         </header>
         <ConnectionStatus />
+        <CompanyHealth key={userId} empresas={empresas} selecionada={empresaSelecionada} />
         <BuildUpdateNotice />
 
         {/* Área de Visualização do Conteúdo */}

@@ -405,7 +405,7 @@ export function ComprasView({
                   label="produtos"
                   caption="Produtos para análise de compra"
                   preferenceId={`compras-produtos:${empresaId}`}
-                  hiddenColumnIds={["un", "marca", "vendas", "edv", "ruptura", "custoAquisicao", "custoReposicao", "estoqueAquisicao", "estoqueReposicao", "valorVendido", "valorDevolvido", "vendaLiquida", "margem", "curva"]}
+
                   data={itensFiltrados}
                   rowKey={(item) => `${item.produtoId ?? item.codigo}-${item.produto}`}
                   showExport={false}

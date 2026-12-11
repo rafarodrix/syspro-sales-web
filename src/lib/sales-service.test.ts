@@ -22,6 +22,9 @@ import {
   type EmpresaInfo,
 } from "@/lib/sales-service";
 
+import { cifrarTokenSyspro } from "@/lib/credencial-syspro";
+
+const CHAVE_TESTE = "a".repeat(64);
 const empresaA: EmpresaInfo = {
   id: "a",
   cnpj: "00000000000100",
@@ -53,12 +56,13 @@ function parametros(extra: Partial<Parameters<typeof obterVendas>[0]> = {}) {
 }
 
 beforeEach(() => {
+  vi.stubEnv("SYSPRO_CREDENTIAL_KEY", CHAVE_TESTE);
   limparCacheVendas();
   mocks.consultarVendas.mockReset();
   mocks.checkRateLimit.mockReset().mockReturnValue({ success: true });
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe("serviço de vendas", () => {
   it("consulta, filtra pela empresa e acrescenta metadados", async () => {
@@ -156,14 +160,16 @@ describe("serviço de vendas", () => {
   });
 
   it("não compartilha consultas com tokens diferentes", async () => {
-    const b = { ...empresaB, sysproUseIis: true, sysproToken: "token-b" };
+    const a = { ...empresaA, tokenCifrado: cifrarTokenSyspro("token-a", empresaA.id, CHAVE_TESTE) };
+    const b = { ...empresaB, sysproUseIis: true, tokenCifrado: cifrarTokenSyspro("token-b", empresaB.id, CHAVE_TESTE) };
     mocks.consultarVendas.mockResolvedValue([{ empresa_codigo: "1" }, { empresa_codigo: "2" }]);
-    await obterVendas(parametros({ empresasLiberadas: [empresaA, b], empresaSelecionadaId: "todas" }));
+    await obterVendas(parametros({ empresasLiberadas: [a, b], empresaSelecionadaId: "todas" }));
     expect(mocks.consultarVendas).toHaveBeenCalledTimes(2);
+    expect(mocks.consultarVendas.mock.calls.map(([config]) => config.token).sort()).toEqual(["token-a", "token-b"]);
   });
 
   it.each([
-    { sysproToken: "credencial-nova" },
+    { tokenCifrado: cifrarTokenSyspro("credencial-nova", empresaA.id, CHAVE_TESTE) },
     { sysproBaseUrl: "http://localhost:8081" },
     { sysproUseIis: false },
     { empresaCodigo: "2" },

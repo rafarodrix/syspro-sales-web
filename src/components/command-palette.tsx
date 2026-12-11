@@ -1,21 +1,24 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
+  DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { comandosNavegacao } from "@/lib/navigation";
-import { temPermissao } from "@/lib/role-permissions";
+import { buscarComandos } from "@/lib/navigation";
 
-export function CommandPalette({ userRole }: { userRole: string }) {
+export function CommandPalette({ userRole, criarLink }: { userRole: string; criarLink: (href: string) => string }) {
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState("");
   const router = useRouter();
+  const [indice, setIndice] = useState(0);
+  const lista = useRef<HTMLDivElement>(null);
 
   // Escutar atalho Ctrl+K / Cmd+K
   useEffect(() => {
@@ -29,17 +32,14 @@ export function CommandPalette({ userRole }: { userRole: string }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const filtrados = comandosNavegacao.filter((c) =>
-    temPermissao(userRole, c.permissao) && (
-      c.titulo.toLowerCase().includes(busca.toLowerCase()) ||
-      c.categoria.toLowerCase().includes(busca.toLowerCase())
-    ),
-  );
+  const filtrados = buscarComandos(userRole, busca);
+  const ativo = Math.min(indice, Math.max(0, filtrados.length - 1));
 
   function selecionar(href: string) {
     setAberto(false);
     setBusca("");
-    router.push(href);
+    setIndice(0);
+    router.push(criarLink(href));
   }
 
   return (
@@ -58,32 +58,53 @@ export function CommandPalette({ userRole }: { userRole: string }) {
       </button>
 
       {/* Modal Dialog do Command Palette */}
-      <Dialog open={aberto} onOpenChange={setAberto}>
+      <Dialog open={aberto} onOpenChange={open => { setAberto(open); if (!open) { setBusca(""); setIndice(0); } }}>
         <DialogContent className="max-w-lg p-0 gap-0 overflow-hidden shadow-2xl border-border/80">
+          <DialogTitle className="sr-only">Busca rápida</DialogTitle>
+          <DialogDescription className="sr-only">Localize uma página ou relatório autorizado. Use as setas e Enter para navegar.</DialogDescription>
           <DialogHeader className="p-3 border-b border-border/60 flex flex-row items-center gap-2 space-y-0">
             <Search className="size-4 text-muted-foreground ml-1" />
             <Input
               value={busca}
-              onChange={(e) => setBusca(e.target.value)}
+              aria-label="Buscar página ou relatório"
+              role="combobox"
+              aria-expanded={aberto}
+              aria-autocomplete="list"
+              aria-controls="comandos-navegacao"
+              aria-activedescendant={filtrados[ativo] ? `comando-${filtrados[ativo].id}` : undefined}
+              onChange={e => { setBusca(e.target.value); setIndice(0); }}
+              onKeyDown={e => {
+                if (e.key === "Enter" && filtrados[ativo]) { e.preventDefault(); selecionar(filtrados[ativo].href); }
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  const next = Math.max(0, Math.min(filtrados.length - 1, ativo + (e.key === "ArrowDown" ? 1 : -1)));
+                  setIndice(next);
+                  lista.current?.children[next]?.scrollIntoView({ block: "nearest" });
+                }
+              }}
               placeholder="Digite o nome de uma tela ou relatório..."
               className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 text-sm shadow-none h-9"
               autoFocus
             />
           </DialogHeader>
 
-          <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+          <div ref={lista} id="comandos-navegacao" role="listbox" aria-label="Resultados da busca" className="max-h-80 overflow-y-auto p-2 space-y-1">
             {filtrados.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted-foreground">
+              <div role="status" className="py-8 text-center text-xs text-muted-foreground">
                 Nenhum atalho encontrado para &quot;{busca}&quot;.
               </div>
             ) : (
-              filtrados.map((item) => {
+              filtrados.map((item, index) => {
                 const Icone = item.icone;
                 return (
                   <button
                     key={item.id}
+                    id={`comando-${item.id}`}
+                    role="option"
+                    aria-selected={index === ativo}
+                    tabIndex={-1}
                     onClick={() => selecionar(item.href)}
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-foreground hover:bg-primary/10 hover:text-primary transition-colors text-left group"
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-foreground hover:bg-primary/10 hover:text-primary transition-colors text-left group aria-selected:bg-muted"
                   >
                     <div className="flex items-center gap-2.5">
                       <Icone className={`size-4 ${item.cor || "text-muted-foreground group-hover:text-primary"}`} />

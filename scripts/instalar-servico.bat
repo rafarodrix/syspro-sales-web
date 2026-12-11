@@ -64,11 +64,22 @@ if errorlevel 1 ( pause & exit /b 1 )
 if exist ".next\standalone\.next" xcopy /E /I /Y ".next\static" ".next\standalone\.next\static" >nul
 if exist "public" xcopy /E /I /Y "public" ".next\standalone\public" >nul
 
+echo Backup consistente antes das migrations...
+node scripts\backup-sqlite.mjs
+if errorlevel 1 ( pause & exit /b 1 )
+
 echo Migrations e bootstrap inicial...
 call npm run db:ensure
 if errorlevel 1 ( pause & exit /b 1 )
 call npx prisma migrate deploy
 if errorlevel 1 ( pause & exit /b 1 )
+echo Validando e contraindo credenciais legadas...
+call npx tsx --env-file=.env prisma/contrair-credenciais.ts
+if errorlevel 1 ( pause & exit /b 1 )
+set "SYSPRO_MIGRATION_CONFIRMED=yes"
+call npx tsx --env-file=.env prisma/contrair-credenciais.ts --apply
+if errorlevel 1 ( pause & exit /b 1 )
+set "SYSPRO_MIGRATION_CONFIRMED="
 call npx tsx prisma/seed.ts
 if errorlevel 1 ( pause & exit /b 1 )
 

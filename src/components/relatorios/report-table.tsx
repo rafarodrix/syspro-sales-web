@@ -2,7 +2,7 @@
 
 import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Settings2, ArrowUp, ArrowDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   TableBody,
   TableCell,
@@ -11,11 +11,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TablePagination } from "@/components/table-pagination";
-import { paginarRegistros, tamanhoPaginaValido, TAMANHO_PAGINA_PADRAO } from "@/lib/pagination";
+import { paginarRegistros, tamanhoPaginaValido } from "@/lib/pagination";
 import { TableEmptyState } from "@/components/table-empty-state";
 import { authClient } from "@/lib/auth-client";
-import { carregarPreferenciaTabela, salvarPreferenciaTabela } from "@/app/actions/table-preferences";
-import { toast } from "sonner";
+import { useTablePreferences } from "@/hooks/use-table-preferences";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import { ExportarVisao } from "./exportar-visao";
@@ -25,13 +24,9 @@ import { useBarraRelatorio } from "./report-barra";
 import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { TableControls } from "./table-controls";
 
-const MIN_LARGURA = 80;
-const MAX_LARGURA = 720;
-function limitarLargura(valor: number) {
-  return Math.max(MIN_LARGURA, Math.min(MAX_LARGURA, Math.round(valor)));
-}
+import { MIN_LARGURA, MAX_LARGURA, limitarLargura, ordenarRegistros, ordenarColunas, moverColuna, alternarColuna } from "@/lib/table-engine";
 
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -143,115 +138,38 @@ export function ReportTable<T>({
   const usuarioId = session?.user.id;
   const [detalhesAbertos, setDetalhesAbertos] = useState<Record<string, boolean>>({});
   const [chaveDrawer, setChaveDrawer] = useState<string | null>(null);
-  const [sort, setSort] = useState<{ id: string; descending: boolean } | null>(
-    ordenacaoInicial,
-  );
   const [page, setPage] = useState(1);
-  const [size, setSize] = useState(TAMANHO_PAGINA_PADRAO);
-  const [density, setDensity] = useState<"compacta" | "confortavel">("confortavel");
-  const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>(() => columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id));
-  const [ordemColunas, setOrdemColunas] = useState<string[]>(() => columns.map(c => c.id));
-  const [larguras, setLarguras] = useState<Record<string, number>>({});
   const [arraste, setArraste] = useState<{ identidade: string; id: string; largura: number } | null>(null);
   const gesto = useRef<{ identidade: string; id: string; ponteiro: number; x: number; largura: number } | null>(null);
-  const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
   const preferenceKey = report
     ? `syspro:report-table:v3:${report.preferenceScope}:${preferenceId ?? caption ?? label}`
     : preferenceId && usuarioId ? `syspro:report-table:v4:${JSON.stringify([usuarioId, preferenceId])}` : null;
-  const columnIdsKey = JSON.stringify(columns.map((column) => column.id));
-  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, caption ?? label, columnIdsKey, [...hiddenColumnIds].sort()]);
+  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, caption ?? label, columns.map(c => c.id), [...hiddenColumnIds].sort()]);
   const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
   const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
-
-  const [persistenciaAtiva, setPersistenciaAtiva] = useState(false);
-  const ultimoEstado = useRef<{ identidade: string; json: string | null } | null>(null);
-  const filaGravacao = useRef<Promise<void>>(Promise.resolve());
-
+  const preferencias = useTablePreferences({ usuarioId, preferenceKey, identidade: identidadePreferencia, columns, hiddenColumnIds, ordenacaoInicial });
+  const { sort, size, density, visibleColumnIds, ordemColunas, larguras } = preferencias.estado;
+  const { chaveCarregada } = preferencias;
+  const setSort = (valor: typeof sort) => preferencias.atualizar("sort", valor);
+  const setSize = (valor: number) => preferencias.atualizar("size", valor);
+  const setDensity = (valor: typeof density) => preferencias.atualizar("density", valor);
+  const setVisibleColumnIds = (valor: string[] | ((v: string[]) => string[])) => preferencias.atualizar("visibleColumnIds", valor);
+  const setOrdemColunas = (valor: string[] | ((v: string[]) => string[])) => preferencias.atualizar("ordemColunas", valor);
+  const setLarguras = (valor: Record<string, number> | ((v: Record<string, number>) => Record<string, number>)) => preferencias.atualizar("larguras", valor);
   useEffect(() => {
-    let ativo = true;
-    async function carregar() {
-      let persistir = false;
-      try {
-        // Aguarda as gravações iniciadas nesta instância antes de reler a tabela.
-        await filaGravacao.current;
-        const resposta = preferenceKey && usuarioId
-          ? await carregarPreferenciaTabela(usuarioId, preferenceKey)
-          : { ok: false as const };
-        if (!ativo) return;
-        persistir = resposta.ok;
-        const saved = resposta.ok ? resposta.configuracao : null;
-        setSort(saved?.sort === null ? null : saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id && typeof column.value === "function") ? saved.sort : ordenacaoInicial);
-        setSize(tamanhoPaginaValido(saved?.size));
-        setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
-        setPage(1);
-        setChaveDrawer(null);
-        setDetalhesAbertos({});
-        const ids = columns.map(c => c.id);
-        const ordem = Array.isArray(saved?.ordemColunas) ? saved.ordemColunas.filter(id => ids.includes(id)) : [];
-        setOrdemColunas([...new Set([...ordem, ...ids])]);
-        setLarguras(Object.fromEntries(ids.flatMap(id => {
-          const largura = saved?.larguras && Object.hasOwn(saved.larguras, id) ? saved.larguras[id] : undefined;
-          return typeof largura === "number" && Number.isFinite(largura) ? [[id, limitarLargura(largura)]] : [];
-        })));
-        const escondidas = Array.isArray(saved?.hiddenColumnIds) ? saved.hiddenColumnIds.filter((id) =>
-          columns.some((column) => column.id === id),
-        ) : hiddenColumnIds;
-        const visiveis = columns.filter(column => !escondidas.includes(column.id)).map(column => column.id);
-        setVisibleColumnIds(visiveis.length ? visiveis : columns.map(column => column.id));
-      } catch {
-        if (!ativo) return;
-        setSort(ordenacaoInicial);
-        setSize(TAMANHO_PAGINA_PADRAO);
-        setDensity("confortavel");
-        setPage(1);
-        setChaveDrawer(null);
-        setDetalhesAbertos({});
-        setVisibleColumnIds(visibilidadePadrao);
-        setOrdemColunas(columns.map(c => c.id));
-        setLarguras({});
-      } finally {
-        if (ativo) {
-          ultimoEstado.current = { identidade: identidadePreferencia, json: null };
-          setPersistenciaAtiva(persistir);
-          setChaveCarregada(identidadePreferencia);
-        }
-      }
-    }
-    void carregar();
-    return () => { ativo = false; };
-  // A identidade das colunas controla a leitura, não o array recriado pelo React.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preferenceKey, identidadePreferencia, usuarioId]);
-
-  useEffect(() => {
-    if (!preferenceKey || !usuarioId || !persistenciaAtiva || chaveCarregada !== identidadePreferencia) return;
-    const configuracao = {
-      sort, size, density, ordemColunas, larguras,
-      hiddenColumnIds: (JSON.parse(columnIdsKey) as string[]).filter(id => !visibleColumnIds.includes(id)),
-    };
-    const json = JSON.stringify(configuracao);
-    const anterior = ultimoEstado.current;
-    if (anterior?.identidade !== identidadePreferencia || anterior.json === null) {
-      ultimoEstado.current = { identidade: identidadePreferencia, json };
-      return;
-    }
-    if (anterior.json === json) return;
-    ultimoEstado.current = { identidade: identidadePreferencia, json };
-    filaGravacao.current = filaGravacao.current.then(async () => {
-      try {
-        if (!await salvarPreferenciaTabela(usuarioId, preferenceKey, configuracao)) throw new Error("Preferência não salva");
-      } catch {
-        toast.error("Não foi possível salvar as preferências da tabela.");
-      }
+    let vigente = true;
+    queueMicrotask(() => {
+      if (vigente) { setPage(1); setChaveDrawer(null); setDetalhesAbertos({}); }
     });
-  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columnIdsKey, ordemColunas, larguras, usuarioId, persistenciaAtiva]);
+    return () => { vigente = false; };
+  }, [identidadePreferencia, chaveCarregada]);
 
   const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
   const ordemAtual = chaveCarregada === identidadePreferencia ? ordemColunas : columns.map(c => c.id);
-  const colunasOrdenadas = [...columns].sort((a, b) => ordemAtual.indexOf(a.id) - ordemAtual.indexOf(b.id));
+  const colunasOrdenadas = ordenarColunas(columns, ordemAtual);
   const selecionadas = colunasOrdenadas.filter(column => idsAtuais.includes(column.id));
   const visibleColumns = selecionadas.length ? selecionadas : columns;
-  const preferenciasProntas = chaveCarregada === identidadePreferencia;
+  const preferenciasProntas = preferencias.pronto;
   function larguraColuna(id: string) {
     if (!preferenciasProntas) return undefined;
     return arraste?.identidade === identidadePreferencia && arraste.id === id ? arraste.largura : larguras[id];
@@ -263,23 +181,9 @@ export function ReportTable<T>({
   const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.every(column => column.value);
   const temControles = Boolean(report) || controlesTabela;
   const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles);
-  const sorted = useMemo(() => {
-    const value = columns.find((column) => column.id === sort?.id)?.value;
-    if (!value || !sort) return data;
-    return [...data].sort((a, b) => {
-      const av = value(a),
-        bv = value(b);
-      if (av == null) return bv == null ? 0 : 1;
-      if (bv == null) return -1;
-      const result =
-        typeof av === "number" && typeof bv === "number"
-          ? av - bv
-          : String(av).localeCompare(String(bv), "pt-BR", { numeric: true });
-      return sort.descending ? -result : result;
-    });
-  }, [data, columns, sort]);
+  const sorted = useMemo(() => ordenarRegistros(data, columns, sort), [data, columns, sort]);
   const recorte = useMemo(() => paginarRegistros(sorted, page, size), [sorted, page, size]);
-  const totais = useMemo(() => sorted.length && resumo ? resumo(sorted) : null, [sorted, resumo]);
+  const totais = useMemo(() => resumo && sorted.length ? resumo(sorted) : { label: `${sorted.length.toLocaleString("pt-BR")} ${label}`, itens: [] }, [sorted, resumo, label]);
   useEffect(() => {
     if (page === recorte.pagina) return;
     let ativo = true;
@@ -346,54 +250,28 @@ export function ReportTable<T>({
               }),
             )}
           /> : null}
-          {temControles ? <>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Preferências da tabela" disabled={!preferenciasProntas}>
-                  <Settings2 className="size-3.5" aria-hidden /> <span>Visualização</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw_-_2rem)]">
-                <DropdownMenuLabel>Densidade</DropdownMenuLabel>
-                <DropdownMenuCheckboxItem checked={density === "compacta"} onCheckedChange={checked => setDensity(checked ? "compacta" : "confortavel")} onSelect={evento => evento.preventDefault()}>Compacta</DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem checked={density === "confortavel"} onCheckedChange={checked => setDensity(checked ? "confortavel" : "compacta")} onSelect={evento => evento.preventDefault()}>Confortável</DropdownMenuCheckboxItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Colunas · {visibleColumns.length} de {columns.length}</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); setOrdemColunas(columns.map(c => c.id)); setLarguras({}); setSort(ordenacaoInicial); setSize(TAMANHO_PAGINA_PADRAO); setDensity("confortavel"); setPage(1); }}>
-                  Restaurar padrão da tabela
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {colunasOrdenadas.map(column => {
-                  const checked = visibleColumns.some(item => item.id === column.id);
-                  return <DropdownMenuCheckboxItem key={column.id} checked={checked} disabled={checked && visibleColumns.length === 1}
-                    onSelect={evento => evento.preventDefault()}
-                    onCheckedChange={marcado => setVisibleColumnIds(current => {
-                      const idsValidos = (chaveCarregada === identidadePreferencia ? current : visibilidadePadrao).filter(id => columns.some(item => item.id === id));
-                      const base = idsValidos.length ? idsValidos : columns.map(item => item.id);
-                      if (marcado) return [...new Set([...base, column.id])];
-                      return base.length <= 1 ? base : base.filter(id => id !== column.id);
-                    })}>
-                    {headerText(column.header)}
-                  </DropdownMenuCheckboxItem>;
-                })}
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Ordem das colunas</DropdownMenuLabel>
-                {colunasOrdenadas.map((column, index) => (
-                  <Fragment key={column.id}>
-                    <DropdownMenuItem disabled={index === 0} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => { const ordem = [...atual]; const i = ordem.indexOf(column.id); if (i > 0) [ordem[i-1], ordem[i]] = [ordem[i], ordem[i-1]]; return ordem; }); }}>
-                      <ArrowUp aria-hidden className="size-3.5" /> Antecipar {headerText(column.header)}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={index === colunasOrdenadas.length - 1} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => { const ordem = [...atual]; const i = ordem.indexOf(column.id); if (i >= 0 && i < ordem.length - 1) [ordem[i], ordem[i+1]] = [ordem[i+1], ordem[i]]; return ordem; }); }}>
-                      <ArrowDown aria-hidden className="size-3.5" /> Adiar {headerText(column.header)}
-                    </DropdownMenuItem>
-                  </Fragment>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </> : null}
+          {temControles && <TableControls
+            pronto={preferenciasProntas}
+            density={density}
+            columns={colunasOrdenadas.map(column => ({ id: column.id, label: headerText(column.header) }))}
+            visibleIds={visibleColumns.map(column => column.id)}
+            onDensity={setDensity}
+            onVisibility={(id, marcado) => setVisibleColumnIds(current => {
+              const idsValidos = current.filter(atual => columns.some(column => column.id === atual));
+              return alternarColuna(idsValidos.length ? idsValidos : columns.map(column => column.id), id, marcado);
+            })}
+            onMove={(id, direction) => setOrdemColunas(atual => moverColuna(atual, id, direction))}
+            onReset={() => { preferencias.restaurarPadrao(); setPage(1); }}
+          />}
           {acoesExtras}
         </ReportToolbar>
         ); return barra?.slot ? createPortal(conteudo, barra.slot) : conteudo; })()}
+      {(preferencias.status === "erro-leitura" || preferencias.status === "erro-gravacao") && (
+        <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>{preferencias.status === "erro-leitura" ? "Não foi possível carregar as preferências. Alterações nesta sessão não serão salvas até recuperar a conexão." : "As preferências ainda não foram salvas."}</span>
+          <Button type="button" variant="ghost" size="sm" onClick={preferencias.tentarNovamente}>Tentar novamente</Button>
+        </div>
+      )}
       <ReportTableFrame label={caption ?? `Tabela de ${label}`}>
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         <TableHeader className="bg-[var(--superficie-baixa)]">

@@ -23,6 +23,8 @@ model User {
   updatedAt     DateTime @updatedAt
 
   appearanceMode String @default("system")
+  workspaceSidebarCollapsed Boolean @default(false)
+  workspaceReportsExpanded Boolean @default(true)
 
   sessions Session[]
   accounts Account[]

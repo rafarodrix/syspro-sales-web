@@ -436,3 +436,24 @@ describe("relatorio de compras", () => {
   });
 
 });
+
+describe("projeção em dias encerrados", () => {
+  it("exclui vendas e devoluções de hoje da média sem alterar totais comerciais", () => {
+    const vendas = [
+      { ...venda("A", 100), nf_dt_emissao: "10/12/2026" },
+      { ...venda("A", 5), nf_dt_emissao: "11/12/2026" },
+    ];
+    const movimentos = [{ ...movimento("A", "2026-12-11", "EDV", 2, 50), grupoEstoque: "GERAL", documento: "1" }];
+    const r = montarRelatorioCompras(vendas, movimentos, { inicial: "2026-12-01", final: "2026-12-11" }, undefined, "2026-12-11");
+    expect(r.itens[0].quantidadeVendida).toBe(105);
+    expect(r.itens[0].quantidadeDevolvida).toBe(2);
+    expect(r.itens[0].mediaDiaria).toBe(10);
+    expect(r.itens[0].coberturaDias).toBe(5);
+  });
+  it("não projeta demanda a partir de um único dia incompleto", () => {
+    const r = montarRelatorioCompras([{ ...venda("A", 5), nf_dt_emissao: "11/12/2026" }], [], { inicial: "2026-12-11", final: "2026-12-11" }, undefined, "2026-12-11");
+    expect(r.itens[0].quantidadeVendida).toBe(5);
+    expect(r.itens[0].mediaDiaria).toBe(0);
+    expect(r.itens[0].coberturaDias).toBeNull();
+  });
+});
