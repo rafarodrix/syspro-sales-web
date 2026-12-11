@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -14,6 +14,9 @@ import {
   KeyRound,
   LogOut,
 } from "lucide-react";
+import { salvarWorkspace } from "@/app/actions/workspace";
+import { PreferenceQueue } from "@/lib/preference-queue";
+import { toast } from "sonner";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
 import { Palette } from "lucide-react";
 import { ThemeMenuItems } from "@/components/theme-menu-items";
@@ -33,8 +36,11 @@ interface Empresa {
   razaoSocial: string;
 }
 
+const filaWorkspace = new PreferenceQueue();
+
 interface AppShellProps {
   userId: string;
+  workspaceInicial: { workspaceSidebarCollapsed: boolean; workspaceReportsExpanded: boolean };
   userName: string;
   userRole: string;
   empresas: Empresa[];
@@ -60,6 +66,7 @@ function extrairIniciais(nome: string): string {
 
 export function AppShell({
   userId,
+  workspaceInicial,
   userName,
   userRole,
   empresas,
@@ -72,24 +79,33 @@ export function AppShell({
 
   const [senhaAberta, setSenhaAberta] = useState(false);
   const { loading: saindo, sair } = useLogout();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(workspaceInicial.workspaceSidebarCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [relatoriosOpen, setRelatoriosOpen] = useState(true);
+  const [relatoriosOpen, setRelatoriosOpen] = useState(workspaceInicial.workspaceReportsExpanded);
   const abrirMenuRef = useRef<HTMLButtonElement>(null);
 
-  // Carregar preferência salva
-  useEffect(() => {
-    let saved: string | null;
-    try { saved = localStorage.getItem("syspro:sidebar:v2:"+userId); } catch { return; }
-    if (saved === null) return;
-    const frame = requestAnimationFrame(() => setCollapsed(saved === "true"));
-    return () => cancelAnimationFrame(frame);
-  }, [userId]);
+  function persistirWorkspace(alteracao: Partial<AppShellProps["workspaceInicial"]>) {
+    void filaWorkspace.executar(userId, async () => {
+      try {
+        if (!await salvarWorkspace(userId, alteracao)) throw new Error("Preferência não salva");
+      } catch {
+        toast.error("Não foi possível salvar a preferência de navegação.", {
+          action: { label: "Tentar novamente", onClick: () => persistirWorkspace(alteracao) },
+        });
+      }
+    });
+  }
 
   function toggleCollapse() {
     const next = !collapsed;
     setCollapsed(next);
-    try { localStorage.setItem("syspro:sidebar:v2:"+userId, String(next)); } catch { /* Preference storage may be unavailable. */ }
+    persistirWorkspace({ workspaceSidebarCollapsed: next });
+  }
+
+  function toggleRelatorios() {
+    const next = !relatoriosOpen;
+    setRelatoriosOpen(next);
+    persistirWorkspace({ workspaceReportsExpanded: next });
   }
 
   const breadcrumb = breadcrumbNavegacao(pathname, abaAtiva);
@@ -148,7 +164,7 @@ export function AppShell({
         ) : (
           <>
             {mobile ? <span className="block px-2.5 text-xs font-semibold text-muted-foreground">Relatórios</span> :
-              <button type="button" aria-expanded={relatoriosOpen} onClick={() => setRelatoriosOpen(v => !v)}
+              <button type="button" aria-expanded={relatoriosOpen} onClick={toggleRelatorios}
                 className="flex w-full items-center justify-between px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 Relatórios <ChevronDown className={`size-3 ${relatoriosOpen ? "" : "-rotate-90"}`} aria-hidden />
               </button>}
