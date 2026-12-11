@@ -95,7 +95,7 @@ function ExportDropdownSession({
           );
         })}
 
-        {extras.length > 0 && (onExportarPdf || prepararPdf || onExportarCsv || onImprimir) ? (
+        {extras.length > 0 ? (
           <DropdownMenuSeparator className="my-1 border-border/50" />
         ) : null}
 
