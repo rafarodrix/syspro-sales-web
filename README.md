@@ -12,7 +12,7 @@ Aplicação web local (Next.js) para **consultar e apresentar as vendas do Syspr
 
 ## Requisitos
 
-- Node.js 22+
+- Node.js 26.15.0 e npm 12.2.3
 - API de exportação do Syspro acessível na rede (ex.: `http://localhost:1234`)
 
 ## Setup
