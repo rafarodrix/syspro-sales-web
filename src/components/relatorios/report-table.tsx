@@ -45,7 +45,7 @@ export function ReportTableFrame({
       tabIndex={0}
       role="region"
       aria-label={label}
-      className="w-full min-w-0 overflow-x-auto overscroll-x-contain rounded-md border-y border-linha focus-visible:outline-2 focus-visible:outline-primary print:overflow-visible"
+      className="w-full min-w-0 overflow-x-auto overscroll-x-contain border-b border-linha focus-visible:outline-2 focus-visible:outline-primary print:overflow-visible"
     >
       <table className="w-full border-separate border-spacing-0 text-xs">
         {children}
@@ -266,7 +266,7 @@ export function ReportTable<T>({
     );
   }
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-2">
       {caption && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
       {temBarra && (() => { const conteudo = (
         <ReportToolbar acoes={acoes}>
@@ -371,7 +371,7 @@ export function ReportTable<T>({
                   <button
                     type="button"
                     disabled={!preferenciasProntas}
-                    className="report-table-sort min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
+                    className="group report-table-sort min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
                     onClick={() => {
                       setSort({
                         id: column.id,
@@ -384,7 +384,7 @@ export function ReportTable<T>({
                     {column.header}
                     <span
                       aria-hidden="true"
-                      className="report-table-sort-icon ml-1 text-muted-foreground"
+                      className={cn("report-table-sort-icon ml-1", sort?.id === column.id ? "text-foreground" : "text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}
                     >
                       {sort?.id === column.id
                         ? sort.descending
@@ -485,8 +485,8 @@ export function ReportTable<T>({
         (() => {
           const r = resumo(sorted);
           return (
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2 border-b border-linha px-2 py-2 text-xs">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2 px-2 py-2 text-xs">
+              <span className="text-xs font-medium text-muted-foreground">
                 Total do recorte
               </span>
               <span className="num font-medium text-foreground">
