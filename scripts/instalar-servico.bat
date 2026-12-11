@@ -78,8 +78,8 @@ call npx tsx --env-file=.env prisma/contrair-credenciais.ts
 if errorlevel 1 ( pause & exit /b 1 )
 set "SYSPRO_MIGRATION_CONFIRMED=yes"
 call npx tsx --env-file=.env prisma/contrair-credenciais.ts --apply
-set "SYSPRO_MIGRATION_CONFIRMED="
 if errorlevel 1 ( pause & exit /b 1 )
+set "SYSPRO_MIGRATION_CONFIRMED="
 call npx tsx prisma/seed.ts
 if errorlevel 1 ( pause & exit /b 1 )
 
