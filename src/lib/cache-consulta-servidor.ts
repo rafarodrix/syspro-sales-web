@@ -1,6 +1,13 @@
 import { aguardarConsulta } from "./consulta-compartilhada";
 import { registrarEvento } from "./observability";
 
+type Voo<T> = {
+  controller: AbortController;
+  promessa: Promise<T>;
+  consumidores: number;
+  concluido: boolean;
+};
+
 type Entrada<T> = { data: T; timestamp: number; peso: number };
 
 /** Cache local de resultados já autorizados e filtrados pelo domínio.
@@ -8,7 +15,8 @@ type Entrada<T> = { data: T; timestamp: number; peso: number };
  */
 export class CacheConsultaServidor<T> {
   private cache = new Map<string, Entrada<T>>();
-  private emVoo = new Map<string, Promise<T>>();
+  private emVoo = new Map<string, Voo<T>>();
+  private ativos = new Set<Voo<T>>();
   private geracao = 0;
 
   constructor(private readonly politica: {
@@ -22,6 +30,8 @@ export class CacheConsultaServidor<T> {
     this.geracao++;
     this.cache.clear();
     this.emVoo.clear();
+    for (const voo of this.ativos) voo.controller.abort(this.politica.erroInvalidacao());
+    this.ativos.clear();
   }
 
   private limpar() {
@@ -37,7 +47,20 @@ export class CacheConsultaServidor<T> {
     }
   }
 
-  consultar(chave: string, buscar: () => Promise<T>, opcoes: {
+  private acompanhar(chave: string, voo: Voo<T>, signal?: AbortSignal): Promise<T> {
+    voo.consumidores++;
+    const espera = signal ? AbortSignal.any([signal, voo.controller.signal]) : voo.controller.signal;
+    return aguardarConsulta(voo.promessa, espera).finally(() => {
+      voo.consumidores--;
+      if (!voo.concluido && voo.consumidores === 0 && !voo.controller.signal.aborted) {
+        if (this.emVoo.get(chave) === voo) this.emVoo.delete(chave);
+        voo.controller.abort(new DOMException("Consulta sem consumidores ativos.", "AbortError"));
+        registrarEvento("syspro_inflight_abandoned", { dominio: this.politica.dominio });
+      }
+    });
+  }
+
+  consultar(chave: string, buscar: (signal: AbortSignal) => Promise<T>, opcoes: {
     signal?: AbortSignal; forcar?: boolean; generation: number;
   }): Promise<T> {
     opcoes.signal?.throwIfAborted();
@@ -54,23 +77,34 @@ export class CacheConsultaServidor<T> {
     const existente = this.emVoo.get(chave);
     if (!opcoes.forcar && existente) {
       registrarEvento("syspro_inflight_join", campos);
-      return aguardarConsulta(existente, opcoes.signal);
+      return this.acompanhar(chave, existente, opcoes.signal);
     }
     if (opcoes.forcar) this.cache.delete(chave);
     registrarEvento("syspro_cache_miss", campos);
     const geracao = this.geracao;
-    const promessa = Promise.resolve().then(buscar).then(data => {
+    const controller = new AbortController();
+    const voo: Voo<T> = {
+      controller, consumidores: 0, concluido: false,
+      promessa: Promise.resolve().then(() => {
+        controller.signal.throwIfAborted();
+        return buscar(controller.signal);
+      }).then(data => {
       if (geracao !== this.geracao) throw this.politica.erroInvalidacao();
-      if (this.emVoo.get(chave) === promessa) {
+      controller.signal.throwIfAborted();
+      if (this.emVoo.get(chave) === voo) {
         const peso = this.politica.peso(data);
         if (peso <= this.politica.maxPeso) this.cache.set(chave, { data, timestamp: Date.now(), peso });
         this.limpar();
       }
       return data;
-    }).finally(() => {
-      if (this.emVoo.get(chave) === promessa) this.emVoo.delete(chave);
-    });
-    this.emVoo.set(chave, promessa);
-    return aguardarConsulta(promessa, opcoes.signal);
+      }).finally(() => {
+        voo.concluido = true;
+        this.ativos.delete(voo);
+        if (this.emVoo.get(chave) === voo) this.emVoo.delete(chave);
+      }),
+    };
+    this.ativos.add(voo);
+    this.emVoo.set(chave, voo);
+    return this.acompanhar(chave, voo, opcoes.signal);
   }
 }
