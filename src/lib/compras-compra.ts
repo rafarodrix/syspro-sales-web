@@ -15,6 +15,7 @@ export type SituacaoCompra =
   | "excesso"
   | "sem-demanda"
   | "sem-base"
+  | "sem-base-demanda"
   | "sem-saldo";
 
 export const SITUACOES_COMPRA: Array<{
@@ -28,6 +29,7 @@ export const SITUACOES_COMPRA: Array<{
   { valor: "saudavel", rotulo: "Saudável", descricao: "Cobertura entre 100% e 200% do alvo" },
   { valor: "excesso", rotulo: "Excesso", descricao: "Cobertura acima de 200% do alvo" },
   { valor: "sem-demanda", rotulo: "Sem demanda", descricao: "Nenhuma venda líquida no período" },
+  { valor: "sem-base-demanda", rotulo: "Sem base de demanda", descricao: "Vendeu no período, mas não nos dias encerrados usados na projeção: sem histórico para calcular cobertura" },
   { valor: "sem-base", rotulo: "Sem base de estoque", descricao: "O Kardex não registrou saldo positivo em nenhum dia do período: a base não controla estoque e não há como projetar ruptura" },
   { valor: "sem-saldo", rotulo: "Sem saldo localizado", descricao: "Nenhum movimento do grupo de estoque da empresa até hoje" },
 ];
@@ -67,6 +69,9 @@ export function situacaoEstoque(
   // ausência de controle de estoque. Sem isso, o ritmo ajustado distorceria a compra.
   if (item.semBaseEstoque) return "sem-base";
   if (item.estoqueAtual <= 0) return "ruptura";
+  // Base de demanda zerada (vendeu só no dia corrente, ainda fora da projeção):
+  // cobertura seria infinita e o item cairia como "saudável" sem histórico algum.
+  if (!(item.mediaDiaria > 0)) return "sem-base-demanda";
   const cobertura = item.estoqueAtual / item.mediaDiaria;
   if (cobertura < alvoDias / 2) return "critica";
   if (cobertura < alvoDias) return "abaixo";

@@ -73,6 +73,7 @@ function badgeSituacao(situacao: SituacaoCompra) {
   if (situacao === "critica") return "destructive" as const;
   if (situacao === "abaixo") return "secondary" as const;
   if (situacao === "saudavel") return "default" as const;
+  if (situacao === "sem-base-demanda") return "outline" as const;
   return "outline" as const;
 }
 
@@ -94,6 +95,17 @@ export function ComprasView({
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo | null>(null);
   const [relatorio, setRelatorio] = useState<RelatorioCompras>(RELATORIO_VAZIO);
   const [loading, setLoading] = useState(false);
+  const [referenciaCorte, setReferenciaCorte] = useState<{ hoje: string; base: string } | null>(null);
+
+  // Só no cliente: evita divergência de hidratação com o fuso do servidor.
+  useEffect(() => {
+    const formato = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
+    const hoje = formato.format(new Date());
+    const ontem = new Date(hoje + "T00:00:00Z");
+    ontem.setUTCDate(ontem.getUTCDate() - 1);
+    const paraBR = (iso: string) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+    setReferenciaCorte({ hoje: paraBR(hoje), base: paraBR(ontem.toISOString().slice(0, 10)) });
+  }, []);
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
   const [curva, setCurva] = useState<"todas" | ClasseCurvaCompras>("todas");
@@ -223,7 +235,11 @@ export function ComprasView({
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo="Análise de Compras"
-          meta={`Cobertura alvo ${coberturaAlvoInicial} dias · Grupo de estoque ${grupoEstoquePadrao.includes(";") ? grupoEstoquePadrao.split(";").map((item) => item.trim()).join(" + ") : grupoEstoquePadrao}`}
+          meta={[
+            `Cobertura alvo ${coberturaAlvoInicial} dias`,
+            `Grupo de estoque ${grupoEstoquePadrao.includes(";") ? grupoEstoquePadrao.split(";").map((item) => item.trim()).join(" + ") : grupoEstoquePadrao}`,
+            referenciaCorte ? `Projeção com dias encerrados até ${referenciaCorte.base} · totais incluem ${referenciaCorte.hoje}` : null,
+          ].filter(Boolean).join(" · ")}
         />
         <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>

@@ -81,6 +81,15 @@ describe("decisao de compra", () => {
     expect(rotuloSituacao("sem-saldo")).toBe("Sem saldo localizado");
   });
 
+  it("não avalia cobertura quando a base de demanda é zero (vendeu só no dia corrente)", () => {
+    const vendeuHoje = item({ demandaLiquida: 8, mediaDiaria: 0, estoqueAtual: 16 });
+    expect(situacaoEstoque(vendeuHoje, 30)).toBe("sem-base-demanda");
+    // Sem estoque continua sendo ruptura medida, não falta de histórico.
+    expect(situacaoEstoque(item({ demandaLiquida: 8, mediaDiaria: 0, estoqueAtual: 0 }), 30)).toBe("ruptura");
+    // Com base de demanda o comportamento segue igual.
+    expect(situacaoEstoque(item({ demandaLiquida: 8, mediaDiaria: 2, estoqueAtual: 80 }), 30)).toBe("saudavel");
+  });
+
   it("nao projeta compra para base sem saldo positivo no periodo", () => {
     const semBase = item({ estoqueAtual: -93, mediaDiaria: 10, semBaseEstoque: true, diasComEstoque: 0 });
     expect(sugestaoCompra(semBase, 30)).toBe(0);
