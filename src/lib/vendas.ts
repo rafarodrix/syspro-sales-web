@@ -347,7 +347,13 @@ function acumularRentabilidade(
   venda: VendaProduto,
   fator?: number | null,
 ): void {
-  const margem = calcularMargemItem(venda, fator);
+  acumularMargemCalculada(acumulador, calcularMargemItem(venda, fator));
+}
+
+function acumularMargemCalculada(
+  acumulador: AcumuladorRentabilidade,
+  margem: ReturnType<typeof calcularMargemItem>,
+): void {
   acumulador.faturamento += margem.receita;
   if (margem.custoTotal !== null) {
     acumulador.faturamentoComCusto += margem.receita;
@@ -475,6 +481,7 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
   const cidades = new Map<string, number>();
   const skusPorNotaMap = new Map<string, Set<string>>();
 
+  const rentabilidade = novoAcumuladorRentabilidade();
   let faturamento = 0;
   let faturamentoBruto = 0;
   let descontos = 0;
@@ -489,11 +496,12 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
     const st = paraNumero(venda.produto_vlr_icms_stb);
     const qtd = paraNumero(venda.produto_qtde);
     const chaveNota = chaveDaNota(venda);
-    const sku = `${String(venda.produto_id ?? "").trim()}|${venda.produto_descricao?.trim() ?? ""}`;
+    const sku = normalizarCodigoProduto(venda.produto_id);
     const skusDaNota = skusPorNotaMap.get(chaveNota) ?? new Set<string>();
     skusDaNota.add(sku);
     skusPorNotaMap.set(chaveNota, skusDaNota);
 
+    acumularRentabilidade(rentabilidade, venda);
     faturamento += total;
     faturamentoBruto += valorBrutoItem(venda);
     descontos += desc;
@@ -516,14 +524,13 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
     }
   }
 
-  const notasAgrupadas = agruparVendasPorNota(vendas);
-  const totalNotas = notasAgrupadas.length;
+  // A chave e a normalização são as mesmas do agrupamento detalhado.
+  // O resumo não precisa materializar, ordenar ou recalcular margem por nota.
+  const totalNotas = skusPorNotaMap.size;
   const ticketMedio = totalNotas ? faturamento / totalNotas : 0;
   const itensPorNota = totalNotas ? quantidadeItens / totalNotas : 0;
-  const totalSkusNasNotas = notasAgrupadas.reduce(
-    (total, nota) => total + new Set(nota.itens.map((item) => normalizarCodigoProduto(item.produto_id))).size,
-    0,
-  );
+  let totalSkusNasNotas = 0;
+  for (const skus of skusPorNotaMap.values()) totalSkusNasNotas += skus.size;
   const skusPorNota = totalNotas ? totalSkusNasNotas / totalNotas : 0;
   const taxaDesconto = calcularPercentual(descontos, faturamentoBruto);
   const taxaFrete = calcularPercentual(frete, faturamento);
@@ -539,7 +546,7 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
   const totalClientes = clienteNotasCount.size;
   const percentualRecorrencia =
     clientesCadastradosCount > 0 ? (clientesRecorrentes / clientesCadastradosCount) * 100 : 0;
-  const margens = resumirMargens(vendas);
+  const margens = finalizarRentabilidade(rentabilidade);
 
   return {
     faturamento,
@@ -567,56 +574,51 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
   };
 }
 
+/** Consolidação canônica por produto; a apresentação define os rótulos e a métrica. */
+export function consolidarProdutosVenda(vendas: readonly VendaProduto[]) {
+  const produtos = new Map<string, {
+    id: string; codigo: string; produto?: string; departamento?: string;
+    un: string; quantidade: number; rentabilidade: AcumuladorRentabilidade;
+  }>();
+  for (const venda of vendas) {
+    const id = normalizarCodigoProduto(venda.produto_id);
+    let atual = produtos.get(id);
+    if (!atual) {
+      atual = {
+        id, codigo: venda.produto_codigo_auxiliar?.trim() || "",
+        produto: venda.produto_descricao?.trim(),
+        departamento: venda.produto_departamento?.trim(),
+        un: venda.produto_un?.trim() || "UN",
+        quantidade: 0, rentabilidade: novoAcumuladorRentabilidade(),
+      };
+      produtos.set(id, atual);
+    }
+    atual.quantidade += paraNumero(venda.produto_qtde);
+    acumularRentabilidade(atual.rentabilidade, venda);
+  }
+  return [...produtos.values()].map(({ rentabilidade, ...produto }) => ({
+    ...produto, faturamento: rentabilidade.faturamento,
+    ...finalizarRentabilidade(rentabilidade),
+  }));
+}
+
 export function produtosMaisVendidos(
   vendas: VendaProduto[],
   limite = 6,
   metrica: "faturamento" | "lucro" = "faturamento",
 ): ProdutoRankeado[] {
-  const produtosMap = new Map<
-    string,
-    {
-      id: string;
-      codigo: string;
-      produto: string;
-      faturamento: number;
-      quantidade: number;
-      departamento?: string;
-      un: string;
-      rentabilidade: AcumuladorRentabilidade;
-    }
-  >();
+  return rankearProdutosConsolidados(consolidarProdutosVenda(vendas), limite, metrica);
+}
 
-  for (const venda of vendas) {
-    const id = normalizarCodigoProduto(venda.produto_id);
-    const nome = venda.produto_descricao?.trim() || "Produto não identificado";
-    const chave = id;
-    const total = valorItem(venda);
-    const qtd = paraNumero(venda.produto_qtde);
+export type ProdutoConsolidado = ReturnType<typeof consolidarProdutosVenda>[number];
 
-    const atual = produtosMap.get(chave);
-    if (atual) {
-      atual.faturamento += total;
-      atual.quantidade += qtd;
-      acumularRentabilidade(atual.rentabilidade, venda);
-    } else {
-      const rentabilidade = novoAcumuladorRentabilidade();
-      acumularRentabilidade(rentabilidade, venda);
-      produtosMap.set(chave, {
-        id,
-        codigo: venda.produto_codigo_auxiliar?.trim() || "",
-        produto: nome,
-        faturamento: total,
-        quantidade: qtd,
-        departamento: venda.produto_departamento?.trim(),
-        un: venda.produto_un?.trim() || "UN",
-        rentabilidade,
-      });
-    }
-  }
-
-  const consolidados = [...produtosMap.values()].map(({ rentabilidade, ...p }) => ({
-    ...p,
-    ...finalizarRentabilidade(rentabilidade),
+export function rankearProdutosConsolidados(
+  produtos: readonly ProdutoConsolidado[],
+  limite = 6,
+  metrica: "faturamento" | "lucro" = "faturamento",
+): ProdutoRankeado[] {
+  const consolidados = produtos.map(p => ({
+    ...p, produto: p.produto || "Produto não identificado",
   }));
   const totalMetrica = consolidados.reduce(
     (total, item) => total + Math.max(0, metrica === "lucro" ? item.lucroBruto : item.faturamento),
@@ -643,48 +645,13 @@ export function calcularCurvaABC(
   vendas: VendaProduto[],
   metrica: MetricaCurvaABC = "faturamento",
 ): RelatorioCurvaABC {
-  const produtosMap = new Map<
-    string,
-    {
-      id: string;
-      codigoReferencia: string;
-      produto: string;
-      departamento: string;
-      un: string;
-      quantidade: number;
-      total: number;
-      rentabilidade: AcumuladorRentabilidade;
-    }
-  >();
+  return classificarProdutosABC(consolidarProdutosVenda(vendas), metrica);
+}
 
-  for (const venda of vendas) {
-    const id = normalizarCodigoProduto(venda.produto_id);
-    const nome = venda.produto_descricao?.trim() || "Produto sem descrição";
-    const chave = id;
-    const total = valorItem(venda);
-    const qtd = paraNumero(venda.produto_qtde);
-
-    const atual = produtosMap.get(chave);
-    if (atual) {
-      atual.total += total;
-      atual.quantidade += qtd;
-      acumularRentabilidade(atual.rentabilidade, venda);
-    } else {
-      const rentabilidade = novoAcumuladorRentabilidade();
-      acumularRentabilidade(rentabilidade, venda);
-      produtosMap.set(chave, {
-        id,
-        codigoReferencia: venda.produto_codigo_auxiliar?.trim() || "",
-        produto: nome,
-        departamento: venda.produto_departamento?.trim() || "Sem departamento",
-        un: venda.produto_un?.trim() || "UN",
-        quantidade: qtd,
-        total,
-        rentabilidade,
-      });
-    }
-  }
-
+export function classificarProdutosABC(
+  produtos: readonly ProdutoConsolidado[],
+  metrica: MetricaCurvaABC = "faturamento",
+): RelatorioCurvaABC {
   const valorDaMetrica = (
     item: { total: number; quantidade: number } & IndicadoresRentabilidade,
   ) => {
@@ -693,14 +660,16 @@ export function calcularCurvaABC(
     if (metrica === "custo") return Math.max(0, item.custoReposicao);
     return Math.max(0, item.total);
   };
-  const produtosOrdenados = [...produtosMap.values()]
-    .map(({ rentabilidade, ...produto }) => {
-      const indicadores = finalizarRentabilidade(rentabilidade);
-      return {
+  const produtosOrdenados = produtos
+    .map(({ codigo, faturamento, ...produto }) => {
+      const item = {
         ...produto,
-        ...indicadores,
-        valorClassificacao: valorDaMetrica({ ...produto, ...indicadores }),
+        codigoReferencia: codigo,
+        produto: produto.produto || "Produto sem descrição",
+        departamento: produto.departamento || "Sem departamento",
+        total: faturamento,
       };
+      return { ...item, valorClassificacao: valorDaMetrica(item) };
     })
     .sort((a, b) => b.valorClassificacao - a.valorClassificacao);
   const valorTotal = produtosOrdenados.reduce(
@@ -1529,6 +1498,7 @@ export function analiseEvolucaoVendas(
       paraNumero(venda.produto_vlr_seguro) +
       paraNumero(venda.produto_vlr_outros);
     const nota = chaveDaNota(venda);
+    const margem = calcularMargemItem(venda, fatorDe?.(venda));
     faturamentoComData += total;
 
     for (const [chave, mapa] of [[chaveDia, diario], [chaveMes, mensal]] as const) {
@@ -1545,7 +1515,7 @@ export function analiseEvolucaoVendas(
       atual.acrescimos += acrescimo;
       atual.descontos += desconto;
       atual.notas.add(nota);
-      acumularRentabilidade(atual.rentabilidade, venda, fatorDe?.(venda));
+      acumularMargemCalculada(atual.rentabilidade, margem);
       mapa.set(chave, atual);
     }
   }
@@ -1814,20 +1784,58 @@ export function calcularPeriodoAnterior(
   };
 }
 
-export function dadosPorMetricaComparativa(
-  vendasAtuais: VendaProduto[],
-  vendasAnteriores: VendaProduto[],
+/** Uma agregação por recorte; a escolha da métrica não percorre novamente as vendas. */
+export type DiaMetricasVendas = { data: string; faturamento: number; notas: number; itens: number; ticket: number };
+
+export function agregarMetricasDiarias(vendas: readonly VendaProduto[]): DiaMetricasVendas[] {
+  const dias = new Map<string, { faturamento: number; notas: Set<string>; itens: number }>();
+  for (const venda of vendas) {
+    const info = extrairDataInfo(venda.nf_dt_emissao);
+    if (!info) continue;
+    const data = [String(info.ano).padStart(4, "0"), String(info.mes).padStart(2, "0"), String(info.dia).padStart(2, "0")].join("-");
+    let dia = dias.get(data);
+    if (!dia) {
+      dia = { faturamento: 0, notas: new Set<string>(), itens: 0 };
+      dias.set(data, dia);
+    }
+    dia.faturamento += valorItem(venda);
+    dia.notas.add(chaveDaNota(venda));
+    dia.itens += paraNumero(venda.produto_qtde);
+  }
+  return [...dias].map(([data, dia]) => ({
+    data, faturamento: dia.faturamento, notas: dia.notas.size, itens: dia.itens,
+    ticket: dia.notas.size > 0 ? dia.faturamento / dia.notas.size : 0,
+  })).sort((a, b) => dataParaOrdem(a.data) - dataParaOrdem(b.data));
+}
+
+export function selecionarMetricaDiaria(
+  dias: readonly DiaMetricasVendas[],
+  metrica: MetricaDeVendas,
+  periodo?: Periodo,
+): PontoFaturamento[] {
+  const pontos = dias.map(dia => ({ data: dia.data, rotulo: dia.data, total: dia[metrica] }));
+  if (!periodo) return pontos;
+  const agregados = new Map(pontos.map(ponto => [ponto.data, ponto.total]));
+  const completos: PontoFaturamento[] = [];
+  const cursor = new Date(`${periodo.inicial}T00:00:00Z`);
+  const fim = new Date(`${periodo.final}T00:00:00Z`);
+  while (cursor <= fim) {
+    const data = cursor.toISOString().slice(0, 10);
+    completos.push({ data, rotulo: data, total: agregados.get(data) ?? 0 });
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return completos;
+}
+
+export function compararMetricasDiarias(
+  atuais: readonly DiaMetricasVendas[],
+  anteriores: readonly DiaMetricasVendas[],
   metrica: MetricaDeVendas,
   periodoAtual?: Periodo,
   periodoAnterior?: Periodo,
 ): PontoFaturamento[] {
-  const pontosAtuais = periodoAtual
-    ? preencherSerieDiaria(vendasAtuais, metrica, periodoAtual)
-    : agruparPorDia(vendasAtuais, metrica);
-  const pontosAnteriores = periodoAnterior
-    ? preencherSerieDiaria(vendasAnteriores, metrica, periodoAnterior)
-    : agruparPorDia(vendasAnteriores, metrica);
-
+  const pontosAtuais = selecionarMetricaDiaria(atuais, metrica, periodoAtual);
+  const pontosAnteriores = selecionarMetricaDiaria(anteriores, metrica, periodoAnterior);
   const paraTimestamp = (data: string) => {
     const iso = /^\d{4}-\d{2}-\d{2}$/.test(data)
       ? data
@@ -1857,90 +1865,19 @@ export function dadosPorMetricaComparativa(
   });
 }
 
-export function dadosPorMetrica(
-  vendas: VendaProduto[],
+
+export function dadosPorMetricaComparativa(
+  vendasAtuais: VendaProduto[],
+  vendasAnteriores: VendaProduto[],
   metrica: MetricaDeVendas,
+  periodoAtual?: Periodo,
+  periodoAnterior?: Periodo,
 ): PontoFaturamento[] {
-  return agruparPorDia(vendas, metrica);
+  return compararMetricasDiarias(agregarMetricasDiarias(vendasAtuais), agregarMetricasDiarias(vendasAnteriores), metrica, periodoAtual, periodoAnterior);
 }
 
-function agruparPorDia(
-  vendas: VendaProduto[],
-  metrica: MetricaDeVendas,
-): PontoFaturamento[] {
-  const faturamento = new Map<string, number>();
-  const notas = new Map<string, Set<string>>();
-  const quantidades = new Map<string, number>();
-
-  for (const venda of vendas) {
-    const info = extrairDataInfo(venda.nf_dt_emissao);
-    if (!info) continue;
-    const data = [
-      String(info.ano).padStart(4, "0"),
-      String(info.mes).padStart(2, "0"),
-      String(info.dia).padStart(2, "0"),
-    ].join("-");
-
-    faturamento.set(data, (faturamento.get(data) ?? 0) + valorItem(venda));
-
-    const notasDoDia = notas.get(data) ?? new Set<string>();
-    notasDoDia.add(chaveDaNota(venda));
-    notas.set(data, notasDoDia);
-
-    quantidades.set(
-      data,
-      (quantidades.get(data) ?? 0) + paraNumero(venda.produto_qtde),
-    );
-  }
-
-  const datas = new Set([
-    ...faturamento.keys(),
-    ...notas.keys(),
-    ...quantidades.keys(),
-  ]);
-
-  return [...datas]
-    .map((data) => {
-      const fat = faturamento.get(data) ?? 0;
-      const qtdNotas = notas.get(data)?.size ?? 0;
-      const total =
-        metrica === "faturamento"
-          ? fat
-          : metrica === "notas"
-            ? qtdNotas
-            : metrica === "ticket"
-              ? qtdNotas > 0
-                ? fat / qtdNotas
-                : 0
-              : quantidades.get(data) ?? 0;
-      return { data, total, rotulo: data };
-    })
-    .sort((a, b) => dataParaOrdem(a.data) - dataParaOrdem(b.data));
-}
-
-function preencherSerieDiaria(
-  vendas: VendaProduto[],
-  metrica: MetricaDeVendas,
-  periodo: Periodo,
-): PontoFaturamento[] {
-  const agregados = new Map(
-    agruparPorDia(vendas, metrica).map((ponto) => [ponto.data, ponto.total]),
-  );
-  const pontos: PontoFaturamento[] = [];
-  const cursor = new Date(`${periodo.inicial}T00:00:00Z`);
-  const fim = new Date(`${periodo.final}T00:00:00Z`);
-
-  while (cursor <= fim) {
-    const data = cursor.toISOString().slice(0, 10);
-    pontos.push({
-      data,
-      rotulo: data,
-      total: agregados.get(data) ?? 0,
-    });
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-
-  return pontos;
+export function dadosPorMetrica(vendas: VendaProduto[], metrica: MetricaDeVendas): PontoFaturamento[] {
+  return selecionarMetricaDiaria(agregarMetricasDiarias(vendas), metrica);
 }
 
 export function calcularDestaques(
@@ -2087,10 +2024,12 @@ export function calcularVariacoesPeriodo(
   vendasAtuais: VendaProduto[],
   vendasAnteriores: VendaProduto[],
 ): VariacoesPeriodoVendas {
-  const atual = resumoVendas(vendasAtuais);
-  const anterior = resumoVendas(vendasAnteriores);
+  return compararResumosVendas(resumoVendas(vendasAtuais), resumoVendas(vendasAnteriores), vendasAnteriores.length > 0);
+}
+
+export function compararResumosVendas(atual: ResumoVendas, anterior: ResumoVendas, temAnterior: boolean): VariacoesPeriodoVendas {
   return {
-    temAnterior: vendasAnteriores.length > 0,
+    temAnterior,
     faturamento: calcularVariacao(atual.faturamento, anterior.faturamento),
     notas: calcularVariacao(atual.notas, anterior.notas),
     ticketMedio: calcularVariacao(atual.ticketMedio, anterior.ticketMedio),
@@ -2468,8 +2407,10 @@ export function classeAPerdendoParticipacao(
   vendasAnteriores: VendaProduto[],
   limite = 5,
 ): QuedaParticipacaoClasseA[] {
-  const atual = calcularCurvaABC(vendasAtuais);
-  const anterior = calcularCurvaABC(vendasAnteriores);
+  return compararParticipacaoClasseA(calcularCurvaABC(vendasAtuais), calcularCurvaABC(vendasAnteriores), limite);
+}
+
+export function compararParticipacaoClasseA(atual: RelatorioCurvaABC, anterior: RelatorioCurvaABC, limite = 5): QuedaParticipacaoClasseA[] {
   const anteriorMap = new Map(
     anterior.itens.map((item) => [`${item.id}|${item.produto}`, item]),
   );
@@ -2507,8 +2448,12 @@ export function mudancaMixTopProdutos(
   vendasAnteriores: VendaProduto[],
   topN = 10,
 ): MudancaMixTop {
-  const atual = calcularCurvaABC(vendasAtuais).itens.slice(0, topN);
-  const anterior = calcularCurvaABC(vendasAnteriores).itens.slice(0, topN);
+  return compararMixABC(calcularCurvaABC(vendasAtuais), calcularCurvaABC(vendasAnteriores), topN);
+}
+
+export function compararMixABC(abcAtual: RelatorioCurvaABC, abcAnterior: RelatorioCurvaABC, topN = 10): MudancaMixTop {
+  const atual = abcAtual.itens.slice(0, topN);
+  const anterior = abcAnterior.itens.slice(0, topN);
   const chavesAnterior = new Set(
     anterior.map((item) => `${item.id}|${item.produto}`),
   );

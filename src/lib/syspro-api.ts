@@ -1,5 +1,5 @@
 import { sanitizarSysproUrl } from "@/lib/validations";
-import { executarConsultaSyspro } from "@/lib/syspro-concorrencia";
+import { executarConsultaSyspro, FilaSysproOcupada } from "@/lib/syspro-concorrencia";
 import { circuitoSyspro, CircuitoSysproAberto } from "@/lib/syspro-circuit-breaker";
 import { medirOperacao } from "@/lib/observability";
 
@@ -228,6 +228,7 @@ export async function requisitarSyspro<T>(
     } catch (error) {
       if (options.signal?.aborted) throw options.signal.reason;
       if (timeout.aborted) throw new SysproApiError("Tempo limite da consulta Syspro excedido.", 504);
+      if (error instanceof FilaSysproOcupada) throw new SysproApiError(error.message, 503);
       if (error instanceof CircuitoSysproAberto) throw new SysproApiError(error.message, 503);
       if (error instanceof SysproApiError) throw error;
       throw new SysproApiError("Não foi possível concluir a comunicação com o SysproServer.", 502);

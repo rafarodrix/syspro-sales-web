@@ -1,0 +1,3 @@
+# Configuração de runtime por domínio
+- Validar credenciais e configurações no domínio proprietário; não descartar autenticação válida porque uma integração independente contém parâmetro inválido. Reusar schemas existentes por projeção, sem duplicar fontes de verdade. Não substituir credencial ausente/inválida por valor permissivo. Diferenciar configuração ausente, inválida e falha de transporte, sem registrar valores sensíveis.
+- Testar uma integração inválida com outra válida, credenciais ausentes/incorretas e leitura real após escrita. Readiness deve verificar os contratos essenciais entre serviços; separar liveness, prontidão e consulta leve de versão. Não declarar serviço saudável apenas pela presença de variáveis. Monitorar falhas sem expor payloads ou segredos.

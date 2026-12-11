@@ -4,7 +4,6 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ChartDataTable } from "@/components/analytics/chart-data-table";
 import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
-import { CreditCard } from "lucide-react";
 import type { ItemRankeado } from "@/lib/vendas";
 import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
 import {
@@ -131,8 +130,7 @@ export function PieChartCard({
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <CreditCard className="size-4 text-primary" />
-            <CardTitle className="text-base font-bold text-foreground">
+            <CardTitle className="text-base font-semibold text-foreground">
               {titulo}
             </CardTitle>
           </div>
@@ -188,8 +186,8 @@ export function PieChartCard({
 
               {/* Informação Central no Donut */}
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center p-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground truncate max-w-[110px]">
-                  {activeItem ? activeItem.nome : "Total Declarado"}
+                <span className="text-xs font-medium text-muted-foreground truncate max-w-[110px]">
+                  {activeItem ? activeItem.nome : "Total declarado"}
                 </span>
                 <span className="num text-xs sm:text-sm font-semibold text-foreground truncate max-w-[120px]">
                   {activeItem
@@ -205,7 +203,7 @@ export function PieChartCard({
             </div>
 
             {/* Legenda Lateral Interativa com Links */}
-            <div className="flex flex-col gap-2 sm:col-span-6">
+            <div className="flex min-w-0 flex-col gap-1 sm:col-span-6">
               {fatias.map((item, index) => {
                 const isHovered = hoveredIndex === index;
                 const href =
@@ -217,7 +215,7 @@ export function PieChartCard({
                   <div
                     onMouseEnter={() => setHoveredIndex(index)}
                     onMouseLeave={() => setHoveredIndex(null)}
-                    className={`flex min-h-11 flex-wrap items-center justify-between gap-1 rounded-lg p-2 text-xs ${
+                    className={`flex min-h-11 flex-wrap items-center justify-between gap-1 rounded-md px-2 py-1 text-xs ${
                       isHovered
                         ? "bg-muted"
                         : "hover:bg-muted/50"
@@ -237,11 +235,11 @@ export function PieChartCard({
                     </div>
 
                     <div className="flex flex-wrap items-baseline gap-2 num text-[length:var(--texto-xs)]">
-                      <span className="font-bold text-foreground">
+                      <span className="font-semibold text-foreground">
                         {formatarMoeda(item.total)}
                       </span>
                       <span className="text-muted-foreground text-[11px]">
-                        ({formatarPercentual(item.percentual, 1)})
+                        {formatarPercentual(item.percentual, 1)}
                       </span>
                     </div>
                   </div>

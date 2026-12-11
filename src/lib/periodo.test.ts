@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { erroPeriodo, erroPeriodoSemLimite, normalizarDataIso } from "./periodo";
+import { diasPeriodoInclusivo, erroPeriodo, erroPeriodoSemLimite, normalizarDataIso } from "./periodo";
 
 describe("validação do período de BI", () => {
   it("aceita intervalo inclusivo de até 366 dias", () => {
@@ -20,5 +20,17 @@ describe("validação do período de BI", () => {
   it("normaliza datas brasileiras sem alterar datas ISO", () => {
     expect(normalizarDataIso("20/10/2026")).toBe("2026-10-20");
     expect(normalizarDataIso("2026-10-20")).toBe("2026-10-20");
+  });
+});
+
+describe("dias civis inclusivos", () => {
+  it.each([
+    ["2024-02-28", "2024-03-01", 3],
+    ["2026-12-31", "2027-01-01", 2],
+    ["2026-12-11", "2026-12-11", 1],
+    ["2026-02-30", "2026-03-01", 0],
+    ["2026-12-12", "2026-12-11", 0],
+  ] as const)("conta %s a %s", (inicial, final, dias) => {
+    expect(diasPeriodoInclusivo({ inicial, final })).toBe(dias);
   });
 });

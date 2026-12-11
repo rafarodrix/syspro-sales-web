@@ -1,0 +1,7 @@
+# Instalação e atualização
+Inventariar versões, configuração, espaço, rede, roles, volumes e dependências. Build não executa migration; ferramentas privadas fora do runtime. Provisionamento restrito e idempotente, concorrência controlada, credenciais fora de Git, privilégios administrativos separados. Validar instalação limpa e upgrade descartável; confirmar schema e dados, health e smoke funcional. Não usar banco ou serviços reais sem autorização.
+## Backup, restore e rollback
+Definir dados/volumes, roles, segredos e dependências externas a recuperar; política de retenção e recuperação conforme objetivo local. Proteger cópia e chave separadamente; checksum não é confidencialidade. Testar restauração em ambiente descartável, verificar integridade e acesso, preservar originais. Rollback de imagem não garante reversão de schema; definir compatibilidade e recuperação antes de alterar. Não restaurar sobre produção automaticamente.
+## Infra e observabilidade
+Conferir Dockerfile/Compose, targets e limites reais; medir CPU/RAM/IO, espaço, latência e erros. Correlation ID, timestamps, estado e motivo da última falha; redigir segredos. Healthcheck não substitui smoke. Dokploy/Vercel seguem procedimentos do produto; não criar nova infraestrutura nem reiniciar serviços sem diagnóstico. Preservar gates CI e separação de build/deploy.
+Fontes: [Docker build best practices](https://docs.docker.com/build/building/best-practices/), [multi-stage](https://docs.docker.com/build/building/multi-stage/).

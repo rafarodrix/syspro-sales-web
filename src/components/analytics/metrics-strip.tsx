@@ -17,23 +17,21 @@ export interface MetricsStripItem {
  * Faixa compacta de indicadores de contexto — padrão único do app
  * (análise de compras, relatórios de vendas e visões analíticas).
  *
- * Separadores desenhados nas próprias células (borda direita/inferior) em vez
- * de fundo no contêiner: como a última linha quase nunca fecha a grade, o
- * fundo do contêiner aparecia como bloco cinza vazio no fim da faixa.
+ * Hierarquia por espaçamento e tipografia, sem grade de bordas.
  */
 export function MetricsStrip({ itens }: { itens: MetricsStripItem[] }) {
   return (
-    <div className="grid overflow-hidden bg-background [grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr))]">
+    <div className="grid gap-x-5 gap-y-3 py-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr))]">
       {itens.map((item) => (
         <div
           key={item.rotulo}
           title={item.definicao}
-          className={`-mr-px -mb-px @container flex min-w-0 flex-col gap-1 border-r border-b border-linha px-3.5 py-2.5 ${
+          className={`@container flex min-w-0 flex-col gap-1 py-1 ${
                       item.definicao ? "cursor-help" : ""
                     }`}
         >
           <div className="flex items-center justify-between gap-1">
-          <span className="break-words text-[length:var(--texto-2xs)] font-medium uppercase tracking-wide text-muted-foreground">
+          <span className="break-words text-xs font-medium text-muted-foreground">
             {item.rotulo}
           </span>
           {item.rastreabilidade && <MetricTrace titulo={item.rotulo} dados={item.rastreabilidade} />}

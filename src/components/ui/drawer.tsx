@@ -33,7 +33,7 @@ function Drawer({
   return (
     <DialogPrimitive.Root open={aberto} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-150" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-150" />
         <DialogPrimitive.Content
           onOpenAutoFocus={() => {
             const ativo = document.activeElement;
@@ -49,17 +49,17 @@ function Drawer({
           aria-describedby={undefined}
           style={{ "--drawer-width": largura } as React.CSSProperties}
           className={cn(
-            "fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] min-w-0 w-full flex-col rounded-t-2xl bg-card pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[var(--drawer-width)] sm:max-w-full sm:rounded-none sm:border-l sm:border-border sm:pb-0",
+            "fixed inset-x-0 bottom-0 z-50 flex max-h-[95dvh] min-w-0 w-full flex-col rounded-t-2xl bg-card pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[var(--drawer-width)] sm:max-w-full sm:rounded-none sm:border-l sm:border-border sm:pb-0",
             "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom sm:data-[state=open]:slide-in-from-right sm:data-[state=closed]:slide-out-to-right duration-150 ease-out"
           )}
         >
-          <div className="flex items-start justify-between gap-3 border-b border-border/70 px-4 py-3">
+          <div className="flex items-start justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-5">
             <div className="min-w-0">
               <DialogPrimitive.Title className="titulo-secao break-words text-foreground">
                 {titulo}
               </DialogPrimitive.Title>
               {meta ? (
-                <div className="mt-0.5 break-words text-[11px] leading-tight text-muted-foreground">{meta}</div>
+                <div className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground">{meta}</div>
               ) : null}
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -72,7 +72,7 @@ function Drawer({
               </DialogPrimitive.Close>
             </div>
           </div>
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">{children}</div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

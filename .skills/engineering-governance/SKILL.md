@@ -6,6 +6,10 @@ description: Use para governança, distribuição de skills, arquitetura transve
 ## Responsabilidade
 AGENTS roteia; skill contém regras estáveis; referência aprofunda; roadmap guarda pendências; ADR decisões; status retrato atual e histórico entregas. Identifique proprietário, consumidores, contrato e fonte de verdade. Não criar abstração, biblioteca ou skill sem lacuna comprovada. Respeite limites de autoridade e regras locais.
 ## Roteamento obrigatório
+Consulte o [índice por disciplina](references/index.md) quando a fronteira não estiver clara; carregue apenas referências aplicáveis.
+- Antes de criar, retomar, integrar ou excluir branches e PRs: [ciclo de branches e preservação](references/branch-lifecycle.md).
+- Ferramentas, setup, automação local e experiência de desenvolvimento: [DevEx](references/developer-experience.md).
+- Módulos, workspaces, pacotes e interfaces públicas: [packages](references/packages.md).
 - Mudança transversal ou remoção: [arquitetura](references/architecture.md) e [paridade](references/knowledge-parity.md).
 - Autoria e alteração de skill: [autoria](templates/skill.md) e [avaliação](templates/skill-evaluation.md).
 - Melhoria material ou revisão periódica: [melhoria contínua](references/continuous-engineering.md).

@@ -5,7 +5,7 @@ description: Use for Syspro export API queries (routes, fields, IIS).
 
 # Syspro — API de Exportação (consulta de dados)
 
-API REST do Syspro ERP para **consultar dados** (vendas, estoque, produção, títulos, transporte). Usada pelo `SysproERP Reports` e por análises de suporte. É **leitura** — não emite nem altera nada (emissão é ACBr/e-Frete, ver skill `syspro-erp`).
+API REST do Syspro ERP para **consultar dados** (vendas, estoque, produção, títulos, transporte). Usada pelo `SysproERP Reports` e por análises de suporte. É **leitura** — não emite nem altera nada (emissão é ACBr/e-Frete, fora do escopo desta API).
 
 ## URLs — dois formatos (confirmados ao vivo; IIS via DLL)
 

@@ -36,3 +36,10 @@ export function erroPeriodo(periodo: Periodo): string | null {
   if (fim.getTime() - inicio.getTime() > 366 * 86_400_000) return "O período máximo é de 366 dias.";
   return null;
 }
+
+/** Quantidade de dias civis do intervalo, incluindo as duas extremidades. */
+export function diasPeriodoInclusivo(periodo: Periodo): number {
+  const inicio = parseDataInput(periodo.inicial);
+  const fim = parseDataInput(periodo.final);
+  return inicio && fim && fim >= inicio ? (fim.getTime() - inicio.getTime()) / 86_400_000 + 1 : 0;
+}

@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarDaysIcon, SearchIcon } from "lucide-react";
+import { useId } from "react";
+import { SearchIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -10,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { erroPeriodo, erroPeriodoSemLimite, type Periodo } from "@/lib/periodo";
+import { diasPeriodoInclusivo, erroPeriodo, erroPeriodoSemLimite, type Periodo } from "@/lib/periodo";
 
 export type { Periodo } from "@/lib/periodo";
 
@@ -99,11 +100,10 @@ export function DateRangeFilter({
   semLimiteDias?: boolean;
   consultaDesabilitada?: boolean;
 }) {
+  const id = useId();
   const erroBase = semLimiteDias ? erroPeriodoSemLimite(value) : erroPeriodo(value);
-  const diferencaDias = value.inicial && value.final
-    ? Math.floor((Date.parse(`${value.final}T00:00:00Z`) - Date.parse(`${value.inicial}T00:00:00Z`)) / 86_400_000)
-    : 0;
-  const erro = erroBase ?? (maximoDias !== undefined && diferencaDias >= maximoDias ? `O período máximo é de ${maximoDias} dias.` : null);
+  const diasPeriodo = diasPeriodoInclusivo(value);
+  const erro = erroBase ?? (maximoDias !== undefined && diasPeriodo > maximoDias ? `O período máximo é de ${maximoDias} dias.` : null);
   const presets: { label: string; value: Periodo }[] = [
     { label: "Hoje", value: periodoHoje() },
     { label: "Ontem", value: periodoOntem() },
@@ -113,123 +113,71 @@ export function DateRangeFilter({
     { label: "30 dias", value: periodoUltimos30Dias() },
     { label: "90 dias", value: periodoUltimos90Dias() },
   ].filter((preset) => {
-    const dias = Math.floor((Date.parse(`${preset.value.final}T00:00:00Z`) - Date.parse(`${preset.value.inicial}T00:00:00Z`)) / 86_400_000) + 1;
-    return maximoDias === undefined || dias <= maximoDias;
+    return maximoDias === undefined || diasPeriodoInclusivo(preset.value) <= maximoDias;
   });
 
-  const diasPeriodo = (() => {
-    if (!value.inicial || !value.final) return 0;
-    const inicio = new Date(`${value.inicial}T00:00:00`);
-    const fim = new Date(`${value.final}T00:00:00`);
-    const dias = Math.round((fim.getTime() - inicio.getTime()) / 86_400_000) + 1;
-    return Number.isFinite(dias) && dias > 0 ? dias : 0;
-  })();
+  function consultar(periodo: Periodo) {
+    if (persistirCookie) salvarPeriodoCookie(periodo);
+    onConsultar?.(periodo);
+  }
 
   return (
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-      {/* Grupo Esquerdo: Filtros Rápidos + Inputs de Data inline */}
-      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-        {/* Seletor de atalhos único em todos os módulos. */}
-          <Select
-            value={presets.find((p) => p.value.inicial === value.inicial && p.value.final === value.final)?.label ?? ""}
-            onValueChange={(label) => {
-              const preset = presets.find((p) => p.label === label);
-              if (!preset) return;
-              if (persistirCookie) salvarPeriodoCookie(preset.value);
-              onChange(preset.value);
-              if (!consultaDesabilitada) onConsultar?.(preset.value);
-            }}
-          >
-            <SelectTrigger
-              aria-label="Atalhos de período"
-              className="h-11 w-36 max-w-full text-xs sm:h-9"
-              disabled={loading}
-            >
-              <SelectValue placeholder="Personalizado" />
-            </SelectTrigger>
-            <SelectContent>
-              {presets.map((preset) => (
-                <SelectItem key={preset.label} value={preset.label}>
-                  {preset.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-        {/* Duração do recorte */}
-        {!erro ? (
-          <span
-            className="hidden whitespace-nowrap rounded-md bg-muted/50 px-1.5 py-1 text-[11px] font-medium text-muted-foreground sm:inline"
-            title="Dias entre a data inicial e a final (inclusive)"
-          >
-            {diasPeriodo} {diasPeriodo === 1 ? "dia" : "dias"}
-          </span>
-        ) : null}
-
-        {/* Divisor Vertical */}
-        <div className="hidden h-5 w-px bg-border/40 sm:block" />
-
-        {/* Inputs de Data Inline + Botão de Consulta na mesma linha */}
-        <div className="flex flex-wrap items-center gap-2">
-          <CalendarDaysIcon className="hidden size-4 text-primary sm:block" aria-hidden="true" />
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-muted-foreground">De:</span>
-            <Input
-              id="dt-inicial"
-              type="date"
-              aria-label="Data inicial"
-              value={value.inicial}
-              onChange={(event) =>
-                onChange({ ...value, inicial: event.target.value })
-              }
-              className="h-11 w-[145px] border-border/60 text-xs font-mono font-medium sm:h-9 sm:w-[138px]"
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && onConsultar && !erro && !loading && !consultaDesabilitada) {
-                  if (persistirCookie) salvarPeriodoCookie(value);
-                  onConsultar(value);
-                }
-              }}
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-muted-foreground">Até:</span>
-            <Input
-              id="dt-final"
-              type="date"
-              aria-label="Data final"
-              value={value.final}
-              onChange={(event) =>
-                onChange({ ...value, final: event.target.value })
-              }
-              className="h-11 w-[145px] border-border/60 text-xs font-mono font-medium sm:h-9 sm:w-[138px]"
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && onConsultar && !erro && !loading && !consultaDesabilitada) {
-                  if (persistirCookie) salvarPeriodoCookie(value);
-                  onConsultar(value);
-                }
-              }}
-            />
-          </div>
-
-          {!compact && onConsultar && (
-            <Button
-              onClick={() => {
-                if (persistirCookie) salvarPeriodoCookie(value);
-                onConsultar(value);
-              }}
-              type="button"
-              disabled={loading || !!erro || consultaDesabilitada}
-              size="sm"
-              className="h-11 font-semibold gap-1.5 px-3.5 shadow-sm sm:h-9"
-            >
-              <SearchIcon className="size-3.5" />
-              {loading ? "Consultando..." : "Consultar"}
-            </Button>
-          )}
-        </div>
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
+      <Select
+        value={presets.find(p => p.value.inicial === value.inicial && p.value.final === value.final)?.label ?? ""}
+        onValueChange={label => {
+          const preset = presets.find(p => p.label === label);
+          if (!preset) return;
+          if (persistirCookie) salvarPeriodoCookie(preset.value);
+          onChange(preset.value);
+          if (!consultaDesabilitada && !(semLimiteDias ? erroPeriodoSemLimite(preset.value) : erroPeriodo(preset.value))) onConsultar?.(preset.value);
+        }}
+      >
+        <SelectTrigger aria-label="Atalhos de período" className="w-32 text-base sm:text-xs" disabled={loading}>
+          <SelectValue placeholder="Personalizado" />
+        </SelectTrigger>
+        <SelectContent position="popper" align="start">
+          {presets.map(preset => <SelectItem key={preset.label} value={preset.label}>{preset.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <div role="group" aria-label="Intervalo de datas" className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+        <label htmlFor={id + "-inicio"} className="shrink-0 text-xs text-muted-foreground">De</label>
+        <Input
+          id={id + "-inicio"}
+          type="date"
+          aria-label="Data inicial"
+          aria-invalid={Boolean(erro)}
+          aria-describedby={erro ? id + "-erro" : undefined}
+          value={value.inicial}
+          onChange={event => onChange({ ...value, inicial: event.target.value })}
+          className="min-w-0 flex-1 text-base tabular-nums sm:w-[138px] sm:flex-none sm:text-xs"
+          onKeyDown={event => {
+            if (event.key === "Enter" && onConsultar && !erro && !loading && !consultaDesabilitada) consultar(value);
+          }}
+        />
+        <label htmlFor={id + "-fim"} className="shrink-0 text-xs text-muted-foreground">Até</label>
+        <Input
+          id={id + "-fim"}
+          type="date"
+          aria-label="Data final"
+          aria-invalid={Boolean(erro)}
+          aria-describedby={erro ? id + "-erro" : undefined}
+          value={value.final}
+          onChange={event => onChange({ ...value, final: event.target.value })}
+          className="min-w-0 flex-1 text-base tabular-nums sm:w-[138px] sm:flex-none sm:text-xs"
+          onKeyDown={event => {
+            if (event.key === "Enter" && onConsultar && !erro && !loading && !consultaDesabilitada) consultar(value);
+          }}
+        />
       </div>
-      {erro && <p className="w-full text-xs text-destructive" role="alert">{erro}</p>}
+      {!erro && <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground" title="Dias do intervalo, inclusive">{diasPeriodo} {diasPeriodo === 1 ? "dia" : "dias"}</span>}
+      {!compact && onConsultar && (
+        <Button type="button" disabled={loading || !!erro || consultaDesabilitada} size="sm" className="h-11 gap-1.5 px-3 sm:h-9" onClick={() => consultar(value)}>
+          <SearchIcon className="size-3.5" aria-hidden />
+          {loading ? "Consultando..." : "Consultar"}
+        </Button>
+      )}
+      {erro && <p id={id + "-erro"} className="w-full text-xs text-destructive" role="alert">{erro}</p>}
     </div>
   );
 }

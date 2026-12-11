@@ -27,6 +27,7 @@ model User {
   sessions Session[]
   accounts Account[]
   empresas UserEmpresa[]
+  preferenciasTabela PreferenciaTabela[]
 }
 
 model Session {
@@ -181,4 +182,14 @@ model OportunidadeEvento {
   createdAt DateTime @default(now())
   oportunidade OportunidadeAcompanhamento @relation(fields: [oportunidadeId], references: [id], onDelete: Cascade)
   @@index([oportunidadeId, createdAt])
+}
+
+/// Preferências pessoais de apresentação; não contém dados comerciais.
+model PreferenciaTabela {
+  userId String
+  tabela String
+  configuracao String
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, tabela])
 }

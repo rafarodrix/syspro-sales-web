@@ -33,11 +33,11 @@ export function ComparacaoPeriodo({
     invalido = true;
   }
   return (
-    <fieldset disabled={loading} className="flex flex-wrap items-center gap-2">
+    <fieldset disabled={loading} className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       <legend className="sr-only">Período de comparação</legend>
       <FiltroRelatorio
         rotulo="Comparar com"
-        largura="w-64"
+        largura="w-52 max-w-full"
         valor={modo}
         onChange={(valor) => onModo(valor as ModoComparacao)}
         opcoes={(Object.keys(ROTULOS_MODO_COMPARACAO) as ModoComparacao[]).map(
@@ -52,7 +52,7 @@ export function ComparacaoPeriodo({
           <Input
             type="date"
             aria-label="Início da comparação"
-            className="w-40"
+            className="w-36 max-w-full tabular-nums"
             value={personalizado.inicial}
             onChange={(e) =>
               onPersonalizado({ ...personalizado, inicial: e.target.value })
@@ -61,7 +61,7 @@ export function ComparacaoPeriodo({
           <Input
             type="date"
             aria-label="Fim da comparação"
-            className="w-40"
+            className="w-36 max-w-full tabular-nums"
             value={personalizado.final}
             onChange={(e) =>
               onPersonalizado({ ...personalizado, final: e.target.value })
@@ -72,8 +72,8 @@ export function ComparacaoPeriodo({
       <span
         className={
           invalido
-            ? "hidden whitespace-nowrap text-xs text-destructive 2xl:inline"
-            : "hidden whitespace-nowrap text-xs text-muted-foreground 2xl:inline"
+            ? "w-full text-xs text-destructive"
+            : "text-xs text-muted-foreground"
         }
         role={invalido ? "alert" : undefined}
         title={descricao}

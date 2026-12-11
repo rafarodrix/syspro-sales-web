@@ -3,9 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=26.15.0 <27",
+    "npm": ">=12.2.3 <13"
   },
   "devDependencies": {
-    "@engineering-core/toolkit": "github:rafarodrix/Engineering-Core#7307e5864671fac782bef67e398935d1c4f6acc4"
-  }
+    "@engineering-core/toolkit": "github:rafarodrix/Engineering-Core#8cabc817cfba99739fcac6150cbd838111be6da0"
+  },
+  "packageManager": "npm@12.2.3"
 }

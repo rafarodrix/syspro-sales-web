@@ -290,7 +290,8 @@ export function TitulosView({
             <Button
               type="button"
               size="sm"
-              variant={faixa === null ? "default" : "outline"}
+              variant={faixa === null ? "secondary" : "ghost"}
+              aria-pressed={faixa === null}
               className="min-h-11 sm:min-h-8 text-xs"
               onClick={() => setFaixa(null)}
             >
@@ -301,7 +302,8 @@ export function TitulosView({
                 key={faixaItem.rotulo}
                 type="button"
                 size="sm"
-                variant={faixa === faixaItem.rotulo ? "default" : "outline"}
+                variant={faixa === faixaItem.rotulo ? "secondary" : "ghost"}
+                aria-pressed={faixa === faixaItem.rotulo}
                 className="min-h-11 sm:min-h-8 gap-2 text-xs"
                 title={`${faixaItem.quantidade} título(s) · clique para filtrar a tabela`}
                 onClick={() => setFaixa((atual) => (atual === faixaItem.rotulo ? null : faixaItem.rotulo))}
@@ -313,15 +315,15 @@ export function TitulosView({
           </div>
 
           {topParticipantes.length ? (
-            <div className="rounded-lg bg-muted/25 p-3">
-              <p className="mb-1 text-[length:var(--texto-xs)] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+            <div className="space-y-2 py-2">
+              <p className="titulo-secao">
                 Maiores saldos em aberto
               </p>
               <ul className="grid gap-1 sm:grid-cols-2 xl:grid-cols-5">
                 {topParticipantes.map(([nome, valor]) => (
                   <li key={nome} className="flex min-w-0 flex-col">
                     <span className="truncate text-xs font-medium text-foreground" title={nome}>{nome}</span>
-                    <span className="font-mono text-xs font-semibold tabular-nums">{formatarMoeda(valor)}</span>
+                    <span className="text-sm font-semibold tabular-nums">{formatarMoeda(valor)}</span>
                   </li>
                 ))}
               </ul>
@@ -332,10 +334,11 @@ export function TitulosView({
               busca={busca}
               onBuscaChange={setBusca}
               placeholder="Buscar participante, título ou forma..."
-              temFiltrosAtivos={Boolean(busca) || somenteVencidos}
+              temFiltrosAtivos={Boolean(busca) || somenteVencidos || faixa !== null}
               onLimpar={() => {
                 setBusca("");
                 setSomenteVencidos(false);
+                setFaixa(null);
               }}
             >
               <Button
@@ -355,6 +358,7 @@ export function TitulosView({
             caption={`${titulo} por vencimento`}
             preferenceId={`titulos:${categoria}:${empresaId}`}
             controlesTabela
+            stickyFirst
             data={itensVisiveis}
             rowKey={(item) => `${item.empresaCodigo}-${item.numero}-${item.vencimento ?? ""}`}
             resumo={() => {

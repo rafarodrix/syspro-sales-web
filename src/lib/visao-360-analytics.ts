@@ -1,4 +1,4 @@
-import { analiseEvolucaoVendas, analiseContribuicaoVariacao, produtosMaisVendidos, analiseClientes, analiseSazonalidade, resumoVendas } from "@/lib/vendas";
+import { analiseEvolucaoVendas, analiseContribuicaoVariacao, consolidarProdutosVenda, rankearProdutosConsolidados, type ProdutoConsolidado, analiseClientes, analiseSazonalidade, valorItem } from "@/lib/vendas";
 import type { VendaProduto } from "@/lib/syspro-api";
 import type { PeriodoAnalitico } from "@/lib/analytics-contract";
 import { coberturaRentabilidade } from "@/lib/analytics-contract";
@@ -29,12 +29,12 @@ export function cobertura360(itens:ItemRelatorioCompras[],alvo:number):Barra360[
  for(const i of itens){const rotulo=rotuloSituacao(situacaoEstoque(i,alvo));grupos.set(rotulo,(grupos.get(rotulo)??0)+1);}
  return [...grupos].map(([rotulo,valor])=>({rotulo,valor}));
 }
-export function analises360(vendas:VendaProduto[],anteriores:VendaProduto[]|null,periodo:PeriodoAnalitico) {
+export function analises360(vendas:VendaProduto[],anteriores:VendaProduto[]|null,periodo:PeriodoAnalitico, compartilhado?: { produtos: readonly ProdutoConsolidado[]; faturamentoAtual: number; faturamentoAnterior?: number }) {
  const evolucao=analiseEvolucaoVendas(vendas,periodo).diario.map(i=>({data:i.periodo,receita:i.faturamento,lucro:coberturaRentabilidade(i.coberturaCusto,i.faturamentoComCusto)==="complete"?i.lucroBruto:null,margem:coberturaRentabilidade(i.coberturaCusto,i.faturamentoComCusto)==="complete"?i.margemBruta:null,cobertura:i.faturamentoComCusto>0?i.coberturaCusto:null}));
- const produtos=produtosMaisVendidos(vendas,Number.MAX_SAFE_INTEGER);
+ const produtos=rankearProdutosConsolidados(compartilhado?.produtos ?? consolidarProdutosVenda(vendas),Number.MAX_SAFE_INTEGER);
  const clientes=analiseClientes(vendas).itens;
  const diagnostico=anteriores===null?null:analiseContribuicaoVariacao(vendas,anteriores,"departamento",8);
- const waterfall=diagnostico&&anteriores!==null?contribuicao360(resumoVendas(anteriores).faturamento,resumoVendas(vendas).faturamento,[...diagnostico.crescimento,...diagnostico.queda].map(i=>({rotulo:i.nome,valor:i.diferenca}))):null;
+ const waterfall=diagnostico&&anteriores!==null?contribuicao360(compartilhado?.faturamentoAnterior ?? anteriores.reduce((total, venda) => total + valorItem(venda), 0),compartilhado?.faturamentoAtual ?? vendas.reduce((total, venda) => total + valorItem(venda), 0),[...diagnostico.crescimento,...diagnostico.queda].map(i=>({rotulo:i.nome,valor:i.diferenca}))):null;
  const sazonalidade=analiseSazonalidade(vendas,periodo).porMesDiaSemana;
  return {evolucao,waterfall,produtos:pareto360(produtos.map(i=>({rotulo:i.produto,valor:i.faturamento}))),clientes:pareto360(clientes.map(i=>({rotulo:i.nome,valor:i.faturamento}))),sazonalidade,
  matriz:produtos.filter(p=>p.faturamento>0&&coberturaRentabilidade(p.coberturaCusto,p.faturamentoComCusto)==="complete").map(p=>({id:p.id,rotulo:p.produto,receita:p.faturamento,margem:p.margemBruta})),totalProdutos:produtos.length};

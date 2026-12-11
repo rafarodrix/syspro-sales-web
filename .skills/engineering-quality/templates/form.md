@@ -20,3 +20,5 @@ Campos compartilhados com fonte computada de 16px em mobile, ações de 44px, es
 
 ## Cadastro contextual e escopo
 Formulário rápido reutiliza mestre, contrato e autorização. Preservar rascunho pai, seleção, foco e dados não salvos. Evitar submissão aninhada e gravação antecipada; retornar DTO confirmado. Preferências pessoais não modificam identidade institucional; validar troca de unidade/usuário, persistência e autorização.
+
+Uma ação contextual (+) junto ao campo, com nome acessível, somente quando permitida; uma opção direta, múltiplas em menu existente. Não duplicar ação equivalente nem usar opção sentinela de criação. Preservar ações de coleção distintas. Testar retorno do foco e seleção do DTO após gravação; cancelar ou falhar não modifica rascunho pai.

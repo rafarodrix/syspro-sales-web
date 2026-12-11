@@ -310,20 +310,18 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
           }
         />
         <SearchToolbar filtros={<>
-          <div className="w-full max-w-sm space-y-1.5">
-            <Label htmlFor="estoque-codigo-auxiliar">Código auxiliar do produto</Label>
+          <div className="w-full min-w-0 sm:w-48">
+            <Label htmlFor="estoque-codigo-auxiliar" className="sr-only">Código auxiliar do produto</Label>
             <Input
               id="estoque-codigo-auxiliar"
               value={codigoAuxiliar}
               onChange={(event) => setCodigoAuxiliar(event.target.value)}
-              placeholder="Ex.: 5374"
+              placeholder="Código auxiliar (ex.: 5374)"
               autoComplete="off"
-              className="font-mono"
+              className="tabular-nums"
+              required
               disabled={loading}
             />
-            <p className="text-xs text-muted-foreground">
-              Campo obrigatório. A busca considera somente este item.
-            </p>
           </div>
           <DateRangeFilter
             value={periodo}
@@ -425,6 +423,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
                           label={`movimentos do estoque ${grupo}`}
                           preferenceId={`kardex:${empresaAtual?.id ?? "sem-empresa"}:${grupo}`}
                           controlesTabela
+                          stickyFirst
                           data={itens}
                           rowKey={(item, index) => `${grupo}-${item.documento}-${item.dataMovimento}-${item.produtoCodigoAuxiliar}-${index}`}
                           showExport={false}

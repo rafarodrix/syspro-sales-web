@@ -1,8 +1,8 @@
 "use client";
 
-import { Fragment, isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Columns3, Rows3 } from "lucide-react";
+import { ChevronDown, Settings2, ArrowUp, ArrowDown } from "lucide-react";
 import {
   TableBody,
   TableCell,
@@ -14,6 +14,8 @@ import { TablePagination } from "@/components/table-pagination";
 import { paginarRegistros, tamanhoPaginaValido, TAMANHO_PAGINA_PADRAO } from "@/lib/pagination";
 import { TableEmptyState } from "@/components/table-empty-state";
 import { authClient } from "@/lib/auth-client";
+import { carregarPreferenciaTabela, salvarPreferenciaTabela } from "@/app/actions/table-preferences";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import { ExportarVisao } from "./exportar-visao";
@@ -24,6 +26,12 @@ import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+
+const MIN_LARGURA = 80;
+const MAX_LARGURA = 720;
+function limitarLargura(valor: number) {
+  return Math.max(MIN_LARGURA, Math.min(MAX_LARGURA, Math.round(valor)));
+}
 
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -45,7 +53,7 @@ export function ReportTableFrame({
       tabIndex={0}
       role="region"
       aria-label={label}
-      className="w-full min-w-0 overflow-x-auto overscroll-x-contain rounded-md border-y border-linha focus-visible:outline-2 focus-visible:outline-primary print:overflow-visible"
+      className="w-full min-w-0 overflow-x-auto overscroll-x-contain border-b border-linha focus-visible:outline-2 focus-visible:outline-primary print:overflow-visible"
     >
       <table className="w-full border-separate border-spacing-0 text-xs">
         {children}
@@ -142,39 +150,56 @@ export function ReportTable<T>({
   const [size, setSize] = useState(TAMANHO_PAGINA_PADRAO);
   const [density, setDensity] = useState<"compacta" | "confortavel">("confortavel");
   const [visibleColumnIds, setVisibleColumnIds] = useState<string[]>(() => columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id));
+  const [ordemColunas, setOrdemColunas] = useState<string[]>(() => columns.map(c => c.id));
+  const [larguras, setLarguras] = useState<Record<string, number>>({});
+  const [arraste, setArraste] = useState<{ identidade: string; id: string; largura: number } | null>(null);
+  const gesto = useRef<{ identidade: string; id: string; ponteiro: number; x: number; largura: number } | null>(null);
   const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
   const preferenceKey = report
     ? `syspro:report-table:v3:${report.preferenceScope}:${preferenceId ?? caption ?? label}`
     : preferenceId && usuarioId ? `syspro:report-table:v4:${JSON.stringify([usuarioId, preferenceId])}` : null;
   const columnIdsKey = JSON.stringify(columns.map((column) => column.id));
-  const identidadePreferencia = JSON.stringify([preferenceKey, caption ?? label, columnIdsKey, [...hiddenColumnIds].sort()]);
+  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, caption ?? label, columnIdsKey, [...hiddenColumnIds].sort()]);
   const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
   const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
 
+  const [persistenciaAtiva, setPersistenciaAtiva] = useState(false);
+  const ultimoEstado = useRef<{ identidade: string; json: string | null } | null>(null);
+  const filaGravacao = useRef<Promise<void>>(Promise.resolve());
+
   useEffect(() => {
     let ativo = true;
-    queueMicrotask(() => {
-      if (!ativo) return;
+    async function carregar() {
+      let persistir = false;
       try {
-        const saved = JSON.parse(preferenceKey ? localStorage.getItem(preferenceKey) ?? "null" : "null") as {
-          sort?: { id: string; descending: boolean } | null;
-          size?: number;
-          density?: "compacta" | "confortavel";
-          /** Colunas que o usuário escondeu — novas colunas aparecem por padrão. */
-          hiddenColumnIds?: string[];
-        } | null;
+        // Aguarda as gravações iniciadas nesta instância antes de reler a tabela.
+        await filaGravacao.current;
+        const resposta = preferenceKey && usuarioId
+          ? await carregarPreferenciaTabela(usuarioId, preferenceKey)
+          : { ok: false as const };
+        if (!ativo) return;
+        persistir = resposta.ok;
+        const saved = resposta.ok ? resposta.configuracao : null;
         setSort(saved?.sort === null ? null : saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id && typeof column.value === "function") ? saved.sort : ordenacaoInicial);
         setSize(tamanhoPaginaValido(saved?.size));
         setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
         setPage(1);
         setChaveDrawer(null);
         setDetalhesAbertos({});
+        const ids = columns.map(c => c.id);
+        const ordem = Array.isArray(saved?.ordemColunas) ? saved.ordemColunas.filter(id => ids.includes(id)) : [];
+        setOrdemColunas([...new Set([...ordem, ...ids])]);
+        setLarguras(Object.fromEntries(ids.flatMap(id => {
+          const largura = saved?.larguras && Object.hasOwn(saved.larguras, id) ? saved.larguras[id] : undefined;
+          return typeof largura === "number" && Number.isFinite(largura) ? [[id, limitarLargura(largura)]] : [];
+        })));
         const escondidas = Array.isArray(saved?.hiddenColumnIds) ? saved.hiddenColumnIds.filter((id) =>
           columns.some((column) => column.id === id),
         ) : hiddenColumnIds;
         const visiveis = columns.filter(column => !escondidas.includes(column.id)).map(column => column.id);
         setVisibleColumnIds(visiveis.length ? visiveis : columns.map(column => column.id));
       } catch {
+        if (!ativo) return;
         setSort(ordenacaoInicial);
         setSize(TAMANHO_PAGINA_PADRAO);
         setDensity("confortavel");
@@ -182,35 +207,59 @@ export function ReportTable<T>({
         setChaveDrawer(null);
         setDetalhesAbertos({});
         setVisibleColumnIds(visibilidadePadrao);
+        setOrdemColunas(columns.map(c => c.id));
+        setLarguras({});
       } finally {
-        // Só libera a gravação depois de ler a preferência DESTA tabela; senão o
-        // efeito de salvar grava a visibilidade antiga (de outra visão) e esconde
-        // colunas que a tabela nova acabou de ganhar.
-        setChaveCarregada(identidadePreferencia);
+        if (ativo) {
+          ultimoEstado.current = { identidade: identidadePreferencia, json: null };
+          setPersistenciaAtiva(persistir);
+          setChaveCarregada(identidadePreferencia);
+        }
       }
-    });
+    }
+    void carregar();
     return () => { ativo = false; };
-  // A identidade das colunas, e não o array recriado pelo React, controla a leitura.
+  // A identidade das colunas controla a leitura, não o array recriado pelo React.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preferenceKey, identidadePreferencia]);
+  }, [preferenceKey, identidadePreferencia, usuarioId]);
 
   useEffect(() => {
-    if (!preferenceKey || chaveCarregada !== identidadePreferencia) return;
-    try { localStorage.setItem(
-      preferenceKey,
-      JSON.stringify({
-        sort,
-        size,
-        density,
-        hiddenColumnIds: (JSON.parse(columnIdsKey) as string[]).filter(id => !visibleColumnIds.includes(id)),
-      }),
-    ); } catch { /* Preferências locais indisponíveis não impedem consulta. */ }
-  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columnIdsKey]);
+    if (!preferenceKey || !usuarioId || !persistenciaAtiva || chaveCarregada !== identidadePreferencia) return;
+    const configuracao = {
+      sort, size, density, ordemColunas, larguras,
+      hiddenColumnIds: (JSON.parse(columnIdsKey) as string[]).filter(id => !visibleColumnIds.includes(id)),
+    };
+    const json = JSON.stringify(configuracao);
+    const anterior = ultimoEstado.current;
+    if (anterior?.identidade !== identidadePreferencia || anterior.json === null) {
+      ultimoEstado.current = { identidade: identidadePreferencia, json };
+      return;
+    }
+    if (anterior.json === json) return;
+    ultimoEstado.current = { identidade: identidadePreferencia, json };
+    filaGravacao.current = filaGravacao.current.then(async () => {
+      try {
+        if (!await salvarPreferenciaTabela(usuarioId, preferenceKey, configuracao)) throw new Error("Preferência não salva");
+      } catch {
+        toast.error("Não foi possível salvar as preferências da tabela.");
+      }
+    });
+  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columnIdsKey, ordemColunas, larguras, usuarioId, persistenciaAtiva]);
 
   const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
-  const selecionadas = columns.filter(column => idsAtuais.includes(column.id));
+  const ordemAtual = chaveCarregada === identidadePreferencia ? ordemColunas : columns.map(c => c.id);
+  const colunasOrdenadas = [...columns].sort((a, b) => ordemAtual.indexOf(a.id) - ordemAtual.indexOf(b.id));
+  const selecionadas = colunasOrdenadas.filter(column => idsAtuais.includes(column.id));
   const visibleColumns = selecionadas.length ? selecionadas : columns;
   const preferenciasProntas = chaveCarregada === identidadePreferencia;
+  function larguraColuna(id: string) {
+    if (!preferenciasProntas) return undefined;
+    return arraste?.identidade === identidadePreferencia && arraste.id === id ? arraste.largura : larguras[id];
+  }
+  function estiloColuna(id: string) {
+    const width = larguraColuna(id);
+    return width === undefined ? undefined : { width, minWidth: width, maxWidth: width };
+  }
   const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.every(column => column.value);
   const temControles = Boolean(report) || controlesTabela;
   const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles);
@@ -229,7 +278,8 @@ export function ReportTable<T>({
       return sort.descending ? -result : result;
     });
   }, [data, columns, sort]);
-  const recorte = paginarRegistros(sorted, page, size);
+  const recorte = useMemo(() => paginarRegistros(sorted, page, size), [sorted, page, size]);
+  const totais = useMemo(() => sorted.length && resumo ? resumo(sorted) : null, [sorted, resumo]);
   useEffect(() => {
     if (page === recorte.pagina) return;
     let ativo = true;
@@ -266,7 +316,7 @@ export function ReportTable<T>({
     );
   }
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-2">
       {caption && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
       {temBarra && (() => { const conteudo = (
         <ReportToolbar acoes={acoes}>
@@ -299,17 +349,21 @@ export function ReportTable<T>({
           {temControles ? <>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Selecionar colunas" disabled={!preferenciasProntas}>
-                  <Columns3 className="size-3.5" aria-hidden /> Colunas
+                <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Preferências da tabela" disabled={!preferenciasProntas}>
+                  <Settings2 className="size-3.5" aria-hidden /> <span>Visualização</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw_-_2rem)]">
-                <DropdownMenuLabel>{visibleColumns.length} de {columns.length} colunas</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); setSort(ordenacaoInicial); setSize(TAMANHO_PAGINA_PADRAO); setDensity("confortavel"); setPage(1); }}>
+                <DropdownMenuLabel>Densidade</DropdownMenuLabel>
+                <DropdownMenuCheckboxItem checked={density === "compacta"} onCheckedChange={checked => setDensity(checked ? "compacta" : "confortavel")} onSelect={evento => evento.preventDefault()}>Compacta</DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem checked={density === "confortavel"} onCheckedChange={checked => setDensity(checked ? "confortavel" : "compacta")} onSelect={evento => evento.preventDefault()}>Confortável</DropdownMenuCheckboxItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Colunas · {visibleColumns.length} de {columns.length}</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); setOrdemColunas(columns.map(c => c.id)); setLarguras({}); setSort(ordenacaoInicial); setSize(TAMANHO_PAGINA_PADRAO); setDensity("confortavel"); setPage(1); }}>
                   Restaurar padrão da tabela
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                {columns.map(column => {
+                {colunasOrdenadas.map(column => {
                   const checked = visibleColumns.some(item => item.id === column.id);
                   return <DropdownMenuCheckboxItem key={column.id} checked={checked} disabled={checked && visibleColumns.length === 1}
                     onSelect={evento => evento.preventDefault()}
@@ -322,21 +376,20 @@ export function ReportTable<T>({
                     {headerText(column.header)}
                   </DropdownMenuCheckboxItem>;
                 })}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Ordem das colunas</DropdownMenuLabel>
+                {colunasOrdenadas.map((column, index) => (
+                  <Fragment key={column.id}>
+                    <DropdownMenuItem disabled={index === 0} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => { const ordem = [...atual]; const i = ordem.indexOf(column.id); if (i > 0) [ordem[i-1], ordem[i]] = [ordem[i], ordem[i-1]]; return ordem; }); }}>
+                      <ArrowUp aria-hidden className="size-3.5" /> Antecipar {headerText(column.header)}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={index === colunasOrdenadas.length - 1} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => { const ordem = [...atual]; const i = ordem.indexOf(column.id); if (i >= 0 && i < ordem.length - 1) [ordem[i], ordem[i+1]] = [ordem[i+1], ordem[i]]; return ordem; }); }}>
+                      <ArrowDown aria-hidden className="size-3.5" /> Adiar {headerText(column.header)}
+                    </DropdownMenuItem>
+                  </Fragment>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 sm:min-h-9 text-xs"
-              disabled={!preferenciasProntas}
-              onClick={() => setDensity((atual) => atual === "compacta" ? "confortavel" : "compacta")}
-              title="Alternar densidade da tabela"
-              aria-label="Alternar densidade da tabela"
-              aria-pressed={density === "compacta"}
-            >
-              <Rows3 className="size-3.5" /> <span className="hidden xl:inline">{density === "compacta" ? "Compacta" : "Confortável"}</span>
-            </Button>
           </> : null}
           {acoesExtras}
         </ReportToolbar>
@@ -356,7 +409,8 @@ export function ReportTable<T>({
               <TableHead
                 key={column.id}
                 scope="col"
-                className={classes(column, index, true)}
+                className={cn(classes(column, index, true), "relative", temControles && "pr-4")}
+                style={estiloColuna(column.id)}
                 aria-sort={
                   sort?.id === column.id
                     ? sort.descending
@@ -371,7 +425,7 @@ export function ReportTable<T>({
                   <button
                     type="button"
                     disabled={!preferenciasProntas}
-                    className="report-table-sort min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
+                    className="group report-table-sort min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
                     onClick={() => {
                       setSort({
                         id: column.id,
@@ -384,7 +438,7 @@ export function ReportTable<T>({
                     {column.header}
                     <span
                       aria-hidden="true"
-                      className="report-table-sort-icon ml-1 text-muted-foreground"
+                      className={cn("report-table-sort-icon ml-1", sort?.id === column.id ? "text-foreground" : "text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}
                     >
                       {sort?.id === column.id
                         ? sort.descending
@@ -395,6 +449,52 @@ export function ReportTable<T>({
                   </button>
                 ) : (
                   column.header
+                )}
+                {temControles && preferenciasProntas && (
+                  <span
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={`Largura de ${headerText(column.header)}`}
+                    aria-valuemin={MIN_LARGURA}
+                    aria-valuemax={MAX_LARGURA}
+                    aria-valuenow={larguraColuna(column.id)}
+                    tabIndex={0}
+                    title="Arraste ou use as setas para ajustar a largura"
+                    className="no-print absolute inset-y-0 right-0 z-30 w-3 cursor-col-resize touch-none select-none hover:bg-primary/15 focus-visible:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
+                    onPointerDown={event => {
+                      if (event.button !== 0 || !event.isPrimary) return;
+                      event.preventDefault();
+                      const largura = event.currentTarget.parentElement!.getBoundingClientRect().width;
+                      gesto.current = { identidade: identidadePreferencia, id: column.id, ponteiro: event.pointerId, x: event.clientX, largura };
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      setArraste({ identidade: identidadePreferencia, id: column.id, largura: limitarLargura(largura) });
+                    }}
+                    onPointerMove={event => {
+                      const g = gesto.current;
+                      if (!g || g.ponteiro !== event.pointerId || g.identidade !== identidadePreferencia || g.id !== column.id) return;
+                      setArraste({ identidade: g.identidade, id: g.id, largura: limitarLargura(g.largura + event.clientX - g.x) });
+                    }}
+                    onPointerUp={event => {
+                      const g = gesto.current;
+                      if (!g || g.ponteiro !== event.pointerId || g.id !== column.id) return;
+                      gesto.current = null;
+                      setArraste(null);
+                      if (g.identidade === identidadePreferencia) setLarguras(atual => ({ ...atual, [g.id]: limitarLargura(g.largura + event.clientX - g.x) }));
+                    }}
+                    onLostPointerCapture={event => {
+                      if (gesto.current?.ponteiro === event.pointerId) { gesto.current = null; setArraste(null); }
+                    }}
+                    onPointerCancel={event => {
+                      if (gesto.current?.ponteiro === event.pointerId) { gesto.current = null; setArraste(null); }
+                    }}
+                    onKeyDown={event => {
+                      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                      event.preventDefault();
+                      const largura = event.currentTarget.parentElement!.getBoundingClientRect().width;
+                      const proxima = event.key === "Home" ? MIN_LARGURA : event.key === "End" ? MAX_LARGURA : largura + (event.key === "ArrowRight" ? 16 : -16);
+                      setLarguras(atual => ({ ...atual, [column.id]: limitarLargura(proxima) }));
+                    }}
+                  />
                 )}
               </TableHead>
             ))}
@@ -439,7 +539,7 @@ export function ReportTable<T>({
                   </TableCell>
                 ) : null}
                 {visibleColumns.map((column, index) => (
-                  <TableCell key={column.id} className={cn(classes(column, index), density === "compacta" && "py-1")}>
+                  <TableCell key={column.id} style={estiloColuna(column.id)} className={cn(classes(column, index), density === "compacta" && "py-1", larguraColuna(column.id) !== undefined && "overflow-hidden whitespace-normal [overflow-wrap:anywhere]")}>
                     {column.cell(row, rowIndex)}
                   </TableCell>
                 ))}
@@ -481,12 +581,12 @@ export function ReportTable<T>({
           />}
         </TableBody>
       </ReportTableFrame>
-      {data.length > 0 && resumo ? (
+      {totais ? (
         (() => {
-          const r = resumo(sorted);
+          const r = totais;
           return (
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2 border-b border-linha px-2 py-2 text-xs">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2 px-2 py-2 text-xs">
+              <span className="text-xs font-medium text-muted-foreground">
                 Total do recorte
               </span>
               <span className="num font-medium text-foreground">

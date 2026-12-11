@@ -1,0 +1,10 @@
+# UX e acessibilidade
+## Descoberta
+Identificar ator, objetivo, frequência, contexto, riscos e dados reais. Inventariar componentes, tokens e fluxos equivalentes antes de criar variantes. Manter identidade visual local; não instalar biblioteca por estética. Definir uma ação primária, hierarquia, densidade apropriada e detalhes sob demanda; não remover confirmação de risco para economizar cliques.
+## Componentes e estados
+Reutilizar shell, cabeçalho, toolbar, tabela e formulário mestre. Diferenciar loading, vazio legítimo, erro, indisponibilidade, acesso negado e sucesso. Preservar rascunho e filtros em falha; cancelar/ignorar respostas superadas. Não inventar métricas, IDs ou sucesso. Tabelas usam filtros, paginação e totais autorizados conforme contrato; não somar página como total global. Exportação respeita escopo e coleção filtrada. Evitar KPI duplicado e gráficos sem função. Cadastro contextual reutiliza o mestre.
+## Acessibilidade
+Usar semântica nativa, nomes acessíveis, labels associados, feedback anunciado e foco visível; restaurar foco em diálogo, Escape conforme risco da operação. Não usar cor como único indicador. WCAG 2.2 AA: verificar contraste de texto 4,5:1 (grande 3:1), contraste não textual aplicável, foco não totalmente encoberto e tamanho de alvo mínimo 24 CSS px ou exceções normativas. Produto pode exigir 44 px ou mais; preservar regra local mais rigorosa. Testar zoom/reflow conforme critério aplicável, teclado, mobile/desktop, temas e reduced-motion. Tabela pode ter região de rolagem identificada sem overflow da página. Auditoria matemática ou automática não substitui interação renderizada.
+## Performance e evidência
+Medir requests, renders, bundle e métricas de experiência antes/depois quando material. Testar dados suficientes para paginação, filtros, erro, conflito, mudança de escopo e interação principal. Registrar viewport, tema, comando e resultado; não atribuir nota artificial nem declarar conformidade integral com apenas scanner.
+Fonte: [WCAG 2.2](https://www.w3.org/TR/WCAG22/). Verificar critérios e exceções relevantes.

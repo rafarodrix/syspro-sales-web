@@ -56,12 +56,12 @@ export function KpiCard({
   const IconeVariacao = neutro ? Minus : tendenciaPositiva ? ArrowUpRight : ArrowDownRight;
 
   return (
-    <div className={`@container flex min-w-0 flex-col justify-between ${destaque ? "col-span-2 rounded-xl bg-muted/50 p-4 sm:col-span-1" : "border-t border-linha pt-3"}`}>
+    <div className={`@container flex min-w-0 flex-col justify-between ${destaque ? "col-span-full sm:col-span-1 border-t-2 border-primary pt-3" : "border-t border-linha pt-3"}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            {Icone ? <Icone className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}
-            <span className="break-words text-[length:var(--texto-xs)] font-medium uppercase tracking-wide text-muted-foreground">
+            {Icone && destaque ? <Icone className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}
+            <span className="break-words text-xs font-medium text-muted-foreground">
               {titulo}
             </span>
           </div>

@@ -3,9 +3,13 @@ import {
   analiseContribuicaoVariacao,
   analiseDescontoSemRetorno,
   analiseDriversVendedores,
-  classeAPerdendoParticipacao,
-  mudancaMixTopProdutos,
-  produtosMaisVendidos,
+  compararParticipacaoClasseA,
+  compararMixABC,
+  classificarProdutosABC,
+  consolidarProdutosVenda,
+  rankearProdutosConsolidados,
+  type ProdutoConsolidado,
+  type ResumoMargens,
   resumirMargens,
   valorItem,
 } from "@/lib/vendas";
@@ -72,20 +76,21 @@ export function gerarAlertasGerenciais(
   vendasAnteriores: VendaProduto[],
   limite = 5,
   comparacaoDisponivel = vendasAnteriores.length > 0,
+  compartilhado?: { produtos: readonly ProdutoConsolidado[]; resumo: ResumoMargens; faturamentoAtual: number; faturamentoAnterior?: number },
 ): AlertaGerencial[] {
   const alertas: AlertaGerencial[] = [];
-  const faturamentoAtual = vendasAtuais.reduce(
+  const faturamentoAtual = compartilhado?.faturamentoAtual ?? vendasAtuais.reduce(
     (total, venda) => total + valorItem(venda),
     0,
   );
-  const faturamentoAnterior = vendasAnteriores.reduce(
+  const faturamentoAnterior = compartilhado?.faturamentoAnterior ?? vendasAnteriores.reduce(
     (total, venda) => total + valorItem(venda),
     0,
   );
   const referencia = Math.max(faturamentoAtual, faturamentoAnterior, 1);
   const impactoMinimo = Math.max(500, referencia * 0.005);
 
-  const resumo = resumirMargens(vendasAtuais);
+  const resumo = compartilhado?.resumo ?? resumirMargens(vendasAtuais);
   if (vendasAtuais.length && resumo.coberturaCusto < 100) {
     const prioridade: PrioridadeAlertaGerencial =
       resumo.coberturaCusto < 75 ? "alta" : "media";
@@ -104,8 +109,9 @@ export function gerarAlertasGerenciais(
     });
   }
 
-  const produtos = produtosMaisVendidos(
-    vendasAtuais,
+  const consolidados = compartilhado?.produtos ?? consolidarProdutosVenda(vendasAtuais);
+  const produtos = rankearProdutosConsolidados(
+    consolidados,
     Number.MAX_SAFE_INTEGER,
     "faturamento",
   );
@@ -282,11 +288,9 @@ export function gerarAlertasGerenciais(
       });
     }
 
-    const classeA = classeAPerdendoParticipacao(
-      vendasAtuais,
-      vendasAnteriores,
-      5,
-    );
+    const abcAtual = classificarProdutosABC(consolidados);
+    const abcAnterior = classificarProdutosABC(consolidarProdutosVenda(vendasAnteriores));
+    const classeA = compararParticipacaoClasseA(abcAtual, abcAnterior, 5);
     if (classeA.length) {
       const perdaPp = Math.abs(classeA[0].diferencaPp);
       const prioridade: PrioridadeAlertaGerencial =
@@ -307,7 +311,7 @@ export function gerarAlertasGerenciais(
       });
     }
 
-    const mix = mudancaMixTopProdutos(vendasAtuais, vendasAnteriores, 10);
+    const mix = compararMixABC(abcAtual, abcAnterior, 10);
     if (mix.itensNovosNoTop > 0 && mix.renovacaoPercentual >= 20) {
       const prioridade: PrioridadeAlertaGerencial =
         mix.renovacaoPercentual >= 50 ? "media" : "baixa";

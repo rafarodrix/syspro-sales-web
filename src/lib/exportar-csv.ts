@@ -11,7 +11,8 @@ export function gerarConteudoCSV(colunas: string[], linhas: (string | number | n
     // Números no padrão pt-BR (ex.: -12,5) são preservados para o Excel reconhecer como valor
     const numerico = NUMERO_PT_BR.test(texto);
     // Previne CSV Injection (se iniciar com =, +, -, @, tab ou CR, prefixa com apóstrofo)
-    const seguro = !numerico && CARACTERES_INJECAO.includes(texto.charAt(0))
+    const inicio = texto.replace(/^[\s\uFEFF]+/, "").charAt(0);
+    const seguro = !numerico && (CARACTERES_INJECAO.includes(texto.charAt(0)) || CARACTERES_INJECAO.includes(inicio))
       ? `'${texto}`
       : texto;
     return seguro.replace(/"/g, '""');
@@ -35,6 +36,9 @@ export function gerarConteudoCSV(colunas: string[], linhas: (string | number | n
 }
 
 export function exportarParaCSV(nomeArquivo: string, colunas: string[], linhas: (string | number | null | undefined)[][]) {
+  if (!colunas.length || linhas.some(linha => linha.length !== colunas.length)) {
+    throw new Error("Coleção de exportação inconsistente.");
+  }
   const csvCompleto = gerarConteudoCSV(colunas, linhas);
   const blob = new Blob([csvCompleto], { type: "text/csv;charset=utf-8;" });
 
@@ -44,7 +48,10 @@ export function exportarParaCSV(nomeArquivo: string, colunas: string[], linhas: 
   link.setAttribute("download", `${nomeArquivo}.csv`);
   link.style.visibility = "hidden";
   document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
 }

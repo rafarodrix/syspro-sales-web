@@ -21,6 +21,9 @@ import {
   calcularCurvaABC,
   concentracaoTopN,
   dadosPorMetricaComparativa,
+  agregarMetricasDiarias,
+  selecionarMetricaDiaria,
+  compararMetricasDiarias,
   maioresCrescimentosProdutos,
   produtosMaisVendidos,
   resumoVendas,
@@ -140,6 +143,31 @@ describe("cálculos de vendas", () => {
     });
   });
 
+  it("preserva paridade do resumo com notas detalhadas e margem em múltiplas empresas", () => {
+    const vendas = [
+      vendaBase({ empresa_codigo: "1", nf_numero: "100", produto_id: " P1 ", produto_vlr_total_liquido: 100, produto_vlr_custo_reposicao: 40 }),
+      vendaBase({ empresa_codigo: "1", nf_numero: "100", produto_id: "p1", produto_descricao: "Nome novo", produto_vlr_total_liquido: 50, produto_vlr_custo_reposicao: 20 }),
+      vendaBase({ empresa_codigo: "2", nf_numero: "100", produto_id: "P2", produto_vlr_total_liquido: 200, produto_vlr_custo_reposicao: undefined }),
+      vendaBase({ empresa_codigo: "1", nf_numero: "100", nf_modelo: "65", produto_id: "P3", produto_vlr_total_liquido: 0 }),
+    ];
+    const notas = agruparVendasPorNota(vendas);
+    const resumo = resumoVendas(vendas);
+    expect(resumo).toMatchObject({
+      notas: 3, faturamento: 350, quantidadeItens: 4,
+      skusPorNota: 1, ticketMedio: 350 / 3,
+      ...resumirMargens(vendas),
+    });
+    expect(resumo.notas).toBe(notas.length);
+    expect(resumo.faturamento).toBe(notas.reduce((total, nota) => total + nota.total, 0));
+  });
+
+  it("preserva indicadores do recorte vazio", () => {
+    expect(resumoVendas([])).toMatchObject({
+      notas: 0, faturamento: 0, ticketMedio: 0, skusPorNota: 0,
+      itensPorNota: 0, ...resumirMargens([]),
+    });
+  });
+
   it("calcula recorrencia somente sobre clientes identificados", () => {
     const resumo = resumoVendas([
       vendaBase({ nf_numero: "1", cliente_nome: "Cliente A" }),
@@ -161,6 +189,31 @@ describe("cálculos de vendas", () => {
 
     expect(produtosMaisVendidos(vendas)).toHaveLength(1);
     expect(calcularCurvaABC(vendas).itens).toHaveLength(1);
+  });
+
+  it("preserva os mesmos valores no ranking e na curva ABC por produto", () => {
+    const vendas = [
+      vendaBase({ produto_id: " p1 ", produto_descricao: "", produto_departamento: "", produto_vlr_total_liquido: 100, produto_vlr_custo_reposicao: 30 }),
+      vendaBase({ produto_id: "P1", produto_descricao: "Outro nome", produto_vlr_total_liquido: -20, produto_vlr_custo_reposicao: undefined }),
+      vendaBase({ produto_id: "P2", produto_vlr_total_liquido: 0, produto_vlr_custo_reposicao: 10 }),
+    ];
+    const ranking = produtosMaisVendidos(vendas);
+    for (const metrica of ["faturamento", "lucro", "quantidade", "custo"] as const) {
+      const abc = calcularCurvaABC(vendas, metrica);
+      expect(abc.totalItens).toBe(ranking.length);
+      for (const item of abc.itens) {
+        const rank = ranking.find(p => p.id === item.id)!;
+        expect(item).toMatchObject({
+          total: rank.faturamento, quantidade: rank.quantidade,
+          lucroBruto: rank.lucroBruto, custoReposicao: rank.custoReposicao,
+          margemBruta: rank.margemBruta, coberturaCusto: rank.coberturaCusto,
+        });
+      }
+    }
+    expect(ranking.find(p => p.id === "P1")?.produto).toBe("Produto não identificado");
+    expect(calcularCurvaABC(vendas).itens.find(p => p.id === "P1")).toMatchObject({
+      produto: "Produto sem descrição", departamento: "Sem departamento",
+    });
   });
 
   it("classifica produtos por faturamento ou lucro usando custo de reposição", () => {
@@ -278,6 +331,31 @@ describe("métricas de gestão (comparativo e concentração)", () => {
     expect(variacoes.faturamento.percentual).toBe(100);
     expect(variacoes.notas.diferenca).toBe(0);
     expect(variacoes.clientes.diferenca).toBe(0);
+  });
+
+  it("agrega todas as métricas diárias sem confundir documentos de filiais", () => {
+    const vendas = [
+      vendaBase({ empresa_codigo: "1", nf_numero: "100", produto_qtde: 2, produto_vlr_total_liquido: 90 }),
+      vendaBase({ empresa_codigo: "1", nf_numero: "100", produto_qtde: 1, produto_vlr_total_liquido: 30 }),
+      vendaBase({ empresa_codigo: "2", nf_numero: "100", produto_qtde: 3, produto_vlr_total_liquido: 60 }),
+      vendaBase({ nf_dt_emissao: "inválida", produto_vlr_total_liquido: 999 }),
+    ];
+    const dias = agregarMetricasDiarias(vendas);
+    expect(dias).toEqual([{ data: "2026-09-01", faturamento: 180, notas: 2, itens: 6, ticket: 90 }]);
+    const periodo = { inicial: "2026-09-01", final: "2026-09-02" };
+    for (const [metrica, total] of [["faturamento", 180], ["notas", 2], ["itens", 6], ["ticket", 90]] as const) {
+      expect(selecionarMetricaDiaria(dias, metrica, periodo).map(p => p.total)).toEqual([total, 0]);
+      expect(compararMetricasDiarias(dias, [], metrica, periodo).map(p => p.totalAnterior)).toEqual([undefined, undefined]);
+    }
+  });
+
+  it("calcula o fator de custo uma vez por item na evolução diária e mensal", () => {
+    let chamadas = 0;
+    const vendas = [vendaBase({ produto_vlr_custo_reposicao: 40, produto_vlr_total_liquido: 100 })];
+    const resultado = analiseEvolucaoVendas(vendas, undefined, () => { chamadas++; return 1; });
+    expect(chamadas).toBe(1);
+    expect(resultado.diario[0]).toMatchObject({ faturamento: 100, custoReposicao: 40, lucroBruto: 60 });
+    expect(resultado.mensal[0]).toMatchObject({ faturamento: 100, custoReposicao: 40, lucroBruto: 60 });
   });
 
   it("alinha a série anterior pelo dia relativo mesmo quando faltam datas", () => {
