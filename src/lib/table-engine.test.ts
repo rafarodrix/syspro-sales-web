@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { limitarLargura, ordenarRegistros, reconciliarPreferencias } from "./table-engine";
+import { limitarLargura, ordenarRegistros, reconciliarPreferencias, ordenarColunas, moverColuna, alternarColuna } from "./table-engine";
 import type { ConfiguracaoTabela } from "./preferencias-tabela";
 
 const columns = [{ id: "nome", value: (row: { nome: string; valor: number | null }) => row.nome }, { id: "valor", value: (row: { nome: string; valor: number | null }) => row.valor }, { id: "novo" }];
@@ -33,5 +33,23 @@ describe("motor de tabela", () => {
   });
   it("mantém limites de largura", () => {
     expect([limitarLargura(30), limitarLargura(120.4), limitarLargura(900)]).toEqual([80, 120, 720]);
+  });
+});
+
+describe("operações de colunas", () => {
+  it("preserva a ordem declarada de novas colunas", () => {
+    expect(ordenarColunas([{id:"a"},{id:"b"},{id:"c"}], ["b"]).map(c => c.id)).toEqual(["b","a","c"]);
+  });
+  it("move uma coluna sem modificar a ordem original", () => {
+    const ordem = ["a","b","c"];
+    expect(moverColuna(ordem,"b",-1)).toEqual(["b","a","c"]);
+    expect(moverColuna(ordem,"a",-1)).toEqual(ordem);
+    expect(moverColuna(ordem,"c",1)).toEqual(ordem);
+    expect(ordem).toEqual(["a","b","c"]);
+  });
+  it("não permite ocultar a última coluna ou duplicar IDs", () => {
+    expect(alternarColuna(["a"],"a",false)).toEqual(["a"]);
+    expect(alternarColuna(["a"],"a",true)).toEqual(["a"]);
+    expect(alternarColuna(["a","b"],"b",false)).toEqual(["a"]);
   });
 });
