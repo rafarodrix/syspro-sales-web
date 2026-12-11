@@ -10,7 +10,7 @@ O instalador gera um backup consistente antes das migrations. O processo de prod
 
 ## Backup manual
 
-Na raiz da instalação, execute `node scripts/backup-sqlite.cjs --required`. Confirme código de saída zero e arquivo final .backup.sqlite.
+Na raiz da instalação, execute `node scripts/backup-sqlite.mjs --required`. Confirme código de saída zero e arquivo final .backup.sqlite.
 
 ## Recuperação
 
