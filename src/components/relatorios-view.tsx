@@ -10,7 +10,8 @@ import { REPORT_DEFINITIONS } from "./relatorios/report-definitions";
 import { Star } from "lucide-react";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import {
-  calcularCurvaABC,
+  consolidarProdutosVenda,
+  classificarProdutosABC,
   analiseDepartamentos,
   analiseVendedores,
   analiseClientes,
@@ -360,35 +361,14 @@ export function RelatoriosView({
   const consolidacaoEmpresas = useMemo(() => modoConsolidado ? analiseEmpresas(vendas) : [], [modoConsolidado, vendas]);
 
   // Cálculos analíticos otimizados com Lazy Memoization por aba ativa
-  const relatorioABC = useMemo(() => {
-    if (abaAtiva !== "curva-abc") {
-      return {
-        itens: [],
-        metrica: metricaCurvaABC,
-        valorTotal: 0,
-        totalItens: 0,
-        resumoA: {
-          valor: 0,
-          itens: 0,
-          percentualValor: 0,
-          percentualItens: 0,
-        },
-        resumoB: {
-          valor: 0,
-          itens: 0,
-          percentualValor: 0,
-          percentualItens: 0,
-        },
-        resumoC: {
-          valor: 0,
-          itens: 0,
-          percentualValor: 0,
-          percentualItens: 0,
-        },
-      };
-    }
-    return calcularCurvaABC(vendas, metricaCurvaABC);
-  }, [vendas, abaAtiva, metricaCurvaABC]);
+  const produtosABC = useMemo(
+    () => abaAtiva === "curva-abc" ? consolidarProdutosVenda(vendas) : [],
+    [vendas, abaAtiva],
+  );
+  const relatorioABC = useMemo(
+    () => classificarProdutosABC(produtosABC, metricaCurvaABC),
+    [produtosABC, metricaCurvaABC],
+  );
 
   const relatorioDeptos = useMemo(() => {
     if (abaAtiva !== "departamentos") return [];
