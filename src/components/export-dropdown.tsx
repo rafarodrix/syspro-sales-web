@@ -70,8 +70,8 @@ function ExportDropdownSession({
           disabled={disabled || loading || gerando}
           className="min-h-11 gap-1.5 text-xs font-medium sm:min-h-9"
         >
-          <Download className="size-3.5 text-primary" />
-          <span>{label}</span>
+          <Download className="size-3.5 text-muted-foreground" aria-hidden />
+          <span>{gerando ? "Gerando PDF..." : label}</span>
           <ChevronDown className="size-3 text-muted-foreground opacity-70 ml-0.5" />
         </Button>
       </DropdownMenuTrigger>
@@ -86,7 +86,7 @@ function ExportDropdownSession({
               disabled={extra.disabled}
               className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
             >
-              <Icone className="size-3.5" />
+              <Icone className="size-3.5" aria-hidden />
               <div className="flex flex-col text-left min-w-0">
                 <span className="font-medium leading-snug">{extra.titulo}</span>
                 <span className="text-[11px] text-muted-foreground">{extra.descricao}</span>
@@ -95,7 +95,7 @@ function ExportDropdownSession({
           );
         })}
 
-        {extras.length > 0 ? (
+        {extras.length > 0 && (onExportarPdf || prepararPdf || onExportarCsv || onImprimir) ? (
           <DropdownMenuSeparator className="my-1 border-border/50" />
         ) : null}
 
