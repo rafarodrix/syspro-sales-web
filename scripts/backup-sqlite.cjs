@@ -18,7 +18,7 @@ async function backup({ required = false } = {}) {
   const retention = Number(process.env.SYSPRO_BACKUP_RETENTION_DAYS || 30);
   if (!Number.isSafeInteger(retention) || retention < 7 || retention > 3650) throw new Error("Retenção de backup inválida.");
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const prefix = path.basename(source) + ".";
+  const prefix = path.basename(source) + "." + require("node:crypto").createHash("sha256").update(source).digest("hex").slice(0, 12) + ".";
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const target = path.join(dir, prefix + stamp + "-" + randomUUID() + ".backup.sqlite");
   const temp = target + ".partial";
