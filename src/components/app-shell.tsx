@@ -1,12 +1,10 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  ShoppingBasket,
-  Truck,
   BarChart3,
   Wallet,
   ChevronLeft,
@@ -26,8 +24,8 @@ import { Button } from "@/components/ui/button";
 import { BuildUpdateNotice, ConnectionStatus, InstallGuide, AppDiagnostics } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
 import { CommandPalette } from "@/components/command-palette";
-import { itensGerais, itensAdministracao, relatoriosVendas, criarLinkNavegacao } from "@/lib/navigation";
-import { nomesPerfis, temPermissao } from "@/lib/role-permissions";
+import { itensGerais, itensAdministracao, criarLinkNavegacao, breadcrumbNavegacao, gruposRelatoriosPermitidos } from "@/lib/navigation";
+import { nomesPerfis, temPermissao, rotaInicialPermitida } from "@/lib/role-permissions";
 
 interface Empresa {
   id: string;
@@ -43,8 +41,6 @@ interface AppShellProps {
   empresaSelecionada?: string;
   children: React.ReactNode;
 }
-
-const relatoriosSubLinks = relatoriosVendas;
 
 function corDominio(href: string) {
   if (href.startsWith("/financeiro") || href.includes("aba=financeiro")) return "text-dominio-financeiro";
@@ -96,33 +92,9 @@ export function AppShell({
     try { localStorage.setItem("syspro:sidebar:v2:"+userId, String(next)); } catch { /* Preference storage may be unavailable. */ }
   }
 
-  // Determinar breadcrumb da página atual
-  const breadcrumb = useMemo(() => {
-    if (pathname.startsWith("/dashboard")) return { secao: "Visão Geral", pagina: "Visão 360°" };
-    if (pathname.startsWith("/vendas")) return { secao: "Comercial", pagina: "Consulta de Vendas" };
-    if (pathname.startsWith("/estoque")) return { secao: "Estoque", pagina: "Movimentações / Kardex" };
-    if (pathname.startsWith("/relatorios/compras")) {
-      return { secao: "Relatórios / Compras", pagina: "Análise de Compras" };
-    }
-    if (pathname.startsWith("/relatorios/entregas") || pathname.startsWith("/relatorios/pedidos")) {
-      return { secao: "Relatórios / Entrega", pagina: "Análise de Entrega" };
-    }
-    if (pathname.startsWith("/relatorios")) {
-      const relatorio = relatoriosSubLinks.find((r) => r.id === abaAtiva);
-      return { secao: "Relatórios", pagina: relatorio ? relatorio.label : "Central de Relatórios" };
-    }
-    if (pathname.startsWith("/usuarios")) return { secao: "Administração", pagina: "Gestão de Usuários" };
-    if (pathname.startsWith("/configuracoes")) return { secao: "Administração", pagina: "Configurações" };
-    if (pathname.startsWith("/financeiro/pagar")) return { secao: "Financeiro", pagina: "Contas a pagar" };
-    if (pathname.startsWith("/financeiro/receber")) return { secao: "Financeiro", pagina: "Contas a receber" };
-    if (pathname.startsWith("/producao")) return { secao: "Geral", pagina: "Produção" };
-    return { secao: "Syspro ERP", pagina: "Visão Geral" };
-  }, [pathname, abaAtiva]);
+  const breadcrumb = breadcrumbNavegacao(pathname, abaAtiva);
 
-  const podeVerDashboard = temPermissao(userRole, "dashboard:visualizar");
-  const podeVerVendas = temPermissao(userRole, "vendas:visualizar");
   const podeVerRelatorios = temPermissao(userRole, "relatorios:visualizar");
-  const podeVerEstoque = temPermissao(userRole, "estoque:visualizar");
   const podeVerCompras = temPermissao(userRole, "compras:visualizar");
   const podeVerEntregas = temPermissao(userRole, "entregas:visualizar");
   const podeVerAlgumRelatorio = podeVerRelatorios || podeVerCompras || podeVerEntregas;
@@ -133,13 +105,7 @@ export function AppShell({
     : podeVerCompras
       ? "/relatorios/compras"
       : "/relatorios/entregas";
-  const destinoInicial = podeVerDashboard
-    ? "/dashboard"
-    : podeVerVendas
-      ? "/vendas"
-      : podeVerEstoque
-        ? "/estoque"
-        : destinoRelatorios;
+  const destinoInicial = rotaInicialPermitida(userRole);
 
   function criarLinkComEmpresa(href: string) {
     return criarLinkNavegacao(href, { pathname, empresa: empresaSelecionada, searchParams });
@@ -170,14 +136,7 @@ export function AppShell({
   function renderRelatorios(mobile = false) {
     if (!podeVerAlgumRelatorio) return null;
     const compacto = collapsed && !mobile;
-    const grupos = [
-      { label: "Vendas", links: podeVerRelatorios ? relatoriosVendas.map(item => ({
-        href: `/relatorios?aba=${item.id}`, label: item.label, icon: item.icone,
-        ativo: pathname === "/relatorios" && abaAtiva === item.id,
-      })) : [] },
-      { label: "Compras", links: podeVerCompras ? [{ href: "/relatorios/compras", label: "Análise de Compras", icon: ShoppingBasket, ativo: pathname === "/relatorios/compras" }] : [] },
-      { label: "Entrega", links: podeVerEntregas ? [{ href: "/relatorios/entregas", label: "Análise de Entrega", icon: Truck, ativo: pathname === "/relatorios/entregas" }] : [] },
-    ];
+    const grupos = gruposRelatoriosPermitidos(userRole, pathname, abaAtiva);
     const classe = (ativo: boolean) => `flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs ${mobile ? "min-h-11" : ""} ${ativo ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`;
     return (
       <nav aria-label="Relatórios" className="space-y-1">
@@ -193,7 +152,7 @@ export function AppShell({
                 className="flex w-full items-center justify-between px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 Relatórios <ChevronDown className={`size-3 ${relatoriosOpen ? "" : "-rotate-90"}`} aria-hidden />
               </button>}
-            {(mobile || relatoriosOpen) && grupos.filter(g => g.links.length).map(g => (
+            {(mobile || relatoriosOpen) && grupos.map(g => (
               <div key={g.label} className="space-y-0.5">
                 <span className="block px-2.5 pt-2 text-[length:var(--texto-xs)] font-medium text-muted-foreground">{g.label}</span>
                 {g.links.map(({href,label,icon: Icone,ativo}) => (
