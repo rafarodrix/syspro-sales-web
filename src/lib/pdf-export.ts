@@ -77,11 +77,13 @@ function adicionarCabecalho(doc: jsPDF, titulo: string, contexto: ContextoRelato
   y += linhas.length * 3.5;
   doc.text(`Período: ${formatarDataBR(contexto.periodo.inicial)} a ${formatarDataBR(contexto.periodo.final)}`, 14, y);
   y += 4;
+  doc.text(`Gerado em: ${new Date().toLocaleString("pt-BR")}`, 14, y);
+  y += 4;
   doc.line(14, y, pageWidth - 14, y);
   return y + 5;
 }
 
-function adicionarRodape(doc: jsPDF) {
+function adicionarRodape(doc: jsPDF, titulo: string, contexto: ContextoRelatorio) {
   const totalPaginas = doc.getNumberOfPages();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -91,6 +93,10 @@ function adicionarRodape(doc: jsPDF) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(...CORES.muted);
+    if (i > 1) {
+      doc.text(titulo, 14, 12, { maxWidth: pageWidth - 28 });
+      doc.text(`Período: ${formatarDataBR(contexto.periodo.inicial)} a ${formatarDataBR(contexto.periodo.final)}`, 14, 24);
+    }
 
     doc.setDrawColor(...CORES.border);
     doc.line(14, pageHeight - 12, pageWidth - 14, pageHeight - 12);
@@ -109,9 +115,11 @@ function adicionarRodape(doc: jsPDF) {
 function despacharPdf(
   doc: jsPDF,
   nomeArquivo: string,
-  modo: ModoPdf = "download",
+  modo: ModoPdf,
+  titulo: string,
+  contexto: ContextoRelatorio,
 ) {
-  adicionarRodape(doc);
+  adicionarRodape(doc, titulo, contexto);
   if (modo === "arquivo") return new File([doc.output("blob")], nomeArquivo, {type:"application/pdf"});
   if (modo === "imprimir") {
     doc.autoPrint();
@@ -246,9 +254,8 @@ export async function exportarPdfDashboard({
   // Tabela: Departamentos e Vendedores
   const lastAutoTable = doc as jsPDF & { lastAutoTable?: { finalY: number } };
   let lastY = (lastAutoTable.lastAutoTable?.finalY ?? currentY) + 8;
-  if (lastY >= 230) { doc.addPage(); lastY = inicio; }
-
   if (resumo.porDepartamento.length) {
+    if (lastY >= 230) { doc.addPage(); lastY = inicio; }
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
     doc.setTextColor(...CORES.dark);
@@ -286,6 +293,7 @@ export async function exportarPdfDashboard({
     doc,
     `dashboard-executivo-${contexto.periodo.inicial}-a-${contexto.periodo.final}.pdf`,
     modo,
+    "Dashboard Executivo de Vendas", contexto,
   );
 }
 
@@ -369,6 +377,7 @@ export async function exportarPdfVendas({
     doc,
     `vendas-syspro-${contexto.periodo.inicial}-a-${contexto.periodo.final}.pdf`,
     modo,
+    "Relatório de Notas Fiscais Emitidas", contexto,
   );
 }
 
@@ -472,5 +481,6 @@ export async function exportarPdfAnalitico({
     doc,
     `${nomeArquivo}-${contexto.periodo.inicial}-a-${contexto.periodo.final}.pdf`,
     modo,
+    titulo, contexto,
   );
 }
