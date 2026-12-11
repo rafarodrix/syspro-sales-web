@@ -7,7 +7,6 @@ import { EditorAcompanhamento, useAcompanhamento, type EscopoAcompanhamento } fr
 import { formatarMoeda } from "@/lib/formatters";
 import {
   ArrowLeftRight,
-  BellRing,
   ChevronDown,
   CircleAlert,
   Info,
@@ -38,10 +37,9 @@ export function DashboardAlerts({
   const atencoes = ordenados.filter((item) => item.nivel === "atencao").length;
 
   return (
-    <details className="group rounded-lg border border-linha bg-card">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3">
+    <details className="group border-y border-linha">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-3">
         <div className="flex min-w-0 items-center gap-3">
-          <BellRing className="size-5 shrink-0 text-primary" />
           <div>
             <h2 className="text-sm font-semibold">Central de oportunidades</h2>
             <p className="text-xs text-muted-foreground" role="status">
@@ -101,17 +99,17 @@ export function DashboardAlerts({
                       <span
                         className={
                           alerta.prioridade === "alta"
-                            ? "rounded border border-linha px-1 py-0.5 text-xs font-medium uppercase text-negativo"
+                            ? "text-xs font-medium text-negativo"
                             : alerta.prioridade === "media"
-                              ? "rounded border border-linha px-1 py-0.5 text-xs font-medium uppercase text-atencao"
-                              : "rounded border border-linha px-1 py-0.5 text-xs font-medium uppercase text-muted-foreground"
+                              ? "text-xs font-medium text-atencao"
+                              : "text-xs font-medium text-muted-foreground"
                         }
                       >
                         {alerta.prioridade}
                       </span>
                     ) : null}
                     {alerta.natureza ? (
-                      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {alerta.natureza}
                       </span>
                     ) : null}
