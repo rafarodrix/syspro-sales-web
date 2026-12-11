@@ -73,6 +73,7 @@ describe("serviço de vendas", () => {
     expect(mocks.consultarVendas).toHaveBeenCalledWith(
       { baseUrl: empresaA.sysproBaseUrl, useIis: true, token: null },
       expect.objectContaining({ dtInicial: expect.stringMatching(/^\d{2}\/01\/2026$/), dtFinal: expect.stringMatching(/^\d{2}\/02\/2026$/) }),
+      expect.any(AbortSignal),
     );
     expect(vendas).toEqual([
       expect.objectContaining({ empresa_codigo: "1", empresa_id: "a", empresa_nome: "Empresa A", empresa_cnpj: empresaA.cnpj }),
@@ -101,6 +102,21 @@ describe("serviço de vendas", () => {
     const dados = await segundo;
     expect(await obterVendas(base)).toEqual(dados);
     expect(mocks.consultarVendas).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancela o transporte quando todos os consumidores desistem", async () => {
+    let origem!: AbortSignal;
+    mocks.consultarVendas.mockImplementation((_config, _periodo, signal: AbortSignal) => {
+      origem = signal;
+      return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+    });
+    const controller = new AbortController();
+    const consulta = obterVendas(parametros({ signal: controller.signal }));
+    const rejeicao = expect(consulta).rejects.toMatchObject({ name: "AbortError" });
+    await vi.waitFor(() => expect(origem).toBeDefined());
+    controller.abort();
+    await rejeicao;
+    await vi.waitFor(() => expect(origem.aborted).toBe(true));
   });
 
   it("invalidação impede resultado antigo e novo preenchimento do cache", async () => {
