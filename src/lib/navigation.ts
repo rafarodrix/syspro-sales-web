@@ -20,7 +20,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import type { Permissao } from "@/lib/role-permissions";
+import { temPermissao, type Permissao, type PerfisFonte } from "@/lib/role-permissions";
 
 export type CategoriaNavegacao = "Navegação" | "Relatórios" | "Administração";
 
@@ -75,3 +75,36 @@ export const comandosNavegacao = [
 
 // Mantém o ícone disponível para consumidores que exibem a central de relatórios.
 export const iconeCentralRelatorios = BarChart3;
+
+const rotasOrigemPeriodo = new Set(["/dashboard", "/vendas", "/relatorios"]);
+const rotasDestinoPeriodo = new Set(["/dashboard", "/vendas", "/relatorios", "/relatorios/compras", "/relatorios/entregas", "/financeiro/pagar", "/financeiro/receber"]);
+
+export function criarLinkNavegacao(href: string, contexto: { pathname: string; empresa?: string; searchParams: Pick<URLSearchParams, "get"> }): string {
+  const [path, query] = href.split("?");
+  const params = new URLSearchParams(query);
+  if (contexto.empresa) params.set("empresa", contexto.empresa);
+  if (rotasOrigemPeriodo.has(contexto.pathname) && rotasDestinoPeriodo.has(path)) {
+    const get = (key: string) => contexto.searchParams.get(key);
+    const inicial = get("periodoInicial"), final = get("periodoFinal");
+    if (inicial && final) { params.set("periodoInicial", inicial); params.set("periodoFinal", final); }
+    const comparacao = get("comparacao");
+    if (comparacao) params.set("comparacao", comparacao);
+    const ci = get("comparacaoInicial"), cf = get("comparacaoFinal");
+    if (comparacao === "personalizado" && ci && cf) { params.set("comparacaoInicial", ci); params.set("comparacaoFinal", cf); }
+  }
+  const qs = params.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+function normalizarBusca(valor: string): string {
+  return valor.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR").trim();
+}
+
+export function buscarComandos(perfis: PerfisFonte, busca: string): ItemNavegacao[] {
+  const termos = normalizarBusca(busca).split(/\s+/).filter(Boolean);
+  return comandosNavegacao.filter(item => {
+    if (!temPermissao(perfis, item.permissao)) return false;
+    const texto = normalizarBusca([item.label, item.titulo, item.categoria, item.id].join(" "));
+    return termos.every(termo => texto.includes(termo));
+  });
+}
