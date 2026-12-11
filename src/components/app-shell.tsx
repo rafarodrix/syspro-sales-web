@@ -182,13 +182,13 @@ export function AppShell({
     const compacto = collapsed && !mobile;
     return (
       <nav aria-label="Geral" className="space-y-1">
-        {!compacto && <span className="block px-2.5 text-[length:var(--texto-2xs)] font-semibold uppercase tracking-wide text-muted-foreground">Geral</span>}
+        {!compacto && <span className="block px-2.5 text-xs font-medium text-muted-foreground">Geral</span>}
         {linksGerais.map(({ href, label, icon: Icone }) => (
           <Link prefetch={false} key={href} href={criarLinkComEmpresa(href)}
             aria-current={pathname === href ? "page" : undefined}
             aria-label={label}
             title={label}
-            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${mobile ? "min-h-11" : ""} ${compacto ? "justify-center px-2" : ""} ${pathname === href ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>
+            className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium transition-colors ${mobile ? "min-h-11" : ""} ${compacto ? "justify-center px-2" : ""} ${pathname === href ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>
             <Icone className={`size-4 shrink-0 ${pathname === href ? corDominio(href) : ""}`} aria-hidden />
             {!compacto && <span>{label}</span>}
           </Link>
@@ -220,7 +220,7 @@ export function AppShell({
           <>
             {mobile ? <span className="block px-2.5 text-xs font-semibold text-muted-foreground">Relatórios</span> :
               <button type="button" aria-expanded={relatoriosOpen} onClick={() => setRelatoriosOpen(v => !v)}
-                className="flex w-full items-center justify-between px-2.5 py-1 text-[length:var(--texto-2xs)] font-semibold uppercase tracking-wide text-muted-foreground">
+                className="flex w-full items-center justify-between px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 Relatórios <ChevronDown className={`size-3 ${relatoriosOpen ? "" : "-rotate-90"}`} aria-hidden />
               </button>}
             {(mobile || relatoriosOpen) && grupos.filter(g => g.links.length).map(g => (
@@ -378,7 +378,7 @@ export function AppShell({
       {/* ========================================================= */}
       <div className="app-shell-content flex flex-1 flex-col min-w-0 h-full overflow-hidden">
         {/* Topbar Executiva com Layout Flex Protegido contra Colisões */}
-        <header className="shrink-0 flex min-h-14 lg:h-14 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background/95 px-3 sm:px-6 backdrop-blur-md z-40">
+        <header className="shrink-0 flex min-h-14 lg:h-14 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background px-3 sm:px-6 z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <Link href={criarLinkComEmpresa(destinoInicial)} prefetch={false} aria-label="Trilink — início, Syspro ERP" className="flex min-h-11 min-w-0 flex-col justify-center gap-0.5 lg:hidden"><Image src="/logo-escura.png" alt="Trilink" width={128} height={36} className="h-6 w-auto max-w-full object-contain dark:hidden"/><Image src="/logo-clara.png" alt="Trilink" width={128} height={36} className="hidden h-6 w-auto max-w-full object-contain dark:block"/><span className="truncate text-[10px] text-muted-foreground">Syspro ERP</span></Link>
@@ -389,7 +389,7 @@ export function AppShell({
                 {breadcrumb.secao}
               </span>
               <span className="text-muted-foreground hidden md:inline shrink-0">/</span>
-              <span className="font-bold text-foreground truncate" title={breadcrumb.pagina}>
+              <span className="font-semibold text-foreground truncate" title={breadcrumb.pagina}>
                 {breadcrumb.pagina}
               </span>
             </div>
