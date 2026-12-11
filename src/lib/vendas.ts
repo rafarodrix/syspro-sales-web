@@ -1767,20 +1767,58 @@ export function calcularPeriodoAnterior(
   };
 }
 
-export function dadosPorMetricaComparativa(
-  vendasAtuais: VendaProduto[],
-  vendasAnteriores: VendaProduto[],
+/** Uma agregação por recorte; a escolha da métrica não percorre novamente as vendas. */
+export type DiaMetricasVendas = { data: string; faturamento: number; notas: number; itens: number; ticket: number };
+
+export function agregarMetricasDiarias(vendas: readonly VendaProduto[]): DiaMetricasVendas[] {
+  const dias = new Map<string, { faturamento: number; notas: Set<string>; itens: number }>();
+  for (const venda of vendas) {
+    const info = extrairDataInfo(venda.nf_dt_emissao);
+    if (!info) continue;
+    const data = [String(info.ano).padStart(4, "0"), String(info.mes).padStart(2, "0"), String(info.dia).padStart(2, "0")].join("-");
+    let dia = dias.get(data);
+    if (!dia) {
+      dia = { faturamento: 0, notas: new Set<string>(), itens: 0 };
+      dias.set(data, dia);
+    }
+    dia.faturamento += valorItem(venda);
+    dia.notas.add(chaveDaNota(venda));
+    dia.itens += paraNumero(venda.produto_qtde);
+  }
+  return [...dias].map(([data, dia]) => ({
+    data, faturamento: dia.faturamento, notas: dia.notas.size, itens: dia.itens,
+    ticket: dia.notas.size > 0 ? dia.faturamento / dia.notas.size : 0,
+  })).sort((a, b) => dataParaOrdem(a.data) - dataParaOrdem(b.data));
+}
+
+export function selecionarMetricaDiaria(
+  dias: readonly DiaMetricasVendas[],
+  metrica: MetricaDeVendas,
+  periodo?: Periodo,
+): PontoFaturamento[] {
+  const pontos = dias.map(dia => ({ data: dia.data, rotulo: dia.data, total: dia[metrica] }));
+  if (!periodo) return pontos;
+  const agregados = new Map(pontos.map(ponto => [ponto.data, ponto.total]));
+  const completos: PontoFaturamento[] = [];
+  const cursor = new Date(`${periodo.inicial}T00:00:00Z`);
+  const fim = new Date(`${periodo.final}T00:00:00Z`);
+  while (cursor <= fim) {
+    const data = cursor.toISOString().slice(0, 10);
+    completos.push({ data, rotulo: data, total: agregados.get(data) ?? 0 });
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return completos;
+}
+
+export function compararMetricasDiarias(
+  atuais: readonly DiaMetricasVendas[],
+  anteriores: readonly DiaMetricasVendas[],
   metrica: MetricaDeVendas,
   periodoAtual?: Periodo,
   periodoAnterior?: Periodo,
 ): PontoFaturamento[] {
-  const pontosAtuais = periodoAtual
-    ? preencherSerieDiaria(vendasAtuais, metrica, periodoAtual)
-    : agruparPorDia(vendasAtuais, metrica);
-  const pontosAnteriores = periodoAnterior
-    ? preencherSerieDiaria(vendasAnteriores, metrica, periodoAnterior)
-    : agruparPorDia(vendasAnteriores, metrica);
-
+  const pontosAtuais = selecionarMetricaDiaria(atuais, metrica, periodoAtual);
+  const pontosAnteriores = selecionarMetricaDiaria(anteriores, metrica, periodoAnterior);
   const paraTimestamp = (data: string) => {
     const iso = /^\d{4}-\d{2}-\d{2}$/.test(data)
       ? data
@@ -1810,90 +1848,19 @@ export function dadosPorMetricaComparativa(
   });
 }
 
-export function dadosPorMetrica(
-  vendas: VendaProduto[],
+
+export function dadosPorMetricaComparativa(
+  vendasAtuais: VendaProduto[],
+  vendasAnteriores: VendaProduto[],
   metrica: MetricaDeVendas,
+  periodoAtual?: Periodo,
+  periodoAnterior?: Periodo,
 ): PontoFaturamento[] {
-  return agruparPorDia(vendas, metrica);
+  return compararMetricasDiarias(agregarMetricasDiarias(vendasAtuais), agregarMetricasDiarias(vendasAnteriores), metrica, periodoAtual, periodoAnterior);
 }
 
-function agruparPorDia(
-  vendas: VendaProduto[],
-  metrica: MetricaDeVendas,
-): PontoFaturamento[] {
-  const faturamento = new Map<string, number>();
-  const notas = new Map<string, Set<string>>();
-  const quantidades = new Map<string, number>();
-
-  for (const venda of vendas) {
-    const info = extrairDataInfo(venda.nf_dt_emissao);
-    if (!info) continue;
-    const data = [
-      String(info.ano).padStart(4, "0"),
-      String(info.mes).padStart(2, "0"),
-      String(info.dia).padStart(2, "0"),
-    ].join("-");
-
-    faturamento.set(data, (faturamento.get(data) ?? 0) + valorItem(venda));
-
-    const notasDoDia = notas.get(data) ?? new Set<string>();
-    notasDoDia.add(chaveDaNota(venda));
-    notas.set(data, notasDoDia);
-
-    quantidades.set(
-      data,
-      (quantidades.get(data) ?? 0) + paraNumero(venda.produto_qtde),
-    );
-  }
-
-  const datas = new Set([
-    ...faturamento.keys(),
-    ...notas.keys(),
-    ...quantidades.keys(),
-  ]);
-
-  return [...datas]
-    .map((data) => {
-      const fat = faturamento.get(data) ?? 0;
-      const qtdNotas = notas.get(data)?.size ?? 0;
-      const total =
-        metrica === "faturamento"
-          ? fat
-          : metrica === "notas"
-            ? qtdNotas
-            : metrica === "ticket"
-              ? qtdNotas > 0
-                ? fat / qtdNotas
-                : 0
-              : quantidades.get(data) ?? 0;
-      return { data, total, rotulo: data };
-    })
-    .sort((a, b) => dataParaOrdem(a.data) - dataParaOrdem(b.data));
-}
-
-function preencherSerieDiaria(
-  vendas: VendaProduto[],
-  metrica: MetricaDeVendas,
-  periodo: Periodo,
-): PontoFaturamento[] {
-  const agregados = new Map(
-    agruparPorDia(vendas, metrica).map((ponto) => [ponto.data, ponto.total]),
-  );
-  const pontos: PontoFaturamento[] = [];
-  const cursor = new Date(`${periodo.inicial}T00:00:00Z`);
-  const fim = new Date(`${periodo.final}T00:00:00Z`);
-
-  while (cursor <= fim) {
-    const data = cursor.toISOString().slice(0, 10);
-    pontos.push({
-      data,
-      rotulo: data,
-      total: agregados.get(data) ?? 0,
-    });
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-
-  return pontos;
+export function dadosPorMetrica(vendas: VendaProduto[], metrica: MetricaDeVendas): PontoFaturamento[] {
+  return selecionarMetricaDiaria(agregarMetricasDiarias(vendas), metrica);
 }
 
 export function calcularDestaques(
