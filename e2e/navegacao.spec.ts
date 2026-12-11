@@ -7,9 +7,16 @@ test("estoque usa uma tela única para o Kardex por grupo de estoque", async ({ 
   await expect(page.getByLabel("Código auxiliar do produto")).toBeVisible();
   await expect(page.getByRole("button", { name: "Consultar" }).first()).toBeDisabled();
   await expect(page.getByRole("tab")).toHaveCount(0);
+  // Interagir com o seletor confirma que a interface cliente já está ativa.
+  await page.getByRole("combobox", { name: "Atalhos de período" }).click();
+  await page.getByRole("option", { name: "7 dias", exact: true }).click();
   await page.getByLabel("Data inicial").fill("2020-01-01");
+  await expect(page.getByLabel("Data inicial")).toHaveValue("2020-01-01");
   await page.getByLabel("Data final").fill("2026-01-01");
+  await expect(page.getByLabel("Data final")).toHaveValue("2026-01-01");
   await page.getByLabel("Código auxiliar do produto").fill("5374");
+  await expect(page.getByLabel("Código auxiliar do produto")).toHaveValue("5374");
+  await expect(page.getByLabel("Data inicial")).not.toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("button", { name: "Consultar" })).toBeEnabled();
 });
 
