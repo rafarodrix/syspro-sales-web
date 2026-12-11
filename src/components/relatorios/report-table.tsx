@@ -27,7 +27,7 @@ import { formatarDataInputParaBR } from "@/lib/vendas";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 
-import { MIN_LARGURA, MAX_LARGURA, limitarLargura, ordenarRegistros, reconciliarPreferencias } from "@/lib/table-engine";
+import { MIN_LARGURA, MAX_LARGURA, limitarLargura, ordenarRegistros, reconciliarPreferencias, ordenarColunas, moverColuna, alternarColuna } from "@/lib/table-engine";
 
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -236,7 +236,7 @@ export function ReportTable<T>({
 
   const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
   const ordemAtual = chaveCarregada === identidadePreferencia ? ordemColunas : columns.map(c => c.id);
-  const colunasOrdenadas = [...columns].sort((a, b) => ordemAtual.indexOf(a.id) - ordemAtual.indexOf(b.id));
+  const colunasOrdenadas = ordenarColunas(columns, ordemAtual);
   const selecionadas = colunasOrdenadas.filter(column => idsAtuais.includes(column.id));
   const visibleColumns = selecionadas.length ? selecionadas : columns;
   const preferenciasProntas = chaveCarregada === identidadePreferencia;
@@ -344,8 +344,7 @@ export function ReportTable<T>({
                     onCheckedChange={marcado => setVisibleColumnIds(current => {
                       const idsValidos = (chaveCarregada === identidadePreferencia ? current : visibilidadePadrao).filter(id => columns.some(item => item.id === id));
                       const base = idsValidos.length ? idsValidos : columns.map(item => item.id);
-                      if (marcado) return [...new Set([...base, column.id])];
-                      return base.length <= 1 ? base : base.filter(id => id !== column.id);
+                      return alternarColuna(base, column.id, marcado);
                     })}>
                     {headerText(column.header)}
                   </DropdownMenuCheckboxItem>;
@@ -354,10 +353,10 @@ export function ReportTable<T>({
                 <DropdownMenuLabel>Ordem das colunas</DropdownMenuLabel>
                 {colunasOrdenadas.map((column, index) => (
                   <Fragment key={column.id}>
-                    <DropdownMenuItem disabled={index === 0} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => { const ordem = [...atual]; const i = ordem.indexOf(column.id); if (i > 0) [ordem[i-1], ordem[i]] = [ordem[i], ordem[i-1]]; return ordem; }); }}>
+                    <DropdownMenuItem disabled={index === 0} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => moverColuna(atual, column.id, -1)); }}>
                       <ArrowUp aria-hidden className="size-3.5" /> Antecipar {headerText(column.header)}
                     </DropdownMenuItem>
-                    <DropdownMenuItem disabled={index === colunasOrdenadas.length - 1} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => { const ordem = [...atual]; const i = ordem.indexOf(column.id); if (i >= 0 && i < ordem.length - 1) [ordem[i], ordem[i+1]] = [ordem[i+1], ordem[i]]; return ordem; }); }}>
+                    <DropdownMenuItem disabled={index === colunasOrdenadas.length - 1} onSelect={evento => { evento.preventDefault(); setOrdemColunas(atual => moverColuna(atual, column.id, 1)); }}>
                       <ArrowDown aria-hidden className="size-3.5" /> Adiar {headerText(column.header)}
                     </DropdownMenuItem>
                   </Fragment>
