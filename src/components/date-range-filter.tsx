@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { erroPeriodo, erroPeriodoSemLimite, type Periodo } from "@/lib/periodo";
+import { diasPeriodoInclusivo, erroPeriodo, erroPeriodoSemLimite, type Periodo } from "@/lib/periodo";
 
 export type { Periodo } from "@/lib/periodo";
 
@@ -102,10 +102,8 @@ export function DateRangeFilter({
 }) {
   const id = useId();
   const erroBase = semLimiteDias ? erroPeriodoSemLimite(value) : erroPeriodo(value);
-  const diferencaDias = value.inicial && value.final
-    ? Math.floor((Date.parse(`${value.final}T00:00:00Z`) - Date.parse(`${value.inicial}T00:00:00Z`)) / 86_400_000)
-    : 0;
-  const erro = erroBase ?? (maximoDias !== undefined && diferencaDias >= maximoDias ? `O período máximo é de ${maximoDias} dias.` : null);
+  const diasPeriodo = diasPeriodoInclusivo(value);
+  const erro = erroBase ?? (maximoDias !== undefined && diasPeriodo > maximoDias ? `O período máximo é de ${maximoDias} dias.` : null);
   const presets: { label: string; value: Periodo }[] = [
     { label: "Hoje", value: periodoHoje() },
     { label: "Ontem", value: periodoOntem() },
@@ -115,17 +113,8 @@ export function DateRangeFilter({
     { label: "30 dias", value: periodoUltimos30Dias() },
     { label: "90 dias", value: periodoUltimos90Dias() },
   ].filter((preset) => {
-    const dias = Math.floor((Date.parse(`${preset.value.final}T00:00:00Z`) - Date.parse(`${preset.value.inicial}T00:00:00Z`)) / 86_400_000) + 1;
-    return maximoDias === undefined || dias <= maximoDias;
+    return maximoDias === undefined || diasPeriodoInclusivo(preset.value) <= maximoDias;
   });
-
-  const diasPeriodo = (() => {
-    if (!value.inicial || !value.final) return 0;
-    const inicio = new Date(`${value.inicial}T00:00:00`);
-    const fim = new Date(`${value.final}T00:00:00`);
-    const dias = Math.round((fim.getTime() - inicio.getTime()) / 86_400_000) + 1;
-    return Number.isFinite(dias) && dias > 0 ? dias : 0;
-  })();
 
   function consultar(periodo: Periodo) {
     if (persistirCookie) salvarPeriodoCookie(periodo);
