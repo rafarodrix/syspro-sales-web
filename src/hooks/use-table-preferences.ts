@@ -48,7 +48,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
       setStatus(proximo);
       setChaveCarregada(identidade);
     }
-    void carregar();
+    void Promise.resolve().then(carregar);
     return () => { vigente = false; if (ativo.current === identidade) ativo.current = null; };
     // A identidade inclui a estrutura relevante, sem depender das funções de coluna recriadas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,5 +100,9 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
       });
     }
   }
-  return { estado, atualizar, pronto, chaveCarregada, status: pronto ? status : "carregando" as const, tentarNovamente };
+  function restaurarPadrao() {
+    setEstado(reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null));
+  }
+
+  return { estado, atualizar, restaurarPadrao, pronto, chaveCarregada, status: pronto ? status : "carregando" as const, tentarNovamente };
 }
