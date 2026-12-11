@@ -1,4 +1,4 @@
-import { analiseEvolucaoVendas, analiseContribuicaoVariacao, produtosMaisVendidos, analiseClientes, analiseSazonalidade, resumoVendas } from "@/lib/vendas";
+import { analiseEvolucaoVendas, analiseContribuicaoVariacao, produtosMaisVendidos, analiseClientes, analiseSazonalidade, valorItem } from "@/lib/vendas";
 import type { VendaProduto } from "@/lib/syspro-api";
 import type { PeriodoAnalitico } from "@/lib/analytics-contract";
 import { coberturaRentabilidade } from "@/lib/analytics-contract";
@@ -34,7 +34,7 @@ export function analises360(vendas:VendaProduto[],anteriores:VendaProduto[]|null
  const produtos=produtosMaisVendidos(vendas,Number.MAX_SAFE_INTEGER);
  const clientes=analiseClientes(vendas).itens;
  const diagnostico=anteriores===null?null:analiseContribuicaoVariacao(vendas,anteriores,"departamento",8);
- const waterfall=diagnostico&&anteriores!==null?contribuicao360(resumoVendas(anteriores).faturamento,resumoVendas(vendas).faturamento,[...diagnostico.crescimento,...diagnostico.queda].map(i=>({rotulo:i.nome,valor:i.diferenca}))):null;
+ const waterfall=diagnostico&&anteriores!==null?contribuicao360(anteriores.reduce((total, venda) => total + valorItem(venda), 0),vendas.reduce((total, venda) => total + valorItem(venda), 0),[...diagnostico.crescimento,...diagnostico.queda].map(i=>({rotulo:i.nome,valor:i.diferenca}))):null;
  const sazonalidade=analiseSazonalidade(vendas,periodo).porMesDiaSemana;
  return {evolucao,waterfall,produtos:pareto360(produtos.map(i=>({rotulo:i.produto,valor:i.faturamento}))),clientes:pareto360(clientes.map(i=>({rotulo:i.nome,valor:i.faturamento}))),sazonalidade,
  matriz:produtos.filter(p=>p.faturamento>0&&coberturaRentabilidade(p.coberturaCusto,p.faturamentoComCusto)==="complete").map(p=>({id:p.id,rotulo:p.produto,receita:p.faturamento,margem:p.margemBruta})),totalProdutos:produtos.length};
