@@ -30,8 +30,8 @@ async function consultarAutorizado<T>(
   const config = { baseUrl: configuracao.baseUrl, useIis: configuracao.useIis, token: configuracao.token };
   const chave = chaveConsultaSyspro(empresa, janela.inicial, janela.final, filtros);
   // A consulta compartilhada não pertence ao sinal de um consumidor individual.
-  return cache.consultar(chave, async () => {
-    const brutos = await consultarSysproAdaptativamente<unknown>(janela, parte => consultar(config, { dtInicial: parte.inicial, dtFinal: parte.final }));
+  return cache.consultar(chave, async (consultaSignal) => {
+    const brutos = await consultarSysproAdaptativamente<unknown>(janela, parte => consultar(config, { dtInicial: parte.inicial, dtFinal: parte.final }, consultaSignal));
     const considerados = brutos.filter(item => item !== null && typeof item === "object" && mesmaEmpresaCodigo((item as Record<string, unknown>).empresa_codigo, empresa.empresaCodigo));
     if (brutos.length && !considerados.length) throw new SysproApiError("Nenhum registro pertence à empresa autorizada. Verifique o código da empresa no Syspro.", 502);
     return { itens: considerados.map(normalizar), consultadoEm: new Date().toISOString(), ignoradosPorEmpresa: brutos.length - considerados.length };
