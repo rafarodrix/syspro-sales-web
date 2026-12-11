@@ -9,6 +9,7 @@ import { StatusRelatorio } from "./relatorios/ui/status-relatorio";
 import { SecaoTitulo } from "./relatorios/ui/secao-titulo";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { DataFilterBar } from "@/components/data-filter-bar";
+import { FiltrosPopover } from "@/components/ui/filtros-popover";
 import { ExportDropdown } from "@/components/export-dropdown";
 import { ReportTable } from "./relatorios/report-table";
 import type { ItemRelatorioCompras } from "@/lib/relatorio-compras";
@@ -344,8 +345,10 @@ export function ComprasView({
               setSituacao("todas");
             }}
           >
+            <FiltrosPopover ativos={Number(curva !== "todas") + Number(situacao !== "todas")}>
             <FiltroRelatorio
               rotulo="Filtrar por curva ABC"
+              largura="w-full"
               valor={curva}
               opcoes={[
                 { valor: "todas", rotulo: "Todas as curvas" },
@@ -360,6 +363,7 @@ export function ComprasView({
 
             <FiltroRelatorio
               rotulo="Filtrar por situação de estoque"
+              largura="w-full"
               valor={situacao}
               opcoes={[
                 { valor: "todas", rotulo: "Todas as situações" },
@@ -369,6 +373,7 @@ export function ComprasView({
                 setSituacao(valor as "todas" | SituacaoCompra);
               }}
             />
+            </FiltrosPopover>
             <FiltroRelatorio
               rotulo="Cobertura alvo em dias"
               valor={String(alvoDias)}
