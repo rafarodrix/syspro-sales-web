@@ -20,10 +20,10 @@ export async function obterDevolucoesVenda({ empresa, dtInicial, dtFinal, signal
   if (!periodoConsultaValido(dtInicial, dtFinal)) throw new SalesQueryError("Informe um período válido de até 366 dias.", 400);
   const periodo = { inicial: normalizarDataIso(dtInicial), final: normalizarDataIso(dtFinal) };
   const chave = chaveConsultaSyspro(empresa, periodo.inicial, periodo.final, ["EDV"]);
-  return cache.consultar(chave, () => medirOperacao("commercial_returns_query", { empresaId: empresa.id }, async () => {
+  return cache.consultar(chave, (consultaSignal) => medirOperacao("commercial_returns_query", { empresaId: empresa.id }, async () => {
     const devolucoes: MovimentoKardex[] = [];
     for (const janela of dividirPeriodoKardex(periodo.inicial, periodo.final)) {
-      const movimentos = await obterMovimentosEstoque({ empresa, dtInicial: janela.inicial, dtFinal: janela.final, forcarAtualizacao });
+      const movimentos = await obterMovimentosEstoque({ empresa, dtInicial: janela.inicial, dtFinal: janela.final, forcarAtualizacao, signal: consultaSignal });
       for (const movimento of movimentos) if (ehEdvNoPeriodo(movimento, periodo)) devolucoes.push(movimento);
     }
     return devolucoes;
