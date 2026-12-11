@@ -14,6 +14,8 @@ import { TablePagination } from "@/components/table-pagination";
 import { paginarRegistros, tamanhoPaginaValido, TAMANHO_PAGINA_PADRAO } from "@/lib/pagination";
 import { TableEmptyState } from "@/components/table-empty-state";
 import { authClient } from "@/lib/auth-client";
+import { carregarPreferenciaTabela, salvarPreferenciaTabela } from "@/app/actions/table-preferences";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import { ExportarVisao } from "./exportar-visao";
@@ -157,24 +159,27 @@ export function ReportTable<T>({
     ? `syspro:report-table:v3:${report.preferenceScope}:${preferenceId ?? caption ?? label}`
     : preferenceId && usuarioId ? `syspro:report-table:v4:${JSON.stringify([usuarioId, preferenceId])}` : null;
   const columnIdsKey = JSON.stringify(columns.map((column) => column.id));
-  const identidadePreferencia = JSON.stringify([preferenceKey, caption ?? label, columnIdsKey, [...hiddenColumnIds].sort()]);
+  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, caption ?? label, columnIdsKey, [...hiddenColumnIds].sort()]);
   const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
   const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
 
+  const [persistenciaAtiva, setPersistenciaAtiva] = useState(false);
+  const ultimoEstado = useRef<{ identidade: string; json: string | null } | null>(null);
+  const filaGravacao = useRef<Promise<void>>(Promise.resolve());
+
   useEffect(() => {
     let ativo = true;
-    queueMicrotask(() => {
-      if (!ativo) return;
+    async function carregar() {
+      let persistir = false;
       try {
-        const saved = JSON.parse(preferenceKey ? localStorage.getItem(preferenceKey) ?? "null" : "null") as {
-          sort?: { id: string; descending: boolean } | null;
-          size?: number;
-          density?: "compacta" | "confortavel";
-          /** Colunas que o usuário escondeu — novas colunas aparecem por padrão. */
-          hiddenColumnIds?: string[];
-          ordemColunas?: string[];
-          larguras?: Record<string, unknown>;
-        } | null;
+        // Aguarda as gravações iniciadas nesta instância antes de reler a tabela.
+        await filaGravacao.current;
+        const resposta = preferenceKey && usuarioId
+          ? await carregarPreferenciaTabela(usuarioId, preferenceKey)
+          : { ok: false as const };
+        if (!ativo) return;
+        persistir = resposta.ok;
+        const saved = resposta.ok ? resposta.configuracao : null;
         setSort(saved?.sort === null ? null : saved?.sort && typeof saved.sort.descending === "boolean" && columns.some(column => column.id === saved.sort?.id && typeof column.value === "function") ? saved.sort : ordenacaoInicial);
         setSize(tamanhoPaginaValido(saved?.size));
         setDensity(saved?.density === "compacta" ? "compacta" : "confortavel");
@@ -194,6 +199,7 @@ export function ReportTable<T>({
         const visiveis = columns.filter(column => !escondidas.includes(column.id)).map(column => column.id);
         setVisibleColumnIds(visiveis.length ? visiveis : columns.map(column => column.id));
       } catch {
+        if (!ativo) return;
         setSort(ordenacaoInicial);
         setSize(TAMANHO_PAGINA_PADRAO);
         setDensity("confortavel");
@@ -204,31 +210,41 @@ export function ReportTable<T>({
         setOrdemColunas(columns.map(c => c.id));
         setLarguras({});
       } finally {
-        // Só libera a gravação depois de ler a preferência DESTA tabela; senão o
-        // efeito de salvar grava a visibilidade antiga (de outra visão) e esconde
-        // colunas que a tabela nova acabou de ganhar.
-        setChaveCarregada(identidadePreferencia);
+        if (ativo) {
+          ultimoEstado.current = { identidade: identidadePreferencia, json: null };
+          setPersistenciaAtiva(persistir);
+          setChaveCarregada(identidadePreferencia);
+        }
       }
-    });
+    }
+    void carregar();
     return () => { ativo = false; };
-  // A identidade das colunas, e não o array recriado pelo React, controla a leitura.
+  // A identidade das colunas controla a leitura, não o array recriado pelo React.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preferenceKey, identidadePreferencia]);
+  }, [preferenceKey, identidadePreferencia, usuarioId]);
 
   useEffect(() => {
-    if (!preferenceKey || chaveCarregada !== identidadePreferencia) return;
-    try { localStorage.setItem(
-      preferenceKey,
-      JSON.stringify({
-        sort,
-        size,
-        density,
-        ordemColunas,
-        larguras,
-        hiddenColumnIds: (JSON.parse(columnIdsKey) as string[]).filter(id => !visibleColumnIds.includes(id)),
-      }),
-    ); } catch { /* Preferências locais indisponíveis não impedem consulta. */ }
-  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columnIdsKey, ordemColunas, larguras]);
+    if (!preferenceKey || !usuarioId || !persistenciaAtiva || chaveCarregada !== identidadePreferencia) return;
+    const configuracao = {
+      sort, size, density, ordemColunas, larguras,
+      hiddenColumnIds: (JSON.parse(columnIdsKey) as string[]).filter(id => !visibleColumnIds.includes(id)),
+    };
+    const json = JSON.stringify(configuracao);
+    const anterior = ultimoEstado.current;
+    if (anterior?.identidade !== identidadePreferencia || anterior.json === null) {
+      ultimoEstado.current = { identidade: identidadePreferencia, json };
+      return;
+    }
+    if (anterior.json === json) return;
+    ultimoEstado.current = { identidade: identidadePreferencia, json };
+    filaGravacao.current = filaGravacao.current.then(async () => {
+      try {
+        if (!await salvarPreferenciaTabela(usuarioId, preferenceKey, configuracao)) throw new Error("Preferência não salva");
+      } catch {
+        toast.error("Não foi possível salvar as preferências da tabela.");
+      }
+    });
+  }, [chaveCarregada, density, preferenceKey, identidadePreferencia, size, sort, visibleColumnIds, columnIdsKey, ordemColunas, larguras, usuarioId, persistenciaAtiva]);
 
   const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
   const ordemAtual = chaveCarregada === identidadePreferencia ? ordemColunas : columns.map(c => c.id);
