@@ -10,6 +10,10 @@ export class CircuitoSysproAberto extends Error {
 export class CircuitBreakerSyspro {
   private estados = new Map<string, Estado>();
   constructor(private readonly limite = 3, private readonly esperaMs = 30_000, private readonly agora = Date.now) {}
+  indisponivel(origem: string): boolean {
+    const estado = this.estados.get(origem);
+    return Boolean(estado && (estado.abertoAte > this.agora() || estado.sondagem));
+  }
   async executar<T>(origem: string, tarefa: () => Promise<T>, indisponivel: (erro: unknown) => boolean): Promise<T> {
     let estado = this.estados.get(origem);
     if (!estado) {
