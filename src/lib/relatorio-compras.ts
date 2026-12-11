@@ -9,6 +9,7 @@ import {
   calcularCoberturaEstoque,
   calcularDiasInclusivos,
   calcularPercentual,
+  paraNumero,
   classificarCurvaABC,
   normalizarCodigoProduto,
   type ClasseCurvaABC,
@@ -236,11 +237,11 @@ export function montarRelatorioCompras(
   const periodoDemanda = { inicial: periodo.inicial, final: limite ? limite.toISOString().slice(0, 10) : periodo.final };
   const diasPeriodo = periodoDemanda.final >= periodoDemanda.inicial ? calcularDiasInclusivos(periodoDemanda.inicial, periodoDemanda.final) : 0;
   const demandaHistorica = new Map<string, number>();
-  for (const venda of vendas) {
+  if (limite) for (const venda of vendas) {
     const data = normalizarDataIso(venda.nf_dt_emissao);
     if (data < periodoDemanda.inicial || data > periodoDemanda.final) continue;
     const id = normalizarCodigoProduto(venda.produto_id, "");
-    const quantidade = Number(venda.produto_qtde);
+    const quantidade = paraNumero(venda.produto_qtde);
     if (id && Number.isFinite(quantidade)) demandaHistorica.set(id, (demandaHistorica.get(id) ?? 0) + quantidade);
   }
   const devolucoesHistoricas = limite ? agregarDevolucoesComerciais(movimentos, periodoDemanda, empresa?.grupoEstoquePadrao) : devolucoes;
