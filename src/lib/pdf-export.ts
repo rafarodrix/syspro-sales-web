@@ -61,37 +61,24 @@ function adicionarCabecalho(doc: jsPDF, titulo: string, contexto: ContextoRelato
   doc.setDrawColor(...CORES.border);
   doc.line(14, 20, pageWidth - 14, 20);
 
-  // Título do Relatório
+  const largura = pageWidth - 28;
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
+  doc.setFontSize(11);
   doc.setTextColor(...CORES.dark);
-  doc.text(titulo, 14, 27);
-
-  // Dados da Empresa & Período
+  const tituloLinhas: string[] = doc.splitTextToSize(titulo, largura);
+  doc.text(tituloLinhas, 14, 26);
+  let y = 26 + tituloLinhas.length * 4.5;
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
+  doc.setFontSize(8);
   doc.setTextColor(...CORES.muted);
-
-  const textoEmpresa = contexto.cnpj
-    ? `Empresa: ${contexto.empresaNome} · CNPJ: ${contexto.cnpj}`
-    : `Empresa: ${contexto.empresaNome}`;
-
-  doc.text(textoEmpresa, 14, 32);
-
-  const periodoTexto = `Período: ${formatarDataBR(contexto.periodo.inicial)} a ${formatarDataBR(contexto.periodo.final)}`;
-  const agora = new Date().toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const emissaoTexto = `Gerado em: ${agora}`;
-
-  doc.text(periodoTexto, pageWidth - 14, 27, { align: "right" });
-  doc.text(emissaoTexto, pageWidth - 14, 32, { align: "right" });
-
-  doc.line(14, 35, pageWidth - 14, 35);
+  const empresa = contexto.cnpj ? `Empresa: ${contexto.empresaNome} · CNPJ: ${contexto.cnpj}` : `Empresa: ${contexto.empresaNome}`;
+  const linhas: string[] = doc.splitTextToSize(empresa, largura);
+  doc.text(linhas, 14, y);
+  y += linhas.length * 3.5;
+  doc.text(`Período: ${formatarDataBR(contexto.periodo.inicial)} a ${formatarDataBR(contexto.periodo.final)}`, 14, y);
+  y += 4;
+  doc.line(14, y, pageWidth - 14, y);
+  return y + 5;
 }
 
 function adicionarRodape(doc: jsPDF) {
@@ -173,10 +160,10 @@ export async function exportarPdfDashboard({
 }) {
   const { jsPDF, autoTable } = await carregarPdfLibs();
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  adicionarCabecalho(doc, "Dashboard Executivo de Vendas", contexto);
+  const inicio = adicionarCabecalho(doc, "Dashboard Executivo de Vendas", contexto);
 
   // Grid de KPIs Principais (3 colunas)
-  const startY = 40;
+  const startY = inicio;
   const kpis = [
     { label: "FATURAMENTO TOTAL", valor: formatarMoeda(resumo.faturamento) },
     { label: "PEDIDOS / NOTAS", valor: formatarNumero(resumo.notas, 0) },
@@ -253,14 +240,15 @@ export async function exportarPdfDashboard({
       4: { cellWidth: 28, halign: "right", font: "courier", fontStyle: "bold" },
       5: { cellWidth: 20, halign: "right", font: "courier" },
     },
-    margin: { left: 14, right: 14, bottom: 16 },
+    margin: { top: inicio, left: 14, right: 14, bottom: 16 },
   });
 
   // Tabela: Departamentos e Vendedores
   const lastAutoTable = doc as jsPDF & { lastAutoTable?: { finalY: number } };
-  const lastY = (lastAutoTable.lastAutoTable?.finalY ?? currentY) + 8;
+  let lastY = (lastAutoTable.lastAutoTable?.finalY ?? currentY) + 8;
+  if (lastY >= 230) { doc.addPage(); lastY = inicio; }
 
-  if (lastY < 230) {
+  if (resumo.porDepartamento.length) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
     doc.setTextColor(...CORES.dark);
@@ -290,7 +278,7 @@ export async function exportarPdfDashboard({
         1: { cellWidth: 35, halign: "right", font: "courier", fontStyle: "bold" },
         2: { cellWidth: 30, halign: "right", font: "courier" },
       },
-      margin: { left: 14, right: 14, bottom: 16 },
+      margin: { top: inicio, left: 14, right: 14, bottom: 16 },
     });
   }
 
@@ -315,13 +303,13 @@ export async function exportarPdfVendas({
 }) {
   const { jsPDF, autoTable } = await carregarPdfLibs();
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  adicionarCabecalho(doc, "Relatório de Notas Fiscais Emitidas", contexto);
+  const inicio = adicionarCabecalho(doc, "Relatório de Notas Fiscais Emitidas", contexto);
 
   const totalFaturado = notas.reduce((acc, n) => acc + n.total, 0);
   const totalItens = notas.reduce((acc, n) => acc + n.quantidadeItens, 0);
 
   autoTable(doc, {
-    startY: 40,
+    startY: inicio,
     head: [["NF", "Emissão", "Empresa", "Cliente", "Cidade/UF", "Vendedor", "Forma Pagto", "Itens", "Valor Total"]],
     body: notas.map((n) => [
       n.numero,
@@ -374,7 +362,7 @@ export async function exportarPdfVendas({
       7: { cellWidth: 18, halign: "right", font: "courier" },
       8: { cellWidth: 28, halign: "right", font: "courier", fontStyle: "bold" },
     },
-    margin: { left: 14, right: 14, bottom: 16 },
+    margin: { top: inicio, left: 14, right: 14, bottom: 16 },
   });
 
   return despacharPdf(
@@ -406,11 +394,12 @@ export async function exportarPdfAnalitico({
   orientacao?: "portrait" | "landscape";
   observacoes?: string;
 }) {
+  if (!colunas.length || linhas.some(linha => linha.length !== colunas.length || linha.some(valor => typeof valor === "number" && !Number.isFinite(valor)))) throw new Error("Coleção de exportação inconsistente.");
   const { jsPDF, autoTable } = await carregarPdfLibs();
   const doc = new jsPDF({ orientation: orientacao, unit: "mm", format: "a4" });
-  adicionarCabecalho(doc, titulo, contexto);
+  const inicio = adicionarCabecalho(doc, titulo, contexto);
 
-  let currentY = 40;
+  let currentY = inicio;
 
   if (contexto.periodoComparacao) {
     doc.setFont("helvetica", "normal");
@@ -475,10 +464,10 @@ export async function exportarPdfAnalitico({
       cellPadding: tabelaLarga ? 1.2 : 2,
       textColor: CORES.dark,
     },
-    margin: { left: 14, right: 14, bottom: 16 },
+    margin: { top: inicio, left: 14, right: 14, bottom: 16 },
   });
 
-  const nomeArquivo = titulo.toLowerCase().replace(/[^a-z0-9]/g, "-");
+  const nomeArquivo = titulo.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "relatorio";
   return despacharPdf(
     doc,
     `${nomeArquivo}-${contexto.periodo.inicial}-a-${contexto.periodo.final}.pdf`,
