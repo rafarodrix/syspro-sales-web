@@ -23,7 +23,9 @@ export async function obterDevolucoesVenda({ empresa, dtInicial, dtFinal, signal
   return cache.consultar(chave, (consultaSignal) => medirOperacao("commercial_returns_query", { empresaId: empresa.id }, async () => {
     const devolucoes: MovimentoKardex[] = [];
     for (const janela of dividirPeriodoKardex(periodo.inicial, periodo.final)) {
+      consultaSignal.throwIfAborted();
       const movimentos = await obterMovimentosEstoque({ empresa, dtInicial: janela.inicial, dtFinal: janela.final, forcarAtualizacao, signal: consultaSignal });
+      consultaSignal.throwIfAborted();
       for (const movimento of movimentos) if (ehEdvNoPeriodo(movimento, periodo)) devolucoes.push(movimento);
     }
     return devolucoes;
