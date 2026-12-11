@@ -23,7 +23,7 @@ import {
   analiseUFs,
   analiseFinanceira,
   agruparVendasPorNota,
-  calcularVariacoesPeriodo,
+  compararResumosVendas,
   resumoVendas,
   concentracaoTopN,
   analiseClientesNovosRecorrentes,
@@ -213,21 +213,17 @@ export function RelatoriosView({
   );
 
   // Comparativo do período (métricas centrais) — infraestrutura já usada no Dashboard.
-  const resumoRastreavel = useMemo(() => abaAtiva === "margens" ? undefined : resumoVendas(abaAtiva === "clientes" ? vendasClientes : vendas), [abaAtiva, vendasClientes, vendas]);
+  const baseComparativaAtual = abaAtiva === "clientes" ? vendasClientes : vendas;
+  const baseComparativaAnterior = abaAtiva === "clientes" ? vendasClientesAnteriores : vendasAnteriores;
+  const resumoAtualComparativo = useMemo(() => resumoVendas(baseComparativaAtual), [baseComparativaAtual]);
+  const resumoAnteriorComparativo = useMemo(
+    () => resumoVendas(comparacaoDisponivel ? baseComparativaAnterior : []),
+    [comparacaoDisponivel, baseComparativaAnterior],
+  );
+  const resumoRastreavel = abaAtiva === "margens" ? undefined : resumoAtualComparativo;
   const variacoesPeriodo = useMemo(
-    () =>
-      calcularVariacoesPeriodo(
-            abaAtiva === "clientes" ? vendasClientes : vendas,
-            comparacaoDisponivel ? (abaAtiva === "clientes" ? vendasClientesAnteriores : vendasAnteriores) : [],
-          ),
-    [
-      vendas,
-      vendasAnteriores,
-      vendasClientes,
-      vendasClientesAnteriores,
-      abaAtiva,
-      comparacaoDisponivel,
-    ],
+    () => compararResumosVendas(resumoAtualComparativo, resumoAnteriorComparativo, comparacaoDisponivel && baseComparativaAnterior.length > 0),
+    [resumoAtualComparativo, resumoAnteriorComparativo, comparacaoDisponivel, baseComparativaAnterior.length],
   );
   const rotuloPeriodoAnterior = useMemo(() => {
     if (!periodoAnterior?.inicial || !periodoAnterior?.final) return undefined;
