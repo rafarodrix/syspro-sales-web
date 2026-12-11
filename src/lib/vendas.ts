@@ -347,7 +347,13 @@ function acumularRentabilidade(
   venda: VendaProduto,
   fator?: number | null,
 ): void {
-  const margem = calcularMargemItem(venda, fator);
+  acumularMargemCalculada(acumulador, calcularMargemItem(venda, fator));
+}
+
+function acumularMargemCalculada(
+  acumulador: AcumuladorRentabilidade,
+  margem: ReturnType<typeof calcularMargemItem>,
+): void {
   acumulador.faturamento += margem.receita;
   if (margem.custoTotal !== null) {
     acumulador.faturamentoComCusto += margem.receita;
@@ -1475,6 +1481,7 @@ export function analiseEvolucaoVendas(
       paraNumero(venda.produto_vlr_seguro) +
       paraNumero(venda.produto_vlr_outros);
     const nota = chaveDaNota(venda);
+    const margem = calcularMargemItem(venda, fatorDe?.(venda));
     faturamentoComData += total;
 
     for (const [chave, mapa] of [[chaveDia, diario], [chaveMes, mensal]] as const) {
@@ -1491,7 +1498,7 @@ export function analiseEvolucaoVendas(
       atual.acrescimos += acrescimo;
       atual.descontos += desconto;
       atual.notas.add(nota);
-      acumularRentabilidade(atual.rentabilidade, venda, fatorDe?.(venda));
+      acumularMargemCalculada(atual.rentabilidade, margem);
       mapa.set(chave, atual);
     }
   }
