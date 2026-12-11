@@ -21,7 +21,8 @@ import {
   agregarMetricasDiarias,
   compararMetricasDiarias,
   type MetricaDeVendas,
-  produtosMaisVendidos,
+  consolidarProdutosVenda,
+  rankearProdutosConsolidados,
   analiseEmpresas,
   resumoVendas,
   calcularVariacao,
@@ -270,9 +271,10 @@ export function DashboardView({
     [metricasDiarias, metricasDiariasAnteriores, metrica, periodoConsultado, periodoAnterior, comparacaoDisponivel],
   );
 
+  const produtosConsolidados = useMemo(() => consolidarProdutosVenda(vendas), [vendas]);
   const topProdutos = useMemo(
-    () => produtosMaisVendidos(vendas, 5, metricaTopProdutos),
-    [vendas, metricaTopProdutos],
+    () => rankearProdutosConsolidados(produtosConsolidados, 5, metricaTopProdutos),
+    [produtosConsolidados, metricaTopProdutos],
   );
   const destaques = useMemo(() => calcularDestaques(vendas, resumo), [vendas, resumo]);
   const sparklines = useMemo(() => ({
