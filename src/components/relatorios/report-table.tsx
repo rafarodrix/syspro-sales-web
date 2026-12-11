@@ -2,7 +2,7 @@
 
 import { Fragment, isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Columns3, Rows3 } from "lucide-react";
+import { ChevronDown, Settings2 } from "lucide-react";
 import {
   TableBody,
   TableCell,
@@ -229,7 +229,8 @@ export function ReportTable<T>({
       return sort.descending ? -result : result;
     });
   }, [data, columns, sort]);
-  const recorte = paginarRegistros(sorted, page, size);
+  const recorte = useMemo(() => paginarRegistros(sorted, page, size), [sorted, page, size]);
+  const totais = useMemo(() => sorted.length && resumo ? resumo(sorted) : null, [sorted, resumo]);
   useEffect(() => {
     if (page === recorte.pagina) return;
     let ativo = true;
@@ -299,12 +300,16 @@ export function ReportTable<T>({
           {temControles ? <>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Selecionar colunas" disabled={!preferenciasProntas}>
-                  <Columns3 className="size-3.5" aria-hidden /> Colunas
+                <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Preferências da tabela" disabled={!preferenciasProntas}>
+                  <Settings2 className="size-3.5" aria-hidden /> <span>Visualização</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw_-_2rem)]">
-                <DropdownMenuLabel>{visibleColumns.length} de {columns.length} colunas</DropdownMenuLabel>
+                <DropdownMenuLabel>Densidade</DropdownMenuLabel>
+                <DropdownMenuCheckboxItem checked={density === "compacta"} onCheckedChange={checked => setDensity(checked ? "compacta" : "confortavel")} onSelect={evento => evento.preventDefault()}>Compacta</DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem checked={density === "confortavel"} onCheckedChange={checked => setDensity(checked ? "confortavel" : "compacta")} onSelect={evento => evento.preventDefault()}>Confortável</DropdownMenuCheckboxItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Colunas · {visibleColumns.length} de {columns.length}</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={evento => { evento.preventDefault(); setVisibleColumnIds(visibilidadePadrao); setSort(ordenacaoInicial); setSize(TAMANHO_PAGINA_PADRAO); setDensity("confortavel"); setPage(1); }}>
                   Restaurar padrão da tabela
                 </DropdownMenuItem>
@@ -324,19 +329,6 @@ export function ReportTable<T>({
                 })}
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 sm:min-h-9 text-xs"
-              disabled={!preferenciasProntas}
-              onClick={() => setDensity((atual) => atual === "compacta" ? "confortavel" : "compacta")}
-              title="Alternar densidade da tabela"
-              aria-label="Alternar densidade da tabela"
-              aria-pressed={density === "compacta"}
-            >
-              <Rows3 className="size-3.5" /> <span className="hidden xl:inline">{density === "compacta" ? "Compacta" : "Confortável"}</span>
-            </Button>
           </> : null}
           {acoesExtras}
         </ReportToolbar>
@@ -481,9 +473,9 @@ export function ReportTable<T>({
           />}
         </TableBody>
       </ReportTableFrame>
-      {data.length > 0 && resumo ? (
+      {totais ? (
         (() => {
-          const r = resumo(sorted);
+          const r = totais;
           return (
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2 px-2 py-2 text-xs">
               <span className="text-xs font-medium text-muted-foreground">
