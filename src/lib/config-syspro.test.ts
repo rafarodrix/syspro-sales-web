@@ -34,15 +34,16 @@ describe("resolução da conexão Syspro", () => {
     expect(cfg.fonteConexao).toBe("grupo");
   });
 
-  it("cai para o token legado quando o envelope não abre", () => {
+  it("não usa token legado quando o envelope não abre", () => {
     const cfg = resolverConfiguracaoSyspro({ ...empresa, tokenCifrado: cifrarTokenSyspro("x", "outra-empresa", CHAVE) }, CHAVE);
-    expect(cfg.token).toBe("token-legado");
-    expect(cfg.fonteToken).toBe("legado");
+    expect(cfg.token).toBeNull();
+    expect(cfg.fonteToken).toBe("invalido");
   });
 
-  it("cai para o token legado quando não há chave mestra", () => {
-    const cfg = resolverConfiguracaoSyspro({ ...empresa, tokenCifrado: cifrarTokenSyspro("x", "emp-1", CHAVE) }, undefined);
-    expect(cfg.fonteToken).toBe("legado");
+  it("não usa token legado quando não há chave mestra", () => {
+    const cfg = resolverConfiguracaoSyspro({ ...empresa, tokenCifrado: cifrarTokenSyspro("x", "emp-1", CHAVE) }, "");
+    expect(cfg.token).toBeNull();
+    expect(cfg.fonteToken).toBe("invalido");
   });
 
   it("sinaliza credencial ausente", () => {
