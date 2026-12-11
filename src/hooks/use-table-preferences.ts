@@ -1,0 +1,104 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { carregarPreferenciaTabela, salvarPreferenciaTabela } from "@/app/actions/table-preferences";
+import { reconciliarPreferencias } from "@/lib/table-engine";
+import type { ConfiguracaoTabela } from "@/lib/preferencias-tabela";
+import { PreferenceQueue } from "@/lib/preference-queue";
+
+const fila = new PreferenceQueue();
+type Coluna<T> = { id: string; value?: (row: T) => string | number | null | undefined };
+type Status = "carregando" | "local" | "pronto" | "salvando" | "erro-leitura" | "erro-gravacao";
+type Estado = ReturnType<typeof reconciliarPreferencias>;
+
+export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, columns, hiddenColumnIds, ordenacaoInicial }: {
+  usuarioId?: string;
+  preferenceKey: string | null;
+  identidade: string;
+  columns: readonly Coluna<T>[];
+  hiddenColumnIds: readonly string[];
+  ordenacaoInicial: ConfiguracaoTabela["sort"];
+}) {
+  const [estado, setEstado] = useState<Estado>(() => reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null));
+  const [chaveCarregada, setChaveCarregada] = useState<string | null>(null);
+  const [status, setStatus] = useState<Status>("carregando");
+  const [tentativa, setTentativa] = useState(0);
+  const ultimoEstado = useRef<{ identidade: string; json: string | null } | null>(null);
+  const chaveFila = usuarioId && preferenceKey ? JSON.stringify([usuarioId, preferenceKey]) : null;
+  const ativo = useRef<string | null>(null);
+  const pronto = chaveCarregada === identidade;
+  const persistir = status === "pronto" || status === "salvando" || status === "erro-gravacao";
+
+  useEffect(() => {
+    let vigente = true;
+    ativo.current = identidade;
+    async function carregar() {
+      let resultado: ConfiguracaoTabela | null = null;
+      let proximo: Status = "local";
+      try {
+        if (chaveFila && usuarioId && preferenceKey) {
+          const resposta = await fila.executar(chaveFila, () => carregarPreferenciaTabela(usuarioId, preferenceKey));
+          if (resposta.ok) { resultado = resposta.configuracao; proximo = "pronto"; }
+          else proximo = "erro-leitura";
+        }
+      } catch { proximo = "erro-leitura"; }
+      if (!vigente) return;
+      ultimoEstado.current = { identidade, json: null };
+      setEstado(reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, resultado));
+      setStatus(proximo);
+      setChaveCarregada(identidade);
+    }
+    void carregar();
+    return () => { vigente = false; if (ativo.current === identidade) ativo.current = null; };
+    // A identidade inclui a estrutura relevante, sem depender das funções de coluna recriadas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identidade, chaveFila, usuarioId, preferenceKey, tentativa]);
+
+  const { sort, size, density, ordemColunas, larguras, visibleColumnIds } = estado;
+  const ids = JSON.stringify(columns.map(c => c.id));
+  useEffect(() => {
+    if (!pronto || !persistir || !chaveFila || !usuarioId || !preferenceKey) return;
+    const configuracao: ConfiguracaoTabela = {
+      sort, size, density, ordemColunas, larguras,
+      hiddenColumnIds: (JSON.parse(ids) as string[]).filter(id => !visibleColumnIds.includes(id)),
+    };
+    const json = JSON.stringify(configuracao);
+    const anterior = ultimoEstado.current;
+    if (anterior?.identidade !== identidade || anterior.json === null) {
+      ultimoEstado.current = { identidade, json };
+      return;
+    }
+    if (anterior.json === json) return;
+    ultimoEstado.current = { identidade, json };
+    void fila.executar(chaveFila, async () => {
+      if (ativo.current === identidade) setStatus("salvando");
+      let sucesso = false;
+      try { sucesso = await salvarPreferenciaTabela(usuarioId, preferenceKey, configuracao); } catch { /* reported below */ }
+      if (ativo.current === identidade && ultimoEstado.current?.json === json) {
+        setStatus(sucesso ? "pronto" : "erro-gravacao");
+      }
+    });
+  }, [pronto, persistir, chaveFila, usuarioId, preferenceKey, identidade, sort, size, density, ordemColunas, larguras, ids, visibleColumnIds]);
+
+  function atualizar<K extends keyof Estado>(campo: K, valor: Estado[K] | ((anterior: Estado[K]) => Estado[K])) {
+    setEstado(anterior => ({ ...anterior, [campo]: typeof valor === "function" ? (valor as (v: Estado[K]) => Estado[K])(anterior[campo]) : valor }));
+  }
+
+  function tentarNovamente() {
+    if (status === "erro-leitura") {
+      setChaveCarregada(null);
+      setStatus("carregando");
+      setTentativa(n => n + 1);
+    } else if (status === "erro-gravacao" && chaveFila && usuarioId && preferenceKey) {
+      const configuracao: ConfiguracaoTabela = { sort, size, density, ordemColunas, larguras, hiddenColumnIds: (JSON.parse(ids) as string[]).filter(id => !visibleColumnIds.includes(id)) };
+      const json = JSON.stringify(configuracao);
+      setStatus("salvando");
+      void fila.executar(chaveFila, async () => {
+        let sucesso = false;
+        try { sucesso = await salvarPreferenciaTabela(usuarioId, preferenceKey, configuracao); } catch { /* reported below */ }
+        if (ativo.current === identidade && ultimoEstado.current?.json === json) setStatus(sucesso ? "pronto" : "erro-gravacao");
+      });
+    }
+  }
+  return { estado, atualizar, pronto, chaveCarregada, status: pronto ? status : "carregando" as const, tentarNovamente };
+}
