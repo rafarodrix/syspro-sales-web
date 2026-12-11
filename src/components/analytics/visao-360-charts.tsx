@@ -14,7 +14,7 @@ const pct=(v:number)=>formatarPercentual(v,1);
 const fmt=(v:unknown,f:(n:number)=>string)=>typeof v==="number"&&Number.isFinite(v)?f(v):"Indisponível";
 const tick={fontSize:11,fill:"var(--muted-foreground)"};
 function Painel({titulo,nota,children}:{titulo:string;nota:string;children:React.ReactNode}) {
- return <section className="min-w-0 space-y-3 border-t border-linha pt-3"><h3 className="titulo-secao">{titulo}</h3><p className="text-xs text-muted-foreground">{nota}</p>{children}</section>;
+ return <section className="min-w-0 space-y-2 border-t border-linha pt-3"><h3 className="titulo-secao">{titulo}</h3><p className="text-xs text-muted-foreground">{nota}</p>{children}</section>;
 }
 function Pareto({dados,titulo}:{dados:ReturnType<typeof analises360>["produtos"];titulo:string}) {
  if(!dados.pontos.length)return <p className="text-sm text-muted-foreground">Sem faturamento positivo para concentração.</p>;
@@ -35,9 +35,9 @@ export function Visao360Charts({vendas,anteriores,periodo,produtos,faturamentoAt
  const calor=new Map(d.sazonalidade.map(i=>[i.mes+"|"+i.indice,i]));
  const max=d.sazonalidade.reduce((m,i)=>Math.max(m,Math.abs(i.faturamentoMedioPorOcorrencia)),0);
  const matriz=d.matriz.slice(0,100);
- return <section className="space-y-5" aria-label="Diagnóstico analítico"><h2 className="titulo-secao">Inteligência de resultados</h2>
+ return <section className="min-w-0 space-y-4" aria-label="Inteligência de resultados"
  <Painel titulo="Receita e rentabilidade diária" nota="Lucro e margem consideram apenas itens com custo conhecido. Dias sem base de custo não recebem zero.">
- <div role="group" aria-label="Métrica de rentabilidade" className="flex flex-wrap gap-2">{(["receita","lucro","margem"] as const).map(m=><button type="button" key={m} aria-pressed={metrica===m} onClick={()=>setMetrica(m)} className={`min-h-11 rounded-md px-3 text-sm ${metrica===m?"bg-primary text-primary-foreground":"bg-muted text-foreground"}`}>{m==="receita"?"Receita":m==="lucro"?"Lucro bruto":"Margem bruta"}</button>)}</div>
+ <div role="group" aria-label="Métrica de rentabilidade" className="flex flex-wrap gap-1">{(["receita","lucro","margem"] as const).map(m=><button type="button" key={m} aria-pressed={metrica===m} onClick={()=>setMetrica(m)} className={`min-h-11 rounded-md px-3 text-xs font-medium sm:min-h-9 ${metrica===m?"bg-secondary text-secondary-foreground":"text-muted-foreground hover:bg-muted"}`}>{m==="receita"?"Receita":m==="lucro"?"Lucro bruto":"Margem bruta"}</button>)}</div>
  <div className="h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={d.evolucao}><CartesianGrid vertical={false} stroke="var(--linha)"/><XAxis dataKey="data" tick={tick} minTickGap={25}/><YAxis tick={tick} tickFormatter={f} width={88}/><Tooltip contentStyle={tooltipStyle} formatter={v=>fmt(v,f)}/><ReferenceLine y={0} stroke="var(--linha)"/><Line dataKey={metrica} name={metrica==="receita"?"Receita":metrica==="lucro"?"Lucro bruto":"Margem bruta"} stroke="var(--primary)" strokeWidth={2} type="linear" connectNulls={false} dot={false} isAnimationActive={false}/></LineChart></ResponsiveContainer></div>
  <ChartDataTable titulo="Rentabilidade diária" colunas={["Data","Receita","Lucro bruto coberto","Margem coberta","Cobertura de custo"]} linhas={d.evolucao.map(p=>({id:p.data,cells:[p.data,moeda(p.receita),fmt(p.lucro,moeda),fmt(p.margem,pct),fmt(p.cobertura,pct)]}))}/>
  </Painel>
