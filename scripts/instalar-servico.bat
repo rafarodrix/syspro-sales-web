@@ -65,7 +65,7 @@ if exist ".next\standalone\.next" xcopy /E /I /Y ".next\static" ".next\standalon
 if exist "public" xcopy /E /I /Y "public" ".next\standalone\public" >nul
 
 echo Backup consistente antes das migrations...
-node scripts\backup-sqlite.cjs
+node scripts\backup-sqlite.mjs
 if errorlevel 1 ( pause & exit /b 1 )
 
 echo Migrations e bootstrap inicial...
