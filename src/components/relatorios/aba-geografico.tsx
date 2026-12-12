@@ -18,8 +18,12 @@ import { VisaoAnaliticaNotas } from "./visao-analitica-notas";
 import { ReportViewSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { VisaoComparativoDimensao } from "./visao-comparativo-dimensao";
+import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
+import type { VendaProduto } from "@/lib/syspro-api";
 
 export function AbaGeografico({
+  vendas,
+  busca,
   cidadesFiltradas,
   ufsFiltradas,
   notasAgrupadas,
@@ -27,6 +31,8 @@ export function AbaGeografico({
   comparacaoDisponivel = false,
   rotuloPeriodoAnterior,
 }: {
+  vendas: VendaProduto[];
+  busca: string;
   cidadesFiltradas: ItemGeograficoAnalise[];
   ufsFiltradas: ItemUFVendas[];
   notasAgrupadas: VendaAgrupada[];
@@ -34,7 +40,7 @@ export function AbaGeografico({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao, setVisao] = useState<"uf" | "cidade" | "comparativo" | "analitico">("uf");
+  const [visao, setVisao] = useState<"uf" | "cidade" | "comparativo" | "analitico" | "mix">("uf");
   const [uf, setUf] = useState<string | null>(null);
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
   const cidades = useMemo(
@@ -55,6 +61,7 @@ export function AbaGeografico({
           { value: "uf", label: "Estados", icon: Map },
           { value: "cidade", label: "Cidades", icon: LayoutList },
           { value: "comparativo", label: "Comparativo", icon: ArrowLeftRight },
+          { value: "mix", label: "Equipe por UF", icon: LayoutList },
           { value: "analitico", label: "Detalhamento", icon: FileText },
         ]}
         onViewChange={(proximaVisao) => {
@@ -74,6 +81,7 @@ export function AbaGeografico({
     <div className="space-y-4">
       {barraVisao}
 
+      {visao === "mix" && <VisaoComposicaoVendas vendas={vendas} visao="geografico" busca={busca} />}
       {visao === "comparativo" ? (
         <VisaoComparativoDimensao
           rotuloDimensao="UF"

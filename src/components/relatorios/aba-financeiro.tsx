@@ -1,6 +1,8 @@
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
 import { CreditCard, FileText } from "lucide-react";
+import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
+import type { VendaProduto } from "@/lib/syspro-api";
 import {
   formatarMoeda,
   formatarNumero,
@@ -11,9 +13,10 @@ import { ReportViewSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import type { ItemFinanceiroAnalise } from "@/lib/vendas";
 
-type VisaoFinanceira = "pagamento" | "documento";
+type VisaoFinanceira = "pagamento" | "documento" | "mix";
 
 interface AbaFinanceiroProps {
+  vendas: VendaProduto[];
   relatorioFinanceiro: {
     formasPagamento: ItemFinanceiroAnalise[];
     modelosDocumento: ItemFinanceiroAnalise[];
@@ -112,7 +115,7 @@ function TabelaFinanceira({
   );
 }
 
-export function AbaFinanceiro({ relatorioFinanceiro }: AbaFinanceiroProps) {
+export function AbaFinanceiro({ relatorioFinanceiro, vendas }: AbaFinanceiroProps) {
   const [visao, setVisao] = useState<VisaoFinanceira>("pagamento");
   const exibePagamentos = visao === "pagamento";
   const itens = useMemo(() => [...(exibePagamentos ? relatorioFinanceiro.formasPagamento : relatorioFinanceiro.modelosDocumento)].sort((a,b) => b.total-a.total), [exibePagamentos, relatorioFinanceiro]);
@@ -124,6 +127,7 @@ export function AbaFinanceiro({ relatorioFinanceiro }: AbaFinanceiroProps) {
       options={[
         { value: "pagamento", label: "Forma de pagamento", icon: CreditCard },
         { value: "documento", label: "Documento fiscal", icon: FileText },
+        { value: "mix", label: "Pagamento por modelo", icon: CreditCard },
       ]}
     />
   );
@@ -135,10 +139,11 @@ export function AbaFinanceiro({ relatorioFinanceiro }: AbaFinanceiroProps) {
         {seletorVisao}
         </ReportBarraVisao>
 
-      <TabelaFinanceira key={visao}
-        itens={itens}
-        rotulo={exibePagamentos ? "Forma de pagamento" : "Documento fiscal"}
-      />
+      {visao === "mix" ? (
+        <VisaoComposicaoVendas vendas={vendas} visao="financeiro" />
+      ) : (
+        <TabelaFinanceira key={visao} itens={itens} rotulo={exibePagamentos ? "Forma de pagamento" : "Documento fiscal"} />
+      )}
     </div>
     </ReportVisaoProvider>
   );

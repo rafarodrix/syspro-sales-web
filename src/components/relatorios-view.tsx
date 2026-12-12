@@ -1231,6 +1231,7 @@ export function RelatoriosView({
 
                 {abaAtiva === "departamentos" && (
                   <AbaDepartamentos
+                    vendas={vendas}
                     deptosFiltrados={deptosFiltrados}
                     busca={busca}
                     onBuscaChange={setBusca}
@@ -1242,6 +1243,7 @@ export function RelatoriosView({
 
                 {abaAtiva === "vendedores" && (
                   <AbaVendedores
+                    vendas={vendas}
                     vendedoresFiltrados={vendedoresFiltrados}
                     busca={busca}
                     onBuscaChange={setBusca}
@@ -1254,6 +1256,8 @@ export function RelatoriosView({
 
                 {abaAtiva === "geografico" && (
                   <AbaGeografico
+                    vendas={vendas}
+                    busca={busca}
                     cidadesFiltradas={cidadesFiltradas}
                     ufsFiltradas={relatorioUFs.filter(
                       (item) =>
@@ -1270,7 +1274,7 @@ export function RelatoriosView({
                 )}
 
                 {abaAtiva === "financeiro" && (
-                  <AbaFinanceiro relatorioFinanceiro={relatorioFinanceiro} />
+                  <AbaFinanceiro relatorioFinanceiro={relatorioFinanceiro} vendas={vendas} />
                 )}
 
                 </section>

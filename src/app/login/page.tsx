@@ -53,7 +53,7 @@ function LoginForm() {
         <h1 id="login-title" className="text-2xl font-semibold tracking-tight">Entrar</h1>
         <p className="text-sm text-muted-foreground">Acesse seus indicadores e relatórios.</p>
       </div>
-      <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-5">
+      <form method="post" onSubmit={handleSubmit} aria-busy={loading} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="email">E-mail</Label>
           <Input id="email" name="email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={email} onChange={e => setEmail(e.target.value)} className="h-11 sm:h-11 text-base" disabled={loading} />

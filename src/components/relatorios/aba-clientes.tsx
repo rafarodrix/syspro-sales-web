@@ -20,6 +20,7 @@ import type { RelatorioFrequencia } from "@/lib/clientes-frequencia";
 import { VisaoFrequenciaClientes } from "./visao-frequencia-clientes";
 import type { ContextoExportacao } from "./exportar-visao";
 import type { VendaProduto } from "@/lib/syspro-api";
+import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
 import { COLUNAS_ITENS_CLIENTE, indexarContatos, montarItensPorCliente, normalizarNomeCliente } from "@/lib/itens-por-cliente";
 import { exportarParaCSV } from "@/lib/exportar-csv";
 import { toast } from "sonner";
@@ -60,7 +61,7 @@ export function AbaClientes({
   contexto,
   periodoAnterior,
 }: AbaClientesProps) {
-  const [visao, setVisao] = useState<"sintetico" | "analitico" | "frequencia" | "rfm">(
+  const [visao, setVisao] = useState<"sintetico" | "analitico" | "frequencia" | "rfm" | "mix">(
     "sintetico",
   );
   const [origem, setOrigem] = useState<"sintetico" | "frequencia">("sintetico");
@@ -136,6 +137,7 @@ export function AbaClientes({
         },
         { value: "analitico", label: "Detalhamento", icon: FileText },
         { value: "rfm", label: "RFM", icon: Users },
+        { value: "mix", label: "Pagamentos", icon: FileText },
       ]}
       onViewChange={(proximaVisao) => {
         if (proximaVisao === "analitico" && visao !== "analitico")
@@ -282,6 +284,7 @@ export function AbaClientes({
         entra na frequência.
       </p>
 
+      {visao === "mix" && <VisaoComposicaoVendas vendas={notasFiltradas.flatMap(nota => nota.itens)} visao="clientes" />}
       {visao === "sintetico" ? (<div>
         <div className="flex flex-col gap-3">
           {/* Ranking de clientes no padrão único de relatórios */}

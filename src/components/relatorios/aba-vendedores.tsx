@@ -24,12 +24,15 @@ import type {
   VendaAgrupada,
 } from "@/lib/vendas";
 import { VisaoProdutosPorDimensao } from "./visao-produtos-por-dimensao";
+import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
+import type { VendaProduto } from "@/lib/syspro-api";
 import { FiltroRelatorio } from "./filtro-relatorio";
 
-type VisaoVendedores = "sintetico" | "produtos" | "analitico";
+type VisaoVendedores = "sintetico" | "produtos" | "analitico" | "mix";
 type OrdenacaoVendedor = "faturamento" | "ticket" | "desconto" | "taxaDesconto" | "margem";
 
 interface AbaVendedoresProps {
+  vendas: VendaProduto[];
   busca: string;
   onBuscaChange: (valor: string) => void;
   comparacaoDisponivel?: boolean;
@@ -42,6 +45,7 @@ interface AbaVendedoresProps {
 }
 
 export function AbaVendedores({
+  vendas,
   vendedoresFiltrados,
   busca,
   onBuscaChange,
@@ -89,6 +93,7 @@ export function AbaVendedores({
         options={[
           { value: "sintetico", label: "Resumo", icon: LayoutList },
           { value: "produtos", label: "Produtos", icon: PackageSearch },
+          { value: "mix", label: "Departamentos", icon: LayoutList },
           { value: "analitico", label: "Detalhamento", icon: FileText },
         ]}
         onViewChange={(proximaVisao) => {
@@ -109,7 +114,7 @@ export function AbaVendedores({
     <ReportVisaoProvider>
     <div className="space-y-4">
       {barraVisao}
-      {visao === "sintetico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+      {(visao === "sintetico" || visao === "mix") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
 {visao === "sintetico" ? (
         <>
       <FiltroRelatorio
@@ -270,6 +275,8 @@ export function AbaVendedores({
             ]}
           />
         </>
+      ) : visao === "mix" ? (
+        <VisaoComposicaoVendas vendas={vendas} visao="vendedores" busca={busca} />
       ) : visao === "produtos" ? (
         <VisaoProdutosPorDimensao
           itens={produtosPorVendedor}

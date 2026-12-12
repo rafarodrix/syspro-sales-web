@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -35,3 +35,11 @@ Este repo versiona skills próprias em `.skills/` (formato SKILL.md). Consulte-a
 
 ## Engineering Core — Local First
 Carregar `engineering-governance` e `engineering-quality` quando pertinentes. Engineering Core é a referência normativa transversal de UI/UX, acessibilidade e qualidade; aplicar o perfil analytics-reporting. Preservar regras específicas do Reports, identidade e arquitetura local. Usar `syspro-reports-design-system` como implementação local, não como padrão concorrente. Inventariar consumidores de cada primitiva antes de alterações e validar todas as rotas afetadas, conforme docs/ui-consolidation.md. Não editar cópias gerenciadas. Executar npm run engineering:install e npm run engineering:validate; antes de revisão, engineering:validate:full em ambiente descartável. Não tratar validação local como aprovação remota. Catálogo em docs/engineering-catalog.md.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

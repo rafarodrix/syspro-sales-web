@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Boxes, Factory } from "lucide-react";
+import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
 
 import { FeedbackState } from "@/components/feedback-state";
 import { ReportBarraVisao, ReportVisaoProvider } from "@/components/relatorios/report-barra";
@@ -22,7 +23,7 @@ import {
 import type { Periodo } from "@/components/date-range-filter";
 import type { VendaComEmpresa, VendaProduto } from "@/lib/syspro-api";
 
-type VisaoFornecedor = "carteira" | "itens";
+type VisaoFornecedor = "carteira" | "itens" | "mix";
 
 const PONTO_CLASSE: Record<ClasseFornecedor, string> = {
   A: "bg-positivo",
@@ -152,11 +153,16 @@ export function AbaFornecedores({
             options={[
               { value: "carteira", label: "Carteira", icon: Factory },
               { value: "itens", label: "Itens", icon: Boxes },
+              { value: "mix", label: "Departamentos", icon: Factory },
             ]}
             onViewChange={(proxima) => setVisao(proxima as VisaoFornecedor)}
           />
         </ReportBarraVisao>
 
+        {visao === "mix" && <>
+          <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Buscar fornecedor ou departamento..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
+          <VisaoComposicaoVendas vendas={vendas} visao="fornecedores" busca={busca} />
+        </>}
         {visao === "carteira" ? (
           <div className="space-y-3">
             <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
