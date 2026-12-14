@@ -13,3 +13,6 @@ Fontes: [strict](https://www.typescriptlang.org/tsconfig/strict.html), [exactOpt
 ## Superfície pública e projeções
 - Manter exportações apenas quando houver consumidores ou contrato público intencional. Investigar imports dinâmicos, geração e integrações antes de restringir símbolos; não apagar implementação ou contrato apenas por alerta de scanner.
 - Ao alterar projeções de leitura, atualizar contrato, consumidores e testes conjuntamente. Campos históricos exigidos não devem desaparecer nem ser reconstruídos a partir de configuração vigente.
+
+## Nomes e módulos
+Tipos, interfaces, classes e componentes em PascalCase; funções e variáveis camelCase; UPPER_SNAKE_CASE para constantes institucionais realmente constantes. Não exigir prefixos I/T nem sufixo Type indiscriminadamente. Arquivos kebab-case, sufixos semânticos .schema.ts, .types.ts, .test.ts ou .spec.ts conforme runner; não criar arquivo de tipos para um tipo privado simples. Usar import type quando adequado à configuração, aliases coerentes entre compilador, runtime, bundler e testes; preservar exports de package e resolução ESM/CJS, inclusive extensões exigidas pelo runtime. Não introduzir barrel global ou duplicar tipos inferíveis do schema. Referência: https://www.typescriptlang.org/docs/handbook/modules/reference.html .

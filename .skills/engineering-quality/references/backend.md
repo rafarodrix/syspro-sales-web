@@ -6,3 +6,6 @@ Roteamento: [segurança](security.md), [operações](operations.md), [contrato A
 - Aplicar idempotência, transações e reconciliação conforme operações; não repetir efeitos incertos. Verificar latência, consultas, capacidade e sinais operacionais com dados sintéticos representativos. Não mascarar falha como sucesso.
 - Aceite: autorização negativa, payload inválido, concorrência, rollback, indisponibilidade, compatibilidade e integração real descartável conforme risco; usar o gate de qualidade existente, não criar runner paralelo.
 Fontes de investigação, 09/12/2026: https://spec.openapis.org/oas/ ; https://docs.pact.io/ ; https://docs.nestjs.com/modules ; https://martinfowler.com/bliki/MonolithFirst.html . Comparar conforme transporte, stack, versões e consumidores reais.
+
+## Organização modular
+Organizar por capacidade, não por uma pasta global de controllers/services/repositories. Separar transporte, aplicação, domínio e infraestrutura dentro do módulo somente quando complexidade justificar; CRUD simples pode permanecer plano. Nomear operações e adaptadores pela responsabilidade (create-customer, customer.repository, billing-provider). Não importar internals de outro módulo, duplicar DTO ou criar serviço genérico sem contrato. Testar limites de dependência e autorização após movimentos.
