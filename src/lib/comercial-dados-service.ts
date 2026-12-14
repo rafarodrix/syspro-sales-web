@@ -100,5 +100,19 @@ export async function obterDadosComerciaisComKardex({
     ));
   }
 
-  return { vendas, movimentos, periodo: { inicial: inicialIso, final: finalIso } };
+  // A rota de exportação filtra pela data do DOCUMENTO: uma janela pode devolver
+  // movimento com data de movimentação de outra janela. Ordenamos o conjunto
+  // inteiro por data + hora para o "último saldo" continuar sendo o cronológico.
+  const comIndice = movimentos.map((movimento, indice) => ({ movimento, indice }));
+  comIndice.sort((a, b) => {
+    const dataA = String(a.movimento.dataMovimento ?? "").slice(0, 10);
+    const dataB = String(b.movimento.dataMovimento ?? "").slice(0, 10);
+    if (dataA !== dataB) return dataA < dataB ? -1 : 1;
+    const horaA = a.movimento.horaMovimento ?? "";
+    const horaB = b.movimento.horaMovimento ?? "";
+    if (horaA !== horaB) return horaA < horaB ? -1 : 1;
+    return a.indice - b.indice;
+  });
+
+  return { vendas, movimentos: comIndice.map((item) => item.movimento), periodo: { inicial: inicialIso, final: finalIso } };
 }

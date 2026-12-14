@@ -45,6 +45,8 @@ export interface MovimentoKardex {
   produtoDescricao: string;
   valorTotal: number;
   dataMovimento: string;
+  /** Hora do movimento (preenchida via KARDEX.HR_MOVIMENTO quando disponível). */
+  horaMovimento?: string;
   quantidadeAnterior: number;
   quantidadeMovimentada: number;
   saldo: number;
@@ -67,6 +69,7 @@ export type MovimentoKardexPublico = Omit<Pick<
   | "produtoDescricao"
   | "valorTotal"
   | "dataMovimento"
+  | "horaMovimento"
   | "quantidadeMovimentada"
   | "saldo"
   | "documento"
@@ -127,6 +130,7 @@ export function projetarMovimentoKardex(movimento: MovimentoKardex): MovimentoKa
     produtoDescricao: movimento.produtoDescricao,
     valorTotal: movimento.valorTotal,
     dataMovimento: movimento.dataMovimento,
+    horaMovimento: movimento.horaMovimento,
     quantidadeMovimentada: movimento.quantidadeMovimentada,
     saldo: movimento.saldo,
     documento: movimento.documento,

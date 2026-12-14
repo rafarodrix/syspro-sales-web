@@ -10,6 +10,8 @@ import type { EmpresaInfo } from "@/lib/sales-service";
 import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
+import { carregarHorasKardex, ordenarMovimentosPorHora } from "@/lib/kardex-hora";
+import { normalizarDataIso } from "@/lib/periodo";
 
 const cacheEstoque = criarCacheSyspro<MovimentoKardex[]>("estoque", () => new SysproApiError("A configuração mudou durante a consulta. Consulte novamente.", 409));
 
@@ -61,7 +63,7 @@ export async function obterMovimentosEstoque({
     consultaSignal,
   );
 
-  return dados
+  const base = dados
     .map(normalizarMovimentoKardex)
     .filter((movimento) => mesmaEmpresaCodigo(movimento.empresaCodigo, empresa.empresaCodigo))
     .filter((movimento) => !codigoNormalizado
@@ -72,5 +74,28 @@ export async function obterMovimentosEstoque({
       empresaCnpj: empresa.cnpj,
       empresaNome: empresa.razaoSocial,
     }));
+
+  // A rota de exportação não traz a hora: sem ela, dois movimentos do mesmo dia
+  // ficam em ordem arbitrária e o "último saldo" pode ser o do meio do dia.
+  let ordenados: typeof base = base;
+  try {
+    // A rota filtra pela data do DOCUMENTO, então a janela pode devolver um
+    // movimento cuja data de movimentação está fora do intervalo pedido.
+    // Buscamos a hora pelo intervalo real das datas de movimentação recebidas.
+    const datas = base.map((m) => normalizarDataIso(m.dataMovimento)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    const inicioHoras = datas[0] ?? normalizarDataIso(dtInicial);
+    const fimHoras = datas[datas.length - 1] ?? normalizarDataIso(dtFinal);
+    const horas = await carregarHorasKardex(
+      { baseUrl: configuracao.baseUrl, useIis: configuracao.useIis, token: configuracao.token },
+      empresa.empresaCodigo,
+      inicioHoras,
+      fimHoras,
+      signal,
+    );
+    if (horas.size) ordenados = ordenarMovimentosPorHora(base, horas);
+  } catch {
+    // Sem hora disponível: mantém a ordem recebida (comportamento anterior).
+  }
+  return ordenados;
   }, { generation: cacheEstoque.generation, signal, forcar: forcarAtualizacao });
 }
