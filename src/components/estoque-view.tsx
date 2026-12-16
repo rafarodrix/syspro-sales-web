@@ -334,10 +334,10 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
         </>} />
       </div>
 
-      {erro && <FeedbackState variant="error" title="Não foi possível consultar o Kardex" description={erro} onRetry={() => consultar()} />}
+      {erro && <FeedbackState variant="error" title="Falha na consulta do Kardex" description={erro} onRetry={() => consultar()} />}
       {loading && <FeedbackState variant="loading" title="Consultando movimentações" />}
       {!loading && !erro && consultado && periodoConsultado && (codigoAuxiliar.trim() !== codigoConsultado || periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Alterações pendentes. Os dados exibidos correspondem à última consulta concluída.</p>}
-      {!loading && !erro && !consultado && <FeedbackState variant="empty" title="Consulte um produto" description="Informe o código auxiliar e o período para visualizar as movimentações." />}
+      {!loading && !erro && !consultado && <FeedbackState variant="empty" title="Consulte um produto" description="Informe o código e o período." />}
 
       {!loading && !erro && consultado ? (
         <>
@@ -434,7 +434,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
               })}
             </div>
           ) : (
-            <FeedbackState variant="empty" title="Nenhuma movimentação encontrada" description={movimentos.length === 0 ? `Nenhuma movimentação retornada para o item ${codigoConsultado} no período consultado.` : "Nenhuma movimentação corresponde aos filtros selecionados."} />
+            <FeedbackState variant="empty" title="Nenhuma movimentação" description={movimentos.length === 0 ? `Nenhuma movimentação retornada para o item ${codigoConsultado} no período consultado.` : "Nenhuma movimentação corresponde aos filtros selecionados."} />
           )}
         </>
       ) : null}

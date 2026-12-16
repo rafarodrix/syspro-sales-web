@@ -1,0 +1,107 @@
+import { useEffect, useMemo, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+import { Button } from "@/components/ui/button";
+import { ReportTable } from "./report-table";
+import { ReportMetricStrip } from "./report-toolbar";
+import { FiltroRelatorio } from "./filtro-relatorio";
+import { Input } from "@/components/ui/input";
+import type { VendaComEmpresa } from "@/lib/syspro-api";
+import type { ContatoCliente } from "@/lib/itens-por-cliente";
+import type { ContextoExportacao } from "./exportar-visao";
+import { analisarParticipantes, chaveProdutoParticipante, type AgrupamentoParticipantes } from "@/lib/participantes";
+import { toast } from "sonner";
+import { formatarDataInputParaBR } from "@/lib/vendas";
+
+export function VisaoParticipantes({ vendas, empresaId, contexto, busca }: {
+  vendas: VendaComEmpresa[]; empresaId: string; contexto: ContextoExportacao; busca: string;
+}) {
+  const [produto, setProduto] = useState("");
+  const [buscaOpcoes, setBuscaOpcoes] = useState("");
+  const [produtosSelecionados, setProdutosSelecionados] = useState<string[]>([]);
+  const [departamentosSelecionados, setDepartamentosSelecionados] = useState<string[]>([]);
+  const [agrupamento, setAgrupamento] = useState<AgrupamentoParticipantes>("cliente");
+  const { data: session } = authClient.useSession();
+  const preferenceKey = session?.user.id ? JSON.stringify(["syspro:participantes:v1",session.user.id,empresaId]) : "";
+  const [carregado, setCarregado] = useState("");
+  useEffect(() => {
+    if (!preferenceKey) return;
+    let ativo = true;
+    queueMicrotask(() => {
+      if (!ativo) return;
+      try {
+        const v = JSON.parse(localStorage.getItem(preferenceKey) ?? "{}");
+        setProduto(typeof v.produto === "string" ? v.produto : "");
+        setProdutosSelecionados(Array.isArray(v.produtos) ? v.produtos.filter((s: unknown) => typeof s === "string") : []);
+        setDepartamentosSelecionados(Array.isArray(v.departamentos) ? v.departamentos.filter((s: unknown) => typeof s === "string") : []);
+        setAgrupamento(["cliente","dia","mes","detalhado"].includes(v.agrupamento) ? v.agrupamento : "cliente");
+      } catch { setProduto(""); setProdutosSelecionados([]); setDepartamentosSelecionados([]); setAgrupamento("cliente"); }
+      setCarregado(preferenceKey);
+    });
+    return () => { ativo = false; };
+  }, [preferenceKey]);
+  useEffect(() => {
+    if (!preferenceKey || carregado !== preferenceKey) return;
+    try { localStorage.setItem(preferenceKey, JSON.stringify({produto, produtos:produtosSelecionados, departamentos:departamentosSelecionados, agrupamento})); } catch { /* armazenamento indisponível */ }
+  }, [preferenceKey, carregado, produto, produtosSelecionados, departamentosSelecionados, agrupamento]);
+  const [cadastro, setCadastro] = useState<{ chave: string; contatos: Map<string, ContatoCliente[]>; erro: boolean } | null>(null);
+  const chave = JSON.stringify([empresaId, contexto.periodo.inicial, contexto.periodo.final]);
+  const ids = useMemo(() => [...new Set(vendas.map(v => v.empresa_id).filter((id): id is string => Boolean(id)))].sort(), [vendas]);
+  const escopo = ids.length ? ids.join(",") : empresaId !== "todas" && !empresaId.includes(",") ? empresaId : "";
+  const chaveEscopo = JSON.stringify([chave, escopo]);
+  useEffect(() => {
+    if (!escopo) return;
+    const controller = new AbortController();
+    void (async () => {
+      const contatos = new Map<string, ContatoCliente[]>();
+      let erro = false;
+      for (const id of escopo.split(",")) {
+        if (controller.signal.aborted) return;
+        try {
+          const resposta = await fetch("/api/clientes/cadastro", {
+            method: "POST", headers: {"Content-Type":"application/json"}, signal: controller.signal,
+            body: JSON.stringify({empresaId: id, dtInicial: contexto.periodo.inicial, dtFinal: contexto.periodo.final}),
+          });
+          const json = await resposta.json() as { clientes?: ContatoCliente[] };
+          if (resposta.ok && Array.isArray(json.clientes)) contatos.set(id, json.clientes);
+          else erro = true;
+        } catch { erro = true; }
+      }
+      if (!controller.signal.aborted) setCadastro({chave: chaveEscopo, contatos, erro});
+    })();
+    return () => controller.abort();
+  }, [chaveEscopo, escopo, contexto.periodo.inicial, contexto.periodo.final]);
+  const departamentos = useMemo(() => [...new Set(vendas.map(v => v.produto_departamento).filter(Boolean))].sort(), [vendas]);
+  const resultado = useMemo(() => {
+    const contatos = new Map(cadastro?.chave === chaveEscopo ? cadastro.contatos : []);
+    if (escopo && !escopo.includes(",") && vendas.every(v => !v.empresa_id)) {
+      const empresas = new Set(vendas.map(v => v.empresa_codigo));
+      const lista = contatos.get(escopo);
+      if (empresas.size === 1 && lista) for (const id of empresas) contatos.set(id, lista);
+    }
+    return analisarParticipantes(vendas, {produto, departamento:"", produtosSelecionados, departamentosSelecionados, cliente: busca, agrupamento}, contatos);
+  }, [vendas, produto, produtosSelecionados, departamentosSelecionados, busca, agrupamento, cadastro, chaveEscopo, escopo]);
+  const produtos = useMemo(() => [...new Map(vendas.map(v => [chaveProdutoParticipante(v), v.produto_descricao])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")), [vendas]);
+  return <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex flex-wrap items-center gap-2">
+      <Input aria-label="Produto ou serviço" placeholder="Produto ou serviço" value={produto} onChange={e => setProduto(e.target.value)} className="w-full sm:w-64"/>
+      <details className="text-xs"><summary className="cursor-pointer">Produtos ({produtosSelecionados.length})</summary><Input aria-label="Pesquisar opções de produto" placeholder="Nome ou código" value={buscaOpcoes} onChange={e=>setBuscaOpcoes(e.target.value)}/><div className="max-h-48 overflow-auto">{produtos.filter(([id,nome])=>[id,nome].join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").includes(buscaOpcoes.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR"))).map(([id,nome])=><label key={id} className="flex gap-2 py-1"><input type="checkbox" checked={produtosSelecionados.includes(id)} onChange={e=>setProdutosSelecionados(atual=>e.target.checked?[...atual,id]:atual.filter(v=>v!==id))}/>{nome}</label>)}</div></details>
+      <details className="text-xs"><summary className="cursor-pointer">Departamentos ({departamentosSelecionados.length})</summary><div className="max-h-48 overflow-auto">{departamentos.map(d=><label key={d} className="flex gap-2 py-1"><input type="checkbox" checked={departamentosSelecionados.includes(d)} onChange={e=>setDepartamentosSelecionados(atual=>e.target.checked?[...atual,d]:atual.filter(v=>v!==d))}/>{d}</label>)}</div></details>
+      <FiltroRelatorio rotulo="Agrupar por" valor={agrupamento} onChange={v => setAgrupamento(v as AgrupamentoParticipantes)} opcoes={[{valor:"cliente",rotulo:"Cliente"},{valor:"dia",rotulo:"Dia"},{valor:"mes",rotulo:"Mês"},{valor:"detalhado",rotulo:"Detalhado"}]}/>
+      <Button variant="ghost" size="sm" onClick={()=>{setProduto("");setBuscaOpcoes("");setProdutosSelecionados([]);setDepartamentosSelecionados([]);setAgrupamento("cliente");}}>Limpar filtros</Button>
+    </div>
+    <ReportMetricStrip items={[{label:"Participantes estimados",value:resultado.participantes},{label:"Itens",value:resultado.itens}]}/>
+    <p className="text-xs text-muted-foreground">Data de emissão • Identificação por nome</p>
+    {!escopo ? <p role="status" className="text-xs text-muted-foreground">Selecione uma empresa para consultar telefones.</p> : cadastro?.chave !== chaveEscopo ? <p role="status" className="text-xs text-muted-foreground">Consultando telefones…</p> : cadastro.erro ? <p role="status" className="text-xs text-muted-foreground">Telefones parcialmente indisponíveis.</p> : null}
+    {resultado.semData > 0 && <p role="status" className="text-xs text-muted-foreground">{resultado.semData} itens sem data válida.</p>}
+    <ReportTable data={resultado.linhas} rowKey={r => r.chave} preferenceId={"participantes-" + agrupamento} label="registros" hiddenColumnIds={agrupamento==="cliente"?["periodo"]:[]} exportExtras={[{id:"participantes-detalhes-xlsx",titulo:"Serviços detalhados (.xlsx)",descricao:"",onSelect:()=>{void (async()=>{try { const {exportarParaXlsx}=await import("@/lib/exportar-xlsx"); exportarParaXlsx(`participantes-detalhes-${contexto.periodo.inicial}-${contexto.periodo.final}`,["Empresa","Cliente","Telefone","Data de emissão","Produto / serviço","Departamento","Documento"],resultado.linhas.flatMap(r=>r.detalhes.map(d=>[r.empresa,r.cliente,r.telefone,d.data,d.produto,d.departamento,d.documento]))); } catch {toast.error("Falha ao exportar detalhes.");}})();}}]} renderDetalhe={r=><div className="space-y-1">{r.detalhes.map((d,i)=><p key={i}>{formatarDataInputParaBR(d.data)} · {d.produto} · {d.departamento} · Doc. {d.documento}</p>)}</div>} exportObservacoes="Data de emissão, não de execução. Identificação estimada por nome, empresa e cidade; telefones ambíguos omitidos." columns={[
+      {id:"empresa",header:"Empresa",kind:"name",value:r=>r.empresa,cell:r=>r.empresa},
+      {id:"cliente",header:"Cliente",kind:"name",value:r=>r.cliente,cell:r=>r.cliente},
+      {id:"telefone",header:"Telefone",kind:"name",value:r=>r.telefone,cell:r=>r.telefone || "—"},
+      {id:"periodo",header:"Período",kind:"name",value:r=>r.periodo,cell:r=>r.periodo.length===7?r.periodo.slice(5)+"/"+r.periodo.slice(0,4):r.periodo?formatarDataInputParaBR(r.periodo):"—"},
+      {id:"datas",header:"Datas de emissão",kind:"name",value:r=>r.datas.map(formatarDataInputParaBR).join(", "),cell:r=>r.datas.map(formatarDataInputParaBR).join(", ")},
+      {id:"produtos",header:"Produtos / serviços",kind:"name",value:r=>r.produtos.join(", "),cell:r=>r.produtos.join(", ")},
+      {id:"departamentos",header:"Departamentos",kind:"name",value:r=>r.departamentos.join(", "),cell:r=>r.departamentos.join(", ")},
+      {id:"itens",header:"Itens",kind:"number",value:r=>r.itens,cell:r=>r.itens},
+    ]}/>
+  </div>;
+}

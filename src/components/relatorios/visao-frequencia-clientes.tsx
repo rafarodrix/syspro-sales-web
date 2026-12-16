@@ -147,7 +147,7 @@ export function VisaoFrequenciaClientes({
           }}
         >
           <FiltroRelatorio
-            rotulo="Filtrar frequência"
+            rotulo="Frequência"
             valor={segmento}
             onChange={(valor) => {
               setSegmento(valor as SegmentoFrequencia);
@@ -175,7 +175,7 @@ export function VisaoFrequenciaClientes({
           />
         </ReportFilters>
         <FiltroRelatorio
-          rotulo="Ordenar frequência"
+          rotulo="Ordenar"
           valor={ordem}
           onChange={(valor) => {
             setOrdem(valor);
@@ -192,16 +192,15 @@ export function VisaoFrequenciaClientes({
 
       </ReportToolbar>
       <p className="text-xs text-muted-foreground">
-        Referência: carteira inteira, antes dos filtros. Frequência em{" "}
+        Carteira completa · Frequência em{" "}
         {relatorio.unidade}.{" "}
         {relatorio.comparar
-          ? `Comparado: ${periodoAnterior}.`
+          ? `Anterior: ${periodoAnterior}.`
           : "Comparativo indisponível."}
       </p>
       {relatorio.registrosSemData > 0 ? (
         <p role="status" className="text-sm text-destructive">
-          {relatorio.registrosSemData} registro(s) sem data válida; frequência
-          pode estar subestimada.
+          {relatorio.registrosSemData} registros sem data válida; frequência parcial.
         </p>
       ) : null}
       <ReportTable

@@ -104,7 +104,10 @@ export function ComprasView({
     const ontem = new Date(hoje + "T00:00:00Z");
     ontem.setUTCDate(ontem.getUTCDate() - 1);
     const paraBR = (iso: string) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
-    setReferenciaCorte({ hoje: paraBR(hoje), base: paraBR(ontem.toISOString().slice(0, 10)) });
+    let ativo = true;
+    const referencia = { hoje: paraBR(hoje), base: paraBR(ontem.toISOString().slice(0, 10)) };
+    queueMicrotask(() => { if (ativo) setReferenciaCorte(referencia); });
+    return () => { ativo = false; };
   }, []);
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
@@ -252,7 +255,7 @@ export function ComprasView({
       {erro ? (
         <FeedbackState
           variant="error"
-          title="Não foi possível gerar a análise"
+          title="Falha na análise"
           description={erro}
           onRetry={() => consultar()}
         />
@@ -413,7 +416,7 @@ export function ComprasView({
           ) : null}
 
           {loading ? (
-            <FeedbackState variant="loading" title="Consultando produtos" description="Combinando vendas, devoluções e movimentos de estoque." />
+            <FeedbackState variant="loading" title="Consultando produtos" description="Vendas, devoluções e estoque." />
           ) : !erro && periodoConsultado && itensFiltrados.length > 0 ? (
             <>
 
@@ -695,13 +698,13 @@ export function ComprasView({
             <FeedbackState
               variant="empty"
               title="Nenhum produto encontrado"
-              description="Não há vendas para os filtros aplicados neste período."
+              description="Ajuste os filtros."
             />
           ) : (
             <FeedbackState
               variant="empty"
               title="Pronto para consultar"
-              description={`Clique em Consultar para combinar vendas, devoluções e Kardex do período selecionado.`}
+              description="Selecione o período e consulte."
             />
           )}
       </section>

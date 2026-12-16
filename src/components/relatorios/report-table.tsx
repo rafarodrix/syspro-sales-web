@@ -26,7 +26,7 @@ import { formatarDataInputParaBR } from "@/lib/vendas";
 import { Button } from "@/components/ui/button";
 import { TableControls } from "./table-controls";
 
-import { MIN_LARGURA, MAX_LARGURA, limitarLargura, ordenarRegistros, ordenarColunas, moverColuna, alternarColuna } from "@/lib/table-engine";
+import { MIN_LARGURA, MAX_LARGURA, limitarLargura, ordenarRegistros, ordenarColunas } from "@/lib/table-engine";
 
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -152,9 +152,6 @@ export function ReportTable<T>({
   const { chaveCarregada } = preferencias;
   const setSort = (valor: typeof sort) => preferencias.atualizar("sort", valor);
   const setSize = (valor: number) => preferencias.atualizar("size", valor);
-  const setDensity = (valor: typeof density) => preferencias.atualizar("density", valor);
-  const setVisibleColumnIds = (valor: string[] | ((v: string[]) => string[])) => preferencias.atualizar("visibleColumnIds", valor);
-  const setOrdemColunas = (valor: string[] | ((v: string[]) => string[])) => preferencias.atualizar("ordemColunas", valor);
   const setLarguras = (valor: Record<string, number> | ((v: Record<string, number>) => Record<string, number>)) => preferencias.atualizar("larguras", valor);
   useEffect(() => {
     let vigente = true;
@@ -232,6 +229,10 @@ export function ReportTable<T>({
             colunas={visibleColumns.map((column) => headerText(column.header))}
             observacoes={exportObservacoes}
             quantidade={sorted.length}
+            obterLinhasExcel={() => sorted.map(row => visibleColumns.map(column => {
+              const valor = column.value!(row);
+              return typeof valor === "number" ? valor : column.exportValue?.(row) ?? valor ?? "—";
+            }))}
             obterLinhas={() => sorted.map((row) =>
               visibleColumns.map((column) => {
                 if (column.exportValue) return column.exportValue(row);
@@ -255,12 +256,7 @@ export function ReportTable<T>({
             density={density}
             columns={colunasOrdenadas.map(column => ({ id: column.id, label: headerText(column.header) }))}
             visibleIds={visibleColumns.map(column => column.id)}
-            onDensity={setDensity}
-            onVisibility={(id, marcado) => setVisibleColumnIds(current => {
-              const idsValidos = current.filter(atual => columns.some(column => column.id === atual));
-              return alternarColuna(idsValidos.length ? idsValidos : columns.map(column => column.id), id, marcado);
-            })}
-            onMove={(id, direction) => setOrdemColunas(atual => moverColuna(atual, id, direction))}
+            onApply={preferencias.aplicarVisualizacao}
             onReset={() => { preferencias.restaurarPadrao(); setPage(1); }}
           />}
           {acoesExtras}
@@ -268,7 +264,7 @@ export function ReportTable<T>({
         ); return barra?.slot ? createPortal(conteudo, barra.slot) : conteudo; })()}
       {(preferencias.status === "erro-leitura" || preferencias.status === "erro-gravacao") && (
         <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>{preferencias.status === "erro-leitura" ? "Não foi possível carregar as preferências. Alterações nesta sessão não serão salvas até recuperar a conexão." : "As preferências ainda não foram salvas."}</span>
+          <span>{preferencias.status === "erro-leitura" ? "Preferências indisponíveis. Alterações não serão salvas nesta sessão." : "Preferências não salvas."}</span>
           <Button type="button" variant="ghost" size="sm" onClick={preferencias.tentarNovamente}>Tentar novamente</Button>
         </div>
       )}
@@ -454,8 +450,8 @@ export function ReportTable<T>({
             })
           ) : <TableEmptyState
             colSpan={visibleColumns.length + (renderDetalhe ? 1 : 0)}
-            title="Nenhum registro neste recorte"
-            description="Ajuste a busca ou os filtros aplicados nesta visão."
+            title="Nenhum resultado"
+            description="Ajuste os filtros."
           />}
         </TableBody>
       </ReportTableFrame>

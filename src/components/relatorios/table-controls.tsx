@@ -1,61 +1,79 @@
 "use client";
 
-import { Fragment } from "react";
-import { ArrowDown, ArrowUp, Settings2 } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Settings2 } from "lucide-react";
+import { Popover } from "radix-ui";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import { alternarColuna, moverColuna } from "@/lib/table-engine";
 import type { ConfiguracaoTabela } from "@/lib/preferencias-tabela";
 
-export function TableControls({ pronto, density, columns, visibleIds, onDensity, onVisibility, onMove, onReset }: {
+type Density = ConfiguracaoTabela["density"];
+type Draft = { density: Density; ordemColunas: string[]; visibleColumnIds: string[] };
+
+export function TableControls({ pronto, density, columns, visibleIds, onApply, onReset }: {
   pronto: boolean;
-  density: ConfiguracaoTabela["density"];
+  density: Density;
   columns: readonly { id: string; label: string }[];
   visibleIds: readonly string[];
-  onDensity: (value: ConfiguracaoTabela["density"]) => void;
-  onVisibility: (id: string, visible: boolean) => void;
-  onMove: (id: string, direction: -1 | 1) => void;
+  onApply: (value: Draft) => void;
   onReset: () => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const labels = new Map(columns.map(c => [c.id, c.label]));
+  function abrir(value: boolean) {
+    setOpen(value);
+    setDraft(value ? { density, ordemColunas: columns.map(c => c.id), visibleColumnIds: [...visibleIds] } : null);
+  }
+  const ordem = draft?.ordemColunas ?? [];
+  const visiveis = draft?.visibleColumnIds ?? [];
+  const valido = pronto && draft !== null && ordem.length === columns.length &&
+    ordem.every(id => labels.has(id)) && visiveis.length > 0 && visiveis.every(id => labels.has(id));
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <Popover.Root open={open} onOpenChange={abrir}>
+      <Popover.Trigger asChild>
         <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Preferências da tabela" disabled={!pronto}>
           <Settings2 className="size-3.5" aria-hidden /> Visualização
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw_-_2rem)]">
-        <DropdownMenuLabel>Densidade</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={density} onValueChange={value => { if (value === "compacta" || value === "confortavel") onDensity(value); }}>
-          <DropdownMenuRadioItem value="compacta" onSelect={event => event.preventDefault()}>Compacta</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="confortavel" onSelect={event => event.preventDefault()}>Confortável</DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>Colunas · {visibleIds.length} de {columns.length}</DropdownMenuLabel>
-        {columns.map(column => {
-          const checked = visibleIds.includes(column.id);
-          return <DropdownMenuCheckboxItem key={column.id} checked={checked} disabled={checked && visibleIds.length === 1}
-            onSelect={event => event.preventDefault()} onCheckedChange={value => onVisibility(column.id, value === true)}>
-            {column.label}
-          </DropdownMenuCheckboxItem>;
-        })}
-        <DropdownMenuSeparator />
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Ordem das colunas</DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="max-h-[min(60dvh,24rem)] max-w-[calc(100vw_-_2rem)] overflow-y-auto">
-            {columns.map((column, index) => (
-              <Fragment key={column.id}>
-                <DropdownMenuItem disabled={index === 0} onSelect={event => { event.preventDefault(); onMove(column.id, -1); }}>
-                  <ArrowUp aria-hidden /> Antecipar {column.label}
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={index === columns.length - 1} onSelect={event => { event.preventDefault(); onMove(column.id, 1); }}>
-                  <ArrowDown aria-hidden /> Adiar {column.label}
-                </DropdownMenuItem>
-              </Fragment>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuItem onSelect={onReset}>Restaurar padrão da tabela</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="end" sideOffset={6} collisionPadding={12} className="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-md" aria-label="Preferências da tabela">
+          {draft && <div className="flex flex-col gap-3">
+            <fieldset className="space-y-1">
+              <legend className="text-xs text-muted-foreground">Densidade</legend>
+              <div className="grid grid-cols-2 gap-1">
+                {(["compacta","confortavel"] as const).map(value => <Button key={value} type="button" size="sm" variant={draft.density===value?"secondary":"outline"} aria-pressed={draft.density===value} onClick={()=>setDraft(d=>d&&({...d,density:value}))}>{value==="compacta"?"Compacta":"Confortável"}</Button>)}
+              </div>
+            </fieldset>
+            <div className="border-t border-border pt-2">
+              <p className="mb-1 text-xs text-muted-foreground">Colunas · {visiveis.length} de {ordem.length}</p>
+              <div className="max-h-[min(50dvh,24rem)] overflow-y-auto">
+                {ordem.map((id,index)=>{
+                  const checked=visiveis.includes(id);
+                  const label=labels.get(id)??id;
+                  return <div key={id} className="flex min-w-0 items-center gap-1 rounded-md hover:bg-muted/50">
+                    <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 px-1 text-sm sm:min-h-9">
+                      <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={checked} disabled={checked&&visiveis.length===1} onChange={e=>{const value=e.target.checked;setDraft(d=>d&&({...d,visibleColumnIds:alternarColuna(d.visibleColumnIds,id,value)}));}}/>
+                      <span className="min-w-0 break-words">{label}</span>
+                    </label>
+                    {([-1,1] as const).map(direction=>{
+                      const Icon=direction===-1?ChevronUp:ChevronDown;
+                      const nome=(direction===-1?"Subir ":"Descer ")+label;
+                      return <Button key={direction} type="button" variant="ghost" size="icon-sm" className={cn("size-11 shrink-0 sm:size-8")} disabled={direction===-1?index===0:index===ordem.length-1} aria-label={nome} title={nome} onClick={()=>setDraft(d=>d&&({...d,ordemColunas:moverColuna(d.ordemColunas,id,direction)}))}><Icon className="size-4" aria-hidden/></Button>;
+                    })}
+                  </div>;
+                })}
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
+              <Button type="button" size="sm" variant="ghost" onClick={()=>{onReset();abrir(false);}}>Restaurar</Button>
+              <Button type="button" size="sm" disabled={!valido} onClick={()=>{if(valido&&draft){onApply(draft);abrir(false);}}}>Aplicar</Button>
+            </div>
+          </div>}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

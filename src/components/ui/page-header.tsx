@@ -21,11 +21,11 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <div className="min-w-0 flex-1 basis-48">
         <h1 className="titulo-pagina break-words text-foreground">{titulo}</h1>
         {meta ? (
-          <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground">{meta}</p>
+          <p className="mt-0.5 break-words text-xs leading-normal text-muted-foreground">{meta}</p>
         ) : null}
       </div>
       {children || acoes ? (
