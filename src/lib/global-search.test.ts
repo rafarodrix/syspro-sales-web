@@ -15,6 +15,13 @@ describe("Global Search", () => {
     expect(prepararPesquisa("12345678000190")([{valor:"12.345.678/0001-90",tipo:"cnpj"}])).toBe(true);
     expect(prepararPesquisa("000123")([{valor:"123",tipo:"codigo"}])).toBe(false);
   });
+  it("combina nomes com telefone e documento formatados sem alterar códigos", () => {
+    const campos = [{valor:"Maria Silva"}, {valor:"34999991234",tipo:"telefone" as const}, {valor:"12345678900",tipo:"cpf" as const}];
+    expect(prepararPesquisa("Maria (34) 99999-1234")(campos)).toBe(true);
+    expect(prepararPesquisa("Maria 123.456.789-00")(campos)).toBe(true);
+    expect(prepararPesquisa("João (34) 99999-1234")(campos)).toBe(false);
+    expect(prepararPesquisa("000.123")([{valor:"000123",tipo:"codigo"}])).toBe(false);
+  });
   it("normalização idempotente", () => {
     fc.assert(fc.property(fc.string(), texto => {
       expect(normalizarPesquisa(normalizarPesquisa(texto))).toBe(normalizarPesquisa(texto));
