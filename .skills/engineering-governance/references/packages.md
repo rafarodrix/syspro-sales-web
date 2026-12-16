@@ -15,3 +15,6 @@ Para toolkit Git privado, fixar origem autorizada e SHA completo; manter manifes
 
 ### Bytes gerenciados entre plataformas
 Lock de skills registra SHA-256 dos bytes originais. Fixar atributos Git para arquivos gerenciados: text eol=lf para textos canônicos LF, -text para binários/recursos que exigem preservação literal. Em Windows, investigar git ls-files --eol e git check-attr quando checkout limpo divergir do hash; comparar normalização apenas para diagnóstico. Não relaxar o verificador, recalcular lock para mascarar divergência ou alterar configuração global. Confirmar origem, checkout limpo, rematerialização controlada e hashes exatos em clone novo.
+
+## Workspaces por topologia
+Next full-stack pode permanecer pacote único; separar package somente por fronteira comprovada. Next + Nest em monorepo pode usar apps/web, apps/api e packages/contracts, com packages/ui ou config somente quando houver consumidores reais. Grafo permitido: web/api -> contracts neutros; web -> UI; API -> persistência privada; contracts não dependem de aplicações. Workers usam contratos públicos e ownership explícito. Separar tsconfig por runtime (DOM/Node, resolução, decorators conforme versão Nest), env e builds; não compartilhar configuração incompatível por conveniência. Validar exports, paths, instalação, bundle e Docker por workspace.

@@ -5,4 +5,3 @@
 
 ## Consolidação de adaptadores autorizados
 Reusar resolução de identidade, contexto e autorização server-side existente em rotas equivalentes; manter permissão específica, negação por padrão, limite de bytes, schema, respostas e ausência de efeitos em negativa. Operações de troca de contexto não exigem necessariamente contexto ativo anterior; verificar acesso ao destino sem confiar no ID fornecido. Não unificar permissões distintas por similaridade textual. Testar anônimo, escopo inválido, escalada de papel, revogação, payload e sucesso com o contrato real.
-
