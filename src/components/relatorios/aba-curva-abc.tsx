@@ -126,8 +126,9 @@ export function AbaCurvaABC({
               caption="Curva ABC de produtos"
               hiddenColumnIds={["precoMedio"]}
               data={itensFiltrados}
-              rowKey={(item) => `${item.id}-${item.produto}-${item.un}`}
+              rowKey={(item) => item.chave ?? `${item.id}-${item.produto}-${item.un}`}
               columns={[
+                { id: "empresa", header: "Empresa", kind: "name", value: item => item.empresaNome ?? "", cell: item => item.empresaNome ?? "—" },
                 {
                   id: "classe",
                   header: <>Classe</>,
