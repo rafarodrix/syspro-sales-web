@@ -1,55 +1,45 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 
 const INTERVALO = 30_000;
 const RECUO = 60_000;
-const consultas = new Map<string, { proxima: number; estados: Estado[]; pendente?: Promise<Estado[] | null> }>();
-
 type Estado = { id: string; status: "nao-verificado" | "indisponivel" | "credencial" | "configuracao" };
-export function CompanyHealth({ userId, empresas, selecionada }: { userId: string; empresas: readonly {id:string; razaoSocial:string}[]; selecionada?: string }) {
-  const [estados, setEstados] = useState<Estado[]>([]);
-  useEffect(() => {
-    let ativo = true;
-    const registro = consultas.get(userId) ?? { proxima: 0, estados: [] };
-    consultas.set(userId, registro);
-    for (const id of consultas.keys()) if (id !== userId) consultas.delete(id);
-    async function verificar() {
-      if (!ativo || !navigator.onLine || document.visibilityState !== "visible") return;
-      if (registro.pendente) {
-        const dados = await registro.pendente;
-        if (ativo && consultas.get(userId) === registro && dados) setEstados(dados);
-        return;
-      }
-      if (Date.now() < registro.proxima) {
-        if (ativo) setEstados(registro.estados);
-        return;
-      }
-      registro.proxima = Date.now() + INTERVALO;
-      const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 8000);
-      const pendente = (async () => {
-        try {
-          const r = await fetch("/api/empresas/status", { cache: "no-store", signal: controller.signal });
-          if (r.status === 429) registro.proxima = Date.now() + RECUO;
-          if (r.status === 401 || r.status === 403) { registro.estados = []; return []; }
-          if (!r.ok) return null;
-          const dados = await r.json() as { estados: Estado[] };
-          if (consultas.get(userId) !== registro || !Array.isArray(dados.estados)) return null;
-          registro.estados = dados.estados;
-          return dados.estados;
-        } catch { return null; }
-        finally { window.clearTimeout(timer); delete registro.pendente; }
-      })();
-      registro.pendente = pendente;
-      const dados = await pendente;
-      if (ativo && consultas.get(userId) === registro && dados) setEstados(dados);
-    }
-    void verificar();
-    const timer = window.setInterval(verificar, 30000);
-    window.addEventListener("online", verificar);
-    document.addEventListener("visibilitychange", verificar);
-    return () => { ativo = false; window.clearInterval(timer); window.removeEventListener("online", verificar); document.removeEventListener("visibilitychange", verificar); };
-  }, [userId]);
+type Props = { userId: string; empresas: readonly {id:string; razaoSocial:string}[]; selecionada?: string };
+type Resposta = { estados: Estado[]; limitado: boolean };
+
+export function CompanyHealth(props: Props) {
+  return <CompanyHealthSession key={props.userId} {...props}/>;
+}
+
+function CompanyHealthSession(props: Props) {
+  const [client] = useState(() => new QueryClient());
+  return <QueryClientProvider client={client}><CompanyHealthStatus {...props}/></QueryClientProvider>;
+}
+
+function CompanyHealthStatus({ userId, empresas, selecionada }: Props) {
+  const consulta = useQuery({
+    queryKey: ["empresas-status", userId, empresas.map(e=>e.id).sort()],
+    enabled: empresas.length > 0,
+    queryFn: async ({signal}): Promise<Resposta> => {
+      const r = await fetch("/api/empresas/status", { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) });
+      if (r.status === 429) return { estados: [], limitado: true };
+      if (r.status === 401 || r.status === 403) return { estados: [], limitado: false };
+      if (!r.ok) throw new Error("Status indisponível");
+      const dados = await r.json() as { estados: Estado[] };
+      if (!Array.isArray(dados.estados)) throw new Error("Resposta inválida");
+      return { estados: dados.estados, limitado: false };
+    },
+    staleTime: q => q.state.data?.limitado ? RECUO : INTERVALO,
+    refetchInterval: q => q.state.data?.limitado ? RECUO : INTERVALO,
+    refetchIntervalInBackground: false,
+    retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    gcTime: 60_000,
+  });
+  const estados = consulta.isError ? [] : consulta.data?.estados ?? [];
   const ids = selecionada === "todas" ? empresas.map(e => e.id) : (selecionada || empresas[0]?.id || "").split(",");
   const problemas = estados.filter(e => ids.includes(e.id) && e.status !== "nao-verificado" && empresas.some(emp => emp.id === e.id));
   if (!problemas.length) return null;
