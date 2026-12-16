@@ -322,7 +322,7 @@ export function EntregasView({
       {erro ? (
         <FeedbackState
           variant="error"
-          title={rotaNaoLiberada ? "Rota ainda não liberada" : "Não foi possível consultar os pedidos"}
+          title={rotaNaoLiberada ? "Rota ainda não liberada" : "Falha na consulta"}
           description={erro}
           onRetry={() => consultar()}
         />
@@ -478,7 +478,7 @@ export function EntregasView({
           </DataFilterBar>
 
           {loading ? (
-            <FeedbackState variant="loading" title="Consultando pedidos" description="Aguarde a conclusão da consulta." />
+            <FeedbackState variant="loading" title="Consultando pedidos" />
           ) : !erro && periodoConsultado && linhasFiltradas.length > 0 ? (
               <ReportTable<LinhaPedido>
                 label="pedidos"
@@ -626,7 +626,7 @@ export function EntregasView({
             <FeedbackState
               variant="empty"
               title="Pronto para consultar"
-              description="Use Consultar para carregar os pedidos do Syspro."
+              description="Selecione o período e consulte."
             />
           )}
       </section>
