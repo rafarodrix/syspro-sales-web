@@ -10,3 +10,6 @@ Fonte: https://dora.dev/capabilities/platform-engineering/ . Adaptar à escala e
 
 ## Baseline institucional Node.js
 Para projetos Node do ecossistema, adotar série 26 LTS (baseline inicial 26.15.0), npm 12 (inicial 12.2.3), e tipagens Node 26 quando utilizadas. Fixar versões coerentes entre ambiente local, engines, packageManager, CI, build e runtime de containers. Atualizar patches por revisão controlada. Homologação é individual: verificar engines e peers, dependências nativas, ORM, lock reproduzível, testes e smoke em ambiente descartável. Não impor upgrades incompatíveis de frameworks ou compiladores; registrar bloqueio, exceção temporária e recuperação. Não usar resolução permissiva de peers nem prereleases como padrão. Não declarar adoção ou ganho sem evidência da revisão exata. Distribuir pelo fluxo gerenciado existente.
+
+## Consolidação candidata de auditorias
+Comparar Knip, jscpd e dependency-cruiser existentes por versão fixada, configuração, cobertura e tempo. Inventariar entrypoints dinâmicos e infraestrutura antes de remover; revisar falsos positivos, não baixar gates nem duplicar scanners. Qualificar Biome somente por paridade de regras e resultados. Preservar lock e execução reproduzível; nenhuma ferramenta nova é obrigatória por este registro.

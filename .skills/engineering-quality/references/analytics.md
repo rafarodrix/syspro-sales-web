@@ -26,3 +26,6 @@ Consultar séries agregadas no PostgreSQL e usar índices/EXPLAIN conforme evid�
 ## Aplicabilidade por mercado
 
 Analytics empresarial deve preservar reconciliação contábil/operacional, filtros, comparação equivalente, granularidade e drill-down. Analytics pessoal e esportivo prioriza trajetória individual, contexto temporal, origem, cobertura, unidades e privacidade; não inventar metas ou interpretações clínicas. Atendimento prioriza filas, tempos e cobertura dos eventos, com definições explícitas de SLA e estados. Em todos os casos, métricas e limites de alerta pertencem ao domínio do produto; o Core compartilha contratos, acessibilidade, testes e critérios de seleção de tecnologia. Comparar alternativas com tarefas e cardinalidades representativas, não apenas aparência de dashboards.
+
+## Candidato processamento colunar
+Comparar DuckDB Node Neo com SQL nativo antes de adotar Arrow ou Parquet. Usar fixtures sintéticas, escopo autorizado idêntico, precisão decimal e reconciliação integral; limitar memória, threads, arquivos temporários e concorrência. Proibir caminhos/SQL arbitrários de usuários. Medir latência fria/quente e custo de ingestão/exportação; meta candidata de redução >=30% na consulta selecionada. Não substituir banco transacional nem promover sem evidência.
