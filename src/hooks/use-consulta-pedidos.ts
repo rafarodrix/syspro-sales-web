@@ -1,20 +1,28 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { erroPeriodo } from "@/lib/periodo";
 import { periodoUltimos7Dias, salvarPeriodoCookie, type Periodo } from "@/components/date-range-filter";
-import { montarLinhasPedido, type LinhaPedido, type PedidoSyspro } from "@/lib/pedidos";
+import { montarLinhasPedido, type PedidoSyspro } from "@/lib/pedidos";
 function dataLocalIso(data = new Date()) {
   return `${data.getFullYear()}-${String(data.getMonth()+1).padStart(2,"0")}-${String(data.getDate()).padStart(2,"0")}`;
 }
 export function useConsultaPedidos(empresaId:string, visao:"separacao"|"entregas", periodoInicial360?:Periodo) {
   const [periodo, setPeriodo] = useState<Periodo>(() => periodoInicial360 ?? periodoUltimos7Dias());
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo | null>(null);
-  const [linhas, setLinhas] = useState<LinhaPedido[]>([]);
+  const [pedidos, setPedidos] = useState<PedidoSyspro[]>([]);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [rotaNaoLiberada, setRotaNaoLiberada] = useState(false);
-  const [hoje, setHoje] = useState<string>(() => dataLocalIso());
+  const [agora, setAgora] = useState(() => new Date());
+  const hoje = dataLocalIso(agora);
+  const minuto = agora.getHours()*60+agora.getMinutes();
+  const linhas = useMemo(()=>montarLinhasPedido(pedidos,{hoje,agoraMinutos:minuto}),[pedidos,hoje,minuto]);
+  useEffect(()=>{
+    if(visao!=="entregas") return;
+    const timer = setInterval(()=>setAgora(new Date()),60_000);
+    return ()=>clearInterval(timer);
+  },[visao]);
   const consultaAtiva = useRef<AbortController | null>(null);
   const periodoInicial = useRef(periodo);
 
@@ -55,22 +63,16 @@ export function useConsultaPedidos(empresaId:string, visao:"separacao"|"entregas
         throw new Error(dados.error || "Erro ao consultar os pedidos.");
       }
       if (!Array.isArray(dados.pedidos)) throw new Error("Resposta inválida dos pedidos.");
-      const agora = new Date();
-      const montadas = montarLinhasPedido(dados.pedidos, {
-        agoraMinutos: agora.getHours() * 60 + agora.getMinutes(),
-        hoje: dataLocalIso(agora),
-      });
-      setLinhas(montadas);
+      setPedidos(dados.pedidos);
       setPeriodoConsultado({ ...proximoPeriodo });
-      setHoje(dataLocalIso(agora));
+      setAgora(new Date());
       salvarPeriodoCookie(proximoPeriodo);
-      if (!silenciosa) toast.success(`${montadas.length} pedido(s) no período.`);
     } catch (causa) {
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setPeriodoConsultado(null);
       const mensagem = causa instanceof Error ? causa.message : "Erro ao consultar os pedidos.";
       setErro(mensagem);
-      setLinhas([]);
+      setPedidos([]);
       toast.error(mensagem);
     } finally {
       if (consultaAtiva.current === controller) { consultaAtiva.current = null; setLoading(false); }
