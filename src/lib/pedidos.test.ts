@@ -3,6 +3,9 @@ import {
   SLA_ENTREGA,
   analisarSeparacao,
   resumirSeparadores,
+  resumirOperacaoSeparacao,
+  resumirEntregadores,
+  chaveResponsavelPedido,
   formatarDuracaoMinutos,
   horaParaMinutos,
   minutosEntre,
@@ -262,5 +265,28 @@ describe("produtividade de separação", () => {
     expect(resumirSeparadores([a,b])).toHaveLength(2);
     expect(resumirSeparadores([b])[0].itensHora).toBeNull();
     expect(analisarSeparacao(b).complexidade).toBe("Sem dados");
+  });
+});
+
+describe("regressão operacional", () => {
+  it("separa andamento por legenda de horários ausentes e pedidos concluídos", () => {
+    const registros = [
+      pedido({status:"ABERTO",status2:"PENDENTE",horaConferido:null}),
+      pedido({status:"ABERTO",status2:"EM SEPARACAO",horaConferido:null}),
+      pedido({status2:"ENTREGUE",horaConferido:null}),
+      pedido(),
+    ];
+    expect(resumirOperacaoSeparacao(registros)).toMatchObject({pendentes:1,emSeparacao:1,semRegistro:1,concluidos:1,mediaCiclo:10,mediaEfetiva:null,medidos:0});
+  });
+  it("mede fechamento apenas em pedidos entregues com horários válidos", () => {
+    const a = pedido({idEntregador:"1"});
+    const b = pedido({idEntregador:"1",numero:"2",horaSaida:null});
+    const c = pedido({idEntregador:"1",numero:"3",status2:"EM ENTREGA"});
+    expect(resumirEntregadores([a,b,c])[0]).toMatchObject({pedidos:3,entregues:2,emRota:1,medidos:1,cobertura:50,mediaSaidaFechamento:30});
+  });
+  it("não confunde código do responsável com nome nem empresas", () => {
+    const a=pedido({idSeparador:"123",separador:"Ana"});
+    expect(chaveResponsavelPedido(a,"separacao")).not.toBe(chaveResponsavelPedido(pedido({separador:"123"}),"separacao"));
+    expect(chaveResponsavelPedido(a,"separacao")).not.toBe(chaveResponsavelPedido({...a,empresaCodigo:"02"},"separacao"));
   });
 });
