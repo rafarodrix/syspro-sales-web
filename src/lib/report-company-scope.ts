@@ -25,3 +25,12 @@ export function projetarExportacaoEmpresa(colunas:string[], linhas:(string|numbe
   if (!indices.length) throw new Error("Exportação sem colunas");
   return {colunas:indices.map(i=>colunas[i]), linhas:linhas.map(l=>indices.map(i=>l[i]))};
 }
+
+/** Não atribui um grupo único a seleções de empresas de grupos diferentes. */
+export function rotuloEscopoEmpresas(empresas:readonly {razaoSocial:string;grupoId?:string|null;grupoNome?:string|null}[]):string {
+  if (empresas.length===1) return empresas[0].razaoSocial;
+  if (!empresas.length) return "Empresa selecionada";
+  const primeiro=empresas[0];
+  const grupo=primeiro.grupoId && primeiro.grupoNome && empresas.every(e=>e.grupoId===primeiro.grupoId) ? primeiro.grupoNome : null;
+  return `${grupo ? grupo+" · " : ""}Consolidado (${empresas.length} empresas)`;
+}
