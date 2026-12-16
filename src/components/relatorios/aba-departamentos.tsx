@@ -60,9 +60,11 @@ export function AbaDepartamentos({
     }
   }, [deptosFiltrados, ordenacao]);
 
-  const marcas = useMemo(() => analiseDepartamentos(vendas.map(v => ({...v, produto_departamento: v.produto_marca?.trim() || "Sem marca informada"}))).filter(m => !busca.trim() || m.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))), [vendas,busca]);
+  const marcasConsolidadas = useMemo(() => visao === "marcas" ? analiseDepartamentos(vendas.map(v => ({...v, produto_departamento: v.produto_marca?.trim() || "Sem marca informada"}))) : [], [vendas,visao]);
+  const marcas = useMemo(() => marcasConsolidadas.filter(m => !busca.trim() || m.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))), [marcasConsolidadas,busca]);
   const vendasEscopo = useMemo(()=> vendas.filter(v=> !selecionado || (selecionado.tipo==="marca" ? (v.produto_marca?.trim() || "Sem marca informada") : (v.produto_departamento?.trim() || "Sem departamento"))===selecionado.nome),[vendas,selecionado]);
-  const itensVisiveis = useMemo(()=> consolidarProdutosVenda(vendasEscopo).filter(p=>!busca.trim() || [p.codigo,p.id,p.produto,p.departamento,p.empresaNome].some(v=>v?.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR")))).sort((a,b)=>b.faturamento-a.faturamento),[vendasEscopo,busca]);
+  const itensConsolidados = useMemo(()=>visao==="sintetico" ? consolidarProdutosVenda(vendasEscopo).sort((a,b)=>b.faturamento-a.faturamento) : [],[vendasEscopo,visao]);
+  const itensVisiveis = useMemo(()=> itensConsolidados.filter(p=>!busca.trim() || [p.codigo,p.id,p.produto,p.departamento,p.empresaNome].some(v=>v?.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR")))),[itensConsolidados,busca]);
   const vendasAnaliticas = useMemo(()=>itemSelecionado ? vendasEscopo.filter(v=>identidadeItem(v)===itemSelecionado) : vendasEscopo,[vendasEscopo,itemSelecionado]);
   const abrir = (nome:string,tipo:"departamento"|"marca"="departamento") => {
     setSelecionado({tipo,nome});
