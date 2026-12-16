@@ -27,6 +27,9 @@ for (const rota of rotas) {
     page.on("response", (resposta) => {
       if (resposta.status() >= 400) respostasFalhas.push(`${resposta.status()} ${resposta.request().method()} ${resposta.url()}`);
     });
+    // A matriz de layout usa contextos descartáveis com a mesma sessão.
+    // Isola o polling de saúde; o contrato real e o rate limit são testados separadamente.
+    await page.route("**/api/empresas/status", route => route.fulfill({ status: 200, json: { estados: [] } }));
     await page.goto(rota);
     await expect(page.locator("main")).toBeVisible();
 
