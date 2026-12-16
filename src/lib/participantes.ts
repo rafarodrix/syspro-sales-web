@@ -1,3 +1,4 @@
+import { identidadeItem, identidadeCliente } from "./report-commercial-identity";
 import type { VendaComEmpresa } from "@/lib/syspro-api";
 import { dataCompraIso } from "@/lib/clientes-frequencia";
 import { normalizarNomeCliente, type ContatoCliente } from "@/lib/itens-por-cliente";
@@ -31,7 +32,7 @@ export interface LinhaParticipante {
 }
 
 export function chaveProdutoParticipante(venda: VendaComEmpresa): string {
-  return JSON.stringify([venda.empresa_id || venda.empresa_codigo, venda.produto_id, venda.produto_descricao]);
+  return identidadeItem(venda);
 }
 
 export function contatosSemAmbiguidade(contatos: ContatoCliente[]) {
@@ -80,7 +81,7 @@ export function analisarParticipantes(
     ])) continue;
     const data = dataCompraIso(venda.nf_dt_emissao) ?? "";
     if (!data) { semData++; if (!filtros.historico) continue; }
-    const identidade = JSON.stringify([empresa, nome, venda.cliente_cidade, venda.cliente_uf]);
+    const identidade = identidadeCliente(venda);
     if (identificado) participantes.add(identidade);
     itens++;
     const periodo = filtros.agrupamento === "mes" ? data.slice(0, 7) : filtros.agrupamento === "dia" || filtros.agrupamento === "detalhado" ? data : "";
