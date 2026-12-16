@@ -1,5 +1,6 @@
 "use client";
 import { FileText, LayoutList } from "lucide-react";
+import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
 import { ReportViewSelector } from "./relatorios/report-view-toggle";
 import { useMemo, useState } from "react";
 import { useConsultaPedidos } from "@/hooks/use-consulta-pedidos";
@@ -12,7 +13,7 @@ import { ReportTable } from "./relatorios/report-table";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { DateRangeFilter,   type Periodo } from "@/components/date-range-filter";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
-import { analisarSeparacao, resumirSeparadores, coberturaPedidos, chaveResponsavelPedido, situacaoSeparacao, tipoDocumento, emLancamento, formatarDuracaoMinutos, type LinhaPedido } from "@/lib/pedidos";
+import { analisarSeparacao, resumirSeparadores, resumirOperacaoSeparacao, coberturaPedidos, chaveResponsavelPedido, situacaoSeparacao, tipoDocumento, emLancamento, formatarDuracaoMinutos, type LinhaPedido } from "@/lib/pedidos";
 import { formatarNumero } from "@/lib/formatters";
 
 const numero = (v:number|null|undefined) => v == null ? "—" : formatarNumero(v,1);
@@ -28,33 +29,28 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
     if(situacao!=="todas" && situacaoSeparacao(p)!==situacao) return false;
     if(responsavel && chaveResponsavelPedido(p,"separacao")!==responsavel) return false;
     const termo=busca.trim().toLocaleLowerCase("pt-BR");
-    return [p.numero,p.cliente,p.separador].some(v=>(v??"").toLocaleLowerCase("pt-BR").includes(termo));
-  }),[base,busca,situacao,responsavel]);
-  const ranking = useMemo(()=>resumirSeparadores(filtradas),[filtradas]);
-  const concluidos = base.filter(p=>situacaoSeparacao(p)==="concluidos");
-  const emSeparacao = base.filter(p=>situacaoSeparacao(p)==="em-separacao");
-  const pendentes = base.filter(p=>situacaoSeparacao(p)==="pendentes").length;
-  const semRegistro = base.length-concluidos.length-emSeparacao.length-pendentes;
-  const medidos = concluidos.filter(p=>analisarSeparacao(p).efetivo!==null);
+    return (visao==="sintetico"?[p.separador]:[p.numero,p.cliente,p.separador]).some(v=>(v??"").toLocaleLowerCase("pt-BR").includes(termo));
+  }),[base,busca,situacao,responsavel,visao]);
+  const ranking = useMemo(()=>visao==="sintetico"?resumirSeparadores(filtradas):[],[filtradas,visao]);
+  const resumo = useMemo(()=>resumirOperacaoSeparacao(base),[base]);
   const cobertura = useMemo(()=>coberturaPedidos(base),[base]);
-  const media = medidos.length ? medidos.reduce((s,p)=>s+analisarSeparacao(p).efetivo!,0)/medidos.length : null;
-  return <ReportContext.Provider value={{titulo:"Separação",preferenceScope:`separacao:${empresaId}`,contexto:{empresaNome,quantidadeEmpresas:1,periodo:periodoConsultado??periodo}}}><div className="flex min-w-0 flex-col gap-4">
-    <PageHeader titulo="Análise de Separação"  />
+  return <ReportContext.Provider value={{titulo:"Separação",preferenceScope:`separacao:${empresaId}`,contexto:{empresaNome,quantidadeEmpresas:1,periodo:periodoConsultado??periodo}}}><ReportVisaoProvider><div className="flex min-w-0 flex-col gap-3">
+    <PageHeader titulo="Separação"/>
     <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading}/>}/>
     {erro ? <FeedbackState variant="error" title={rotaNaoLiberada?"Rota ainda não liberada":"Falha na consulta"} description={erro} onRetry={()=>consultar()}/> : null}
     {loading ? <FeedbackState variant="loading" title="Consultando pedidos"/> : !erro && periodoConsultado ? <>
       <MetricsStrip itens={[
-        {rotulo:"Aguardando separação",valor:formatarNumero(pendentes,0)},
-        {rotulo:"Em separação",valor:formatarNumero(emSeparacao.length,0)},
-        {rotulo:"Separados",valor:formatarNumero(concluidos.length,0)},
-        ...(semRegistro ? [{rotulo:"Sem registro",valor:formatarNumero(semRegistro,0),definicao:"Pedidos que avançaram sem conclusão de separação registrada."}] : []),
-        {rotulo:"Venda → separado",valor:formatarDuracaoMinutos(resumirSeparadores(base).length ? (()=>{const valores=concluidos.map(p=>analisarSeparacao(p).ciclo).filter((v):v is number=>v!==null);return valores.length?valores.reduce((a,b)=>a+b,0)/valores.length:null;})():null),definicao:"Inclui espera e preparação."},
-        ...(medidos.length ? [{rotulo:"Tempo efetivo",valor:formatarDuracaoMinutos(media)}] : [])
+        {rotulo:"Aguardando separação",valor:formatarNumero(resumo.pendentes,0)},
+        {rotulo:"Em separação",valor:formatarNumero(resumo.emSeparacao,0)},
+        {rotulo:"Separados",valor:formatarNumero(resumo.concluidos,0)},
+        ...(resumo.semRegistro ? [{rotulo:"Sem registro",valor:formatarNumero(resumo.semRegistro,0),definicao:"Pedidos que avançaram sem conclusão de separação registrada."}] : []),
+        {rotulo:"Venda → separado",valor:formatarDuracaoMinutos(resumo.mediaCiclo),definicao:"Inclui espera e preparação."},
+        ...(resumo.medidos ? [{rotulo:"Tempo efetivo",valor:formatarDuracaoMinutos(resumo.mediaEfetiva)}] : [])
       ]}/>
-      <ReportViewSelector view={visao} onViewChange={v=>{setVisao(v);setResponsavel(null);}} options={[{value:"analitico",label:"Analítico",icon:FileText},{value:"sintetico",label:"Sintético",icon:LayoutList}]}/>
+      <ReportBarraVisao><ReportViewSelector view={visao} onViewChange={v=>{setVisao(v);setResponsavel(null);setSituacao("todas");setBusca("");}} options={[{value:"analitico",label:"Analítico",icon:FileText},{value:"sintetico",label:"Sintético",icon:LayoutList}]}/></ReportBarraVisao>
       {responsavel && <button type="button" className="self-start text-xs text-primary underline" onClick={()=>setResponsavel(null)}>Limpar separador ×</button>}
-      <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Buscar DAV, cliente ou separador..." temFiltrosAtivos={Boolean(busca)||situacao!=="todas"||Boolean(responsavel)} onLimpar={()=>{setBusca("");setSituacao("todas");setResponsavel(null);}}>
-        <FiltroRelatorio rotulo="Situação" valor={situacao} onChange={setSituacao} opcoes={[{valor:"todas",rotulo:"Todos"},{valor:"pendentes",rotulo:"Aguardando"},{valor:"em-separacao",rotulo:"Em separação"},{valor:"concluidos",rotulo:"Separados"},{valor:"sem-registro",rotulo:"Sem registro"}]}/>
+      <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder={visao==="sintetico"?"Separador":"DAV, cliente ou separador"} temFiltrosAtivos={Boolean(busca)||situacao!=="todas"||Boolean(responsavel)} onLimpar={()=>{setBusca("");setSituacao("todas");setResponsavel(null);}}>
+        {visao==="analitico" && <FiltroRelatorio rotulo="Situação" valor={situacao} onChange={setSituacao} opcoes={[{valor:"todas",rotulo:"Todos"},{valor:"pendentes",rotulo:"Aguardando"},{valor:"em-separacao",rotulo:"Em separação"},{valor:"concluidos",rotulo:"Separados"},{valor:"sem-registro",rotulo:"Sem registro"}]}/>}
       </DataFilterBar>
       {visao==="analitico" ? <ReportTable<LinhaPedido> caption="Separação — Analítico" hiddenColumnIds={[...(cobertura.itens?[]:["itens","produtos","unidades","complexidade"]),...(cobertura.inicio?[]:["inicio","espera","efetivo"])]} preferenceId={`separacao-pedidos:${empresaId}`} data={filtradas} rowKey={p=>p.idPedido??JSON.stringify([p.empresaCodigo,p.dataVenda,p.numero])} columns={[
         {id:"data",header:"Data",kind:"date",value:p=>p.dataVenda,cell:p=>p.dataVenda.split("-").reverse().join("/")},
@@ -81,5 +77,5 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
         {id:"produtividade",header:"Itens/hora de pedido",kind:"number",value:p=>p.itensHora,cell:p=>numero(p.itensHora)}
       ]}/>}
     </>:null}
-  </div></ReportContext.Provider>;
+  </div></ReportVisaoProvider></ReportContext.Provider>;
 }
