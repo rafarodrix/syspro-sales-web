@@ -360,7 +360,7 @@ export function AppShell({
           </div>
         </header>
         <ConnectionStatus />
-        <CompanyHealth key={userId} empresas={empresas} selecionada={empresaSelecionada} />
+        <CompanyHealth key={userId} userId={userId} empresas={empresas} selecionada={empresaSelecionada} />
         <BuildUpdateNotice />
 
         {/* Área de Visualização do Conteúdo */}
