@@ -59,6 +59,14 @@ describe("cliente da API Syspro", () => {
     });
   });
 
+  it("preserva marca informada e não inventa marca ausente ou inválida", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify([
+      vendaValida({produto_marca:" Marca A "}), vendaValida(), vendaValida({produto_marca:null}), vendaValida({produto_marca:{}}), vendaValida({produto_marca:" "}),
+    ]))));
+    const vendas = await consultarVendas(config, periodo);
+    expect(vendas.map(v => v.produto_marca)).toEqual(["Marca A", undefined, undefined, undefined, undefined]);
+  });
+
   it("monta a rota correta com IIS e aceita resposta de objeto único", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(vendaValida())));
     vi.stubGlobal("fetch", fetchMock);
