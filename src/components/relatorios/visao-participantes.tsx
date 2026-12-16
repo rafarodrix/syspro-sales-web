@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+import { Button } from "@/components/ui/button";
 import { ReportTable } from "./report-table";
 import { ReportMetricStrip } from "./report-toolbar";
 import { FiltroRelatorio } from "./filtro-relatorio";
@@ -16,6 +18,29 @@ export function VisaoParticipantes({ vendas, empresaId, contexto, busca }: {
   const [produtosSelecionados, setProdutosSelecionados] = useState<string[]>([]);
   const [departamentosSelecionados, setDepartamentosSelecionados] = useState<string[]>([]);
   const [agrupamento, setAgrupamento] = useState<AgrupamentoParticipantes>("cliente");
+  const { data: session } = authClient.useSession();
+  const preferenceKey = session?.user.id ? JSON.stringify(["syspro:participantes:v1",session.user.id,empresaId]) : "";
+  const [carregado, setCarregado] = useState("");
+  useEffect(() => {
+    if (!preferenceKey) return;
+    let ativo = true;
+    queueMicrotask(() => {
+      if (!ativo) return;
+      try {
+        const v = JSON.parse(localStorage.getItem(preferenceKey) ?? "{}");
+        setProduto(typeof v.produto === "string" ? v.produto : "");
+        setProdutosSelecionados(Array.isArray(v.produtos) ? v.produtos.filter((s: unknown) => typeof s === "string") : []);
+        setDepartamentosSelecionados(Array.isArray(v.departamentos) ? v.departamentos.filter((s: unknown) => typeof s === "string") : []);
+        setAgrupamento(["cliente","dia","mes","detalhado"].includes(v.agrupamento) ? v.agrupamento : "cliente");
+      } catch { setProduto(""); setProdutosSelecionados([]); setDepartamentosSelecionados([]); setAgrupamento("cliente"); }
+      setCarregado(preferenceKey);
+    });
+    return () => { ativo = false; };
+  }, [preferenceKey]);
+  useEffect(() => {
+    if (!preferenceKey || carregado !== preferenceKey) return;
+    try { localStorage.setItem(preferenceKey, JSON.stringify({produto, produtos:produtosSelecionados, departamentos:departamentosSelecionados, agrupamento})); } catch { /* armazenamento indisponível */ }
+  }, [preferenceKey, carregado, produto, produtosSelecionados, departamentosSelecionados, agrupamento]);
   const [cadastro, setCadastro] = useState<{ chave: string; contatos: Map<string, ContatoCliente[]>; erro: boolean } | null>(null);
   const chave = JSON.stringify([empresaId, contexto.periodo.inicial, contexto.periodo.final]);
   const ids = useMemo(() => [...new Set(vendas.map(v => v.empresa_id).filter((id): id is string => Boolean(id)))].sort(), [vendas]);
@@ -60,6 +85,7 @@ export function VisaoParticipantes({ vendas, empresaId, contexto, busca }: {
       <details className="text-xs"><summary className="cursor-pointer">Produtos ({produtosSelecionados.length})</summary><div className="max-h-48 overflow-auto">{produtos.filter(([,nome])=>nome.toLocaleLowerCase("pt-BR").includes(produto.toLocaleLowerCase("pt-BR"))).map(([id,nome])=><label key={id} className="flex gap-2 py-1"><input type="checkbox" checked={produtosSelecionados.includes(id)} onChange={e=>setProdutosSelecionados(atual=>e.target.checked?[...atual,id]:atual.filter(v=>v!==id))}/>{nome}</label>)}</div></details>
       <details className="text-xs"><summary className="cursor-pointer">Departamentos ({departamentosSelecionados.length})</summary><div className="max-h-48 overflow-auto">{departamentos.map(d=><label key={d} className="flex gap-2 py-1"><input type="checkbox" checked={departamentosSelecionados.includes(d)} onChange={e=>setDepartamentosSelecionados(atual=>e.target.checked?[...atual,d]:atual.filter(v=>v!==d))}/>{d}</label>)}</div></details>
       <FiltroRelatorio rotulo="Agrupar por" valor={agrupamento} onChange={v => setAgrupamento(v as AgrupamentoParticipantes)} opcoes={[{valor:"cliente",rotulo:"Cliente"},{valor:"dia",rotulo:"Dia"},{valor:"mes",rotulo:"Mês"},{valor:"detalhado",rotulo:"Detalhado"}]}/>
+      <Button variant="ghost" size="sm" onClick={()=>{setProduto("");setProdutosSelecionados([]);setDepartamentosSelecionados([]);setAgrupamento("cliente");}}>Limpar filtros</Button>
     </div>
     <ReportMetricStrip items={[{label:"Participantes estimados",value:resultado.participantes},{label:"Itens",value:resultado.itens}]}/>
     <p className="text-xs text-muted-foreground">Data de emissão • Identificação por nome</p>
