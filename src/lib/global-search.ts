@@ -6,7 +6,7 @@ export function normalizarPesquisa(valor: string): string {
 }
 
 export function prepararPesquisa(entrada: string) {
-  const tokens = (normalizarPesquisa(entrada).match(/"[^"]*"|\S+/g) ?? [])
+  const tokens = (normalizarPesquisa(entrada).match(/"[^"]*"|(?:\(\d{2}\)\s*\d{4,5}-?\d{4})|\S+/g) ?? [])
     .map(t => t.replace(/^"|"$/g, "")).filter(Boolean);
   const digitos = /^[\d\s()+./-]+$/.test(entrada) ? entrada.replace(/\D/g, "") : "";
   return (campos: readonly CampoPesquisa[]): boolean => {
@@ -18,7 +18,7 @@ export function prepararPesquisa(entrada: string) {
     });
     if (digitos && valores.some(v => v.numero.includes(digitos))) return true;
     return tokens.every(token => valores.some(v =>
-      v.texto.includes(token) || (/^\d+$/.test(token) && v.numero.includes(token)),
+      v.texto.includes(token) || (/^[\d\s()+./-]+$/.test(token) && /\d/.test(token) && v.numero.includes(token.replace(/\D/g, ""))),
     ));
   };
 }
