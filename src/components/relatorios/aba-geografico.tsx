@@ -62,7 +62,7 @@ export function AbaGeografico({
           { value: "cidade", label: "Cidades", icon: LayoutList },
           { value: "comparativo", label: "Comparativo", icon: ArrowLeftRight },
           { value: "mix", label: "Equipe por UF", icon: LayoutList },
-          { value: "analitico", label: "Detalhamento", icon: FileText },
+          { value: "analitico", label: "Analítico", icon: FileText },
         ]}
         onViewChange={(proximaVisao) => {
           if (proximaVisao === "uf") setUf(null);
