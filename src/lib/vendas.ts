@@ -1,3 +1,4 @@
+import { identidadeDocumento } from "./report-commercial-identity";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import type { Periodo } from "@/lib/periodo";
 import {
@@ -386,12 +387,7 @@ export function resumirMargens(vendas: VendaProduto[]): ResumoMargens {
 }
 
 export function chaveDaNota(venda: VendaProduto | VendaComEmpresa): string {
-  const empresaId = (venda as VendaComEmpresa).empresa_id || venda.empresa_codigo?.trim() || "1";
-  return [
-    empresaId,
-    venda.nf_modelo?.trim() || "55",
-    venda.nf_numero?.trim() || "Sem número",
-  ].join("|");
+  return identidadeDocumento(venda);
 }
 
 export function agruparVendasPorNota(vendas: (VendaProduto | VendaComEmpresa)[]): VendaAgrupada[] {
