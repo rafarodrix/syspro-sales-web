@@ -60,9 +60,9 @@ export function AbaDepartamentos({
     }
   }, [deptosFiltrados, ordenacao]);
 
-  const marcasConsolidadas = useMemo(() => visao === "marcas" ? analiseDepartamentos(vendas.map(v => ({...v, produto_departamento: v.produto_marca?.trim() || "Sem marca informada"}))) : [], [vendas,visao]);
+  const marcasConsolidadas = useMemo(() => visao === "marcas" ? analiseDepartamentos(vendas, v => v.produto_marca?.trim() || "Sem marca informada") : [], [vendas,visao]);
   const marcas = useMemo(() => marcasConsolidadas.filter(m => !busca.trim() || m.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))), [marcasConsolidadas,busca]);
-  const vendasEscopo = useMemo(()=> vendas.filter(v=> !selecionado || (selecionado.tipo==="marca" ? (v.produto_marca?.trim() || "Sem marca informada") : (v.produto_departamento?.trim() || "Sem departamento"))===selecionado.nome),[vendas,selecionado]);
+  const vendasEscopo = useMemo(()=> selecionado ? vendas.filter(v=> (selecionado.tipo==="marca" ? (v.produto_marca?.trim() || "Sem marca informada") : (v.produto_departamento?.trim() || "Sem departamento"))===selecionado.nome) : vendas,[vendas,selecionado]);
   const itensConsolidados = useMemo(()=>visao==="sintetico" ? consolidarProdutosVenda(vendasEscopo).sort((a,b)=>b.faturamento-a.faturamento) : [],[vendasEscopo,visao]);
   const itensVisiveis = useMemo(()=> itensConsolidados.filter(p=>!busca.trim() || [p.codigo,p.id,p.produto,p.departamento,p.empresaNome].some(v=>v?.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR")))),[itensConsolidados,busca]);
   const vendasAnaliticas = useMemo(()=>itemSelecionado ? vendasEscopo.filter(v=>identidadeItem(v)===itemSelecionado) : vendasEscopo,[vendasEscopo,itemSelecionado]);
@@ -85,6 +85,7 @@ export function AbaDepartamentos({
         onViewChange={(novaVisao) => {
           setSelecionado(null);
           setItemSelecionado(null);
+          onBuscaChange("");
           setVisao(novaVisao);
         }}
       />
@@ -125,7 +126,7 @@ export function AbaDepartamentos({
         {id:"produtos",header:"Produtos",kind:"number",value:m=>m.quantidadeProdutosDistintos,cell:m=>formatarNumero(m.quantidadeProdutosDistintos,0)},
         {id:"pedidos",header:"Pedidos / NF",kind:"number",value:m=>m.pedidos,cell:m=>formatarNumero(m.pedidos,0)},
         {id:"faturamento",header:"Faturamento",kind:"currency",value:m=>m.faturamento,cell:m=>formatarMoeda(m.faturamento)},
-        {id:"margem",header:"Margem",kind:"percent",value:m=>m.margemBruta,cell:m=>m.coberturaCusto>0?formatarPercentual(m.margemBruta,1):"—"},
+        {id:"margem",header:"Margem",kind:"percent",value:m=>m.coberturaCusto>0?m.margemBruta:null,cell:m=>m.coberturaCusto>0?formatarPercentual(m.margemBruta,1):"—"},
         {id:"participacao",header:"Participação",kind:"percent",value:m=>m.percentual,cell:m=>formatarPercentual(m.percentual,1)}
       ]}/>}
       {visao === "comparativo" ? (
@@ -159,7 +160,7 @@ export function AbaDepartamentos({
                 id: "departamento",
                 header: <>Departamento</>,
                 kind: "name",
-                value: (item) => item.departamento,
+                value: (item) => item.departamento ?? "Sem departamento",
                 cell: (item) => <>{item.departamento}</>,
               },
               {
@@ -283,7 +284,7 @@ export function AbaDepartamentos({
               id: "margemBruta",
               header: <>Margem</>,
               kind: "percent",
-              value: (dep) => dep.margemBruta,
+              value: (dep) => dep.coberturaCusto>0?dep.margemBruta:null,
               cell: (dep) => dep.coberturaCusto > 0
                 ? <>{formatarPercentual(dep.margemBruta, 1)}</>
                 : <>—</>,
