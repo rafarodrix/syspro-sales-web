@@ -252,7 +252,7 @@ export function ComprasView({
       {erro ? (
         <FeedbackState
           variant="error"
-          title="Não foi possível gerar a análise"
+          title="Falha na análise"
           description={erro}
           onRetry={() => consultar()}
         />
@@ -413,7 +413,7 @@ export function ComprasView({
           ) : null}
 
           {loading ? (
-            <FeedbackState variant="loading" title="Consultando produtos" description="Combinando vendas, devoluções e movimentos de estoque." />
+            <FeedbackState variant="loading" title="Consultando produtos" description="Vendas, devoluções e estoque." />
           ) : !erro && periodoConsultado && itensFiltrados.length > 0 ? (
             <>
 
@@ -695,13 +695,13 @@ export function ComprasView({
             <FeedbackState
               variant="empty"
               title="Nenhum produto encontrado"
-              description="Não há vendas para os filtros aplicados neste período."
+              description="Ajuste os filtros."
             />
           ) : (
             <FeedbackState
               variant="empty"
               title="Pronto para consultar"
-              description={`Clique em Consultar para combinar vendas, devoluções e Kardex do período selecionado.`}
+              description="Selecione o período e consulte."
             />
           )}
       </section>
