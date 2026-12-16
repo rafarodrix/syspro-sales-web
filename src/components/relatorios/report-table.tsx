@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useTable, tableFeatures, rowSortingFeature, rowPaginationFeature, columnOrderingFeature, columnVisibilityFeature, createSortedRowModel, createPaginatedRowModel, type ColumnDef } from "@tanstack/react-table";
+import { useTable, tableFeatures, rowSortingFeature, rowPaginationFeature, columnOrderingFeature, columnVisibilityFeature, createSortedRowModel, createPaginatedRowModel, type ColumnDef, type RowData, functionalUpdate } from "@tanstack/react-table";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import {
@@ -72,7 +72,7 @@ export interface ReportColumn<T> {
 }
 
 /** Sorting uses source values, never formatted currency or rendered markup. */
-export function ReportTable<T>({
+export function ReportTable<T extends RowData>({
   data,
   columns,
   rowKey,
@@ -183,7 +183,7 @@ export function ReportTable<T>({
     },
   })), [columns, sort?.descending]);
   const recorte = calcularPaginacao(data.length, page, size);
-  const table = useTable({
+  const table = useTable<typeof reportFeatures, T>({
     features: reportFeatures,
     data,
     columns: definicoes,
@@ -193,10 +193,32 @@ export function ReportTable<T>({
       columnOrder: ordemAtual,
       columnVisibility: Object.fromEntries(columns.map(c => [c.id, idsAtuais.includes(c.id)])),
     },
+    onSortingChange: updater => {
+      const next = functionalUpdate(updater, sort ? [{ id: sort.id, desc: sort.descending }] : []);
+      setSort(next[0] ? { id: next[0].id, descending: next[0].desc } : null);
+      setPage(1);
+    },
+    onPaginationChange: updater => {
+      const next = functionalUpdate(updater, { pageIndex: recorte.pagina - 1, pageSize: recorte.tamanho });
+      setSize(tamanhoPaginaValido(next.pageSize));
+      setPage(next.pageSize !== recorte.tamanho ? 1 : next.pageIndex + 1);
+    },
+    onColumnOrderChange: updater => {
+      preferencias.atualizar("ordemColunas", functionalUpdate(updater, ordemAtual));
+    },
+    onColumnVisibilityChange: updater => {
+      const next = functionalUpdate(updater, Object.fromEntries(columns.map(c => [c.id, idsAtuais.includes(c.id)])));
+      const ids = columns.filter(c => next[c.id] !== false).map(c => c.id);
+      if (ids.length) preferencias.atualizar("visibleColumnIds", ids);
+    },
     autoResetPageIndex: false,
     manualPagination: !pagination,
   });
   const porId = new Map(columns.map(c => [c.id, c]));
+  const colunasOrdenadas = table.getAllLeafColumns().flatMap(c => {
+    const coluna = porId.get(c.id);
+    return coluna ? [coluna] : [];
+  });
   const selecionadas = table.getVisibleLeafColumns().flatMap(c => {
     const coluna = porId.get(c.id);
     return coluna ? [coluna] : [];
