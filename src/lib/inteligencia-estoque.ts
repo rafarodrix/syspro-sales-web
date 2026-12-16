@@ -1,3 +1,4 @@
+import { identidadeItem, unidadeComercial } from "./report-commercial-identity";
 import { dataCompraIso } from "@/lib/clientes-frequencia";
 import { erroPeriodo,type Periodo } from "@/lib/periodo";
 import { paraNumero, normalizarCodigoProduto } from "@/lib/metricas-negocio";
@@ -8,15 +9,15 @@ export function classificarXyz(vendas:readonly VendaComEmpresa[],periodo:Periodo
  if(erroPeriodo(periodo))return [];
  const inicio=Date.parse(periodo.inicial),dias=(Date.parse(periodo.final)-inicio)/86400000+1,semanas=Math.floor(dias/7);
  if(semanas<8)return [];
- const mapa=new Map<string,{empresa:string;produtoId:string;unidade:string;semanas:number[]}>();
+ const mapa=new Map<string,{chave:string;empresa:string;produtoId:string;unidade:string;semanas:number[]}>();
  for(const v of vendas){
   const data=dataCompraIso(v.nf_dt_emissao),id=normalizarCodigoProduto(v.produto_id,""),q=paraNumero(v.produto_qtde);
   if(!data||!id||q<=0||!Number.isFinite(q))continue;
   const semana=Math.floor((Date.parse(data)-inicio)/604800000);
   if(semana<0||semana>=semanas)continue;
-  const empresa=v.empresa_id||v.empresa_codigo,unidade=v.produto_un?.trim().toUpperCase()||"";
+  const empresa=unidadeComercial(v),unidade=v.produto_un?.trim().toUpperCase()||"";
   if(!unidade)continue;
-  const chave=JSON.stringify([empresa,id,unidade]),item=mapa.get(chave)??{empresa,produtoId:id,unidade,semanas:Array<number>(semanas).fill(0)};
+  const chave=identidadeItem(v),item=mapa.get(chave)??{chave,empresa,produtoId:id,unidade,semanas:Array<number>(semanas).fill(0)};
   item.semanas[semana]+=q;mapa.set(chave,item);
  }
  return [...mapa.values()].map(i=>{const media=i.semanas.reduce((a,b)=>a+b,0)/semanas;const cv=Math.sqrt(i.semanas.reduce((a,b)=>a+(b-media)**2,0)/semanas)/media;return {...i,media,cv,xyz:cv<=0.5?"X" as const:cv<=1?"Y" as const:"Z" as const};});
