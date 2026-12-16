@@ -23,8 +23,7 @@ import { ExportarVisao } from "./exportar-visao";
 import { useReportContext } from "./report-context";
 import { ReportToolbar } from "./report-toolbar";
 import { useBarraRelatorio } from "./report-barra";
-import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
-import { formatarDataInputParaBR } from "@/lib/vendas";
+import { linhasExportacaoRelatorio } from "@/lib/report-table-export";
 import { Button } from "@/components/ui/button";
 import { TableControls } from "./table-controls";
 
@@ -271,27 +270,8 @@ export function ReportTable<T extends RowData>({
             colunas={visibleColumns.map((column) => headerText(column.header))}
             observacoes={exportObservacoes}
             quantidade={sorted.length}
-            obterLinhasExcel={() => sorted.map(row => visibleColumns.map(column => {
-              const valor = column.value!(row);
-              return typeof valor === "number" ? valor : column.exportValue?.(row) ?? valor ?? "—";
-            }))}
-            obterLinhas={() => sorted.map((row) =>
-              visibleColumns.map((column) => {
-                if (column.exportValue) return column.exportValue(row);
-                const value = column.value!(row);
-                return value == null
-                  ? "—"
-                  : column.kind === "currency" && typeof value === "number"
-                    ? formatarMoeda(value)
-                    : column.kind === "percent" && typeof value === "number"
-                      ? formatarPercentual(value, 2)
-                      : column.kind === "date" &&
-                          typeof value === "string" &&
-                          /^\d{4}-\d{2}-\d{2}$/.test(value)
-                        ? formatarDataInputParaBR(value)
-                        : value;
-              }),
-            )}
+            obterLinhasExcel={() => linhasExportacaoRelatorio(sorted, visibleColumns, true)}
+            obterLinhas={() => linhasExportacaoRelatorio(sorted, visibleColumns)}
           /> : null}
           {temControles && <TableControls
             pronto={preferenciasProntas}
