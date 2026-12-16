@@ -244,7 +244,8 @@ export function ReportTable<T extends RowData>({
     header = false,
   ) {
     return cn(
-      "px-2 py-2 tabular-nums sm:px-2.5",
+      "px-2 tabular-nums sm:px-2.5",
+      density === "compacta" ? "py-1" : "py-2",
       column.kind === "name"
         ? "min-w-32 max-w-56 sm:min-w-40 sm:max-w-64 whitespace-normal break-words text-left"
         : column.kind === "month"
@@ -266,7 +267,7 @@ export function ReportTable<T extends RowData>({
   }
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {caption && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
+      {caption && !barra && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
       {temBarra && (() => { const conteudo = (
         <ReportToolbar acoes={acoes}>
           {podeExportar && report ? <ExportarVisao
@@ -442,7 +443,7 @@ export function ReportTable<T extends RowData>({
                   </TableCell>
                 ) : null}
                 {visibleColumns.map((column, index) => (
-                  <TableCell key={column.id} style={estiloColuna(column.id)} className={cn(classes(column, index), density === "compacta" && "py-1", larguraColuna(column.id) !== undefined && "overflow-hidden whitespace-normal [overflow-wrap:anywhere]")}>
+                  <TableCell key={column.id} style={estiloColuna(column.id)} className={cn(classes(column, index), larguraColuna(column.id) !== undefined && "overflow-hidden whitespace-normal [overflow-wrap:anywhere]")}>
                     {column.cell(row, rowIndex)}
                   </TableCell>
                 ))}
