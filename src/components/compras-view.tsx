@@ -104,7 +104,10 @@ export function ComprasView({
     const ontem = new Date(hoje + "T00:00:00Z");
     ontem.setUTCDate(ontem.getUTCDate() - 1);
     const paraBR = (iso: string) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
-    setReferenciaCorte({ hoje: paraBR(hoje), base: paraBR(ontem.toISOString().slice(0, 10)) });
+    let ativo = true;
+    const referencia = { hoje: paraBR(hoje), base: paraBR(ontem.toISOString().slice(0, 10)) };
+    queueMicrotask(() => { if (ativo) setReferenciaCorte(referencia); });
+    return () => { ativo = false; };
   }, []);
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
