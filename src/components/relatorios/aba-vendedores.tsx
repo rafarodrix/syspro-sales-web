@@ -92,7 +92,7 @@ export function AbaVendedores({
         view={visao}
         options={[
           { value: "sintetico", label: "Sintético", icon: LayoutList },
-          { value: "produtos", label: "Produtos", icon: PackageSearch },
+          { value: "produtos", label: "Itens", icon: PackageSearch },
           { value: "mix", label: "Departamentos", icon: LayoutList },
           { value: "analitico", label: "Analítico", icon: FileText },
         ]}
@@ -114,7 +114,7 @@ export function AbaVendedores({
     <ReportVisaoProvider>
     <div className="space-y-4">
       {barraVisao}
-      {(visao === "sintetico" || visao === "mix") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+      {(visao === "sintetico" || visao === "mix") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
 {visao === "sintetico" ? (
         <>
       <FiltroRelatorio
