@@ -11,7 +11,7 @@ import { FeedbackState } from "@/components/feedback-state";
 import { ReportContext } from "./relatorios/report-context";
 import { ReportTable } from "./relatorios/report-table";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
-import { DateRangeFilter,   type Periodo } from "@/components/date-range-filter";
+import { DateRangeFilter, type Periodo } from "@/components/date-range-filter";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { analisarSeparacao, resumirSeparadores, resumirOperacaoSeparacao, coberturaPedidos, chaveResponsavelPedido, situacaoSeparacao, tipoDocumento, emLancamento, formatarDuracaoMinutos, type LinhaPedido } from "@/lib/pedidos";
 import { formatarNumero } from "@/lib/formatters";
@@ -35,7 +35,7 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
   const resumo = useMemo(()=>resumirOperacaoSeparacao(base),[base]);
   const cobertura = useMemo(()=>coberturaPedidos(base),[base]);
   return <ReportContext.Provider value={{titulo:"Separação",preferenceScope:`separacao:${empresaId}`,contexto:{empresaNome,quantidadeEmpresas:1,periodo:periodoConsultado??periodo}}}><ReportVisaoProvider><div className="flex min-w-0 flex-col gap-3">
-    <PageHeader titulo="Separação"/>
+    <PageHeader titulo="Separação" meta={empresaNome}/>
     <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading}/>}/>
     {erro ? <FeedbackState variant="error" title={rotaNaoLiberada?"Rota ainda não liberada":"Falha na consulta"} description={erro} onRetry={()=>consultar()}/> : null}
     {loading ? <FeedbackState variant="loading" title="Consultando pedidos"/> : !erro && periodoConsultado ? <>
@@ -52,7 +52,7 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
       <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder={visao==="sintetico"?"Separador":"DAV, cliente ou separador"} temFiltrosAtivos={Boolean(busca)||situacao!=="todas"||Boolean(responsavel)} onLimpar={()=>{setBusca("");setSituacao("todas");setResponsavel(null);}}>
         {visao==="analitico" && <FiltroRelatorio rotulo="Situação" valor={situacao} onChange={setSituacao} opcoes={[{valor:"todas",rotulo:"Todos"},{valor:"pendentes",rotulo:"Aguardando"},{valor:"em-separacao",rotulo:"Em separação"},{valor:"concluidos",rotulo:"Separados"},{valor:"sem-registro",rotulo:"Sem registro"}]}/>}
       </DataFilterBar>
-      {visao==="analitico" ? <ReportTable<LinhaPedido> caption="Separação — Analítico" exportObservacoes="Venda → separado inclui espera e conferência. Início e quantidades dependem de campos ainda indisponíveis no ERP." hiddenColumnIds={[...(cobertura.itens?[]:["itens","produtos","unidades","complexidade"]),...(cobertura.inicio?[]:["inicio","espera","efetivo"])]} preferenceId={`separacao-pedidos:${empresaId}`} data={filtradas} rowKey={p=>p.idPedido??JSON.stringify([p.empresaCodigo,p.dataVenda,p.numero])} columns={[
+      {visao==="analitico" ? <ReportTable<LinhaPedido> caption="Separação — Analítico" exportObservacoes="Venda → separado inclui espera e conferência. Início e quantidades dependem de campos ainda indisponíveis no ERP." hiddenColumnIds={[...(cobertura.itens?[]:["itens","produtos","unidades","complexidade"]),...(cobertura.inicio?[]:["inicio","espera","efetivo"])]} preferenceId={`separacao-pedidos:${empresaId}`} data={filtradas} rowKey={(p,indice)=>p.idPedido?JSON.stringify([p.empresaCodigo,p.idPedido]):JSON.stringify([p.empresaCodigo,p.dataVenda,p.numero,indice])} columns={[
         {id:"data",header:"Data",kind:"date",value:p=>p.dataVenda,cell:p=>p.dataVenda.split("-").reverse().join("/")},
         {id:"dav",header:"DAV",kind:"name",value:p=>p.numero,cell:p=>p.numero},
         {id:"cliente",header:"Cliente",kind:"name",value:p=>p.cliente,cell:p=>p.cliente},
