@@ -29,7 +29,8 @@ export function TableControls({ pronto, density, columns, visibleIds, onApply, o
   const ordem = draft?.ordemColunas ?? [];
   const visiveis = draft?.visibleColumnIds ?? [];
   const valido = pronto && draft !== null && ordem.length === columns.length &&
-    ordem.every(id => labels.has(id)) && visiveis.length > 0 && visiveis.every(id => labels.has(id));
+    new Set(ordem).size === ordem.length && ordem.every(id => labels.has(id)) &&
+    visiveis.length > 0 && new Set(visiveis).size === visiveis.length && visiveis.every(id => labels.has(id));
 
   return (
     <Popover.Root open={open} onOpenChange={abrir}>
@@ -39,7 +40,7 @@ export function TableControls({ pronto, density, columns, visibleIds, onApply, o
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} collisionPadding={12} className="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-md" aria-label="Preferências da tabela">
+        <Popover.Content align="end" sideOffset={6} collisionPadding={12} className="z-50 w-80 max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-md" aria-label="Preferências da tabela">
           {draft && <div className="flex flex-col gap-3">
             <fieldset className="space-y-1">
               <legend className="text-xs text-muted-foreground">Densidade</legend>
@@ -48,7 +49,7 @@ export function TableControls({ pronto, density, columns, visibleIds, onApply, o
               </div>
             </fieldset>
             <div className="border-t border-border pt-2">
-              <p className="mb-1 text-xs text-muted-foreground">Colunas · {visiveis.length} de {ordem.length}</p>
+              <p aria-live="polite" className="mb-1 text-xs text-muted-foreground">Colunas · {visiveis.length} de {ordem.length}</p>
               <div className="max-h-[min(50dvh,24rem)] overflow-y-auto">
                 {ordem.map((id,index)=>{
                   const checked=visiveis.includes(id);
@@ -67,8 +68,9 @@ export function TableControls({ pronto, density, columns, visibleIds, onApply, o
                 })}
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
               <Button type="button" size="sm" variant="ghost" onClick={()=>{onReset();abrir(false);}}>Restaurar</Button>
+              <Button type="button" size="sm" variant="outline" onClick={()=>abrir(false)}>Cancelar</Button>
               <Button type="button" size="sm" disabled={!valido} onClick={()=>{if(valido&&draft){onApply(draft);abrir(false);}}}>Aplicar</Button>
             </div>
           </div>}
