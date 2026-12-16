@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { aguardarConsulta } from "@/lib/consulta-compartilhada";
 import { ResumoVendas } from "@/lib/vendas";
 import type { Periodo } from "@/components/date-range-filter";
@@ -64,7 +65,7 @@ async function requisitarVendas(
 export async function buscarVendasApi(
   empresaId: string,
   periodo: Periodo,
-  opcoes?: { forcarAtualizacao?: boolean; signal?: AbortSignal }
+  opcoes?: { forcarAtualizacao?: boolean; signal?: AbortSignal; queryClient?: QueryClient }
 ): Promise<VendaProduto[]> {
   if (!empresaId || !periodo.inicial || !periodo.final) {
     throw new Error("Empresa e período são obrigatórios para a consulta.");
@@ -72,6 +73,23 @@ export async function buscarVendasApi(
 
   opcoes?.signal?.throwIfAborted();
   const chave = chaveVendas(empresaId, periodo);
+  if (opcoes?.queryClient) {
+    const client = opcoes.queryClient;
+    const queryKey = ["vendas", chave] as const;
+    if (opcoes.forcarAtualizacao) {
+      await client.cancelQueries({ queryKey, exact: true });
+      await client.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
+    }
+    opcoes.signal?.throwIfAborted();
+    const voo = client.fetchQuery({
+      queryKey,
+      queryFn: ({ signal }) => requisitarVendas(empresaId, periodo, { forcarAtualizacao: opcoes.forcarAtualizacao, signal }),
+      staleTime: TTL_VENDAS_MS,
+      gcTime: TTL_VENDAS_MS,
+      retry: false,
+    });
+    return aguardarConsulta(voo, opcoes.signal);
+  }
   if (opcoes?.forcarAtualizacao) invalidarCache(chave);
 
   const emCache = lerCache<VendaProduto[]>(chave, TTL_VENDAS_MS);
