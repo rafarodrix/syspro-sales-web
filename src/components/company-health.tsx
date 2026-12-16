@@ -1,33 +1,54 @@
 "use client";
 import { useEffect, useState } from "react";
 
+const INTERVALO = 30_000;
+const RECUO = 60_000;
+const consultas = new Map<string, { proxima: number; estados: Estado[]; pendente?: Promise<Estado[] | null> }>();
+
 type Estado = { id: string; status: "nao-verificado" | "indisponivel" | "credencial" | "configuracao" };
 export function CompanyHealth({ userId, empresas, selecionada }: { userId: string; empresas: readonly {id:string; razaoSocial:string}[]; selecionada?: string }) {
   const [estados, setEstados] = useState<Estado[]>([]);
   useEffect(() => {
     let ativo = true;
-    let proximaConsulta = 0;
-    let controller: AbortController | null = null;
+    const registro = consultas.get(userId) ?? { proxima: 0, estados: [] };
+    consultas.set(userId, registro);
+    for (const id of consultas.keys()) if (id !== userId) consultas.delete(id);
     async function verificar() {
-      if (!ativo || controller || Date.now() < proximaConsulta || !navigator.onLine || document.visibilityState !== "visible") return;
-      proximaConsulta = Date.now() + 30000;
-      const atual = new AbortController();
-      controller = atual;
-      const timer = window.setTimeout(() => atual.abort(), 8000);
-      try {
-        const r = await fetch("/api/empresas/status", { cache: "no-store", signal: atual.signal });
-        if (r.status === 429) { proximaConsulta = Date.now() + 60000; return; }
-        if (!r.ok) return;
-        const dados = await r.json() as { estados: Estado[] };
-        if (ativo && Array.isArray(dados.estados)) setEstados(dados.estados);
-      } catch { /* No status inference from a failed local request. */ }
-      finally { window.clearTimeout(timer); controller = null; }
+      if (!ativo || !navigator.onLine || document.visibilityState !== "visible") return;
+      if (registro.pendente) {
+        const dados = await registro.pendente;
+        if (ativo && consultas.get(userId) === registro && dados) setEstados(dados);
+        return;
+      }
+      if (Date.now() < registro.proxima) {
+        if (ativo) setEstados(registro.estados);
+        return;
+      }
+      registro.proxima = Date.now() + INTERVALO;
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 8000);
+      const pendente = (async () => {
+        try {
+          const r = await fetch("/api/empresas/status", { cache: "no-store", signal: controller.signal });
+          if (r.status === 429) registro.proxima = Date.now() + RECUO;
+          if (r.status === 401 || r.status === 403) { registro.estados = []; return []; }
+          if (!r.ok) return null;
+          const dados = await r.json() as { estados: Estado[] };
+          if (consultas.get(userId) !== registro || !Array.isArray(dados.estados)) return null;
+          registro.estados = dados.estados;
+          return dados.estados;
+        } catch { return null; }
+        finally { window.clearTimeout(timer); delete registro.pendente; }
+      })();
+      registro.pendente = pendente;
+      const dados = await pendente;
+      if (ativo && consultas.get(userId) === registro && dados) setEstados(dados);
     }
     void verificar();
     const timer = window.setInterval(verificar, 30000);
     window.addEventListener("online", verificar);
     document.addEventListener("visibilitychange", verificar);
-    return () => { ativo = false; controller?.abort(); window.clearInterval(timer); window.removeEventListener("online", verificar); document.removeEventListener("visibilitychange", verificar); };
+    return () => { ativo = false; window.clearInterval(timer); window.removeEventListener("online", verificar); document.removeEventListener("visibilitychange", verificar); };
   }, [userId]);
   const ids = selecionada === "todas" ? empresas.map(e => e.id) : (selecionada || empresas[0]?.id || "").split(",");
   const problemas = estados.filter(e => ids.includes(e.id) && e.status !== "nao-verificado" && empresas.some(emp => emp.id === e.id));
