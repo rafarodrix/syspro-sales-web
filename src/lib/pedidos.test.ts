@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   SLA_ENTREGA,
+  analisarSeparacao,
+  resumirSeparadores,
   formatarDuracaoMinutos,
   horaParaMinutos,
   minutosEntre,
@@ -239,5 +241,26 @@ describe("análise de entrega", () => {
     expect(formatarDuracaoMinutos(13.4)).toBe("13.4 min");
     expect(formatarDuracaoMinutos(63)).toBe("1h03");
     expect(formatarDuracaoMinutos(null)).toBe("—");
+  });
+});
+
+describe("produtividade de separação", () => {
+  it("distingue fila de trabalho efetivo e pondera pela quantidade de linhas", () => {
+    const a = pedido({separador:"Ana",horaSeparacao:"08:05:00",horaConferido:"08:10:00",quantidadeLinhas:10});
+    const b = pedido({numero:"2",separador:"Ana",horaSeparacao:"08:10:00",horaConferido:"08:25:00",quantidadeLinhas:20});
+    expect(analisarSeparacao(a)).toMatchObject({espera:5,efetivo:5,ciclo:10,minutosPorItem:0.5,complexidade:"Médio"});
+    expect(resumirSeparadores([a,b])[0]).toMatchObject({pedidos:2,medidos:2,itens:30,minutos:20,itensHora:90});
+  });
+  it("não atribui tempo de fila ao separador quando o início está ausente", () => {
+    const a = pedido({separador:"Ana",quantidadeLinhas:10});
+    expect(analisarSeparacao(a)).toMatchObject({espera:null,efetivo:null,ciclo:10,minutosPorItem:null});
+    expect(resumirSeparadores([a])[0]).toMatchObject({pedidos:1,medidos:0,itens:null,minutos:null,itensHora:null});
+  });
+  it("não mistura separadores homônimos entre empresas nem converte dados ausentes em zero", () => {
+    const a=pedido({separador:"Ana",horaSeparacao:"08:05:00",quantidadeLinhas:5});
+    const b=pedido({separador:"Ana",empresaCodigo:"02",horaSeparacao:"08:05:00"});
+    expect(resumirSeparadores([a,b])).toHaveLength(2);
+    expect(resumirSeparadores([b])[0].itensHora).toBeNull();
+    expect(analisarSeparacao(b).complexidade).toBe("Sem dados");
   });
 });
