@@ -505,7 +505,6 @@ export function analisarSeparacao(pedido: PedidoSyspro) {
 export function resumirSeparadores(pedidos: PedidoSyspro[]) {
   const grupos = new Map<string, PedidoSyspro[]>();
   for (const pedido of pedidos) {
-    const nome = pedido.separador?.trim();
     if (!pedido.horaConferido) continue;
     const chave = chaveResponsavelPedido(pedido,"separacao");
     const lista = grupos.get(chave) ?? [];
@@ -569,4 +568,23 @@ export function situacaoSeparacao(pedido: PedidoSyspro): "concluidos" | "em-sepa
   if (pedido.horaSeparacao || pedido.status2 === "EM SEPARACAO") return "em-separacao";
   if (["SEPARADO","EM ENTREGA","ENTREGUE","NO CAIXA"].includes(pedido.status2) || pedido.status === "FECHADO") return "sem-registro";
   return "pendentes";
+}
+
+/** Indicadores da visão de separação calculados uma vez por recorte. */
+export function resumirOperacaoSeparacao(pedidos: readonly PedidoSyspro[]) {
+  let pendentes=0, emSeparacao=0, concluidos=0, semRegistro=0;
+  const ciclos: number[] = [], efetivos: number[] = [];
+  for (const pedido of pedidos) {
+    const situacao=situacaoSeparacao(pedido);
+    if (situacao==="pendentes") pendentes++;
+    else if (situacao==="em-separacao") emSeparacao++;
+    else if (situacao==="sem-registro") semRegistro++;
+    else {
+      concluidos++;
+      const medida=analisarSeparacao(pedido);
+      if(medida.ciclo!==null) ciclos.push(medida.ciclo);
+      if(medida.efetivo!==null) efetivos.push(medida.efetivo);
+    }
+  }
+  return {pendentes,emSeparacao,concluidos,semRegistro,mediaCiclo:media(ciclos),mediaEfetiva:media(efetivos),medidos:efetivos.length};
 }
