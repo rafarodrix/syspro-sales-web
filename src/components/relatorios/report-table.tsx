@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTable, tableFeatures, rowSortingFeature, rowPaginationFeature, columnOrderingFeature, columnVisibilityFeature, createSortedRowModel, createPaginatedRowModel, type ColumnDef } from "@tanstack/react-table";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import {
@@ -11,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TablePagination } from "@/components/table-pagination";
-import { paginarRegistros, tamanhoPaginaValido } from "@/lib/pagination";
+import { calcularPaginacao, tamanhoPaginaValido } from "@/lib/pagination";
 import { TableEmptyState } from "@/components/table-empty-state";
 import { authClient } from "@/lib/auth-client";
 import { useTablePreferences } from "@/hooks/use-table-preferences";
@@ -26,7 +27,10 @@ import { formatarDataInputParaBR } from "@/lib/vendas";
 import { Button } from "@/components/ui/button";
 import { TableControls } from "./table-controls";
 
-import { MIN_LARGURA, MAX_LARGURA, limitarLargura, ordenarRegistros, ordenarColunas } from "@/lib/table-engine";
+import { MIN_LARGURA, MAX_LARGURA, limitarLargura } from "@/lib/table-engine";
+
+const reportFeatures = tableFeatures({ rowSortingFeature, rowPaginationFeature, columnOrderingFeature, columnVisibilityFeature, sortedRowModel: createSortedRowModel(), paginatedRowModel: createPaginatedRowModel() });
+const collator = new Intl.Collator("pt-BR", { numeric: true });
 
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -163,8 +167,40 @@ export function ReportTable<T>({
 
   const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
   const ordemAtual = chaveCarregada === identidadePreferencia ? ordemColunas : columns.map(c => c.id);
-  const colunasOrdenadas = ordenarColunas(columns, ordemAtual);
-  const selecionadas = colunasOrdenadas.filter(column => idsAtuais.includes(column.id));
+  const definicoes = useMemo<ColumnDef<typeof reportFeatures, T>[]>(() => columns.map(column => ({
+    id: column.id,
+    accessorFn: column.value,
+    enableSorting: Boolean(column.value),
+    sortUndefined: false,
+    sortFn: (a, b, id) => {
+      const av = a.getValue(id), bv = b.getValue(id);
+      // O modelo inverte o comparador na ordem descendente; ausentes ficam sempre no fim.
+      if (av == null || bv == null) {
+        const sinal = av == null ? (bv == null ? 0 : 1) : -1;
+        return sort?.descending ? -sinal : sinal;
+      }
+      return typeof av === "number" && typeof bv === "number" ? av - bv : collator.compare(String(av), String(bv));
+    },
+  })), [columns, sort?.descending]);
+  const recorte = calcularPaginacao(data.length, page, size);
+  const table = useTable({
+    features: reportFeatures,
+    data,
+    columns: definicoes,
+    state: {
+      sorting: sort ? [{ id: sort.id, desc: sort.descending }] : [],
+      pagination: { pageIndex: recorte.pagina - 1, pageSize: recorte.tamanho },
+      columnOrder: ordemAtual,
+      columnVisibility: Object.fromEntries(columns.map(c => [c.id, idsAtuais.includes(c.id)])),
+    },
+    autoResetPageIndex: false,
+    manualPagination: !pagination,
+  });
+  const porId = new Map(columns.map(c => [c.id, c]));
+  const selecionadas = table.getVisibleLeafColumns().flatMap(c => {
+    const coluna = porId.get(c.id);
+    return coluna ? [coluna] : [];
+  });
   const visibleColumns = selecionadas.length ? selecionadas : columns;
   const preferenciasProntas = preferencias.pronto;
   function larguraColuna(id: string) {
@@ -178,8 +214,8 @@ export function ReportTable<T>({
   const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.every(column => column.value);
   const temControles = Boolean(report) || controlesTabela;
   const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles);
-  const sorted = useMemo(() => ordenarRegistros(data, columns, sort), [data, columns, sort]);
-  const recorte = useMemo(() => paginarRegistros(sorted, page, size), [sorted, page, size]);
+  const modeloOrdenado = table.getSortedRowModel();
+  const sorted = useMemo(() => modeloOrdenado.rows.map(row => row.original), [modeloOrdenado]);
   const totais = useMemo(() => resumo && sorted.length ? resumo(sorted) : { label: `${sorted.length.toLocaleString("pt-BR")} ${label}`, itens: [] }, [sorted, resumo, label]);
   useEffect(() => {
     if (page === recorte.pagina) return;
@@ -188,7 +224,7 @@ export function ReportTable<T>({
     return () => { ativo = false; };
   }, [page, recorte.pagina]);
   const safePage = recorte.pagina;
-  const rows = pagination ? recorte.registros : sorted;
+  const rows = table.getRowModel().rows.map(row => row.original);
   const linhaDrawer = chaveDrawer === null ? undefined : rows.find((row,index) => rowKey(row,index) === chaveDrawer);
   function classes(
     column: ReportColumn<T>,
