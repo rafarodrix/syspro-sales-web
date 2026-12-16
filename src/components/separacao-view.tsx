@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FeedbackState } from "@/components/feedback-state";
+import { ReportContext } from "./relatorios/report-context";
 import { ReportTable } from "./relatorios/report-table";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { DateRangeFilter,   type Periodo } from "@/components/date-range-filter";
@@ -36,7 +37,7 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
   const medidos = concluidos.filter(p=>analisarSeparacao(p).efetivo!==null);
   const cobertura = useMemo(()=>coberturaPedidos(base),[base]);
   const media = medidos.length ? medidos.reduce((s,p)=>s+analisarSeparacao(p).efetivo!,0)/medidos.length : null;
-  return <div className="flex min-w-0 flex-col gap-4">
+  return <ReportContext.Provider value={{titulo:"Separação",preferenceScope:`separacao:${empresaId}`,contexto:{empresaNome,quantidadeEmpresas:1,periodo:periodoConsultado??periodo}}}><div className="flex min-w-0 flex-col gap-4">
     <PageHeader titulo="Análise de Separação" meta={empresaNome+" · Fila, preparação e produtividade"} />
     <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading}/>}/>
     {erro ? <FeedbackState variant="error" title={rotaNaoLiberada?"Rota ainda não liberada":"Falha na consulta"} description={erro} onRetry={()=>consultar()}/> : null}
@@ -77,5 +78,5 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
         {id:"produtividade",header:"Itens/hora de pedido",kind:"number",value:p=>p.itensHora,cell:p=>numero(p.itensHora)}
       ]}/>}
     </>:null}
-  </div>;
+  </div></ReportContext.Provider>;
 }
