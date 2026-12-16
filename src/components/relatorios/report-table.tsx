@@ -166,23 +166,26 @@ export function ReportTable<T extends RowData>({
   const ordemAtual = chaveCarregada === identidadePreferencia ? ordemColunas : columns.map(c => c.id);
   const definicoes = useMemo(() => reportColumnDefs(columns, sort?.descending), [columns, sort?.descending]);
   const recorte = calcularPaginacao(data.length, page, size);
+  const sorting = useMemo(() => sort ? [{ id: sort.id, desc: sort.descending }] : [], [sort]);
+  const paginationState = useMemo(() => ({ pageIndex: recorte.pagina - 1, pageSize: recorte.tamanho }), [recorte.pagina, recorte.tamanho]);
+  const columnVisibility = useMemo(() => Object.fromEntries(columns.map(c => [c.id, idsAtuais.includes(c.id)])), [columns, idsAtuais]);
   const table = useTable<typeof reportFeatures, T>({
     features: reportFeatures,
     data,
     columns: definicoes,
     state: {
-      sorting: sort ? [{ id: sort.id, desc: sort.descending }] : [],
-      pagination: { pageIndex: recorte.pagina - 1, pageSize: recorte.tamanho },
+      sorting,
+      pagination: paginationState,
       columnOrder: ordemAtual,
-      columnVisibility: Object.fromEntries(columns.map(c => [c.id, idsAtuais.includes(c.id)])),
+      columnVisibility,
     },
     onSortingChange: updater => {
-      const next = functionalUpdate(updater, sort ? [{ id: sort.id, desc: sort.descending }] : []);
+      const next = functionalUpdate(updater, sorting);
       setSort(next[0] ? { id: next[0].id, descending: next[0].desc } : null);
       setPage(1);
     },
     onPaginationChange: updater => {
-      const next = functionalUpdate(updater, { pageIndex: recorte.pagina - 1, pageSize: recorte.tamanho });
+      const next = functionalUpdate(updater, paginationState);
       setSize(tamanhoPaginaValido(next.pageSize));
       setPage(next.pageSize !== recorte.tamanho ? 1 : next.pageIndex + 1);
     },
@@ -190,7 +193,7 @@ export function ReportTable<T extends RowData>({
       preferencias.atualizar("ordemColunas", functionalUpdate(updater, ordemAtual));
     },
     onColumnVisibilityChange: updater => {
-      const next = functionalUpdate(updater, Object.fromEntries(columns.map(c => [c.id, idsAtuais.includes(c.id)])));
+      const next = functionalUpdate(updater, columnVisibility);
       const ids = columns.filter(c => next[c.id] !== false).map(c => c.id);
       if (ids.length) preferencias.atualizar("visibleColumnIds", ids);
     },
@@ -229,7 +232,8 @@ export function ReportTable<T extends RowData>({
     return () => { ativo = false; };
   }, [page, recorte.pagina]);
   const safePage = recorte.pagina;
-  const rows = table.getRowModel().rows.map(row => row.original);
+  const modeloPagina = table.getRowModel();
+  const rows = useMemo(() => modeloPagina.rows.map(row => row.original), [modeloPagina]);
   const linhaDrawer = chaveDrawer === null ? undefined : rows.find((row,index) => rowKey(row,index) === chaveDrawer);
   function classes(
     column: ReportColumn<T>,
