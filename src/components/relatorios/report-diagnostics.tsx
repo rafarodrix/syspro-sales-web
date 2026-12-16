@@ -13,7 +13,7 @@ export interface DiagnosticoMetrica {
 }
 
 export function ReportDiagnostics({
-  titulo = "Outros indicadores",
+  titulo = "Diagnóstico",
   tema,
   metricas = [],
   crescimento = [],
@@ -28,19 +28,15 @@ export function ReportDiagnostics({
 }) {
   if (!metricas.length && !crescimento.length && !queda.length) return null;
 
-  const grupos =
-    metricas.length + (crescimento.length ? 1 : 0) + (queda.length ? 1 : 0);
-
   return (
-    <details className="group min-w-0 border-y border-linha">
-      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-primary marker:hidden">
+    <details className="group min-w-0 border-t border-linha">
+      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-2 py-2 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-primary marker:hidden">
         <span>{titulo}</span>
         <span className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
-          {grupos} indicador{grupos === 1 ? "" : "es"}
           <ChevronDown aria-hidden className="size-4 motion-safe:transition-transform group-open:rotate-180" />
         </span>
       </summary>
-      <section className="space-y-4 border-t border-linha p-4" aria-label={titulo}>
+      <section className="space-y-3 border-t border-linha py-3" aria-label={titulo}>
         {tema ? (
           <p className="text-[11px] text-muted-foreground">{tema}</p>
         ) : null}
@@ -51,12 +47,12 @@ export function ReportDiagnostics({
 
       {crescimento.length > 0 || queda.length > 0 ? (
         <div className="grid gap-3 lg:grid-cols-2">
-          <DriverList
-            titulo="Quem mais adicionou receita"
+          {crescimento.length > 0 && <DriverList
+            titulo="Contribuições positivas"
             itens={crescimento}
             positivo
-          />
-          <DriverList titulo="Quem mais retirou receita" itens={queda} />
+          />}
+          {queda.length > 0 && <DriverList titulo="Contribuições negativas" itens={queda} />}
         </div>
       ) : null}
       </section>
