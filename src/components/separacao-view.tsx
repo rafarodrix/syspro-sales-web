@@ -1,104 +1,24 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { erroPeriodo } from "@/lib/periodo";
+import { useConsultaPedidos } from "@/hooks/use-consulta-pedidos";
 import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FeedbackState } from "@/components/feedback-state";
 import { ReportTable } from "./relatorios/report-table";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
-import { DateRangeFilter, periodoUltimos7Dias, salvarPeriodoCookie, type Periodo } from "@/components/date-range-filter";
+import { DateRangeFilter,   type Periodo } from "@/components/date-range-filter";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
-import { analisarSeparacao, resumirSeparadores, montarLinhasPedido, tipoDocumento, emLancamento, formatarDuracaoMinutos, type LinhaPedido, type PedidoSyspro } from "@/lib/pedidos";
+import { analisarSeparacao, resumirSeparadores,  tipoDocumento, emLancamento, formatarDuracaoMinutos, type LinhaPedido } from "@/lib/pedidos";
 import { formatarNumero } from "@/lib/formatters";
 
-function dataLocalIso(data = new Date()) {
-  return `${data.getFullYear()}-${String(data.getMonth()+1).padStart(2,"0")}-${String(data.getDate()).padStart(2,"0")}`;
-}
 const numero = (v:number|null|undefined) => v == null ? "—" : formatarNumero(v,1);
 const hora = (v:string|null) => v?.slice(0,5) ?? "—";
 export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresaId:string;empresaNome:string;periodoInicial360?:Periodo}) {
-  const [periodo, setPeriodo] = useState<Periodo>(() => periodoInicial360 ?? periodoUltimos7Dias());
-  const [periodoConsultado, setPeriodoConsultado] = useState<Periodo | null>(null);
-  const [linhas, setLinhas] = useState<LinhaPedido[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const [rotaNaoLiberada, setRotaNaoLiberada] = useState(false);
+  const {periodo,setPeriodo,periodoConsultado,linhas,loading,erro,rotaNaoLiberada,consultar} = useConsultaPedidos(empresaId,"separacao",periodoInicial360);
   const [busca, setBusca] = useState("");
   // Padrão operacional: a tela abre nos pedidos que ainda precisam de ação.
-
-
-  const consultaAtiva = useRef<AbortController | null>(null);
-  const periodoInicial = useRef(periodo);
-
-  const executarConsulta = useCallback(async (proximoPeriodo: Periodo, silenciosa = false) => {
-    if (!empresaId) {
-      toast.error("Selecione uma empresa.");
-      return;
-    }
-    const erroDatas = erroPeriodo(proximoPeriodo);
-    if (erroDatas) { toast.error(erroDatas); return; }
-    consultaAtiva.current?.abort();
-    const controller = new AbortController();
-    consultaAtiva.current = controller;
-    setLoading(true);
-    setErro(null);
-    setRotaNaoLiberada(false);
-    try {
-      const resposta = await fetch("/api/pedidos?visao=separacao", {
-        method: "POST",
-        signal: controller.signal,
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          empresaId,
-          dtInicial: proximoPeriodo.inicial,
-          dtFinal: proximoPeriodo.final,
-          forcarAtualizacao: !silenciosa,
-        }),
-      });
-      const dados = (await resposta.json().catch(() => ({}))) as {
-        pedidos?: PedidoSyspro[];
-        error?: string;
-        rotaNaoLiberada?: boolean;
-      };
-      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
-      if (!resposta.ok) {
-        setRotaNaoLiberada(Boolean(dados.rotaNaoLiberada));
-        throw new Error(dados.error || "Erro ao consultar os pedidos.");
-      }
-      if (!Array.isArray(dados.pedidos)) throw new Error("Resposta inválida dos pedidos.");
-      const agora = new Date();
-      const montadas = montarLinhasPedido(dados.pedidos, {
-        agoraMinutos: agora.getHours() * 60 + agora.getMinutes(),
-        hoje: dataLocalIso(agora),
-      });
-      setLinhas(montadas);
-      setPeriodoConsultado({ ...proximoPeriodo });
-      salvarPeriodoCookie(proximoPeriodo);
-      if (!silenciosa) toast.success(`${montadas.length} pedido(s) no período.`);
-    } catch (causa) {
-      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
-      setPeriodoConsultado(null);
-      const mensagem = causa instanceof Error ? causa.message : "Erro ao consultar os pedidos.";
-      setErro(mensagem);
-      setLinhas([]);
-      toast.error(mensagem);
-    } finally {
-      if (consultaAtiva.current === controller) { consultaAtiva.current = null; setLoading(false); }
-    }
-  }, [empresaId]);
-
-  useEffect(() => {
-    // Schedule once per mounted company; Strict Mode cleanup cancels the initial scheduled call.
-    const timer = setTimeout(() => { if (empresaId) void executarConsulta(periodoInicial.current, true); }, 0);
-    return () => { clearTimeout(timer); consultaAtiva.current?.abort(); consultaAtiva.current = null; };
-  }, [empresaId, executarConsulta]);
-
-  function consultar(proximoPeriodo: Periodo = periodo) {
-    return executarConsulta(proximoPeriodo);
-  }
 
 
   const [visao,setVisao] = useState("pedidos");
