@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { identidadeFornecedor } from "./report-commercial-identity";
 
 import {
   analisarFornecedores,
@@ -37,7 +38,7 @@ describe("análise por fornecedor", () => {
   it("consolida venda, desconto, lucro e margem por fornecedor", () => {
     const { linhas, resumo } = analisarFornecedores([
       venda({ fornecedor_nome: "Fornecedor X", produto_vlr_total_item: 100, produto_vlr_total_liquido: 90 }),
-      venda({ fornecedor_nome: "fornecedor   x ", produto_codigo_auxiliar: "P2", produto_vlr_total_item: 100, produto_vlr_total_liquido: 100 }),
+      venda({ fornecedor_nome: "fornecedor   x ", produto_id: "P2", produto_codigo_auxiliar: "P2", produto_vlr_total_item: 100, produto_vlr_total_liquido: 100 }),
       venda({ fornecedor_nome: "Fornecedor Y", produto_vlr_total_item: 200, produto_vlr_total_liquido: 200 }),
     ]);
 
@@ -126,11 +127,11 @@ describe("curva ABC, produtos e devoluções por fornecedor", () => {
       v({ fornecedor_nome: "A", produto_codigo_auxiliar: "X", produto_qtde: 1, produto_vlr_total_liquido: 25 }),
       v({ fornecedor_nome: "B", produto_codigo_auxiliar: "Y", produto_vlr_total_liquido: 40 }),
     ]);
-    const deA = mapa.get("A")!;
+    const deA = mapa.get(identidadeFornecedor(v({ fornecedor_nome: "A" })))!;
     expect(deA).toHaveLength(1);
     expect(deA[0].quantidade).toBe(3);
     expect(deA[0].venda).toBe(75);
-    expect(mapa.get("B")![0].produto).toBe("Produto");
+    expect(mapa.get(identidadeFornecedor(v({ fornecedor_nome: "B" })))![0].produto).toBe("Produto");
   });
 
   it("atribui devolução ao fornecedor e usa o vendido total na taxa", () => {
@@ -267,9 +268,28 @@ describe("custos por fornecedor", () => {
       v({ produto_qtde: 2 }),
       v({ produto_qtde: 1 }),
     ]);
-    const produto = mapa.get("A")![0];
+    const produto = mapa.get(identidadeFornecedor(v({ fornecedor_nome: "A" })))![0];
     expect(produto.custoAquisicao).toBeCloseTo(120, 5);
     expect(produto.custoReposicao).toBeCloseTo(150, 5);
   });
 });
+});
+
+describe("identidade de fornecedores e itens", () => {
+  it("mantém o SKU quando apenas o código auxiliar muda", () => {
+    const vendas = [venda({ produto_codigo_auxiliar:"X" }), venda({ produto_codigo_auxiliar:"Y" })];
+    expect(analisarFornecedores(vendas).linhas[0].skus).toBe(1);
+    expect(produtosPorFornecedor(vendas).get(identidadeFornecedor(vendas[0]))).toHaveLength(1);
+  });
+  it("separa fornecedores e itens homônimos de empresas diferentes", () => {
+    const a = venda({empresa_id:"matriz", fornecedor_codigo:"1"});
+    const b = venda({empresa_id:"filial", fornecedor_codigo:"1"});
+    const {linhas,resumo} = analisarFornecedores([a,b]);
+    expect(linhas).toHaveLength(2);
+    expect(resumo.vendaTotal).toBe(200);
+    expect(new Set(linhas.map(l=>l.chave)).size).toBe(2);
+    const produtos = produtosPorFornecedor([a,b]);
+    expect(produtos.get(identidadeFornecedor(a))).toHaveLength(1);
+    expect(produtos.get(identidadeFornecedor(b))).toHaveLength(1);
+  });
 });
