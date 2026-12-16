@@ -6,6 +6,7 @@ import {
   resumirOperacaoSeparacao,
   resumirEntregadores,
   chaveResponsavelPedido,
+  consolidarPedidosOperacionais,
   formatarDuracaoMinutos,
   horaParaMinutos,
   minutosEntre,
@@ -289,4 +290,13 @@ describe("regressão operacional", () => {
     expect(chaveResponsavelPedido(a,"separacao")).not.toBe(chaveResponsavelPedido(pedido({separador:"123"}),"separacao"));
     expect(chaveResponsavelPedido(a,"separacao")).not.toBe(chaveResponsavelPedido({...a,empresaCodigo:"02"},"separacao"));
   });
+});
+
+it("consolida o mesmo pedido sem escolher arbitrariamente uma entrega", () => {
+  const a=pedido({idPedido:"10",idEntregador:"1"});
+  const b={...a,idEntregador:"2",entregador:"Outro"};
+  expect(consolidarPedidosOperacionais([a,a])).toEqual([a]);
+  expect(consolidarPedidosOperacionais([a,b])).toEqual([{...a,idEntregador:undefined,entregador:null,horaSaida:null}]);
+  expect(consolidarPedidosOperacionais([a,{...a,empresaCodigo:"02"}])).toHaveLength(2);
+  expect(consolidarPedidosOperacionais([pedido(),pedido()])).toHaveLength(2);
 });
