@@ -11,11 +11,17 @@ export const PERFIS_ACESSO = {
     descricao: "Acesso somente ao relatório de entregas.",
     permissoes: ["entregas:visualizar"],
   },
+  analise_separacao: {
+    id: "analise_separacao",
+    nome: "Análise de Separação",
+    descricao: "Acesso somente ao relatório de separação.",
+    permissoes: ["separacao:visualizar"],
+  },
   supervisor: {
     id: "supervisor",
     nome: "Supervisor de Vendas",
     descricao: "Vendas, entregas e relatórios comerciais.",
-    permissoes: ["dashboard:visualizar", "vendas:visualizar", "relatorios:visualizar", "entregas:visualizar"],
+    permissoes: ["dashboard:visualizar", "vendas:visualizar", "relatorios:visualizar", "entregas:visualizar", "separacao:visualizar"],
   },
   analise_compras: {
     id: "analise_compras",
@@ -34,6 +40,7 @@ export const PERFIS_ACESSO = {
       "estoque:visualizar",
       "compras:visualizar",
       "entregas:visualizar",
+      "separacao:visualizar",
     ],
   },
   admin: {
@@ -47,6 +54,7 @@ export const PERFIS_ACESSO = {
       "estoque:visualizar",
       "compras:visualizar",
       "entregas:visualizar",
+      "separacao:visualizar",
       "usuarios:gerenciar",
       "empresas:gerenciar",
       "configuracoes:gerenciar",
@@ -61,6 +69,7 @@ export type PerfisFonte = string | readonly string[] | null | undefined;
 export const PERFIS_ORDENADOS = [
   PERFIS_ACESSO.vendas,
   PERFIS_ACESSO.analise_entregas,
+  PERFIS_ACESSO.analise_separacao,
   PERFIS_ACESSO.supervisor,
   PERFIS_ACESSO.analise_compras,
   PERFIS_ACESSO.gerente,
@@ -110,5 +119,6 @@ export function rotaInicialPermitida(fonte: PerfisFonte): string {
   if (temPermissao(fonte, "estoque:visualizar")) return "/estoque";
   if (temPermissao(fonte, "compras:visualizar")) return "/relatorios/compras";
   if (temPermissao(fonte, "entregas:visualizar")) return "/relatorios/entregas";
+  if (temPermissao(fonte, "separacao:visualizar")) return "/relatorios/separacao";
   return "/login";
 }
