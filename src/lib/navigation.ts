@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   MapPin,
   PackageSearch,
+  PackageCheck,
   Settings,
   ShoppingBasket,
   Truck,
@@ -60,7 +61,8 @@ export const relatoriosVendas: ItemNavegacao[] = [
 export const itensRelatorios: ItemNavegacao[] = [
   ...relatoriosVendas,
   { id: "compras", breadcrumb: { secao: "Relatórios / Compras", pagina: "Análise de Compras" }, label: "Análise de Compras", titulo: "Análise de Compras", categoria: "Relatórios", href: "/relatorios/compras", icone: ShoppingBasket, permissao: "compras:visualizar" },
-  { id: "entregas", breadcrumb: { secao: "Relatórios / Entrega", pagina: "Análise de Entrega" }, label: "Análise de Entrega", titulo: "Análise de Entrega", categoria: "Relatórios", href: "/relatorios/entregas", icone: Truck, permissao: "entregas:visualizar" },
+  { id: "separacao", breadcrumb: { secao: "Relatórios / Pedidos", pagina: "Análise de Separação" }, label: "Separação", titulo: "Análise de Separação", categoria: "Relatórios", href: "/relatorios/separacao", icone: PackageCheck, permissao: "separacao:visualizar" },
+  { id: "entregas", breadcrumb: { secao: "Relatórios / Pedidos", pagina: "Análise de Entrega" }, label: "Entregas", titulo: "Análise de Entrega", categoria: "Relatórios", href: "/relatorios/entregas", icone: Truck, permissao: "entregas:visualizar" },
 ];
 
 export const itensAdministracao: ItemNavegacao[] = [
@@ -78,7 +80,7 @@ export const comandosNavegacao = [
 export const iconeCentralRelatorios = BarChart3;
 
 const rotasOrigemPeriodo = new Set(["/dashboard", "/vendas", "/relatorios"]);
-const rotasDestinoPeriodo = new Set(["/dashboard", "/vendas", "/relatorios", "/relatorios/compras", "/relatorios/entregas", "/financeiro/pagar", "/financeiro/receber"]);
+const rotasDestinoPeriodo = new Set(["/dashboard", "/vendas", "/relatorios", "/relatorios/compras", "/relatorios/entregas", "/relatorios/separacao", "/financeiro/pagar", "/financeiro/receber"]);
 
 export function criarLinkNavegacao(href: string, contexto: { pathname: string; empresa?: string; searchParams: Pick<URLSearchParams, "get"> }): string {
   const [path, query] = href.split("?");
@@ -127,6 +129,6 @@ export function gruposRelatoriosPermitidos(perfis: PerfisFonte, pathname: string
   return [
     { label: "Vendas", itens: relatoriosVendas },
     { label: "Compras", itens: itensRelatorios.filter(i => i.id === "compras") },
-    { label: "Entrega", itens: itensRelatorios.filter(i => i.id === "entregas") },
+    { label: "Pedidos", itens: itensRelatorios.filter(i => i.id === "entregas" || i.id === "separacao") },
   ].map(grupo => ({ label: grupo.label, links: grupo.itens.filter(i => temPermissao(perfis, i.permissao)).map(i => ({ href: i.href, label: i.label, icon: i.icone, ativo: rotaAtiva(i.href, pathname, aba) })) })).filter(g => g.links.length);
 }
