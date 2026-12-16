@@ -481,7 +481,7 @@ export function ReportTable<T extends RowData>({
           />}
         </TableBody>
       </ReportTableFrame>
-      {totais ? (
+      {totais && (!pagination || (totais.itens?.length ?? 0) > 0) ? (
         (() => {
           const r = totais;
           return (
@@ -489,9 +489,7 @@ export function ReportTable<T extends RowData>({
               <span className="text-xs font-medium text-muted-foreground">
                 Total do recorte
               </span>
-              <span className="num font-medium text-foreground">
-                {r.label}
-              </span>
+              {!pagination && <span className="num font-medium text-foreground">{r.label}</span>}
               {(r.itens ?? []).map((item) => (
                 <span key={item.rotulo} className="flex min-w-0 flex-wrap items-baseline gap-1">
                   <span className="text-muted-foreground">{item.rotulo}</span>
