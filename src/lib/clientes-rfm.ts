@@ -1,4 +1,5 @@
-import { dataCompraIso, chaveClienteFrequencia, normalizarNomeCliente } from "@/lib/clientes-frequencia";
+import { identidadeCliente, unidadeComercial } from "./report-commercial-identity";
+import { dataCompraIso, normalizarNomeCliente } from "@/lib/clientes-frequencia";
 import { erroPeriodo, type Periodo } from "@/lib/periodo";
 import { isClienteConsumidorGenerico, valorItem, chaveDaNota, resumirMargens } from "@/lib/vendas";
 import type { VendaComEmpresa } from "@/lib/syspro-api";
@@ -19,11 +20,11 @@ export function segmentarRfm(vendas:readonly VendaComEmpresa[],periodo:Periodo){
  if(erroPeriodo(periodo))throw new Error("Período inválido.");
  const bases=new Map<string,Base>();let excluidos=0;
  for(const v of vendas){
-  const data=dataCompraIso(v.nf_dt_emissao),nome=normalizarNomeCliente(v.cliente_nome),id=chaveClienteFrequencia(nome);
+  const data=dataCompraIso(v.nf_dt_emissao),nome=normalizarNomeCliente(v.cliente_nome);
   const valor=valorItem(v);
-  if(!data||data<periodo.inicial||data>periodo.final||!id||isClienteConsumidorGenerico(v.cliente_nome)||!Number.isFinite(valor)||valor<=0||!v.nf_numero?.trim()){excluidos++;continue;}
-  const empresa=v.empresa_id||v.empresa_codigo;
-  const chave=JSON.stringify([empresa,id,v.cliente_cidade?.trim().toUpperCase()??"",v.cliente_uf?.trim().toUpperCase()??""]);
+  if(!data||data<periodo.inicial||data>periodo.final||isClienteConsumidorGenerico(v.cliente_nome)||!Number.isFinite(valor)||valor<=0||!v.nf_numero?.trim()){excluidos++;continue;}
+  const empresa=unidadeComercial(v);
+  const chave=identidadeCliente(v);
   const empresaNome=v.empresa_nome?.trim() || v.empresa_razao?.trim() || (v.empresa_codigo ? `Empresa ${v.empresa_codigo}` : "Empresa não identificada");
   const item=bases.get(chave)??{chave,nome,empresa,empresaNome,ultima:data,notas:new Set<string>(),valor:0,vendas:[]};
   if(data>item.ultima)item.ultima=data;
