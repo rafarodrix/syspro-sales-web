@@ -232,6 +232,10 @@ export function ReportTable<T>({
             colunas={visibleColumns.map((column) => headerText(column.header))}
             observacoes={exportObservacoes}
             quantidade={sorted.length}
+            obterLinhasExcel={() => sorted.map(row => visibleColumns.map(column => {
+              const valor = column.value!(row);
+              return typeof valor === "number" ? valor : column.exportValue?.(row) ?? valor ?? "—";
+            }))}
             obterLinhas={() => sorted.map((row) =>
               visibleColumns.map((column) => {
                 if (column.exportValue) return column.exportValue(row);
@@ -268,7 +272,7 @@ export function ReportTable<T>({
         ); return barra?.slot ? createPortal(conteudo, barra.slot) : conteudo; })()}
       {(preferencias.status === "erro-leitura" || preferencias.status === "erro-gravacao") && (
         <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>{preferencias.status === "erro-leitura" ? "Não foi possível carregar as preferências. Alterações nesta sessão não serão salvas até recuperar a conexão." : "As preferências ainda não foram salvas."}</span>
+          <span>{preferencias.status === "erro-leitura" ? "Preferências indisponíveis. Alterações não serão salvas nesta sessão." : "Preferências não salvas."}</span>
           <Button type="button" variant="ghost" size="sm" onClick={preferencias.tentarNovamente}>Tentar novamente</Button>
         </div>
       )}
@@ -454,8 +458,8 @@ export function ReportTable<T>({
             })
           ) : <TableEmptyState
             colSpan={visibleColumns.length + (renderDetalhe ? 1 : 0)}
-            title="Nenhum registro neste recorte"
-            description="Ajuste a busca ou os filtros aplicados nesta visão."
+            title="Nenhum resultado"
+            description="Ajuste os filtros."
           />}
         </TableBody>
       </ReportTableFrame>
