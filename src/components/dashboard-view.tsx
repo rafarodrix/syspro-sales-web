@@ -499,7 +499,7 @@ export function DashboardView({
           }}>{loading ? "Consultando..." : "Aplicar filtros"}</Button>
         </div>
       </Drawer>
-      {comparando ? <p role="status" className="text-xs text-muted-foreground">Carregando comparação com o período anterior...</p> : null}
+      {comparando ? <p role="status" className="text-xs text-muted-foreground">Carregando comparativo…</p> : null}
       {!erro && !comparando && !comparacaoDisponivel && (
         <p className="text-xs text-atencao" role="status">
           Comparativo indisponível. Os dados atuais permanecem válidos.
@@ -509,7 +509,7 @@ export function DashboardView({
       {erro ? (
         <FeedbackState
           variant="error"
-          title="Não foi possível atualizar o dashboard"
+          title="Falha na atualização"
           description={erro}
           onRetry={() => consultar()}
         />
@@ -518,8 +518,8 @@ export function DashboardView({
       {!loading && !erro && vendas.length === 0 ? (
         <FeedbackState
           variant="empty"
-          title="Nenhuma venda encontrada neste período"
-          description="Altere o período ou a empresa."
+          title="Nenhuma venda no período"
+          description="Altere os filtros."
           onRetry={() => consultar()}
           retryLabel="Consultar novamente"
         />
@@ -915,7 +915,7 @@ export function DashboardView({
       </section>
 
       </>}
-      {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2><p className="text-xs text-muted-foreground">Rentabilidade, contribuição, concentração e sazonalidade</p></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher análises":"Explorar análises"}</Button></div>{avancadoEfetivo&&<Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento}/>}</section>}
+      {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher":"Expandir"}</Button></div>{avancadoEfetivo&&<Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento}/>}</section>}
     </div>
   );
 }
