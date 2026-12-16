@@ -100,9 +100,13 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
       });
     }
   }
+  function aplicarVisualizacao(valor: Pick<Estado, "density" | "ordemColunas" | "visibleColumnIds">) {
+    setEstado(anterior => ({ ...anterior, ...valor }));
+  }
+
   function restaurarPadrao() {
     setEstado(reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null));
   }
 
-  return { estado, atualizar, restaurarPadrao, pronto, chaveCarregada, status: pronto ? status : "carregando" as const, tentarNovamente };
+  return { estado, atualizar, aplicarVisualizacao, restaurarPadrao, pronto, chaveCarregada, status: pronto ? status : "carregando" as const, tentarNovamente };
 }
