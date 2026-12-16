@@ -58,3 +58,18 @@ describe("invariantes de participantes", () => {
     }
   });
 });
+
+describe("busca unificada de participantes", () => {
+  const vendas = [venda("01/12/2026", {produto_descricao:"Banho pequeno porte", produto_departamento:"Banho e tosa", produto_codigo_auxiliar:"604941"}), venda("02/12/2026", {produto_descricao:"Ração", produto_departamento:"Alimentação"})];
+  const contatos = new Map([["a", [{codigo:"1",nome:"Maria Silva",telefone:"(34) 99672-0707"}]]]);
+  it.each(["banho","Maria banho","BANHO E TOSA","604941","racao"] )("filtra itens por %s", busca => {
+    expect(analisarParticipantes(vendas, {...filtros,busca}, contatos).itens).toBe(1);
+  });
+  it("localiza telefone sem pontuação", () => {
+    expect(analisarParticipantes(vendas, {...filtros,busca:"996720707"}, contatos).itens).toBe(2);
+  });
+  it("não inclui outros itens do cliente na exportação filtrada", () => {
+    const r = analisarParticipantes(vendas, {...filtros,busca:"banho"}, contatos);
+    expect(r.linhas[0].detalhes.map(d=>d.produto)).toEqual(["Banho pequeno porte"]);
+  });
+});
