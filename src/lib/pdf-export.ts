@@ -7,6 +7,7 @@ export type ModoPdf = "download" | "imprimir" | "arquivo";
 
 interface ContextoRelatorio {
   empresaNome: string;
+  quantidadeEmpresas?: number;
   cnpj?: string;
   periodo: Periodo;
   periodoComparacao?: Periodo;
