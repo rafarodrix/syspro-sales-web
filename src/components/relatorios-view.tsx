@@ -507,6 +507,7 @@ export function RelatoriosView({
     return relatorioVendedores.filter(
       (v) =>
         v.nome.toLowerCase().includes(termo) ||
+        v.empresaNome?.toLowerCase().includes(termo) ||
         (v.principalProduto &&
           v.principalProduto.toLowerCase().includes(termo)),
     );
@@ -532,10 +533,9 @@ export function RelatoriosView({
 
   const vendedoresEmQueda = useMemo(() => {
     if (abaAtiva !== "vendedores" || !comparacaoDisponivel) return [];
-    return driversVendedores
-      .filter((item) => item.diferencaFaturamento < 0)
-      .map((item) => item.vendedor);
-  }, [abaAtiva, comparacaoDisponivel, driversVendedores]);
+    const anterior = new Map(analiseVendedores(vendasAnteriores).map(v => [v.chave ?? v.nome, v.faturamento]));
+    return relatorioVendedores.filter(v => anterior.has(v.chave ?? v.nome) && v.faturamento < anterior.get(v.chave ?? v.nome)!).map(v => v.chave ?? v.nome);
+  }, [abaAtiva, comparacaoDisponivel, vendasAnteriores, relatorioVendedores]);
 
   const deptosAnteriores = useMemo(
     () => (abaAtiva === "departamentos" && comparacaoDisponivel ? analiseDepartamentos(vendasAnteriores) : []),
