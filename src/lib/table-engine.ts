@@ -34,6 +34,8 @@ export function reconciliarPreferencias<T>(
   const conhecidos = new Set(ids);
   const ordem = saved?.ordemColunas.filter(id => conhecidos.has(id)) ?? [];
   const escondidas = new Set(saved?.hiddenColumnIds ?? hiddenColumnIds);
+  // Colunas recém-adicionadas respeitam o padrão sem sobrescrever escolhas existentes.
+  if (saved) for (const id of hiddenColumnIds) if (!saved.ordemColunas.includes(id)) escondidas.add(id);
   const visiveis = ids.filter(id => !escondidas.has(id));
   return {
     sort: saved?.sort === null ? null : saved?.sort && columns.some(c => c.id === saved.sort?.id && typeof c.value === "function") ? saved.sort : ordenacaoInicial,
