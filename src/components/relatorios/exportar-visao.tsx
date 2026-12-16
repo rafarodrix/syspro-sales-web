@@ -2,7 +2,7 @@ import { nomeArquivoRelatorio, projetarExportacaoEmpresa } from "@/lib/report-co
 import { toast } from "sonner";
 import { ExportDropdown } from "@/components/export-dropdown";
 import { exportarParaCSV } from "@/lib/exportar-csv";
-import { exportarPdfAnalitico } from "@/lib/pdf-export";
+import type { exportarPdfAnalitico } from "@/lib/pdf-export";
 
 export type ContextoExportacao = Parameters<
   typeof exportarPdfAnalitico
@@ -48,7 +48,7 @@ export function ExportarVisao({
   };
   const nomeArquivo = nomeArquivoRelatorio(titulo, contexto.empresaNome, contexto.cnpj, contexto.periodo.inicial, contexto.periodo.final);
   const projetar = (dados: Linhas) => {
-    if (!dados.length || (quantidade !== undefined && dados.length !== quantidade) || dados.some(l => l.some(v => typeof v !== "string" && (typeof v !== "number" || !Number.isFinite(v))))) throw new Error("Coleção inconsistente");
+    if (!dados.length || (quantidade !== undefined && dados.length !== quantidade) || dados.some(l => l.length !== colunas.length || l.some(v => typeof v !== "string" && (typeof v !== "number" || !Number.isFinite(v))))) throw new Error("Coleção inconsistente");
     return projetarExportacaoEmpresa(colunas, dados, contexto.quantidadeEmpresas);
   };
   const metadados = [
@@ -64,6 +64,7 @@ export function ExportarVisao({
   async function pdf(modo: "download" | "imprimir" | "arquivo") {
     try {
       const dados = projetar(coletar());
+      const { exportarPdfAnalitico } = await import("@/lib/pdf-export");
       return await exportarPdfAnalitico({
         titulo,
         contexto,
