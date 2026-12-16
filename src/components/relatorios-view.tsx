@@ -337,10 +337,6 @@ export function RelatoriosView({
     window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
   }, [abaAtiva, busca, filtroClasseAbc, filtroClasseCli, metricaCurvaABC]);
 
-  const empresaAtual = useMemo(
-    () => empresas.find((e) => e.id === empresaId),
-    [empresas, empresaId],
-  );
   const empresasSelecionadas = useMemo(() => escopoEmpresas(empresaId, empresas), [empresaId, empresas]);
   const modoConsolidado = empresasSelecionadas.length > 1;
   const rotuloEmpresa = modoConsolidado
