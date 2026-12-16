@@ -11,7 +11,7 @@
  */
 import { criarCacheSyspro, chaveConsultaSyspro } from "@/lib/syspro-cache-policy";
 import { consultarDinamicaSyspro, SysproApiError } from "@/lib/syspro-api";
-import { fechamentoConfiavel, type PedidoSyspro } from "@/lib/pedidos";
+import { consolidarPedidosOperacionais, fechamentoConfiavel, type PedidoSyspro } from "@/lib/pedidos";
 import { normalizarDataIso } from "@/lib/periodo";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 
@@ -131,10 +131,10 @@ export async function obterPedidos({
     throw new SysproApiError("Formato dos pedidos incompatível com a consulta de entregas.", 502);
   }
   
-  return linhas
+  return consolidarPedidosOperacionais(linhas
     .map((linha) => normalizarPedido(linha as Record<string, unknown>))
     .filter((pedido): pedido is PedidoSyspro => pedido !== null)
-    .filter((pedido) => mesmaEmpresaCodigo(pedido.empresaCodigo, empresa.empresaCodigo));
+    .filter((pedido) => mesmaEmpresaCodigo(pedido.empresaCodigo, empresa.empresaCodigo)));
   };
   if (!empresa.id) return buscar(signal);
   const chave = chaveConsultaSyspro({ id: empresa.id, empresaCodigo: empresa.empresaCodigo ?? "", sysproBaseUrl: config.baseUrl, sysproUseIis: config.useIis, sysproToken: config.token }, inicio, fim);
