@@ -5,6 +5,7 @@ import { isClienteConsumidorGenerico } from "@/lib/vendas";
 
 export type AgrupamentoParticipantes = "cliente" | "dia" | "mes" | "detalhado";
 export interface FiltrosParticipantes {
+  busca?: string;
   produto: string;
   departamento: string;
   produtosSelecionados?: string[];
@@ -54,6 +55,8 @@ export function analisarParticipantes(
   const departamentosFiltro = new Set(filtros.departamentosSelecionados);
   const buscaProduto = termo(filtros.produto);
   const buscaCliente = termo(filtros.cliente);
+  const termosBusca = termo(filtros.busca ?? "").split(/\s+/).filter(Boolean);
+  const telefoneBusca = /^[\d\s()+.-]+$/.test(filtros.busca ?? "") ? (filtros.busca ?? "").replace(/\D/g, "") : "";
   let semData = 0;
   let itens = 0;
   for (const [indice, venda] of vendas.entries()) {
@@ -64,10 +67,15 @@ export function analisarParticipantes(
     if (departamentosFiltro.size && !departamentosFiltro.has(venda.produto_departamento)) continue;
     if (filtros.departamento && venda.produto_departamento !== filtros.departamento) continue;
     if (!termo(nome).includes(buscaCliente)) continue;
-    const data = dataCompraIso(venda.nf_dt_emissao);
-    if (!data) { semData++; continue; }
     const empresa = venda.empresa_id || venda.empresa_codigo;
     const contato = contatos.get(empresa)?.get(nome);
+    if (termosBusca.length) {
+      const texto = termo([nome, contato?.telefone ?? "", venda.produto_descricao, venda.produto_id, venda.produto_codigo_auxiliar ?? "", venda.produto_departamento, venda.empresa_nome ?? "", venda.empresa_razao ?? ""].join(" "));
+      const telefone = (contato?.telefone ?? "").replace(/\D/g, "");
+      if (!termosBusca.every(t => texto.includes(t)) && !(telefoneBusca && telefone.includes(telefoneBusca))) continue;
+    }
+    const data = dataCompraIso(venda.nf_dt_emissao);
+    if (!data) { semData++; continue; }
     const identidade = JSON.stringify([empresa, nome, venda.cliente_cidade, venda.cliente_uf]);
     participantes.add(identidade);
     itens++;
