@@ -38,11 +38,20 @@ for (const quantidade of [1000, 10000, 100000]) {
   const resultado = {
     quantidade,
     legado: medir(()=>{ordenarRegistros(data,columns,{id:"valor",descending:false});}),
+    montagemSSR: medir(()=>{criar();}),
+    montagemCore: medir(()=>{criar().getCoreRowModel();}),
     montagemOrdenacao: medir(()=>{criar().getSortedRowModel();}),
+    ordenacaoAquecida: medir(()=>{tabela.getSortedRowModel();}),
+    trocaPagina: medir(()=>{
+      const proxima = tabela.atoms.pagination.get().pageIndex === 0 ? 1 : 0;
+      tabela.setPageIndex(proxima);
+      const pagina = tabela.getRowModel().rows;
+      if (pagina.length !== 25 || pagina.some((r,i)=>r.original.id!==esperado[proxima*25+i].id)) throw new Error("Divergencia na troca de pagina");
+    }),
     paginaCacheAquecido: medir(()=>{tabela.getRowModel();}),
     pesquisa: medir(()=>{data.filter(r=>corresponde([{valor:r.nome}]));}),
     extracaoIntegral: medir(()=>{tabela.getSortedRowModel().rows.map(r=>[r.original.nome,r.original.valor]);}),
   };
   console.log(JSON.stringify(resultado));
 }
-console.log(JSON.stringify({node:process.version,platform:process.platform,arch:process.arch,escopo:"modelo React SSR sem DOM/rede/serializacao de arquivo; montagem inclui custo SSR; paginaCacheAquecido mede leitura, nao troca de pagina"}));
+console.log(JSON.stringify({node:process.version,platform:process.platform,arch:process.arch,escopo:"modelo React SSR sem DOM/rede/serializacao de arquivo; montagem inclui custo SSR; paginaCacheAquecido mede leitura; trocaPagina alterna paginas e verifica identidade dos registros"}));
