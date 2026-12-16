@@ -14,6 +14,7 @@ interface BaseProps {
   contexto: ContextoExportacao;
   colunas: string[];
   observacoes?: string;
+  obterLinhasExcel?: () => (string | number)[][];
   /** Rótulo curto para caber na barra em uma linha. */
   rotulo?: string;
 }
@@ -34,6 +35,7 @@ export function ExportarVisao({
   quantidade,
   obterLinhas,
   observacoes,
+  obterLinhasExcel,
   rotulo = "Exportar",
 }: Props) {
   const coletar = () => {
@@ -60,7 +62,8 @@ export function ExportarVisao({
   }
   async function excel() {
     try {
-      const dados = coletar();
+      const dados = obterLinhasExcel ? obterLinhasExcel() : coletar();
+      if (!dados.length || (quantidade !== undefined && dados.length !== quantidade)) throw new Error("Coleção inconsistente");
       const { exportarParaXlsx } = await import("@/lib/exportar-xlsx");
       exportarParaXlsx(
         `${titulo}-${contexto.periodo.inicial}-a-${contexto.periodo.final}`,
