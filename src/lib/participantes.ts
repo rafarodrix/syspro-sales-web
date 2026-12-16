@@ -7,6 +7,8 @@ export type AgrupamentoParticipantes = "cliente" | "dia" | "mes" | "detalhado";
 export interface FiltrosParticipantes {
   produto: string;
   departamento: string;
+  produtosSelecionados?: string[];
+  departamentosSelecionados?: string[];
   cliente: string;
   agrupamento: AgrupamentoParticipantes;
 }
@@ -19,8 +21,14 @@ export interface LinhaParticipante {
   itens: number;
   produtos: string[];
   departamentos: string[];
+  empresa: string;
+  detalhes: { data: string; produto: string; departamento: string; documento: string }[];
 }
 const termo = (valor: string) => valor.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+
+export function chaveProdutoParticipante(venda: VendaComEmpresa): string {
+  return JSON.stringify([venda.empresa_id || venda.empresa_codigo, venda.produto_id, venda.produto_descricao]);
+}
 
 export function contatosSemAmbiguidade(contatos: ContatoCliente[]) {
   const mapa = new Map<string, ContatoCliente | null>();
@@ -48,6 +56,8 @@ export function analisarParticipantes(
     const nome = normalizarNomeCliente(venda.cliente_nome);
     if (!nome || isClienteConsumidorGenerico(nome)) continue;
     if (!termo([venda.produto_descricao, venda.produto_id, venda.produto_codigo_auxiliar ?? ""].join(" ")).includes(termo(filtros.produto))) continue;
+    if (filtros.produtosSelecionados?.length && !filtros.produtosSelecionados.includes(chaveProdutoParticipante(venda))) continue;
+    if (filtros.departamentosSelecionados?.length && !filtros.departamentosSelecionados.includes(venda.produto_departamento)) continue;
     if (filtros.departamento && venda.produto_departamento !== filtros.departamento) continue;
     if (!termo(nome).includes(termo(filtros.cliente))) continue;
     const data = dataCompraIso(venda.nf_dt_emissao);
@@ -60,12 +70,13 @@ export function analisarParticipantes(
     const periodo = filtros.agrupamento === "mes" ? data.slice(0, 7) : filtros.agrupamento === "dia" || filtros.agrupamento === "detalhado" ? data : "";
     const chave = JSON.stringify([identidade, periodo, filtros.agrupamento === "detalhado" ? indice : null]);
     const grupo = grupos.get(chave) ?? {
-      linha: { chave, cliente: nome, telefone: contato?.telefone ?? "", periodo, datas: [], itens: 0, produtos: [], departamentos: [] },
+      linha: { chave, cliente: nome, telefone: contato?.telefone ?? "", periodo, datas: [], itens: 0, produtos: [], departamentos: [], empresa: venda.empresa_nome || venda.empresa_razao || empresa, detalhes: [] },
       datas: new Set<string>(), produtos: new Set<string>(), departamentos: new Set<string>(),
     };
     grupo.datas.add(data);
     grupo.produtos.add(venda.produto_descricao);
     grupo.departamentos.add(venda.produto_departamento);
+    grupo.linha.detalhes.push({ data, produto: venda.produto_descricao, departamento: venda.produto_departamento, documento: venda.nf_numero });
     grupo.linha.itens++;
     grupos.set(chave, grupo);
   }
