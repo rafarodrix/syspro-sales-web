@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useQueryClient } from "@tanstack/react-query";
 import { linhasComerciais360, linhasDominios360, type Dominio360Snapshot, type Alerta360 } from "@/lib/visao-360-export";
 const Visao360Charts = dynamic(()=>import("@/components/analytics/visao-360-charts").then(m=>m.Visao360Charts),{ssr:false,loading:()=> <Skeleton className="h-40"/>});
 import { Visao360Dominios, type Acessos360 } from "@/components/visao-360-dominios";
@@ -112,6 +113,7 @@ export function DashboardView({
   usuarioId360,
   carregarComparacaoInicial = false,
 }: Props) {
+  const queryClient = useQueryClient();
   const empresaId = resolverEmpresaSelecionada(empresaInicial, empresas);
 
   const [periodo, setPeriodo] = useState<Periodo>(
@@ -181,7 +183,7 @@ export function DashboardView({
     if (!carregarComparacaoInicial || !empresaInicial || !initialPeriodoAnterior) return;
     const controller = new AbortController();
     consultaAtiva.current = controller;
-    buscarVendasApi(empresaInicial, initialPeriodoAnterior, { signal: controller.signal })
+    buscarVendasApi(empresaInicial, initialPeriodoAnterior, { signal: controller.signal, queryClient })
       .then(dados => {
         if (controller.signal.aborted || consultaAtiva.current !== controller) return;
         setVendasAnteriores(dados);
@@ -197,7 +199,7 @@ export function DashboardView({
         }
       });
     return () => controller.abort();
-  }, [carregarComparacaoInicial, empresaInicial, initialPeriodoAnterior]);
+  }, [carregarComparacaoInicial, empresaInicial, initialPeriodoAnterior, queryClient]);
 
   const resumo = useMemo(() => resumoVendas(vendas), [vendas]);
   const resumoAnterior = useMemo(
@@ -328,7 +330,7 @@ export function DashboardView({
         modoComparacao,
         comparacaoPersonalizada,
       );
-      const dadosAtual = await buscarVendasApi(empresaId, periodoDaConsulta, { signal: controller.signal });
+      const dadosAtual = await buscarVendasApi(empresaId, periodoDaConsulta, { signal: controller.signal, queryClient });
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setVendas(dadosAtual);
       setVendasAnteriores([]);
@@ -362,7 +364,7 @@ export function DashboardView({
         agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
       );
       try {
-        const anterior = await buscarVendasApi(empresaId, ant, { signal: controller.signal });
+        const anterior = await buscarVendasApi(empresaId, ant, { signal: controller.signal, queryClient });
         if (controller.signal.aborted || consultaAtiva.current !== controller) return;
         setVendasAnteriores(anterior);
         setComparacaoDisponivel(true);
