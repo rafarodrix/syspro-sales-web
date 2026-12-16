@@ -4,7 +4,6 @@ import { useEffect, useState, useMemo } from "react";
 import { ReportContext } from "./relatorios/report-context";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { razaoObservada } from "@/lib/analytics-contract";
 import { erroPeriodo } from "@/lib/periodo";
 import { REPORT_DEFINITIONS } from "./relatorios/report-definitions";
 import { Star } from "lucide-react";
@@ -753,7 +752,6 @@ export function RelatoriosView({
     if (abaAtiva === "vendedores") {
       const top3 = concentracaoTopN(relatorioVendedores, 3);
       const top5 = concentracaoTopN(relatorioVendedores, 5);
-      const ticketEquipe = razaoObservada(relatorioVendedores.reduce((t, v) => t + v.faturamento, 0), relatorioVendedores.reduce((t, v) => t + v.pedidos, 0));
       const porVolume = driversVendedores.filter(
         (item) => item.driver === "volume",
       ).length;
@@ -767,18 +765,6 @@ export function RelatoriosView({
         <ReportDiagnostics
           tema="da equipe"
           metricas={[
-            {
-              label: "Vendedores",
-              value: formatarNumero(relatorioVendedores.length, 0),
-              detail: relatorioVendedores[0]
-                ? `Maior: ${relatorioVendedores[0].nome} (${formatarPercentual(relatorioVendedores[0].percentual, 1)})`
-                : "Sem vendedor identificado",
-            },
-            {
-              label: "Ticket da equipe",
-              value: ticketEquipe === null ? "—" : formatarMoeda(ticketEquipe),
-              detail: "Faturamento ÷ pedidos no período",
-            },
             {
               label: "Concentração Top 3 / 5",
               value: `${formatarPercentual(
@@ -830,13 +816,6 @@ export function RelatoriosView({
               detail: "Receita concentrada nos três maiores departamentos",
             },
             {
-              label: "Departamentos com venda",
-              value: formatarNumero(relatorioDeptos.length, 0),
-              detail: relatorioDeptos[0]
-                ? `Maior: ${relatorioDeptos[0].nome} (${formatarPercentual(relatorioDeptos[0].percentual, 1)})`
-                : "Sem departamento identificado",
-            },
-            {
               label: "Ticket do líder",
               value: relatorioDeptos[0] ? formatarMoeda(relatorioDeptos[0].ticketMedio) : "—",
               detail: "Média por pedido do maior departamento",
@@ -858,13 +837,6 @@ export function RelatoriosView({
               label: "Concentração Top 5 cidades",
               value: formatarPercentual(top5.percentualTop, 1),
               detail: "Participação das cinco maiores praças",
-            },
-            {
-              label: "Praças",
-              value: formatarNumero(relatorioGeografico.length, 0),
-              detail: relatorioGeografico[0]
-                ? `Maior: ${relatorioGeografico[0].cidade}/${relatorioGeografico[0].uf}`
-                : "Sem praça identificada",
             },
             {
               label: "UF líder",
