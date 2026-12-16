@@ -53,7 +53,7 @@ for (const rota of rotas) {
     }
 
     if (rota === "/relatorios/entregas") {
-      await expect(page.getByRole("heading", { name: "Análise de Entrega" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Entregas", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Consultar" })).toBeVisible();
     }
 
