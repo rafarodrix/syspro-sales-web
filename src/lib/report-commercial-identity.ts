@@ -7,7 +7,8 @@ export function unidadeComercial(v: VendaComEmpresa): string {
   return texto(v.empresa_id) || texto(v.empresa_cnpj) || texto(v.empresa_codigo) || "sem-unidade";
 }
 export function identidadeItem(v: VendaComEmpresa): string {
-  return JSON.stringify([unidadeComercial(v),texto(v.produto_id) || texto(v.produto_codigo_auxiliar),nome(v.produto_descricao),nome(v.produto_un)]);
+  const codigo = nome(v.produto_id) || nome(v.produto_codigo_auxiliar);
+  return JSON.stringify([unidadeComercial(v),codigo || nome(v.produto_descricao),nome(v.produto_un) || "UN"]);
 }
 export function identidadeCliente(v: VendaComEmpresa): string {
   return JSON.stringify([unidadeComercial(v),nome(v.cliente_nome),nome(v.cliente_cidade),nome(v.cliente_uf)]);
