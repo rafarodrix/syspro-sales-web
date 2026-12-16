@@ -34,7 +34,7 @@ export function ExportarVisao({
   quantidade,
   obterLinhas,
   observacoes,
-  rotulo = "Exportar esta visão",
+  rotulo = "Exportar",
 }: Props) {
   const coletar = () => {
     const resultado = obterLinhas ? obterLinhas() : linhas;
@@ -58,9 +58,21 @@ export function ExportarVisao({
       toast.error("Não foi possível gerar o PDF. Tente novamente.");
     }
   }
+  async function excel() {
+    try {
+      const dados = coletar();
+      const { exportarParaXlsx } = await import("@/lib/exportar-xlsx");
+      exportarParaXlsx(
+        `${titulo}-${contexto.periodo.inicial}-a-${contexto.periodo.final}`,
+        [...colunas, "Empresa / escopo", "Período inicial", "Período final", "Comparação inicial", "Comparação final", "Modo de comparação", "Observações"],
+        dados.map(linha => [...linha, contexto.empresaNome, contexto.periodo.inicial, contexto.periodo.final, contexto.periodoComparacao?.inicial ?? "", contexto.periodoComparacao?.final ?? "", contexto.modoComparacao ?? "", observacoes ?? ""]),
+      );
+      toast.success("Excel gerado.");
+    } catch { toast.error("Falha ao gerar Excel."); }
+  }
   return (
     <ExportDropdown
-      extras={extras}
+      extras={[{id:"xlsx",titulo:"Excel (.xlsx)",descricao:"",onSelect:()=>void excel()}, ...(extras ?? [])]}
       label={rotulo}
       disabled={(quantidade ?? linhas?.length ?? 0) === 0}
       onExportarCsv={() => {
@@ -86,7 +98,7 @@ export function ExportarVisao({
             contexto.modoComparacao ?? "",
           ]),
         );
-          toast.success("CSV da visão filtrada gerado.");
+          toast.success("CSV gerado.");
         } catch {
           toast.error("Não foi possível gerar o CSV. Tente novamente.");
         }
