@@ -52,6 +52,8 @@ async function RelatoriosData({ ctx, params }: { ctx: ServerPageContextResult; p
           id: e.id,
           cnpj: e.cnpj,
           razaoSocial: e.razaoSocial,
+          grupoId: e.grupo?.id,
+          grupoNome: e.grupo?.nome,
         }))}
         empresaInicial={ctx.empresaSelecionada}
         abaInicial={ctx.abaParam}

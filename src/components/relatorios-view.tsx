@@ -50,6 +50,7 @@ import {
 import { FeedbackState } from "@/components/feedback-state";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { toast } from "sonner";
+import { escopoEmpresas, rotuloEscopoEmpresas } from "@/lib/report-company-scope";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -93,6 +94,8 @@ interface EmpresaOption {
   id: string;
   cnpj: string;
   razaoSocial: string;
+  grupoId?: string;
+  grupoNome?: string;
 }
 
 interface Props {
@@ -336,24 +339,9 @@ export function RelatoriosView({
     window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
   }, [abaAtiva, busca, filtroClasseAbc, filtroClasseCli, metricaCurvaABC]);
 
-  const empresaAtual = useMemo(
-    () => empresas.find((e) => e.id === empresaId),
-    [empresas, empresaId],
-  );
-  const empresasSelecionadas = useMemo(() => {
-    const ids =
-      empresaId === "todas"
-        ? empresas.map((empresa) => empresa.id)
-        : empresaId
-            .split(",")
-            .map((id) => id.trim())
-            .filter(Boolean);
-    return empresas.filter((empresa) => ids.includes(empresa.id));
-  }, [empresaId, empresas]);
+  const empresasSelecionadas = useMemo(() => escopoEmpresas(empresaId, empresas), [empresaId, empresas]);
   const modoConsolidado = empresasSelecionadas.length > 1;
-  const rotuloEmpresa = modoConsolidado
-    ? `Consolidado (${empresasSelecionadas.length} empresas)`
-    : (empresaAtual?.razaoSocial ?? "Empresa Selecionada");
+  const rotuloEmpresa = rotuloEscopoEmpresas(empresasSelecionadas);
   const consolidacaoEmpresas = useMemo(() => modoConsolidado ? analiseEmpresas(vendas) : [], [modoConsolidado, vendas]);
 
   // Cálculos analíticos otimizados com Lazy Memoization por aba ativa
@@ -519,6 +507,7 @@ export function RelatoriosView({
     return relatorioVendedores.filter(
       (v) =>
         v.nome.toLowerCase().includes(termo) ||
+        v.empresaNome?.toLowerCase().includes(termo) ||
         (v.principalProduto &&
           v.principalProduto.toLowerCase().includes(termo)),
     );
@@ -544,10 +533,9 @@ export function RelatoriosView({
 
   const vendedoresEmQueda = useMemo(() => {
     if (abaAtiva !== "vendedores" || !comparacaoDisponivel) return [];
-    return driversVendedores
-      .filter((item) => item.diferencaFaturamento < 0)
-      .map((item) => item.vendedor);
-  }, [abaAtiva, comparacaoDisponivel, driversVendedores]);
+    const anterior = new Map(analiseVendedores(vendasAnteriores).map(v => [v.chave ?? v.nome, v.faturamento]));
+    return relatorioVendedores.filter(v => anterior.has(v.chave ?? v.nome) && v.faturamento < anterior.get(v.chave ?? v.nome)!).map(v => v.chave ?? v.nome);
+  }, [abaAtiva, comparacaoDisponivel, vendasAnteriores, relatorioVendedores]);
 
   const deptosAnteriores = useMemo(
     () => (abaAtiva === "departamentos" && comparacaoDisponivel ? analiseDepartamentos(vendasAnteriores) : []),
@@ -995,7 +983,8 @@ export function RelatoriosView({
         preferenceScope: `${userId}:${abaAtiva}`,
         contexto: {
           empresaNome: rotuloEmpresa,
-          cnpj: modoConsolidado ? undefined : empresaAtual?.cnpj,
+          quantidadeEmpresas: empresasSelecionadas.length,
+          cnpj: modoConsolidado ? undefined : empresasSelecionadas[0]?.cnpj,
           periodo: periodoConsultado,
           periodoComparacao: comparacaoDisponivel ? periodoAnterior ?? undefined : undefined,
           modoComparacao: comparacaoDisponivel ? rotuloModoComparacao(modoConsultado) : undefined,
@@ -1201,7 +1190,8 @@ export function RelatoriosView({
                     onClasseChange={setFiltroClasseCli}
                     contexto={{
                       empresaNome: rotuloEmpresa,
-                      cnpj: modoConsolidado ? undefined : empresaAtual?.cnpj,
+          quantidadeEmpresas: empresasSelecionadas.length,
+                      cnpj: modoConsolidado ? undefined : empresasSelecionadas[0]?.cnpj,
                       periodo: periodoConsultado,
                       periodoComparacao: comparacaoDisponivel ? periodoAnterior ?? undefined : undefined,
                       modoComparacao: comparacaoDisponivel ? rotuloModoComparacao(modoConsultado) : undefined,
@@ -1232,6 +1222,8 @@ export function RelatoriosView({
                 {abaAtiva === "departamentos" && (
                   <AbaDepartamentos
                     vendas={vendas}
+                    empresaId={empresaId}
+                    contexto={{ empresaNome: rotuloEmpresa, quantidadeEmpresas: empresasSelecionadas.length, cnpj: modoConsolidado ? undefined : empresasSelecionadas[0]?.cnpj, periodo: periodoConsultado }}
                     deptosFiltrados={deptosFiltrados}
                     busca={busca}
                     onBuscaChange={setBusca}

@@ -23,6 +23,7 @@ import { ExportarVisao } from "./exportar-visao";
 import { useReportContext } from "./report-context";
 import { ReportToolbar } from "./report-toolbar";
 import { useBarraRelatorio } from "./report-barra";
+import { colunasPorEscopo } from "@/lib/report-company-scope";
 import { linhasExportacaoRelatorio } from "@/lib/report-table-export";
 import { Button } from "@/components/ui/button";
 import { TableControls } from "./table-controls";
@@ -71,7 +72,7 @@ export interface ReportColumn<T> {
 /** Sorting uses source values, never formatted currency or rendered markup. */
 export function ReportTable<T extends RowData>({
   data,
-  columns,
+  columns: colunasRecebidas,
   rowKey,
   label = "registros",
   caption,
@@ -134,6 +135,8 @@ export function ReportTable<T extends RowData>({
   metaDetalhe?: (row: T) => React.ReactNode;
 }) {
   const report = useReportContext();
+  const quantidadeEmpresas = report?.contexto.quantidadeEmpresas;
+  const columns = useMemo(() => colunasPorEscopo(colunasRecebidas, quantidadeEmpresas), [colunasRecebidas, quantidadeEmpresas]);
   const barra = useBarraRelatorio();
   const { data: session } = authClient.useSession();
   const usuarioId = session?.user.id;
@@ -143,7 +146,7 @@ export function ReportTable<T extends RowData>({
   const [arraste, setArraste] = useState<{ identidade: string; id: string; largura: number } | null>(null);
   const gesto = useRef<{ identidade: string; id: string; ponteiro: number; x: number; largura: number } | null>(null);
   const preferenceKey = report
-    ? `syspro:report-table:v3:${report.preferenceScope}:${preferenceId ?? caption ?? label}`
+    ? `syspro:report-table:v3:${report.preferenceScope}:${preferenceId ?? caption ?? label}${quantidadeEmpresas === 1 ? ":unidade" : ""}`
     : preferenceId && usuarioId ? `syspro:report-table:v4:${JSON.stringify([usuarioId, preferenceId])}` : null;
   const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, caption ?? label, columns.map(c => c.id), [...hiddenColumnIds].sort()]);
   const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
@@ -481,7 +484,7 @@ export function ReportTable<T extends RowData>({
           />}
         </TableBody>
       </ReportTableFrame>
-      {totais ? (
+      {totais && (!pagination || (totais.itens?.length ?? 0) > 0) ? (
         (() => {
           const r = totais;
           return (
@@ -489,9 +492,7 @@ export function ReportTable<T extends RowData>({
               <span className="text-xs font-medium text-muted-foreground">
                 Total do recorte
               </span>
-              <span className="num font-medium text-foreground">
-                {r.label}
-              </span>
+              {!pagination && <span className="num font-medium text-foreground">{r.label}</span>}
               {(r.itens ?? []).map((item) => (
                 <span key={item.rotulo} className="flex min-w-0 flex-wrap items-baseline gap-1">
                   <span className="text-muted-foreground">{item.rotulo}</span>

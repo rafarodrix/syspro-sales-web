@@ -20,7 +20,7 @@ export async function NavApp({
       userName={session.user.name}
       userRole={userRole}
       workspaceInicial={workspace ?? { workspaceSidebarCollapsed: false, workspaceReportsExpanded: true }}
-      empresas={empresas.map(({ id, cnpj, razaoSocial }) => ({ id, cnpj, razaoSocial }))}
+      empresas={empresas.map(({ id, cnpj, razaoSocial, grupo }) => ({ id, cnpj, razaoSocial, grupoId: grupo?.id, grupoNome: grupo?.nome }))}
       empresaSelecionada={empresaSelecionada}
     >
       {children}

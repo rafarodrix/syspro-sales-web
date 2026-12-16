@@ -1,4 +1,6 @@
-import { VisaoParticipantes } from "./visao-participantes";
+import { nomeArquivoRelatorio } from "@/lib/report-company-scope";
+import type { VendaComEmpresa } from "@/lib/syspro-api";
+import { identidadeCliente } from "@/lib/report-commercial-identity";
 import { VisaoRfm } from "./visao-rfm";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
@@ -22,7 +24,7 @@ import { VisaoFrequenciaClientes } from "./visao-frequencia-clientes";
 import type { ContextoExportacao } from "./exportar-visao";
 import type { VendaProduto } from "@/lib/syspro-api";
 import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
-import { COLUNAS_ITENS_CLIENTE, indexarContatos, montarItensPorCliente, normalizarNomeCliente } from "@/lib/itens-por-cliente";
+import { COLUNAS_ITENS_CLIENTE, indexarContatos, montarItensPorCliente } from "@/lib/itens-por-cliente";
 import { exportarParaCSV } from "@/lib/exportar-csv";
 import { toast } from "sonner";
 import { Table2, Users } from "lucide-react";
@@ -63,7 +65,7 @@ export function AbaClientes({
   contexto,
   periodoAnterior,
 }: AbaClientesProps) {
-  const [visao, setVisao] = useState<"sintetico" | "analitico" | "frequencia" | "rfm" | "mix" | "participantes">(
+  const [visao, setVisao] = useState<"sintetico" | "analitico" | "frequencia" | "rfm" | "mix">(
     "sintetico",
   );
   const [origem, setOrigem] = useState<"sintetico" | "frequencia">("sintetico");
@@ -76,7 +78,7 @@ export function AbaClientes({
     [],
   );
   const frequenciaPorNome = useMemo(
-    () => new Map(frequencia.itens.map((item) => [item.nome, item])),
+    () => new Map(frequencia.itens.map((item) => [item.chave ?? item.nome, item])),
     [frequencia],
   );
   const clientesOrdenados = useMemo(
@@ -85,31 +87,31 @@ export function AbaClientes({
         if (ordem === "ticket") return b.ticketMedio - a.ticketMedio;
         if (ordem === "frequencia")
           return (
-            (frequenciaPorNome.get(b.nome)?.diasComCompra ?? -1) -
-            (frequenciaPorNome.get(a.nome)?.diasComCompra ?? -1)
+            (frequenciaPorNome.get(b.chave ?? b.nome)?.diasComCompra ?? -1) -
+            (frequenciaPorNome.get(a.chave ?? a.nome)?.diasComCompra ?? -1)
           );
         if (ordem === "ultima")
           return (
-            frequenciaPorNome.get(b.nome)?.ultimaCompra ?? ""
-          ).localeCompare(frequenciaPorNome.get(a.nome)?.ultimaCompra ?? "");
+            frequenciaPorNome.get(b.chave ?? b.nome)?.ultimaCompra ?? ""
+          ).localeCompare(frequenciaPorNome.get(a.chave ?? a.nome)?.ultimaCompra ?? "");
         return b.faturamento - a.faturamento;
       }),
     [clientesFiltrados, ordem, frequenciaPorNome],
   );
   const nomesFiltrados = useMemo(
-    () => new Set(clientesFiltrados.map((item) => item.nome)),
+    () => new Set(clientesFiltrados.map((item) => item.chave ?? item.nome)),
     [clientesFiltrados],
   );
   const notasAnterioresFiltradas = useMemo(() => {
     const corresponde = prepararPesquisa(busca);
     return notasAnteriores.filter(
       (nota) =>
-        (classe === "todas" || nomesFiltrados.has(nota.cliente)) &&
+        (classe === "todas" || nomesFiltrados.has(identidadeCliente(nota.itens[0]))) &&
         corresponde([{valor: nota.cliente}, {valor: nota.cidade}, {valor: nota.uf}]),
     );
   }, [notasAnteriores, nomesFiltrados, classe, busca]);
   const notasFiltradas = useMemo(
-    () => notasAgrupadas.filter((item) => nomesFiltrados.has(item.cliente)),
+    () => notasAgrupadas.filter((item) => nomesFiltrados.has(identidadeCliente(item.itens[0]))),
     [notasAgrupadas, nomesFiltrados],
   );
   function abrirAnaliticoDoCliente(nome: string, mes?: string) {
@@ -137,7 +139,6 @@ export function AbaClientes({
         { value: "analitico", label: "Detalhamento", icon: FileText },
         { value: "rfm", label: "RFM", icon: Users },
         { value: "mix", label: "Pagamentos", icon: FileText },
-        { value: "participantes", label: "Participantes", icon: Users },
       ]}
       onViewChange={(proximaVisao) => {
         if (proximaVisao === "analitico" && visao !== "analitico")
@@ -152,41 +153,39 @@ export function AbaClientes({
   async function exportarItens() {
     setExportandoItens(true);
     try {
-      // Código e telefone não vêm na rota de vendas: buscamos no cadastro.
-      let contatos: Awaited<ReturnType<typeof indexarContatos>> | undefined;
-      try {
-        const resposta = await fetch("/api/clientes/cadastro", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            empresaId,
-            dtInicial: contexto.periodo.inicial,
-            dtFinal: contexto.periodo.final,
-          }),
-        });
-        const json = (await resposta.json().catch(() => ({}))) as {
-          clientes?: { codigo: string; nome: string; telefone: string }[];
-          error?: string;
-        };
-        if (resposta.ok && json.clientes) contatos = indexarContatos(json.clientes);
-        else toast.warning(json.error ?? "Cadastro de clientes indisponível: exportando sem telefone.");
-      } catch {
-        toast.warning("Cadastro de clientes indisponível: exportando sem telefone.");
+      const selecionadas = vendas.filter(v => nomesFiltrados.has(identidadeCliente(v)));
+      const porUnidade = new Map<string, VendaProduto[]>();
+      for (const venda of selecionadas) {
+        const id = (venda as VendaComEmpresa).empresa_id || (contexto.quantidadeEmpresas === 1 && empresaId !== "todas" ? empresaId : "");
+        const lista = porUnidade.get(id) ?? [];
+        lista.push(venda);
+        porUnidade.set(id, lista);
       }
-
-      const nomes = new Set([...nomesFiltrados].map(normalizarNomeCliente));
-      const linhas = montarItensPorCliente(
-        vendas.filter((venda) => nomes.has(normalizarNomeCliente(venda.cliente_nome))),
-        contatos,
-      );
+      const linhas: (string | number)[][] = [];
+      for (const [id, lista] of porUnidade) {
+        let contatos: ReturnType<typeof indexarContatos> | undefined;
+        if (id && !id.includes(",")) {
+          try {
+            const resposta = await fetch("/api/clientes/cadastro", {
+              method: "POST", headers: {"Content-Type":"application/json"},
+              body: JSON.stringify({empresaId:id,dtInicial:contexto.periodo.inicial,dtFinal:contexto.periodo.final})
+            });
+            const json = await resposta.json() as {clientes?: {codigo:string;nome:string;telefone:string}[]};
+            if (resposta.ok && json.clientes) contatos = indexarContatos(json.clientes);
+          } catch { /* mantém linhas sem enriquecimento */ }
+        }
+        const dados = montarItensPorCliente(lista,contatos);
+        const unidade = (lista[0] as VendaComEmpresa).empresa_nome || lista[0].empresa_razao || id || "Unidade não identificada";
+        linhas.push(...dados.map(l => contexto.quantidadeEmpresas === 1 ? l : [...l,unidade]));
+      }
       if (linhas.length === 0) {
         toast.warning("Nenhum item para exportar com os filtros atuais.");
         return;
       }
       const semTelefone = linhas.filter((linha) => !String(linha[2]).trim()).length;
       exportarParaCSV(
-        `vendas-por-cliente-itens-${contexto.periodo.inicial}-a-${contexto.periodo.final}`,
-        COLUNAS_ITENS_CLIENTE,
+        nomeArquivoRelatorio("vendas-por-cliente-itens",contexto.empresaNome,contexto.cnpj,contexto.periodo.inicial,contexto.periodo.final),
+        contexto.quantidadeEmpresas === 1 ? COLUNAS_ITENS_CLIENTE : [...COLUNAS_ITENS_CLIENTE,"Empresa"],
         linhas,
       );
       toast.success(
@@ -262,7 +261,7 @@ export function AbaClientes({
     <ReportVisaoProvider>
     <div className="flex flex-col gap-4">
       {barraVisao}
-      {visao !== "participantes" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar cliente..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
+      {<DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar cliente..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
         {visao !== "rfm" && <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />}
         {visao === "sintetico" && <FiltroRelatorio
               rotulo="Ordenar clientes"
@@ -279,8 +278,7 @@ export function AbaClientes({
             />}
       </DataFilterBar>}
 
-      {visao !== "participantes" && <p className="text-xs text-muted-foreground">Identificação por nome; consumidor genérico fora da frequência.</p>}
-      {visao === "participantes" && <VisaoParticipantes vendas={vendas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/> }
+      {<p className="text-xs text-muted-foreground">Identificação estimada por empresa, nome e localização; consumidor genérico fora da frequência.</p>}
 
       {visao === "mix" && <VisaoComposicaoVendas vendas={notasFiltradas.flatMap(nota => nota.itens)} visao="clientes" />}
       {visao === "sintetico" ? (<div>
@@ -289,12 +287,13 @@ export function AbaClientes({
           <ReportTable
             exportExtras={exportExtras}
             data={clientesOrdenados}
-            rowKey={(cli) => cli.nome}
+            rowKey={(cli) => cli.chave ?? cli.nome}
             label="clientes"
             caption="Ranking de clientes"
               hiddenColumnIds={["praca","dias-compra","produtosDistintos","descontos","lucroBruto","coberturaCusto","acumulado"]}
-            exportObservacoes="Classe e participação calculadas sobre toda a carteira do período. Dias com compra excluem consumidor genérico. Clientes agrupados pelo nome. Acumulado segue o ranking original de faturamento."
+            exportObservacoes="Classe e participação calculadas sobre toda a carteira do período. Dias com compra excluem consumidor genérico. Clientes agrupados por empresa, nome e localização. Acumulado segue o ranking original de faturamento."
             columns={[
+              { id: "empresa", header: "Empresa", kind: "name", value: cli => cli.empresaNome ?? "", cell: cli => cli.empresaNome ?? "—" },
               {
                 id: "classe",
                 header: "Classe",
@@ -333,7 +332,7 @@ export function AbaClientes({
                     size="sm"
                     title={cli.nome}
                     className="h-auto max-w-full justify-start truncate p-0 text-left"
-                    onClick={() => abrirAnaliticoDoCliente(cli.nome)}
+                    onClick={() => abrirAnaliticoDoCliente(cli.chave ?? cli.nome)}
                   >
                     <span className="truncate">{cli.nome}</span>
                   </Button>
@@ -357,20 +356,20 @@ export function AbaClientes({
                 id: "dias-compra",
                 header: "Dias com compra",
                 kind: "number",
-                value: (cli) => frequenciaPorNome.get(cli.nome)?.diasComCompra ?? null,
-                cell: (cli) => <>{frequenciaPorNome.get(cli.nome)?.diasComCompra ?? "—"}</>,
+                value: (cli) => frequenciaPorNome.get(cli.chave ?? cli.nome)?.diasComCompra ?? null,
+                cell: (cli) => <>{frequenciaPorNome.get(cli.chave ?? cli.nome)?.diasComCompra ?? "—"}</>,
               },
               {
                 id: "ultima-compra",
                 header: "Última compra",
                 kind: "date",
-                value: (cli) => frequenciaPorNome.get(cli.nome)?.ultimaCompra ?? null,
+                value: (cli) => frequenciaPorNome.get(cli.chave ?? cli.nome)?.ultimaCompra ?? null,
                 exportValue: (cli) => {
-                  const data = frequenciaPorNome.get(cli.nome)?.ultimaCompra;
+                  const data = frequenciaPorNome.get(cli.chave ?? cli.nome)?.ultimaCompra;
                   return data ? formatarDataInputParaBR(data) : "—";
                 },
                 cell: (cli) => {
-                  const data = frequenciaPorNome.get(cli.nome)?.ultimaCompra;
+                  const data = frequenciaPorNome.get(cli.chave ?? cli.nome)?.ultimaCompra;
                   return <>{data ? formatarDataInputParaBR(data) : "—"}</>;
                 },
               },

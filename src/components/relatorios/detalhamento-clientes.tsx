@@ -1,3 +1,4 @@
+import { identidadeCliente } from "@/lib/report-commercial-identity";
 import { ReportTableFrame } from "./report-table";
 import { useMemo, useState } from "react";
 import { ArrowLeft, FileText, PackageSearch, CalendarDays } from "lucide-react";
@@ -58,13 +59,8 @@ export function DetalhamentoClientes({
       ? periodoAnterior
       : contexto.periodo;
   const contextoVisao = { ...contexto, periodo };
-  const nomes = useMemo(
-    () =>
-      [...new Set([...notas, ...anteriores].map((nota) => nota.cliente))].sort(
-        (a, b) => a.localeCompare(b, "pt-BR"),
-      ),
-    [notas, anteriores],
-  );
+  const rotulos = useMemo(() => new Map([...notas,...anteriores].map(nota => [identidadeCliente(nota.itens[0]), contexto.quantidadeEmpresas === 1 ? nota.cliente : `${nota.cliente} · ${nota.empresaNome ?? nota.itens[0].empresa_codigo}`])), [notas,anteriores,contexto.quantidadeEmpresas]);
+  const nomes = useMemo(() => [...rotulos.keys()].sort((a,b)=>(rotulos.get(a)??a).localeCompare(rotulos.get(b)??b,"pt-BR")), [rotulos]);
   const meses = useMemo(() => {
     const resultado: string[] = [];
     const data = new Date(`${periodo.inicial.slice(0, 7)}-01T00:00:00Z`);
@@ -78,7 +74,7 @@ export function DetalhamentoClientes({
     const conjunto = new Set(selecionados);
     return fonte.filter(
       (nota) =>
-        (!conjunto.size || conjunto.has(nota.cliente)) &&
+        (!conjunto.size || conjunto.has(identidadeCliente(nota.itens[0]))) &&
         (!mes || dataCompraIso(nota.emissao)?.startsWith(mes)),
     );
   }, [fonte, selecionados, mes]);
@@ -96,11 +92,11 @@ export function DetalhamentoClientes({
   );
   const cliente =
     selecionados.length === 1
-      ? clientes.find((item) => item.nome === selecionados[0])
+      ? clientes.find((item) => (item.chave ?? item.nome) === selecionados[0])
       : undefined;
   const colunas = [
     "Cliente",
-    "Empresa",
+    ...(contexto.quantidadeEmpresas === 1 ? [] : ["Empresa"]),
     ...(visao === "mensal" ? ["Mês"] : []),
     "Código",
     "Produto",
@@ -112,7 +108,7 @@ export function DetalhamentoClientes({
   ];
   const linhas = produtos.map((item) => [
     item.cliente,
-    item.empresa,
+    ...(contexto.quantidadeEmpresas === 1 ? [] : [item.empresa]),
     ...(visao === "mensal" ? [item.mes] : []),
     item.codigo,
     item.produto,
@@ -131,6 +127,7 @@ export function DetalhamentoClientes({
         </Button>
         <SeletorMultiplo
           valores={nomes}
+          rotulos={rotulos}
           selecionados={selecionados}
           onChange={(nomes) => {
             onSelecionados(nomes);
@@ -173,7 +170,7 @@ export function DetalhamentoClientes({
       </div>
       <p className="text-xs text-muted-foreground">
         {selecionados.length === 1
-          ? selecionados[0]
+          ? (rotulos.get(selecionados[0]) ?? cliente?.nome ?? "Cliente")
           : `${selecionados.length || nomes.length} clientes`}{" "}
         · {formatarDataInputParaBR(periodo.inicial)} a{" "}
         {formatarDataInputParaBR(periodo.final)}
@@ -246,15 +243,6 @@ export function DetalhamentoClientes({
       </div>
       {visao !== "notas" ? (
         <>
-          <div className="flex justify-end">
-            <ExportarVisao
-              titulo={`Clientes - ${visao === "mensal" ? "Produtos por mês" : "Produtos consolidados"}`}
-              contexto={contextoVisao}
-              colunas={colunas}
-              linhas={linhas}
-              observacoes={mes ? `Mês filtrado: ${mes}` : undefined}
-            />
-          </div>
           <ReportTableFrame>
               <thead>
                 <tr className="border-b bg-muted/40 text-left">
@@ -270,7 +258,7 @@ export function DetalhamentoClientes({
                   exibidos.map((item) => (
                     <tr key={item.id} className="border-b last:border-0">
                       <td className="p-3">{item.cliente}</td>
-                      <td className="p-3">{item.empresa}</td>
+                      {contexto.quantidadeEmpresas !== 1 && <td className="p-3">{item.empresa}</td>}
                       {visao === "mensal" ? (
                         <td className="whitespace-nowrap p-3">
                           {item.mes === "Sem data"

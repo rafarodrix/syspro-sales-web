@@ -5,13 +5,16 @@ import {
   paraNumero,
   valorNumericoOpcional,
 } from "@/lib/metricas-negocio";
-import type { VendaProduto } from "@/lib/syspro-api";
+import { identidadeFornecedor, identidadeItem, identidadeCliente, unidadeComercial } from "./report-commercial-identity";
+import type { VendaComEmpresa, VendaProduto } from "@/lib/syspro-api";
 import { normalizarDataIso } from "@/lib/periodo";
 import { valorItem } from "@/lib/vendas";
 
 export type ClasseFornecedor = "A" | "B" | "C";
 
 export interface LinhaFornecedor {
+  chave?: string;
+  empresaNome?: string;
   fornecedor: string;
   classe: ClasseFornecedor;
   /** % de venda acumulado até este fornecedor (curva ABC). */
@@ -87,11 +90,13 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
   >();
 
   const nomesExibicao = new Map<string, string>();
+  const empresasExibicao = new Map<string, string>();
 
   for (const venda of vendas) {
     const nomeOriginal = String(venda.fornecedor_nome ?? "").replace(/\s+/g, " ").trim();
     // Agrupa sem diferenciar maiúsculas/minúsculas; mostra o primeiro nome visto.
-    const nome = (nomeOriginal || SEM_FORNECEDOR).toUpperCase();
+    const nome = identidadeFornecedor(venda);
+    empresasExibicao.set(nome, (venda as VendaComEmpresa).empresa_nome || venda.empresa_razao || unidadeComercial(venda));
     if (!nomesExibicao.has(nome)) nomesExibicao.set(nome, nomeOriginal || SEM_FORNECEDOR);
     const atual = mapa.get(nome) ?? {
       valorVendido: 0,
@@ -122,8 +127,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
     if (custoReposicaoUnitario !== null) atual.custoReposicao += custoReposicaoUnitario * quantidade;
     if (margem.lucro !== null) atual.itensComCusto += 1;
     atual.itens += 1;
-    atual.skus.add(String(venda.produto_codigo_auxiliar ?? venda.produto_id ?? ""));
-    atual.clientes.add(String(venda.cliente_nome ?? "").trim().toUpperCase());
+    atual.skus.add(identidadeItem(venda));
+    atual.clientes.add(identidadeCliente(venda));
     mapa.set(nome, atual);
   }
 
@@ -135,6 +140,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
   const vendaTotal = [...mapa.values()].reduce((total, item) => total + item.valorLiquido, 0);
   const linhas: LinhaFornecedor[] = [...mapa.entries()]
     .map(([chave, dados]) => ({
+      chave,
+      empresaNome: empresasExibicao.get(chave),
       fornecedor: nomesExibicao.get(chave) ?? chave,
       classe: "C" as ClasseFornecedor,
       participacaoAcumulada: 0,
@@ -174,7 +181,7 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
   }
 
   const comFornecedor = linhas.filter((linha) => linha.fornecedor.toUpperCase() !== SEM_FORNECEDOR.toUpperCase());
-  const semFornecedor = linhas.find((linha) => linha.fornecedor.toUpperCase() === SEM_FORNECEDOR.toUpperCase());
+  const itensSemFornecedor = linhas.filter(linha => linha.fornecedor.toUpperCase() === SEM_FORNECEDOR.toUpperCase()).reduce((s,l)=>s+l.itens,0);
   const lucroGeral = linhas.reduce((total, linha) => total + linha.lucro, 0);
 
   return {
@@ -185,7 +192,7 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       participacaoTop5: comFornecedor.slice(0, 5).reduce((total, linha) => total + linha.participacao, 0),
       concentracaoHhi: concentracaoHhi(comFornecedor.map((linha) => linha.participacao)),
       margemGeral: vendaTotal > 0 ? (lucroGeral / vendaTotal) * 100 : null,
-      itensSemFornecedor: semFornecedor?.itens ?? 0,
+      itensSemFornecedor,
     },
   };
 }
@@ -233,6 +240,9 @@ export function evolucaoFornecedores(
 }
 
 export interface ProdutoDoFornecedor {
+  chave?: string;
+  fornecedorNome?: string;
+  empresaNome?: string;
   codigo: string;
   produto: string;
   quantidade: number;
@@ -251,8 +261,11 @@ export function produtosPorFornecedor(vendas: VendaProduto[]): Map<string, Produ
   for (const venda of vendas) {
     const fornecedor = String(venda.fornecedor_nome ?? "").replace(/\s+/g, " ").trim() || SEM_FORNECEDOR;
     const codigo = String(venda.produto_codigo_auxiliar ?? venda.produto_id ?? "").trim() || venda.produto_descricao;
-    const produtos = mapa.get(fornecedor) ?? new Map<string, ProdutoDoFornecedor>();
-    const atual = produtos.get(codigo) ?? {
+    const chaveFornecedor = identidadeFornecedor(venda);
+    const chave = identidadeItem(venda);
+    const produtos = mapa.get(chaveFornecedor) ?? new Map<string, ProdutoDoFornecedor>();
+    const atual = produtos.get(chave) ?? {
+      chave, fornecedorNome: fornecedor, empresaNome: (venda as VendaComEmpresa).empresa_nome || venda.empresa_razao || unidadeComercial(venda),
       codigo,
       produto: venda.produto_descricao,
       quantidade: 0,
@@ -275,8 +288,8 @@ export function produtosPorFornecedor(vendas: VendaProduto[]): Map<string, Produ
     const reposicao = valorNumericoOpcional(venda.produto_vlr_custo_reposicao);
     if (aquisicao !== null) atual.custoAquisicao += aquisicao * quantidadeItem;
     if (reposicao !== null) atual.custoReposicao += reposicao * quantidadeItem;
-    produtos.set(codigo, atual);
-    mapa.set(fornecedor, produtos);
+    produtos.set(chave, atual);
+    mapa.set(chaveFornecedor, produtos);
   }
 
   const saida = new Map<string, ProdutoDoFornecedor[]>();

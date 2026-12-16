@@ -1,3 +1,4 @@
+import { nomeArquivoRelatorio, projetarExportacaoEmpresa } from "@/lib/report-company-scope";
 import { toast } from "sonner";
 import { ExportDropdown } from "@/components/export-dropdown";
 import { exportarParaCSV } from "@/lib/exportar-csv";
@@ -45,16 +46,32 @@ export function ExportarVisao({
     }
     return resultado;
   };
+  const nomeArquivo = nomeArquivoRelatorio(titulo, contexto.empresaNome, contexto.cnpj, contexto.periodo.inicial, contexto.periodo.final);
+  const projetar = (dados: Linhas) => {
+    if (!dados.length || (quantidade !== undefined && dados.length !== quantidade) || dados.some(l => l.some(v => typeof v !== "string" && (typeof v !== "number" || !Number.isFinite(v))))) throw new Error("Coleção inconsistente");
+    return projetarExportacaoEmpresa(colunas, dados, contexto.quantidadeEmpresas);
+  };
+  const metadados = [
+    ...(contexto.quantidadeEmpresas === 1 ? [] : [["Empresa / escopo", contexto.empresaNome]]),
+    ["Período inicial", contexto.periodo.inicial], ["Período final", contexto.periodo.final],
+    ...(contexto.periodoComparacao ? [["Comparação inicial", contexto.periodoComparacao.inicial], ["Comparação final", contexto.periodoComparacao.final], ["Modo de comparação", contexto.modoComparacao ?? ""]] : []),
+  ];
+  function tabular(dados: Linhas, incluirObservacoes = false) {
+    const projecao = projetar(dados);
+    const campos = [...metadados, ...(incluirObservacoes && observacoes ? [["Observações", observacoes]] : [])];
+    return { colunas: [...projecao.colunas, ...campos.map(c=>c[0])], linhas: projecao.linhas.map(l=>[...l,...campos.map(c=>c[1])]) };
+  }
   async function pdf(modo: "download" | "imprimir" | "arquivo") {
     try {
+      const dados = projetar(coletar());
       return await exportarPdfAnalitico({
         titulo,
         contexto,
-        colunas,
-        linhas: coletar(),
+        colunas: dados.colunas,
+        linhas: dados.linhas,
         observacoes,
         modo,
-        orientacao: colunas.length > 6 ? "landscape" : "portrait",
+        orientacao: dados.colunas.length > 6 ? "landscape" : "portrait",
       });
     } catch {
       toast.error("Não foi possível gerar o PDF. Tente novamente.");
@@ -62,14 +79,9 @@ export function ExportarVisao({
   }
   async function excel() {
     try {
-      const dados = obterLinhasExcel ? obterLinhasExcel() : coletar();
-      if (!dados.length || (quantidade !== undefined && dados.length !== quantidade)) throw new Error("Coleção inconsistente");
+      const dados = tabular(obterLinhasExcel ? obterLinhasExcel() : coletar(), true);
       const { exportarParaXlsx } = await import("@/lib/exportar-xlsx");
-      exportarParaXlsx(
-        `${titulo}-${contexto.periodo.inicial}-a-${contexto.periodo.final}`,
-        [...colunas, "Empresa / escopo", "Período inicial", "Período final", "Comparação inicial", "Comparação final", "Modo de comparação", "Observações"],
-        dados.map(linha => [...linha, contexto.empresaNome, contexto.periodo.inicial, contexto.periodo.final, contexto.periodoComparacao?.inicial ?? "", contexto.periodoComparacao?.final ?? "", contexto.modoComparacao ?? "", observacoes ?? ""]),
-      );
+      exportarParaXlsx(nomeArquivo, dados.colunas, dados.linhas);
       toast.success("Excel gerado.");
     } catch { toast.error("Falha ao gerar Excel."); }
   }
@@ -80,27 +92,8 @@ export function ExportarVisao({
       disabled={(quantidade ?? linhas?.length ?? 0) === 0}
       onExportarCsv={() => {
         try {
-          exportarParaCSV(
-          `${titulo}-${contexto.periodo.inicial}-a-${contexto.periodo.final}`,
-          [
-            ...colunas,
-            "Empresa / escopo",
-            "Período inicial",
-            "Período final",
-            "Comparação inicial",
-            "Comparação final",
-            "Modo de comparação",
-          ],
-          coletar().map((linha) => [
-            ...linha,
-            contexto.empresaNome,
-            contexto.periodo.inicial,
-            contexto.periodo.final,
-            contexto.periodoComparacao?.inicial ?? "",
-            contexto.periodoComparacao?.final ?? "",
-            contexto.modoComparacao ?? "",
-          ]),
-        );
+          const dados = tabular(coletar());
+          exportarParaCSV(nomeArquivo, dados.colunas, dados.linhas);
           toast.success("CSV gerado.");
         } catch {
           toast.error("Não foi possível gerar o CSV. Tente novamente.");

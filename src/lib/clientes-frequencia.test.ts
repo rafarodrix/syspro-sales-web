@@ -216,14 +216,17 @@ describe("frequência de clientes", () => {
     expect(resultado.ativos).toBe(1);
   });
 
-  it("deduplica dias entre empresas no consolidado e preserva os dados de origem", () => {
+  it("separa homônimos entre empresas no consolidado e preserva os dados de origem", () => {
     const lista = [
       venda(" Ana ", "2026-07-01"),
       venda("ana", "2026-07-01", { empresa_codigo: "2" }),
     ];
-    expect(
-      analisarFrequenciaClientes(lista, [], trimestre, null, false).itens[0],
-    ).toMatchObject({ diasComCompra: 1, faturamento: 200 });
+    const resultado = analisarFrequenciaClientes(lista, [], trimestre, null, false);
+    expect(resultado.itens).toHaveLength(2);
+    expect(new Set(resultado.itens.map(item => item.chave)).size).toBe(2);
+    for (const item of resultado.itens) expect(item).toMatchObject({ diasComCompra: 1, faturamento: 100 });
+    expect(resultado.itens.reduce((total,item)=>total+item.faturamento,0)).toBe(200);
+    expect(resultado.ativos).toBe(2);
     expect(normalizarClientes(lista)[0].cliente_nome).toBe("ANA");
     expect(lista[0].cliente_nome).toBe(" Ana ");
   });

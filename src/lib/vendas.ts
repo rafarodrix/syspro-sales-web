@@ -1,3 +1,4 @@
+import { identidadeDocumento, identidadeItem, identidadeCliente, identidadeVendedor, unidadeComercial } from "./report-commercial-identity";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import type { Periodo } from "@/lib/periodo";
 import {
@@ -56,6 +57,9 @@ export interface PontoFaturamento {
 
 export interface ProdutoRankeado extends IndicadoresRentabilidade {
   id: string;
+  chave?: string;
+  empresaId?: string;
+  empresaNome?: string;
   codigo: string;
   produto: string;
   departamento?: string;
@@ -117,6 +121,9 @@ export type MetricaCurvaABC = "faturamento" | "lucro" | "quantidade" | "custo";
 
 export interface ItemCurvaABC extends IndicadoresRentabilidade {
   id: string;
+  chave?: string;
+  empresaId?: string;
+  empresaNome?: string;
   codigoReferencia: string;
   produto: string;
   departamento: string;
@@ -152,6 +159,8 @@ export interface ItemDepartamentoAnalise extends IndicadoresRentabilidade {
   taxaDesconto: number;
   produtos: {
     id: string;
+    chave?: string;
+    empresaNome?: string;
     codigoReferencia: string;
     produto: string;
     un: string;
@@ -168,6 +177,8 @@ export interface ItemDepartamentoAnalise extends IndicadoresRentabilidade {
 }
 
 export interface ItemVendedorAnalise extends IndicadoresRentabilidade {
+  chave?: string;
+  empresaNome?: string;
   nome: string;
   faturamento: number;
   percentual: number;
@@ -182,6 +193,8 @@ export interface ItemVendedorAnalise extends IndicadoresRentabilidade {
 }
 
 export interface ItemClienteAnalise extends IndicadoresRentabilidade {
+  chave?: string;
+  empresaNome?: string;
   nome: string;
   cidade: string;
   uf: string;
@@ -386,12 +399,7 @@ export function resumirMargens(vendas: VendaProduto[]): ResumoMargens {
 }
 
 export function chaveDaNota(venda: VendaProduto | VendaComEmpresa): string {
-  const empresaId = (venda as VendaComEmpresa).empresa_id || venda.empresa_codigo?.trim() || "1";
-  return [
-    empresaId,
-    venda.nf_modelo?.trim() || "55",
-    venda.nf_numero?.trim() || "Sem número",
-  ].join("|");
+  return identidadeDocumento(venda);
 }
 
 export function agruparVendasPorNota(vendas: (VendaProduto | VendaComEmpresa)[]): VendaAgrupada[] {
@@ -474,6 +482,7 @@ export function isClienteConsumidorGenerico(nome: string | null | undefined): bo
 
 export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
   const clienteNotasCount = new Map<string, Set<string>>();
+  const clientesGenericos = new Set<string>();
   const departamentos = new Map<string, number>();
   const vendedores = new Map<string, number>();
   const formasPagamento = new Map<string, number>();
@@ -496,7 +505,7 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
     const st = paraNumero(venda.produto_vlr_icms_stb);
     const qtd = paraNumero(venda.produto_qtde);
     const chaveNota = chaveDaNota(venda);
-    const sku = normalizarCodigoProduto(venda.produto_id);
+    const sku = identidadeItem(venda);
     const skusDaNota = skusPorNotaMap.get(chaveNota) ?? new Set<string>();
     skusDaNota.add(sku);
     skusPorNotaMap.set(chaveNota, skusDaNota);
@@ -510,9 +519,11 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
     quantidadeItens += qtd;
 
     const nomeCliente = venda.cliente_nome?.trim().toUpperCase() || "CLIENTE NÃO IDENTIFICADO";
-    const notasDoCli = clienteNotasCount.get(nomeCliente) ?? new Set<string>();
+    const chaveCliente = identidadeCliente(venda);
+    if (isClienteConsumidorGenerico(nomeCliente)) clientesGenericos.add(chaveCliente);
+    const notasDoCli = clienteNotasCount.get(chaveCliente) ?? new Set<string>();
     notasDoCli.add(chaveNota);
-    clienteNotasCount.set(nomeCliente, notasDoCli);
+    clienteNotasCount.set(chaveCliente, notasDoCli);
 
     somar(departamentos, venda.produto_departamento, total, "Sem departamento");
     somar(vendedores, venda.vendedor_nome, total, "Sem vendedor");
@@ -538,7 +549,7 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
   let clientesCadastradosCount = 0;
   let clientesRecorrentes = 0;
   for (const [nomeCli, notasDoCli] of clienteNotasCount.entries()) {
-    if (!isClienteConsumidorGenerico(nomeCli)) {
+    if (!clientesGenericos.has(nomeCli)) {
       clientesCadastradosCount++;
       if (notasDoCli.size >= 2) clientesRecorrentes++;
     }
@@ -577,21 +588,23 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
 /** Consolidação canônica por produto; a apresentação define os rótulos e a métrica. */
 export function consolidarProdutosVenda(vendas: readonly VendaProduto[]) {
   const produtos = new Map<string, {
-    id: string; codigo: string; produto?: string; departamento?: string;
+    id: string; chave: string; empresaId: string; empresaNome: string; codigo: string; produto?: string; departamento?: string;
     un: string; quantidade: number; rentabilidade: AcumuladorRentabilidade;
   }>();
   for (const venda of vendas) {
     const id = normalizarCodigoProduto(venda.produto_id);
-    let atual = produtos.get(id);
+    const chave = identidadeItem(venda);
+    const origem = venda as VendaComEmpresa;
+    let atual = produtos.get(chave);
     if (!atual) {
       atual = {
-        id, codigo: venda.produto_codigo_auxiliar?.trim() || "",
+        id, chave, empresaId: unidadeComercial(venda), empresaNome: origem.empresa_nome || venda.empresa_razao || unidadeComercial(venda), codigo: venda.produto_codigo_auxiliar?.trim() || "",
         produto: venda.produto_descricao?.trim(),
         departamento: venda.produto_departamento?.trim(),
         un: venda.produto_un?.trim() || "UN",
         quantidade: 0, rentabilidade: novoAcumuladorRentabilidade(),
       };
-      produtos.set(id, atual);
+      produtos.set(chave, atual);
     }
     atual.quantidade += paraNumero(venda.produto_qtde);
     acumularRentabilidade(atual.rentabilidade, venda);
@@ -753,6 +766,8 @@ export function analiseDepartamentos(vendas: VendaProduto[]): ItemDepartamentoAn
       rentabilidade: AcumuladorRentabilidade;
       produtosMap: Map<string, {
         id: string;
+        chave: string;
+        empresaNome: string;
         codigoReferencia: string;
         produto: string;
         un: string;
@@ -771,7 +786,7 @@ export function analiseDepartamentos(vendas: VendaProduto[]): ItemDepartamentoAn
     const qtd = paraNumero(venda.produto_qtde);
     const idProd = normalizarCodigoProduto(venda.produto_id);
     const nomeProd = venda.produto_descricao?.trim() || "Produto sem descrição";
-    const chaveProd = idProd;
+    const chaveProd = identidadeItem(venda);
 
     faturamentoTotal += total;
 
@@ -805,6 +820,8 @@ export function analiseDepartamentos(vendas: VendaProduto[]): ItemDepartamentoAn
       acumularRentabilidade(rentabilidade, venda);
       depto.produtosMap.set(chaveProd, {
         id: idProd,
+        chave: chaveProd,
+        empresaNome: (venda as VendaComEmpresa).empresa_nome || venda.empresa_razao || unidadeComercial(venda),
         codigoReferencia: venda.produto_codigo_auxiliar?.trim() || "",
         produto: nomeProd,
         un: venda.produto_un?.trim() || "UN",
@@ -847,6 +864,8 @@ export function analiseVendedores(vendas: VendaProduto[]): ItemVendedorAnalise[]
   const vendedoresMap = new Map<
     string,
     {
+      chave: string;
+      empresaNome: string;
       nome: string;
       faturamento: number;
       faturamentoBruto: number;
@@ -873,9 +892,12 @@ export function analiseVendedores(vendas: VendaProduto[]): ItemVendedorAnalise[]
 
     faturamentoTotal += total;
 
-    let vend = vendedoresMap.get(nomeVend);
+    const chave = identidadeVendedor(venda);
+    let vend = vendedoresMap.get(chave);
     if (!vend) {
       vend = {
+        chave,
+        empresaNome: (venda as VendaComEmpresa).empresa_nome || venda.empresa_razao || unidadeComercial(venda),
         nome: nomeVend,
         faturamento: 0,
         faturamentoBruto: 0,
@@ -886,7 +908,7 @@ export function analiseVendedores(vendas: VendaProduto[]): ItemVendedorAnalise[]
         produtosMap: new Map(),
         rentabilidade: novoAcumuladorRentabilidade(),
       };
-      vendedoresMap.set(nomeVend, vend);
+      vendedoresMap.set(chave, vend);
     }
 
     vend.faturamento += total;
@@ -896,7 +918,7 @@ export function analiseVendedores(vendas: VendaProduto[]): ItemVendedorAnalise[]
     vend.notas.add(chaveNota);
     acumularRentabilidade(vend.rentabilidade, venda);
     if (cliente && !isClienteConsumidorGenerico(cliente)) {
-      vend.clientes.add(cliente);
+      vend.clientes.add(identidadeCliente(venda));
     }
     vend.produtosMap.set(nomeProd, (vend.produtosMap.get(nomeProd) ?? 0) + total);
   }
@@ -908,6 +930,8 @@ export function analiseVendedores(vendas: VendaProduto[]): ItemVendedorAnalise[]
       const taxaDesconto = calcularPercentual(v.desconto, v.faturamentoBruto);
 
       return {
+        chave: v.chave,
+        empresaNome: v.empresaNome,
         nome: v.nome,
         faturamento: v.faturamento,
         percentual: faturamentoTotal > 0 ? (v.faturamento / faturamentoTotal) * 100 : 0,
@@ -929,6 +953,8 @@ export function analiseClientes(vendas: VendaProduto[]): RelatorioClientes {
   const clientesMap = new Map<
     string,
     {
+      chave: string;
+      empresaNome: string;
       nome: string;
       cidade: string;
       uf: string;
@@ -952,9 +978,12 @@ export function analiseClientes(vendas: VendaProduto[]): RelatorioClientes {
 
     faturamentoTotal += total;
 
-    let cli = clientesMap.get(nome);
+    const chave = identidadeCliente(venda);
+    let cli = clientesMap.get(chave);
     if (!cli) {
       cli = {
+        chave,
+        empresaNome: (venda as VendaComEmpresa).empresa_nome || venda.empresa_razao || unidadeComercial(venda),
         nome,
         cidade: venda.cliente_cidade?.trim() || "—",
         uf: venda.cliente_uf?.trim() || "—",
@@ -965,7 +994,7 @@ export function analiseClientes(vendas: VendaProduto[]): RelatorioClientes {
         produtos: new Set(),
         rentabilidade: novoAcumuladorRentabilidade(),
       };
-      clientesMap.set(nome, cli);
+      clientesMap.set(chave, cli);
     }
 
     cli.faturamento += total;
@@ -974,7 +1003,7 @@ export function analiseClientes(vendas: VendaProduto[]): RelatorioClientes {
     cli.notas.add(chaveNota);
     acumularRentabilidade(cli.rentabilidade, venda);
     cli.produtos.add(
-      `${String(venda.produto_id ?? "").trim()}|${venda.produto_descricao?.trim() ?? ""}`,
+      identidadeItem(venda),
     );
   }
 
@@ -990,6 +1019,8 @@ export function analiseClientes(vendas: VendaProduto[]): RelatorioClientes {
     const classe = classificarCurvaABC(percentualAnterior);
 
     return {
+      chave: c.chave,
+      empresaNome: c.empresaNome,
       nome: c.nome,
       cidade: c.cidade,
       uf: c.uf,
@@ -1673,7 +1704,7 @@ export function analiseGeografica(vendas: VendaProduto[]): ItemGeograficoAnalise
     praca.notas.add(chaveNota);
     acumularRentabilidade(praca.rentabilidade, venda);
     if (cliente && !isClienteConsumidorGenerico(cliente)) {
-      praca.clientes.add(cliente);
+      praca.clientes.add(identidadeCliente(venda));
     }
   }
 
@@ -2412,13 +2443,13 @@ export function classeAPerdendoParticipacao(
 
 export function compararParticipacaoClasseA(atual: RelatorioCurvaABC, anterior: RelatorioCurvaABC, limite = 5): QuedaParticipacaoClasseA[] {
   const anteriorMap = new Map(
-    anterior.itens.map((item) => [`${item.id}|${item.produto}`, item]),
+    anterior.itens.map((item) => [(item.chave ?? `${item.id}|${item.produto}`), item]),
   );
 
   return atual.itens
     .filter((item) => item.classe === "A")
     .flatMap((item) => {
-      const ant = anteriorMap.get(`${item.id}|${item.produto}`);
+      const ant = anteriorMap.get((item.chave ?? `${item.id}|${item.produto}`));
       if (!ant) return [];
       const diferencaPp = item.percentual - ant.percentual;
       if (diferencaPp >= 0) return [];
@@ -2455,10 +2486,10 @@ export function compararMixABC(abcAtual: RelatorioCurvaABC, abcAnterior: Relator
   const atual = abcAtual.itens.slice(0, topN);
   const anterior = abcAnterior.itens.slice(0, topN);
   const chavesAnterior = new Set(
-    anterior.map((item) => `${item.id}|${item.produto}`),
+    anterior.map((item) => (item.chave ?? `${item.id}|${item.produto}`)),
   );
   const itensMantidos = atual.filter((item) =>
-    chavesAnterior.has(`${item.id}|${item.produto}`),
+    chavesAnterior.has((item.chave ?? `${item.id}|${item.produto}`)),
   ).length;
   const itensAtuais = atual.length;
   const itensNovosNoTop = Math.max(0, itensAtuais - itensMantidos);
@@ -2570,7 +2601,7 @@ export function analiseUFs(vendas: VendaProduto[]): ItemUFVendas[] {
       venda.cliente_nome?.trim() &&
       !isClienteConsumidorGenerico(venda.cliente_nome)
     ) {
-      atual.clientes.add(venda.cliente_nome.trim().toUpperCase());
+      atual.clientes.add(identidadeCliente(venda));
     }
     if (venda.cliente_cidade?.trim()) atual.cidades.add(venda.cliente_cidade.trim());
     porUf.set(uf, atual);

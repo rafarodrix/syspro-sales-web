@@ -39,10 +39,16 @@ export function normalizarNomeCliente(nome: string): string {
 
 export function indexarContatos(contatos: ContatoCliente[]): Map<string, ContatoCliente> {
   const mapa = new Map<string, ContatoCliente>();
+  const ambiguos = new Set<string>();
   for (const contato of contatos) {
     const chave = normalizarNomeCliente(contato.nome);
-    if (!chave) continue;
+    if (!chave || !contato.codigo || ambiguos.has(chave)) continue;
     const existente = mapa.get(chave);
+    if (existente && existente.codigo !== contato.codigo) {
+      mapa.delete(chave);
+      ambiguos.add(chave);
+      continue;
+    }
     // Prefere o contato que tem telefone (o join pode trazer linhas sem número).
     if (!existente || (!existente.telefone && contato.telefone)) mapa.set(chave, contato);
   }

@@ -69,9 +69,9 @@ export function AbaFornecedores({
   }, [linhas, busca]);
 
   const itensLista = useMemo(() => {
-    const lista: (ProdutoDoFornecedor & { fornecedor: string })[] = [];
+    const lista: (ProdutoDoFornecedor & { fornecedor: string; fornecedorChave: string })[] = [];
     for (const [fornecedor, listaDoFornecedor] of produtos) {
-      for (const produto of listaDoFornecedor) lista.push({ ...produto, fornecedor });
+      for (const produto of listaDoFornecedor) lista.push({ ...produto, fornecedor: produto.fornecedorNome ?? fornecedor, fornecedorChave: fornecedor });
     }
     return lista.sort((a, b) => b.venda - a.venda);
   }, [produtos]);
@@ -102,8 +102,8 @@ export function AbaFornecedores({
 
   function exportarProdutos() {
     const linhasCsv: (string | number)[][] = [];
-    const fornecedoresVisiveis = new Set(filtradas.map(linha => linha.fornecedor));
-    const recorte = visao === "itens" ? itensFiltrados : itensLista.filter(item => fornecedoresVisiveis.has(item.fornecedor));
+    const fornecedoresVisiveis = new Set(filtradas.map(linha => linha.chave ?? linha.fornecedor));
+    const recorte = visao === "itens" ? itensFiltrados : itensLista.filter(item => fornecedoresVisiveis.has(item.fornecedorChave));
     for (const produto of recorte) {
       linhasCsv.push([
         produto.fornecedor,
@@ -173,7 +173,7 @@ export function AbaFornecedores({
               caption="Carteira completa de fornecedores"
               hiddenColumnIds={["custoAquisicao","vendaBruta","descontos","acrescimos","clientes"]}
               data={filtradas}
-              rowKey={(linha) => linha.fornecedor}
+              rowKey={(linha) => linha.chave ?? linha.fornecedor}
               stickyFirst
               exportObservacoes="Venda bruta − descontos + acréscimos = venda líquida. Margem considera apenas itens com custo de reposição informado."
               exportExtras={[
@@ -186,6 +186,7 @@ export function AbaFornecedores({
                 },
               ]}
               columns={[
+                { id: "empresa", header: "Empresa", kind: "name", value: item => item.empresaNome ?? "", cell: item => item.empresaNome ?? "—" },
                 {
                   id: "fornecedor",
                   header: <>Fornecedor</>,
@@ -307,7 +308,7 @@ export function AbaFornecedores({
                   cell: (linha: LinhaFornecedor) => <>{formatarNumero(linha.clientes, 0)}</>,
                 },
               ]}
-              renderDetalhe={(linha) => <DetalheProdutos lista={produtos.get(linha.fornecedor) ?? []} />}
+              renderDetalhe={(linha) => <DetalheProdutos lista={produtos.get(linha.chave ?? linha.fornecedor) ?? []} />}
               resumo={(lista) => ({
                 label: `${formatarNumero(lista.length, 0)} de ${formatarNumero(linhas.length, 0)} fornecedor(es)`,
                 itens: [
@@ -337,7 +338,7 @@ export function AbaFornecedores({
               caption="Itens vendidos por fornecedor"
               hiddenColumnIds={["custoAquisicao"]}
               data={itensFiltrados}
-              rowKey={(item) => `${item.fornecedor}-${item.codigo}`}
+              rowKey={(item) => JSON.stringify([item.fornecedorChave,item.chave ?? item.codigo])}
               stickyFirst
               exportObservacoes="Um item por produto e fornecedor. Venda é líquida de desconto; margem só existe onde há custo de reposição informado."
               exportExtras={[

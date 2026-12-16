@@ -1,5 +1,6 @@
+import { identidadeCliente, unidadeComercial } from "./report-commercial-identity";
 import { prepararPesquisa } from "./global-search";
-import type { VendaProduto } from "@/lib/syspro-api";
+import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import { erroPeriodo, type Periodo } from "@/lib/periodo";
 import {
   analiseClientes,
@@ -57,6 +58,8 @@ function diasPeriodo(periodo: Periodo): number {
 }
 
 export interface FrequenciaCliente {
+  chave?: string;
+  empresaNome?: string;
   nome: string;
   cidade: string;
   uf: string;
@@ -105,7 +108,7 @@ export function filtrarFrequencia(
   const corresponde = prepararPesquisa(busca);
   return itens.filter(
     (item) =>
-      corresponde([{valor:item.nome},{valor:item.cidade},{valor:item.uf}]) &&
+      corresponde([{valor:item.nome},{valor:item.cidade},{valor:item.uf},{valor:item.empresaNome}]) &&
       (classe === "todas" || item.classe === classe) &&
       (segmento !== "regulares" ||
         item.mesesComCompra === item.porMes.length) &&
@@ -148,11 +151,12 @@ export function analisarFrequenciaClientes(
   const passadas = comparar ? normalizarClientes(anteriores) : [];
   const classes = new Map(
     analiseClientes(atuais).itens.map((item) => [
-      chaveClienteFrequencia(item.nome),
+      item.chave ?? chaveClienteFrequencia(item.nome),
       item.classe,
     ]),
   );
   type Base = {
+    empresaNome: string;
     nome: string;
     cidade: string;
     uf: string;
@@ -171,9 +175,10 @@ export function analisarFrequenciaClientes(
       const data = dataCompraIso(venda.nf_dt_emissao);
       if (!data) registrosSemData++;
       if (data && (data < janela.inicial || data > janela.final)) continue;
-      const chave = chaveClienteFrequencia(venda.cliente_nome);
+      const chave = identidadeCliente(venda);
       const item = mapa.get(chave) ?? {
         nome: venda.cliente_nome,
+        empresaNome: (venda as VendaComEmpresa).empresa_nome || venda.empresa_razao || unidadeComercial(venda),
         cidade: venda.cliente_cidade,
         uf: venda.cliente_uf,
         datas: new Set<string>(),
@@ -310,6 +315,8 @@ export function analisarFrequenciaClientes(
       recenciaRelativa,
     });
     return {
+      chave,
+      empresaNome: base.empresaNome,
       nome,
       cidade: base.cidade,
       uf: base.uf,

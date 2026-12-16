@@ -1,3 +1,5 @@
+import { VisaoParticipantes } from "./visao-participantes";
+import type { ContextoExportacao } from "./exportar-visao";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
 import { ReportTable } from "./report-table";
@@ -19,6 +21,8 @@ import { FiltroRelatorio } from "./filtro-relatorio";
 
 export function AbaDepartamentos({
   vendas,
+  empresaId,
+  contexto,
   deptosFiltrados,
   busca,
   onBuscaChange,
@@ -27,6 +31,8 @@ export function AbaDepartamentos({
   rotuloPeriodoAnterior,
 }: {
   vendas: VendaProduto[];
+  empresaId: string;
+  contexto: ContextoExportacao;
   busca: string;
   onBuscaChange: (valor: string) => void;
   deptosFiltrados: ItemDepartamentoAnalise[];
@@ -34,7 +40,7 @@ export function AbaDepartamentos({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao, setVisao] = useState<"sintetico" | "analitico" | "comparativo" | "mix">("sintetico");
+  const [visao, setVisao] = useState<"sintetico" | "analitico" | "comparativo" | "mix" | "historico">("sintetico");
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [ordenacao, setOrdenacao] = useState<"faturamento" | "desconto" | "margem" | "produtos">("faturamento");
   const deptosOrdenados = useMemo(() => {
@@ -70,8 +76,9 @@ export function AbaDepartamentos({
       <ReportViewSelector
         view={visao}
         options={[
-          { value: "sintetico", label: "Resumo", icon: LayoutList },
-          { value: "analitico", label: "Produtos", icon: FileText },
+          { value: "sintetico", label: "Departamentos", icon: LayoutList },
+          { value: "analitico", label: "Resumo por item", icon: FileText },
+          { value: "historico", label: "Histórico", icon: FileText },
           { value: "comparativo", label: "Comparativo", icon: ArrowLeftRight },
           { value: "mix", label: "Mercados", icon: LayoutList },
         ]}
@@ -93,7 +100,7 @@ export function AbaDepartamentos({
     <ReportVisaoProvider>
     <div className="space-y-4">
       {barraVisao}
-      {<DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+      {visao !== "historico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
 {visao === "sintetico" ? (
         <>
       <FiltroRelatorio
@@ -111,6 +118,7 @@ export function AbaDepartamentos({
       ) : null}
       </DataFilterBar>}
 
+      {visao === "historico" && <VisaoParticipantes vendas={vendas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/>}
       {visao === "mix" && <VisaoComposicaoVendas vendas={vendas} visao="departamentos" busca={busca} />}
       {visao === "comparativo" ? (
         <VisaoComparativoDimensao
@@ -136,8 +144,9 @@ export function AbaDepartamentos({
           <ReportTable
             caption="Produtos por departamento"
             data={itensVisiveis}
-            rowKey={(item) => `${item.departamento}-${item.id}`}
+            rowKey={(item) => JSON.stringify([item.departamento,item.chave ?? item.id])}
             columns={[
+                { id: "empresa", header: "Empresa", kind: "name", value: item => item.empresaNome ?? "", cell: item => item.empresaNome ?? "—" },
               {
                 id: "departamento",
                 header: <>Departamento</>,

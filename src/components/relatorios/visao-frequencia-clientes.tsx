@@ -91,7 +91,7 @@ export function VisaoFrequenciaClientes({
   const meses = relatorio.meses.map(
     (mes) => `${mes.slice(5)}/${mes.slice(0, 4)}`,
   );
-  const observacoes = `Frequência em ${relatorio.unidade}; meses sem compra incluídos. Média da carteira: ${formatarNumero(relatorio.media, 2)}; mediana: ${formatarNumero(relatorio.mediana, 2)}. Referência: ${relatorio.ativos} clientes identificados com data de compra válida, antes dos filtros. ${relatorio.comparar ? `Anterior: ${periodoAnterior}. Variação de frequência normalizada por 30 dias.` : "Comparativo indisponível."} Última compra observada nas janelas consultadas; dias sem compra até o final do período atual. Agrupamento por nome, sujeito a homônimos. Consumidor genérico excluído. — indica dado indisponível ou base anterior zero.`;
+  const observacoes = `Frequência em ${relatorio.unidade}; meses sem compra incluídos. Média da carteira: ${formatarNumero(relatorio.media, 2)}; mediana: ${formatarNumero(relatorio.mediana, 2)}. Referência: ${relatorio.ativos} clientes identificados com data de compra válida, antes dos filtros. ${relatorio.comparar ? `Anterior: ${periodoAnterior}. Variação de frequência normalizada por 30 dias.` : "Comparativo indisponível."} Última compra observada nas janelas consultadas; dias sem compra até o final do período atual. Agrupamento estimado por empresa, nome e localização, sujeito a homônimos. Consumidor genérico excluído. — indica dado indisponível ou base anterior zero.`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -205,12 +205,13 @@ export function VisaoFrequenciaClientes({
       ) : null}
       <ReportTable
         data={itens}
-        rowKey={(item) => item.nome}
+        rowKey={(item) => item.chave ?? item.nome}
         label="clientes"
         caption="Frequência por cliente"
         stickyFirst
         exportObservacoes={observacoes}
         columns={[
+          { id: "empresa", header: "Empresa", kind: "name", value: item => item.empresaNome ?? "", cell: item => item.empresaNome ?? "—" },
           {
             id: "cliente",
             header: "Cliente",
@@ -220,7 +221,7 @@ export function VisaoFrequenciaClientes({
               <Button
                 variant="link"
                 size="sm"
-                onClick={() => onAbrirNotas(item.nome)}
+                onClick={() => onAbrirNotas(item.chave ?? item.nome)}
               >
                 {item.nome}
               </Button>
@@ -339,7 +340,7 @@ export function VisaoFrequenciaClientes({
               <button
                 type="button"
                 aria-label={`Compras de ${item.nome} em ${meses[i]}`}
-                onClick={() => onAbrirNotas(item.nome, mes)}
+                onClick={() => onAbrirNotas(item.chave ?? item.nome, mes)}
                 className={cn(
                   "h-7 min-w-8 cursor-pointer rounded px-1.5 tabular-nums focus-visible:outline-2 focus-visible:outline-primary",
                   item.porMes[i] === 0

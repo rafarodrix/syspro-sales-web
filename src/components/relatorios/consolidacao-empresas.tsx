@@ -1,5 +1,7 @@
 import { ReportTableFrame } from "./report-table";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { criarLinkNavegacao } from "@/lib/navigation";
 import { Building2, ExternalLink, Layers } from "lucide-react";
 import type { ItemEmpresaAnalise } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
@@ -12,6 +14,7 @@ interface ConsolidacaoEmpresasProps {
 
 /** Comparação transversal exibida somente quando há duas ou mais empresas selecionadas. */
 export function ConsolidacaoEmpresas({ empresas, abaAtiva }: ConsolidacaoEmpresasProps) {
+  const searchParams = useSearchParams();
   return (
     <section className="rounded-xl border border-primary/20 bg-primary/[0.03] p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
@@ -38,7 +41,7 @@ export function ConsolidacaoEmpresas({ empresas, abaAtiva }: ConsolidacaoEmpresa
               <td className="p-3 text-right font-mono">{formatarMoeda(empresa.lucroBruto)}</td>
               <td className="p-3 text-right font-mono">{empresa.coberturaCusto > 0 ? formatarPercentual(empresa.margemBruta, 1) : "—"}</td>
               <td className="p-3 text-right"><DataBarPercent valor={formatarPercentual(empresa.percentual, 1)} percentual={empresa.percentual} /></td>
-              <td className="p-3 text-right"><Link href={`/relatorios?aba=${encodeURIComponent(abaAtiva)}&empresa=${encodeURIComponent(empresa.id)}`} title={`Analisar somente ${empresa.nome}`} className="inline-flex rounded p-1 text-muted-foreground hover:bg-muted hover:text-primary"><ExternalLink className="size-3.5" /></Link></td>
+              <td className="p-3 text-right"><Link href={criarLinkNavegacao(`/relatorios?aba=${encodeURIComponent(abaAtiva)}`, { pathname: "/relatorios", empresa: empresa.id, searchParams })} title={`Analisar somente ${empresa.nome}`} className="inline-flex rounded p-1 text-muted-foreground hover:bg-muted hover:text-primary"><ExternalLink className="size-3.5" /></Link></td>
             </tr>
           ))}</tbody>
         </ReportTableFrame>

@@ -10,6 +10,8 @@ interface EmpresaOption {
   id: string;
   razaoSocial: string;
   cnpj: string;
+  grupoId?: string;
+  grupoNome?: string;
 }
 
 export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
@@ -28,6 +30,16 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
   const inicioTroca = useRef<{ inicio: number; alvo: string } | null>(null);
   const atual = empresaSelecionada || empresas[0]?.id || "";
   const idsAtuais = useMemo(() => atual === "todas" ? empresas.map(e => e.id) : atual.split(",").filter(Boolean), [atual, empresas]);
+  const grupos = useMemo(() => {
+    const mapa = new Map<string, { nome: string; ids: string[] }>();
+    for (const empresa of empresas) {
+      if (!empresa.grupoId) continue;
+      const grupo = mapa.get(empresa.grupoId) ?? { nome: empresa.grupoNome || "Grupo empresarial", ids: [] };
+      grupo.ids.push(empresa.id);
+      mapa.set(empresa.grupoId, grupo);
+    }
+    return [...mapa.entries()].filter(([,g])=>g.ids.length>1);
+  }, [empresas]);
   const selecionadosSet = useMemo(() => new Set(selecionados), [selecionados]);
   const nome = atual === "todas" || idsAtuais.length > 1
     ? `Consolidado (${idsAtuais.length})`
@@ -75,7 +87,7 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
 
   if (empresas.length <= 1) return null;
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
-  const visiveis = empresas.filter(e => !termo || e.razaoSocial.toLocaleLowerCase("pt-BR").includes(termo) || e.cnpj.includes(termo) || (/\d/.test(termo) && e.cnpj.replace(/\D/g, "").includes(termo.replace(/\D/g, ""))));
+  const visiveis = empresas.filter(e => !termo || e.razaoSocial.toLocaleLowerCase("pt-BR").includes(termo) || e.grupoNome?.toLocaleLowerCase("pt-BR").includes(termo) || e.cnpj.includes(termo) || (/\d/.test(termo) && e.cnpj.replace(/\D/g, "").includes(termo.replace(/\D/g, ""))));
 
   return <Dialog open={aberto} onOpenChange={abrir}>
     <DialogTrigger asChild>
@@ -91,12 +103,12 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
       <label className="text-xs font-medium">Buscar empresa
         <input value={busca} onChange={e => setBusca(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base" placeholder="Razão social ou CNPJ" />
       </label>
-      {consolidavel && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => aplicar(empresas.map(e => e.id))} className="min-h-11">Todas as empresas</Button></div>}
+      {consolidavel && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => aplicar(empresas.map(e => e.id))} className="min-h-11">Todas as empresas</Button>{grupos.map(([id,grupo])=><Button key={id} variant="outline" className="min-h-11 max-w-full whitespace-normal" onClick={()=>aplicar(grupo.ids)}>{grupo.nome} ({grupo.ids.length})</Button>)}</div>}
       <div className="max-h-[40dvh] overflow-y-auto divide-y divide-linha">
         {visiveis.map(emp => <div key={emp.id} className="flex items-center gap-2 py-2">
           <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
             <input type={consolidavel ? "checkbox" : "radio"} name={consolidavel ? undefined : "empresa-individual"} checked={selecionadosSet.has(emp.id)} onChange={e => setSelecionados(prev => !consolidavel ? [emp.id] : e.target.checked ? [...prev, emp.id] : prev.filter(id => id !== emp.id))} className="size-5 shrink-0 accent-primary" />
-            <span className="min-w-0 break-words"><span className="block font-medium">{emp.razaoSocial}</span><span className="block text-xs text-muted-foreground">{emp.cnpj}</span></span>
+            <span className="min-w-0 break-words"><span className="block font-medium">{emp.razaoSocial}</span><span className="block text-xs text-muted-foreground">{emp.cnpj}</span>{emp.grupoNome && <span className="block text-xs text-muted-foreground">{emp.grupoNome}</span>}</span>
           </label>
           <Button variant="ghost" className="min-h-11 shrink-0" onClick={() => aplicar([emp.id])}>Apenas esta</Button>
         </div>)}

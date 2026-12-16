@@ -1,3 +1,4 @@
+import { identidadeVendedor } from "@/lib/report-commercial-identity";
 import { ReportTableFrame } from "./report-table";
 import { useReportContext } from "./report-context";
 import { Fragment, useMemo, useState } from "react";
@@ -10,7 +11,7 @@ import { TablePagination } from "@/components/table-pagination";
 import { toast } from "sonner";
 import { SeletorMultiplo } from "./seletor-multiplo";
 import type { VendaAgrupada } from "@/lib/vendas";
-import { paraNumero, valorItem } from "@/lib/vendas";
+import { formatarDataInputParaBR, paraNumero, valorItem } from "@/lib/vendas";
 import { ExportarVisao, type ContextoExportacao } from "./exportar-visao";
 
 type DimensaoNota = "vendedor" | "cliente" | "cidade";
@@ -84,18 +85,15 @@ export function VisaoAnaliticaNotas({
   const [paginaAtual, setPaginaAtual] = useState(1);
   const [itensPorPagina, setItensPorPagina] = useState(25);
 
-  const valoresDisponiveis = useMemo(
-    () =>
-      Array.from(new Set(notas.map((nota) => String(nota[dimensaoChave]).trim()).filter(Boolean))).sort(
-        new Intl.Collator("pt-BR").compare,
-      ),
-    [notas, dimensaoChave],
-  );
-
+  const rotulos = useMemo(() => new Map(notas.map(nota => [
+    dimensaoChave === "vendedor" ? identidadeVendedor(nota.itens[0]) : String(nota[dimensaoChave]).trim(),
+    dimensaoChave === "vendedor" && contextoExportacao?.quantidadeEmpresas !== 1 ? `${nota.vendedor} · ${nota.empresaNome ?? nota.itens[0].empresa_codigo}` : String(nota[dimensaoChave]).trim()
+  ])), [notas, dimensaoChave, contextoExportacao?.quantidadeEmpresas]);
+  const valoresDisponiveis = useMemo(() => [...rotulos.keys()].sort((a,b)=>(rotulos.get(a)??a).localeCompare(rotulos.get(b)??b,"pt-BR")), [rotulos]);
   const notasFiltradas = useMemo(() => {
-    if (selecionados.length === 0) return notas;
+    if (!selecionados.length) return notas;
     const conjunto = new Set(selecionados);
-    return notas.filter((nota) => conjunto.has(String(nota[dimensaoChave]).trim()));
+    return notas.filter(nota => conjunto.has(dimensaoChave === "vendedor" ? identidadeVendedor(nota.itens[0]) : String(nota[dimensaoChave]).trim()));
   }, [notas, selecionados, dimensaoChave]);
 
   const totais = useMemo(() => {
@@ -170,6 +168,7 @@ export function VisaoAnaliticaNotas({
 
           <SeletorMultiplo
             valores={valoresDisponiveis}
+            rotulos={rotulos}
             selecionados={selecionados}
             onChange={(proximos) => {
               onSelecionadosChange(proximos);
@@ -230,7 +229,7 @@ export function VisaoAnaliticaNotas({
                 return (
                   <Fragment key={nota.id}><tr className="border-b last:border-0 hover:bg-muted/20">
                     <td className="p-3 font-mono font-semibold text-foreground">{expandirItens ? <Button variant="link" size="sm" aria-label={`Itens da nota ${nota.numero}`} aria-expanded={notaAberta === nota.id} onClick={() => setNotaAberta(notaAberta === nota.id ? null : nota.id)}>{nota.numero}</Button> : nota.numero}</td>
-                    <td className="whitespace-nowrap p-3 text-muted-foreground">{nota.emissao}</td>
+                    <td className="whitespace-nowrap p-3 text-muted-foreground">{formatarDataInputParaBR(nota.emissao)}</td>
                     {exibirColunaDimensao && (
                       <td className="p-3 font-medium">{String(nota[dimensaoChave])}</td>
                     )}

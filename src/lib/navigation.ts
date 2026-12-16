@@ -47,7 +47,7 @@ export const itensGerais: ItemNavegacao[] = [
 
 export const relatoriosVendas: ItemNavegacao[] = [
   { id: "curva-abc", label: "Curva ABC", titulo: "Curva ABC", categoria: "Relatórios", href: "/relatorios?aba=curva-abc", icone: Sparkles, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
-  { id: "departamentos", label: "Departamentos", titulo: "Departamentos", categoria: "Relatórios", href: "/relatorios?aba=departamentos", icone: Layers, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
+  { id: "departamentos", label: "Itens", titulo: "Itens, departamentos e histórico de vendas", categoria: "Relatórios", href: "/relatorios?aba=departamentos", icone: Layers, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
   { id: "clientes", label: "Clientes", titulo: "Clientes", categoria: "Relatórios", href: "/relatorios?aba=clientes", icone: UserCheck, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
   { id: "margens", label: "Vendas & Margem", titulo: "Vendas & Margem", categoria: "Relatórios", href: "/relatorios?aba=margens", icone: BadgeDollarSign, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
   { id: "fornecedores", label: "Fornecedores", titulo: "Análise de Fornecedores", categoria: "Relatórios", href: "/relatorios?aba=fornecedores", icone: Factory, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
