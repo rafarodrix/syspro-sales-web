@@ -39,3 +39,37 @@ describe("participantes", () => {
     expect(r.linhas).toHaveLength(0);
   });
 });
+
+// Invariantes determinísticas independentes de bibliotecas externas.
+describe("invariantes de participantes", () => {
+  it("reconcilia itens, participantes e detalhes em todos os agrupamentos", () => {
+    const vendas = Array.from({ length: 48 }, (_, i) => venda(
+      `${String(i % 28 + 1).padStart(2, "0")}/12/2026`,
+      { empresa_id: i % 2 ? "a" : "b", cliente_nome: `Cliente ${i % 7}`, nf_numero: String(i), produto_id: String(i % 3) },
+    ));
+    for (const agrupamento of ["cliente", "dia", "mes", "detalhado"] as const) {
+      const resultado = analisarParticipantes(vendas, { ...filtros, agrupamento });
+      expect(resultado.itens).toBe(vendas.length);
+      expect(resultado.linhas.reduce((s, l) => s + l.itens, 0)).toBe(resultado.itens);
+      expect(resultado.linhas.reduce((s, l) => s + l.detalhes.length, 0)).toBe(resultado.itens);
+      expect(new Set(resultado.linhas.map(l => l.chave)).size).toBe(resultado.linhas.length);
+      expect(resultado.participantes).toBe(14);
+      expect(analisarParticipantes([...vendas].reverse(), { ...filtros, agrupamento }).participantes).toBe(resultado.participantes);
+    }
+  });
+});
+
+describe("busca unificada de participantes", () => {
+  const vendas = [venda("01/12/2026", {produto_descricao:"Banho pequeno porte", produto_departamento:"Banho e tosa", produto_codigo_auxiliar:"604941"}), venda("02/12/2026", {produto_descricao:"Ração", produto_departamento:"Alimentação"})];
+  const contatos = new Map([["a", [{codigo:"1",nome:"Maria Silva",telefone:"(34) 99672-0707"}]]]);
+  it.each(["banho","Maria banho","BANHO E TOSA","604941","racao"] )("filtra itens por %s", busca => {
+    expect(analisarParticipantes(vendas, {...filtros,busca}, contatos).itens).toBe(1);
+  });
+  it("localiza telefone sem pontuação", () => {
+    expect(analisarParticipantes(vendas, {...filtros,busca:"996720707"}, contatos).itens).toBe(2);
+  });
+  it("não inclui outros itens do cliente na exportação filtrada", () => {
+    const r = analisarParticipantes(vendas, {...filtros,busca:"banho"}, contatos);
+    expect(r.linhas[0].detalhes.map(d=>d.produto)).toEqual(["Banho pequeno porte"]);
+  });
+});

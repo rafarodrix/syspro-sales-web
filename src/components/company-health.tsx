@@ -1,34 +1,35 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
+const INTERVALO = 30_000;
+const RECUO = 60_000;
 type Estado = { id: string; status: "nao-verificado" | "indisponivel" | "credencial" | "configuracao" };
-export function CompanyHealth({ userId, empresas, selecionada }: { userId: string; empresas: readonly {id:string; razaoSocial:string}[]; selecionada?: string }) {
-  const [estados, setEstados] = useState<Estado[]>([]);
-  useEffect(() => {
-    let ativo = true;
-    let proximaConsulta = 0;
-    let controller: AbortController | null = null;
-    async function verificar() {
-      if (!ativo || controller || Date.now() < proximaConsulta || !navigator.onLine || document.visibilityState !== "visible") return;
-      proximaConsulta = Date.now() + 30000;
-      const atual = new AbortController();
-      controller = atual;
-      const timer = window.setTimeout(() => atual.abort(), 8000);
-      try {
-        const r = await fetch("/api/empresas/status", { cache: "no-store", signal: atual.signal });
-        if (r.status === 429) { proximaConsulta = Date.now() + 60000; return; }
-        if (!r.ok) return;
-        const dados = await r.json() as { estados: Estado[] };
-        if (ativo && Array.isArray(dados.estados)) setEstados(dados.estados);
-      } catch { /* No status inference from a failed local request. */ }
-      finally { window.clearTimeout(timer); controller = null; }
-    }
-    void verificar();
-    const timer = window.setInterval(verificar, 30000);
-    window.addEventListener("online", verificar);
-    document.addEventListener("visibilitychange", verificar);
-    return () => { ativo = false; controller?.abort(); window.clearInterval(timer); window.removeEventListener("online", verificar); document.removeEventListener("visibilitychange", verificar); };
-  }, [userId]);
+type Props = { userId: string; empresas: readonly {id:string; razaoSocial:string}[]; selecionada?: string };
+type Resposta = { estados: Estado[]; limitado: boolean };
+
+export function CompanyHealth({ userId, empresas, selecionada }: Props) {
+  const consulta = useQuery({
+    queryKey: ["empresas-status", userId, empresas.map(e=>e.id).sort()],
+    enabled: empresas.length > 0,
+    queryFn: async ({signal}): Promise<Resposta> => {
+      const r = await fetch("/api/empresas/status", { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) });
+      if (r.status === 429) return { estados: [], limitado: true };
+      if (r.status === 401 || r.status === 403) return { estados: [], limitado: false };
+      if (!r.ok) throw new Error("Status indisponível");
+      const dados = await r.json() as { estados: Estado[] };
+      if (!Array.isArray(dados.estados)) throw new Error("Resposta inválida");
+      return { estados: dados.estados, limitado: false };
+    },
+    staleTime: q => q.state.data?.limitado ? RECUO : INTERVALO,
+    refetchInterval: q => q.state.data?.limitado ? RECUO : INTERVALO,
+    refetchIntervalInBackground: false,
+    retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    gcTime: 60_000,
+  });
+  const estados = consulta.isError ? [] : consulta.data?.estados ?? [];
   const ids = selecionada === "todas" ? empresas.map(e => e.id) : (selecionada || empresas[0]?.id || "").split(",");
   const problemas = estados.filter(e => ids.includes(e.id) && e.status !== "nao-verificado" && empresas.some(emp => emp.id === e.id));
   if (!problemas.length) return null;

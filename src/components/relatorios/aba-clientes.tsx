@@ -27,6 +27,7 @@ import { exportarParaCSV } from "@/lib/exportar-csv";
 import { toast } from "sonner";
 import { Table2, Users } from "lucide-react";
 import { FiltroRelatorio } from "./filtro-relatorio";
+import { prepararPesquisa } from "@/lib/global-search";
 import { DataFilterBar } from "@/components/data-filter-bar";
 
 interface AbaClientesProps {
@@ -100,14 +101,11 @@ export function AbaClientes({
     [clientesFiltrados],
   );
   const notasAnterioresFiltradas = useMemo(() => {
-    const termo = busca.toLocaleUpperCase("pt-BR").trim();
+    const corresponde = prepararPesquisa(busca);
     return notasAnteriores.filter(
       (nota) =>
         (classe === "todas" || nomesFiltrados.has(nota.cliente)) &&
-        (!termo ||
-          [nota.cliente, nota.cidade, nota.uf].some((valor) =>
-            valor.toLocaleUpperCase("pt-BR").includes(termo),
-          )),
+        corresponde([{valor: nota.cliente}, {valor: nota.cidade}, {valor: nota.uf}]),
     );
   }, [notasAnteriores, nomesFiltrados, classe, busca]);
   const notasFiltradas = useMemo(
@@ -264,8 +262,8 @@ export function AbaClientes({
     <ReportVisaoProvider>
     <div className="flex flex-col gap-4">
       {barraVisao}
-      <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar cliente..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
-        {visao !== "rfm" && visao !== "participantes" && <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />}
+      {visao !== "participantes" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar cliente..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
+        {visao !== "rfm" && <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />}
         {visao === "sintetico" && <FiltroRelatorio
               rotulo="Ordenar clientes"
               valor={ordem}
@@ -279,10 +277,10 @@ export function AbaClientes({
                 { valor: "ultima", rotulo: "Compra mais recente" },
               ]}
             />}
-      </DataFilterBar>
+      </DataFilterBar>}
 
       {visao !== "participantes" && <p className="text-xs text-muted-foreground">Identificação por nome; consumidor genérico fora da frequência.</p>}
-      {visao === "participantes" && <VisaoParticipantes vendas={vendas} empresaId={empresaId} contexto={contexto} busca={busca}/> }
+      {visao === "participantes" && <VisaoParticipantes vendas={vendas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/> }
 
       {visao === "mix" && <VisaoComposicaoVendas vendas={notasFiltradas.flatMap(nota => nota.itens)} visao="clientes" />}
       {visao === "sintetico" ? (<div>

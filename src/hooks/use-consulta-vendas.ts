@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { VendaComEmpresa, VendaProduto } from "@/lib/syspro-api";
 import { buscarVendasApi } from "@/lib/vendas-client";
@@ -17,6 +18,7 @@ interface ConsultaParams {
 }
 
 export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: string, initialVendasAnteriores: Venda[] = [], initialComparacaoDisponivel = true, comparacaoInicial?: { empresaId: string; periodo: Periodo }) {
+  const queryClient = useQueryClient();
   const [vendas, setVendas] = useState<Venda[]>(initialVendas);
   const [vendasAnteriores, setVendasAnteriores] = useState<Venda[]>(initialVendasAnteriores);
   const [erro, setErro] = useState<string | null>(initialError ?? null);
@@ -40,7 +42,7 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
     const controller = new AbortController();
     abortController.current = controller;
     const vigente = () => id === consultaId.current && !controller.signal.aborted;
-    void buscarVendasApi(empresaComparacaoInicial, { inicial: inicioComparacaoInicial, final: fimComparacaoInicial }, { signal: controller.signal })
+    void buscarVendasApi(empresaComparacaoInicial, { inicial: inicioComparacaoInicial, final: fimComparacaoInicial }, { signal: controller.signal, queryClient })
       .then(dados => {
         if (!vigente()) return;
         setVendasAnteriores(dados);
@@ -49,7 +51,7 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
       .catch(() => { if (vigente()) setComparacaoDisponivel(false); })
       .finally(() => { if (vigente()) { setComparando(false); abortController.current = null; } });
     return () => controller.abort();
-  }, [empresaComparacaoInicial, inicioComparacaoInicial, fimComparacaoInicial]);
+  }, [empresaComparacaoInicial, inicioComparacaoInicial, fimComparacaoInicial, queryClient]);
 
   const consultar = useCallback(async ({
     empresaId,
@@ -74,7 +76,7 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
     let atualConcluido = false;
     const vigente = () => !controller.signal.aborted && idAtual === consultaId.current;
     try {
-      const dadosAtuais = await buscarVendasApi(empresaId, periodo, { forcarAtualizacao, signal: controller.signal });
+      const dadosAtuais = await buscarVendasApi(empresaId, periodo, { forcarAtualizacao, signal: controller.signal, queryClient });
       controller.signal.throwIfAborted();
       if (idAtual !== consultaId.current) throw new DOMException("Consulta substituída.", "AbortError");
       setVendas(dadosAtuais);
@@ -83,7 +85,7 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
       salvarPeriodoCookie(periodo);
       atualConcluido = true;
       if (periodoAnterior) {
-        void buscarVendasApi(empresaId, periodoAnterior, { forcarAtualizacao, signal: controller.signal })
+        void buscarVendasApi(empresaId, periodoAnterior, { forcarAtualizacao, signal: controller.signal, queryClient })
           .then(dados => {
             if (!vigente()) return;
             setVendasAnteriores(dados);
@@ -106,7 +108,7 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
         if (!atualConcluido || !periodoAnterior) { setComparando(false); abortController.current = null; }
       }
     }
-  }, []);
+  }, [queryClient]);
 
   return { vendas, vendasAnteriores, comparacaoDisponivel, comparando, consultadoEm, erro, loading, consultar };
 }

@@ -2,9 +2,11 @@ import type { VendaComEmpresa } from "@/lib/syspro-api";
 import { dataCompraIso } from "@/lib/clientes-frequencia";
 import { normalizarNomeCliente, type ContatoCliente } from "@/lib/itens-por-cliente";
 import { isClienteConsumidorGenerico } from "@/lib/vendas";
+import { normalizarPesquisa as termo, prepararPesquisa } from "@/lib/global-search";
 
 export type AgrupamentoParticipantes = "cliente" | "dia" | "mes" | "detalhado";
 export interface FiltrosParticipantes {
+  busca?: string;
   produto: string;
   departamento: string;
   produtosSelecionados?: string[];
@@ -24,7 +26,6 @@ export interface LinhaParticipante {
   empresa: string;
   detalhes: { data: string; produto: string; departamento: string; documento: string }[];
 }
-const termo = (valor: string) => valor.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 
 export function chaveProdutoParticipante(venda: VendaComEmpresa): string {
   return JSON.stringify([venda.empresa_id || venda.empresa_codigo, venda.produto_id, venda.produto_descricao]);
@@ -54,6 +55,7 @@ export function analisarParticipantes(
   const departamentosFiltro = new Set(filtros.departamentosSelecionados);
   const buscaProduto = termo(filtros.produto);
   const buscaCliente = termo(filtros.cliente);
+  const corresponde = prepararPesquisa(filtros.busca ?? "");
   let semData = 0;
   let itens = 0;
   for (const [indice, venda] of vendas.entries()) {
@@ -64,10 +66,16 @@ export function analisarParticipantes(
     if (departamentosFiltro.size && !departamentosFiltro.has(venda.produto_departamento)) continue;
     if (filtros.departamento && venda.produto_departamento !== filtros.departamento) continue;
     if (!termo(nome).includes(buscaCliente)) continue;
-    const data = dataCompraIso(venda.nf_dt_emissao);
-    if (!data) { semData++; continue; }
     const empresa = venda.empresa_id || venda.empresa_codigo;
     const contato = contatos.get(empresa)?.get(nome);
+    if (!corresponde([
+      { valor: nome }, { valor: contato?.telefone, tipo: "telefone" },
+      { valor: venda.produto_descricao }, { valor: venda.produto_id, tipo: "codigo" },
+      { valor: venda.produto_codigo_auxiliar, tipo: "codigo" }, { valor: venda.produto_departamento },
+      { valor: venda.empresa_nome }, { valor: venda.empresa_razao }, { valor: venda.nf_numero, tipo: "codigo" },
+    ])) continue;
+    const data = dataCompraIso(venda.nf_dt_emissao);
+    if (!data) { semData++; continue; }
     const identidade = JSON.stringify([empresa, nome, venda.cliente_cidade, venda.cliente_uf]);
     participantes.add(identidade);
     itens++;
