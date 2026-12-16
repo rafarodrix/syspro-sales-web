@@ -15,7 +15,7 @@ interface FeedbackStateProps {
 }
 
 /** Estado padronizado para resultados vazios e falhas recuperáveis das consultas. */
-export function FeedbackState({ variant, title, description, onRetry, retryLabel = "Tentar novamente", action, compact = false }: FeedbackStateProps) {
+export function FeedbackState({ variant, title, description, onRetry, retryLabel = "Tentar novamente", action, compact = true }: FeedbackStateProps) {
   const isError = variant === "error";
   const isLoading = variant === "loading";
   const Icon = isError ? AlertCircle : LoaderCircle;
@@ -28,11 +28,11 @@ export function FeedbackState({ variant, title, description, onRetry, retryLabel
       {(isError || isLoading) && <Icon className={`size-5 ${isError ? "text-negativo" : "text-muted-foreground"} ${isLoading ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />}
       <div className="space-y-1" role={isError ? "alert" : "status"}>
         <p className={`text-sm font-semibold ${isError ? "text-negativo" : "text-foreground"}`}>{title}</p>
-        {description ? <p className="max-w-md break-words text-sm text-muted-foreground">{description}</p> : null}
+        {description ? <p className="max-w-md break-words text-xs text-muted-foreground">{description}</p> : null}
       </div>
       {!isLoading && action}
       {!isLoading && onRetry ? (
-        <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1.5 sm:min-h-9" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1.5 text-xs sm:min-h-9" onClick={onRetry}>
           {retryLabel}
         </Button>
       ) : null}
