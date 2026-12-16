@@ -358,7 +358,7 @@ export function EntregasView({
           </DataFilterBar>
 
           {!loading && !erro && periodoConsultado && visao==="sintetico" ? <>
-            <ReportTable caption="Entregadores — Sintético" preferenceId={`entregadores-sintetico:${empresaId}`} data={ranking} rowKey={p=>p.chave} columns={[
+            <ReportTable caption="Entregadores — Sintético" exportObservacoes="Tempo saída → fechamento por pedido entregue com horários válidos. Não mede duração de viagens nem jornada do entregador." preferenceId={`entregadores-sintetico:${empresaId}`} data={ranking} rowKey={p=>p.chave} columns={[
               {id:"entregador",header:"Entregador",kind:"name",value:p=>p.entregador,cell:p=><button type="button" className="hover:underline" onClick={()=>{setResponsavel(p.chave);setVisao("analitico");setBusca("");setStatus("todos");setLegenda("todas");setApenasEstourados(false);}}>{p.entregador}</button>},
               {id:"pedidos",header:"Pedidos",kind:"number",value:p=>p.pedidos,cell:p=>p.pedidos},
               {id:"entregues",header:"Entregues",kind:"number",value:p=>p.entregues,cell:p=>p.entregues},
@@ -374,6 +374,7 @@ export function EntregasView({
               <ReportTable<LinhaPedido>
                 label="pedidos"
                 caption="Entregas — Analítico"
+                exportObservacoes="Uma linha por pedido identificado. Tempos de etapa são intervalos registrados, não tempo efetivo de trabalho. Limites operacionais provisórios: 15/30/50 minutos."
                 preferenceId={`entregas-pedidos:${empresaId}`}
                 data={linhasFiltradas}
                 rowKey={(linha) => linha.idPedido ?? `${linha.empresaCodigo}-${linha.dataVenda}-${linha.numero}`}
@@ -483,6 +484,7 @@ export function EntregasView({
                     kind: "name",
                     className: "w-24 whitespace-nowrap",
                     value: (linha) => linha.status2,
+                    exportValue: (linha) => rotuloLegenda(linha),
                     cell: (linha) => (
                       <Badge variant={badgeLegenda(linha.status2)}>
                         {rotuloLegenda(linha)}
@@ -495,7 +497,7 @@ export function EntregasView({
             <FeedbackState
               variant="empty"
               title="Nenhum pedido encontrado"
-              description={linhas.length ? `${formatarNumero(linhas.length, 0)} registro(s) recebidos do Syspro, mas nenhum corresponde aos filtros atuais.` : "O Syspro não retornou pedidos para esta empresa e período."}
+              description={linhas.length ? "Ajuste os filtros." : "Sem pedidos no período."}
               action={linhas.length ? <button type="button" className="min-h-11 rounded-md px-3 text-sm font-medium text-primary underline underline-offset-4" onClick={() => { setBusca(""); setResponsavel(null); setStatus("todos"); setLegenda("todas"); setApenasEstourados(false); setDocumento("todos"); setAtendimento("todos"); }}>Limpar filtros</button> : undefined}
             />
           ) : (
