@@ -754,7 +754,7 @@ export function classificarProdutosABC(
   };
 }
 
-export function analiseDepartamentos(vendas: VendaProduto[]): ItemDepartamentoAnalise[] {
+export function analiseDepartamentos(vendas: VendaProduto[], dimensao: (venda: VendaProduto) => string = venda => venda.produto_departamento?.trim() || "Sem departamento"): ItemDepartamentoAnalise[] {
   const deptosMap = new Map<
     string,
     {
@@ -781,7 +781,7 @@ export function analiseDepartamentos(vendas: VendaProduto[]): ItemDepartamentoAn
   let faturamentoTotal = 0;
 
   for (const venda of vendas) {
-    const nomeDepto = venda.produto_departamento?.trim() || "Sem departamento";
+    const nomeDepto = dimensao(venda);
     const total = valorItem(venda);
     const qtd = paraNumero(venda.produto_qtde);
     const idProd = normalizarCodigoProduto(venda.produto_id);
