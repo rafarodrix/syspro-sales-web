@@ -73,3 +73,37 @@ describe("busca unificada de participantes", () => {
     expect(r.linhas[0].detalhes.map(d=>d.produto)).toEqual(["Banho pequeno porte"]);
   });
 });
+
+describe("histórico comercial de itens", () => {
+  it("inclui consumidor genérico e data inválida sem inflar clientes identificados", () => {
+    const vendas = [
+      venda("01/12/2026"),
+      venda("02/12/2026", {cliente_nome:"CONSUMIDOR"}),
+      venda("31/02/2026", {cliente_nome:"Maria Silva"}),
+    ];
+    const r = analisarParticipantes(vendas, {...filtros, historico:true, agrupamento:"detalhado"});
+    expect(r.itens).toBe(3);
+    expect(r.participantes).toBe(1);
+    expect(r.semData).toBe(1);
+    expect(r.linhas).toHaveLength(3);
+    expect(r.linhas.reduce((s,l)=>s+l.faturamento,0)).toBe(30);
+  });
+  it("agrupa por item sem misturar empresas e preserva detalhes de cada cliente", () => {
+    const vendas = [
+      venda("01/12/2026"),
+      venda("02/12/2026",{cliente_nome:"Outro cliente"}),
+      venda("02/12/2026",{empresa_id:"b"}),
+    ];
+    const r = analisarParticipantes(vendas,{...filtros,historico:true,agrupamento:"item"});
+    expect(r.linhas).toHaveLength(2);
+    expect(r.linhas.reduce((s,l)=>s+l.itens,0)).toBe(3);
+    expect(r.linhas.reduce((s,l)=>s+l.detalhes.length,0)).toBe(3);
+    expect(r.linhas.every(l=>l.cliente==="")).toBe(true);
+  });
+  it("agrupa por dia no escopo da empresa e mantém o valor integral", () => {
+    const r = analisarParticipantes([venda("01/12/2026"),venda("01/12/2026",{cliente_nome:"Outro cliente"})], {...filtros,historico:true,agrupamento:"dia"});
+    expect(r.linhas).toHaveLength(1);
+    expect(r.linhas[0].itens).toBe(2);
+    expect(r.linhas[0].faturamento).toBe(20);
+  });
+});
