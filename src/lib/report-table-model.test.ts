@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { constructTable } from "@tanstack/react-table";
+import { renderReportTableModel } from "./report-table-test-support";
 import { reportFeatures, reportColumnDefs } from "./report-table-model";
 import { ordenarRegistros } from "./table-engine";
 import { calcularPaginacao } from "./pagination";
@@ -14,7 +14,7 @@ const columns = [
 
 function modelo(data: Linha[], id: "nome" | "valor", desc: boolean, page: number, size: number) {
   const recorte = calcularPaginacao(data.length, page, size);
-  return constructTable({
+  return renderReportTableModel({
     features: reportFeatures,
     data,
     columns: reportColumnDefs(columns, desc),
@@ -25,7 +25,7 @@ function modelo(data: Linha[], id: "nome" | "valor", desc: boolean, page: number
       columnVisibility: { id: false },
     },
     autoResetPageIndex: false,
-  });
+  }, table => table);
 }
 
 describe("paridade do modelo TanStack de relatórios", () => {
