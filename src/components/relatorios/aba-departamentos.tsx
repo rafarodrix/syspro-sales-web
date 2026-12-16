@@ -144,8 +144,9 @@ export function AbaDepartamentos({
           <ReportTable
             caption="Produtos por departamento"
             data={itensVisiveis}
-            rowKey={(item) => `${item.departamento}-${item.id}`}
+            rowKey={(item) => JSON.stringify([item.departamento,item.chave ?? item.id])}
             columns={[
+                { id: "empresa", header: "Empresa", kind: "name", value: item => item.empresaNome ?? "", cell: item => item.empresaNome ?? "—" },
               {
                 id: "departamento",
                 header: <>Departamento</>,
