@@ -9,12 +9,14 @@ import type { VendaComEmpresa } from "@/lib/syspro-api";
 import type { ContatoCliente } from "@/lib/itens-por-cliente";
 import type { ContextoExportacao } from "./exportar-visao";
 import { analisarParticipantes, chaveProdutoParticipante, type AgrupamentoParticipantes } from "@/lib/participantes";
+import { toast } from "sonner";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 
 export function VisaoParticipantes({ vendas, empresaId, contexto, busca }: {
   vendas: VendaComEmpresa[]; empresaId: string; contexto: ContextoExportacao; busca: string;
 }) {
   const [produto, setProduto] = useState("");
+  const [buscaOpcoes, setBuscaOpcoes] = useState("");
   const [produtosSelecionados, setProdutosSelecionados] = useState<string[]>([]);
   const [departamentosSelecionados, setDepartamentosSelecionados] = useState<string[]>([]);
   const [agrupamento, setAgrupamento] = useState<AgrupamentoParticipantes>("cliente");
@@ -82,19 +84,20 @@ export function VisaoParticipantes({ vendas, empresaId, contexto, busca }: {
   return <div className="flex min-w-0 flex-col gap-3">
     <div className="flex flex-wrap items-center gap-2">
       <Input aria-label="Produto ou serviço" placeholder="Produto ou serviço" value={produto} onChange={e => setProduto(e.target.value)} className="w-full sm:w-64"/>
-      <details className="text-xs"><summary className="cursor-pointer">Produtos ({produtosSelecionados.length})</summary><div className="max-h-48 overflow-auto">{produtos.filter(([,nome])=>nome.toLocaleLowerCase("pt-BR").includes(produto.toLocaleLowerCase("pt-BR"))).map(([id,nome])=><label key={id} className="flex gap-2 py-1"><input type="checkbox" checked={produtosSelecionados.includes(id)} onChange={e=>setProdutosSelecionados(atual=>e.target.checked?[...atual,id]:atual.filter(v=>v!==id))}/>{nome}</label>)}</div></details>
+      <details className="text-xs"><summary className="cursor-pointer">Produtos ({produtosSelecionados.length})</summary><Input aria-label="Pesquisar opções de produto" placeholder="Nome ou código" value={buscaOpcoes} onChange={e=>setBuscaOpcoes(e.target.value)}/><div className="max-h-48 overflow-auto">{produtos.filter(([id,nome])=>[id,nome].join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").includes(buscaOpcoes.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR"))).map(([id,nome])=><label key={id} className="flex gap-2 py-1"><input type="checkbox" checked={produtosSelecionados.includes(id)} onChange={e=>setProdutosSelecionados(atual=>e.target.checked?[...atual,id]:atual.filter(v=>v!==id))}/>{nome}</label>)}</div></details>
       <details className="text-xs"><summary className="cursor-pointer">Departamentos ({departamentosSelecionados.length})</summary><div className="max-h-48 overflow-auto">{departamentos.map(d=><label key={d} className="flex gap-2 py-1"><input type="checkbox" checked={departamentosSelecionados.includes(d)} onChange={e=>setDepartamentosSelecionados(atual=>e.target.checked?[...atual,d]:atual.filter(v=>v!==d))}/>{d}</label>)}</div></details>
       <FiltroRelatorio rotulo="Agrupar por" valor={agrupamento} onChange={v => setAgrupamento(v as AgrupamentoParticipantes)} opcoes={[{valor:"cliente",rotulo:"Cliente"},{valor:"dia",rotulo:"Dia"},{valor:"mes",rotulo:"Mês"},{valor:"detalhado",rotulo:"Detalhado"}]}/>
-      <Button variant="ghost" size="sm" onClick={()=>{setProduto("");setProdutosSelecionados([]);setDepartamentosSelecionados([]);setAgrupamento("cliente");}}>Limpar filtros</Button>
+      <Button variant="ghost" size="sm" onClick={()=>{setProduto("");setBuscaOpcoes("");setProdutosSelecionados([]);setDepartamentosSelecionados([]);setAgrupamento("cliente");}}>Limpar filtros</Button>
     </div>
     <ReportMetricStrip items={[{label:"Participantes estimados",value:resultado.participantes},{label:"Itens",value:resultado.itens}]}/>
     <p className="text-xs text-muted-foreground">Data de emissão • Identificação por nome</p>
     {!escopo ? <p role="status" className="text-xs text-muted-foreground">Selecione uma empresa para consultar telefones.</p> : cadastro?.chave !== chaveEscopo ? <p role="status" className="text-xs text-muted-foreground">Consultando telefones…</p> : cadastro.erro ? <p role="status" className="text-xs text-muted-foreground">Telefones parcialmente indisponíveis.</p> : null}
     {resultado.semData > 0 && <p role="status" className="text-xs text-muted-foreground">{resultado.semData} itens sem data válida.</p>}
-    <ReportTable data={resultado.linhas} rowKey={r => r.chave} preferenceId={"participantes-" + agrupamento} label="registros" renderDetalhe={r=><div className="space-y-1">{r.detalhes.map((d,i)=><p key={i}>{formatarDataInputParaBR(d.data)} · {d.produto} · {d.departamento} · Doc. {d.documento}</p>)}</div>} exportObservacoes="Data de emissão, não de execução. Identificação estimada por nome, empresa e cidade; telefones ambíguos omitidos." columns={[
+    <ReportTable data={resultado.linhas} rowKey={r => r.chave} preferenceId={"participantes-" + agrupamento} label="registros" hiddenColumnIds={agrupamento==="cliente"?["periodo"]:[]} exportExtras={[{id:"participantes-detalhes-xlsx",titulo:"Serviços detalhados (.xlsx)",descricao:"",onSelect:()=>{void (async()=>{try { const {exportarParaXlsx}=await import("@/lib/exportar-xlsx"); exportarParaXlsx(`participantes-detalhes-${contexto.periodo.inicial}-${contexto.periodo.final}`,["Empresa","Cliente","Telefone","Data de emissão","Produto / serviço","Departamento","Documento"],resultado.linhas.flatMap(r=>r.detalhes.map(d=>[r.empresa,r.cliente,r.telefone,d.data,d.produto,d.departamento,d.documento]))); } catch {toast.error("Falha ao exportar detalhes.");}})();}}]} renderDetalhe={r=><div className="space-y-1">{r.detalhes.map((d,i)=><p key={i}>{formatarDataInputParaBR(d.data)} · {d.produto} · {d.departamento} · Doc. {d.documento}</p>)}</div>} exportObservacoes="Data de emissão, não de execução. Identificação estimada por nome, empresa e cidade; telefones ambíguos omitidos." columns={[
       {id:"empresa",header:"Empresa",kind:"name",value:r=>r.empresa,cell:r=>r.empresa},
       {id:"cliente",header:"Cliente",kind:"name",value:r=>r.cliente,cell:r=>r.cliente},
       {id:"telefone",header:"Telefone",kind:"name",value:r=>r.telefone,cell:r=>r.telefone || "—"},
+      {id:"periodo",header:"Período",kind:"name",value:r=>r.periodo,cell:r=>r.periodo.length===7?r.periodo.slice(5)+"/"+r.periodo.slice(0,4):r.periodo?formatarDataInputParaBR(r.periodo):"—"},
       {id:"datas",header:"Datas de emissão",kind:"name",value:r=>r.datas.map(formatarDataInputParaBR).join(", "),cell:r=>r.datas.map(formatarDataInputParaBR).join(", ")},
       {id:"produtos",header:"Produtos / serviços",kind:"name",value:r=>r.produtos.join(", "),cell:r=>r.produtos.join(", ")},
       {id:"departamentos",header:"Departamentos",kind:"name",value:r=>r.departamentos.join(", "),cell:r=>r.departamentos.join(", ")},
