@@ -3,12 +3,6 @@ import { aguardarConsulta } from "@/lib/consulta-compartilhada";
 import { ResumoVendas } from "@/lib/vendas";
 import type { Periodo } from "@/components/date-range-filter";
 import type { VendaProduto } from "@/lib/syspro-api";
-import {
-  chaveConsulta,
-  executarDeduplicado,
-  invalidarCache,
-  lerCache,
-} from "@/lib/cache-consulta";
 
 export interface RespostaVendasApi {
   vendas: VendaProduto[];
@@ -20,12 +14,7 @@ export interface RespostaVendasApi {
 const TTL_VENDAS_MS = 5 * 60_000;
 
 export function chaveVendas(empresaId: string, periodo: Periodo): string {
-  return chaveConsulta({
-    recurso: "vendas",
-    empresa: empresaId,
-    inicial: periodo.inicial,
-    final: periodo.final,
-  });
+  return JSON.stringify([empresaId, periodo.inicial, periodo.final]);
 }
 
 async function requisitarVendas(
@@ -65,7 +54,7 @@ async function requisitarVendas(
 export async function buscarVendasApi(
   empresaId: string,
   periodo: Periodo,
-  opcoes?: { forcarAtualizacao?: boolean; signal?: AbortSignal; queryClient?: QueryClient }
+  opcoes: { forcarAtualizacao?: boolean; signal?: AbortSignal; queryClient: QueryClient }
 ): Promise<VendaProduto[]> {
   if (!empresaId || !periodo.inicial || !periodo.final) {
     throw new Error("Empresa e período são obrigatórios para a consulta.");
@@ -73,7 +62,7 @@ export async function buscarVendasApi(
 
   opcoes?.signal?.throwIfAborted();
   const chave = chaveVendas(empresaId, periodo);
-  if (opcoes?.queryClient) {
+  {
     const client = opcoes.queryClient;
     const queryKey = ["vendas", chave] as const;
     if (opcoes.forcarAtualizacao) {
@@ -90,12 +79,4 @@ export async function buscarVendasApi(
     });
     return aguardarConsulta(voo, opcoes.signal);
   }
-  if (opcoes?.forcarAtualizacao) invalidarCache(chave);
-
-  const emCache = lerCache<VendaProduto[]>(chave, TTL_VENDAS_MS);
-  if (emCache) return emCache.dados;
-
-  // O cancelamento do consumidor não cancela uma consulta compartilhada.
-  const voo = executarDeduplicado(chave, () => requisitarVendas(empresaId, periodo, { forcarAtualizacao: opcoes?.forcarAtualizacao }));
-  return aguardarConsulta(voo, opcoes?.signal);
 }
