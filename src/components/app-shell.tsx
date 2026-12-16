@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -65,7 +66,16 @@ function extrairIniciais(nome: string): string {
   return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
 }
 
-export function AppShell({
+export function AppShell(props: AppShellProps) {
+  return <AuthenticatedShell key={JSON.stringify([props.userId, props.userRole, props.empresas.map(e => e.id).sort()])} {...props} />;
+}
+
+function AuthenticatedShell(props: AppShellProps) {
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }));
+  return <QueryClientProvider client={client}><AppShellContent {...props}/></QueryClientProvider>;
+}
+
+function AppShellContent({
   userId,
   workspaceInicial,
   userName,
