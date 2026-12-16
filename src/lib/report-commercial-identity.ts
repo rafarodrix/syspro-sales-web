@@ -11,7 +11,8 @@ export function identidadeItem(v: VendaComEmpresa): string {
   return JSON.stringify([unidadeComercial(v),codigo || nome(v.produto_descricao),nome(v.produto_un) || "UN"]);
 }
 export function identidadeCliente(v: VendaComEmpresa): string {
-  return JSON.stringify([unidadeComercial(v),nome(v.cliente_nome),nome(v.cliente_cidade),nome(v.cliente_uf)]);
+  const cliente = nome(v.cliente_nome) || "CLIENTE NÃO IDENTIFICADO";
+  return JSON.stringify([unidadeComercial(v),cliente.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Z0-9]/g,""),nome(v.cliente_cidade),nome(v.cliente_uf)]);
 }
 export function identidadeVendedor(v: VendaComEmpresa): string {
   return JSON.stringify([unidadeComercial(v),nome(v.vendedor_nome)]);
