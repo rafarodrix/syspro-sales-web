@@ -28,6 +28,7 @@ const PADRAO_DATA = /^\d{4}-\d{2}-\d{2}$/;
 function montarSql(inicial: string, final: string): string {
   return [
     "select",
+    "  p.ID_PEDIDO as id_pedido,",
     "  p.NUMERO as numero,",
     "  p.PARTICIPANTE_NOME as cliente,",
     "  p.DT_VENDA as data_venda,",
@@ -66,6 +67,10 @@ function normalizarPedido(registro: Record<string, unknown>): PedidoSyspro | nul
   if (!numero) return null;
   return {
     numero,
+    idPedido: texto(registro.id_pedido) ?? undefined,
+    quantidadeLinhas: null,
+    quantidadeProdutos: null,
+    quantidadeUnidades: null,
     cliente: texto(registro.cliente) ?? "—",
     dataVenda: normalizarDataIso(String(registro.data_venda ?? "")),
     horaVenda: texto(registro.hora_venda),
