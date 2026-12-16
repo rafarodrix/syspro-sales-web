@@ -10,7 +10,7 @@ import { TablePagination } from "@/components/table-pagination";
 import { toast } from "sonner";
 import { SeletorMultiplo } from "./seletor-multiplo";
 import type { VendaAgrupada } from "@/lib/vendas";
-import { paraNumero, valorItem } from "@/lib/vendas";
+import { formatarDataInputParaBR, paraNumero, valorItem } from "@/lib/vendas";
 import { ExportarVisao, type ContextoExportacao } from "./exportar-visao";
 
 type DimensaoNota = "vendedor" | "cliente" | "cidade";
@@ -230,7 +230,7 @@ export function VisaoAnaliticaNotas({
                 return (
                   <Fragment key={nota.id}><tr className="border-b last:border-0 hover:bg-muted/20">
                     <td className="p-3 font-mono font-semibold text-foreground">{expandirItens ? <Button variant="link" size="sm" aria-label={`Itens da nota ${nota.numero}`} aria-expanded={notaAberta === nota.id} onClick={() => setNotaAberta(notaAberta === nota.id ? null : nota.id)}>{nota.numero}</Button> : nota.numero}</td>
-                    <td className="whitespace-nowrap p-3 text-muted-foreground">{nota.emissao}</td>
+                    <td className="whitespace-nowrap p-3 text-muted-foreground">{formatarDataInputParaBR(nota.emissao)}</td>
                     {exibirColunaDimensao && (
                       <td className="p-3 font-medium">{String(nota[dimensaoChave])}</td>
                     )}
