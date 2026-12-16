@@ -32,6 +32,8 @@ export const SLA_ENTREGA = {
 export interface PedidoSyspro {
   numero: string;
   idPedido?: string;
+  idSeparador?: string;
+  idEntregador?: string;
   quantidadeLinhas?: number | null;
   quantidadeProdutos?: number | null;
   quantidadeUnidades?: number | null;
@@ -505,7 +507,7 @@ export function resumirSeparadores(pedidos: PedidoSyspro[]) {
   for (const pedido of pedidos) {
     const nome = pedido.separador?.trim();
     if (!nome || !pedido.horaConferido) continue;
-    const chave = JSON.stringify([pedido.empresaCodigo, nome]);
+    const chave = JSON.stringify([pedido.empresaCodigo, pedido.idSeparador || nome]);
     const lista = grupos.get(chave) ?? [];
     lista.push(pedido);
     grupos.set(chave, lista);
@@ -517,4 +519,39 @@ export function resumirSeparadores(pedidos: PedidoSyspro[]) {
     const itens = validas.reduce((s,m)=>s+m.itens!,0);
     return {chave, separador:lista[0].separador!, pedidos:lista.length, medidos:validas.length, itens:validas.length ? itens : null, minutos:validas.length ? minutos : null, itensHora:minutos > 0 ? itens*60/minutos : null};
   });
+}
+
+/** Identidade da operação: a entrega não é uma medida de tempo trabalhado. */
+export function resumirEntregadores(pedidos: readonly PedidoSyspro[]) {
+  const grupos = new Map<string, PedidoSyspro[]>();
+  for (const p of pedidos) {
+    if (!p.entrega || tipoDocumento(p) !== "pedido" || emLancamento(p)) continue;
+    const chave = JSON.stringify([p.empresaCodigo, p.idEntregador || p.entregador?.trim() || null]);
+    const lista = grupos.get(chave) ?? [];
+    lista.push(p);
+    grupos.set(chave, lista);
+  }
+  return [...grupos].map(([chave, lista]) => {
+    const entregues = lista.filter(p => situacaoPedido(p) === "entregue");
+    const medidas = entregues.map(p => minutosEntre(p.horaSaida,p.horaFechamento)).filter((v): v is number => v !== null && v > 0);
+    return {
+      chave, entregador: lista[0].entregador?.trim() || "Sem identificação",
+      pedidos: lista.length, entregues: entregues.length,
+      emRota: lista.filter(p => situacaoPedido(p) === "em-rota").length,
+      desistencias: lista.filter(p => p.horaSaida && situacaoPedido(p) === "cancelado").length,
+      medidos: medidas.length, mediaSaidaFechamento: media(medidas),
+      cobertura: entregues.length ? medidas.length / entregues.length * 100 : null,
+    };
+  }).sort((a,b)=>b.entregues-a.entregues);
+}
+
+export function coberturaPedidos(pedidos: readonly PedidoSyspro[]) {
+  return {
+    total: pedidos.length,
+    itens: pedidos.filter(p=>p.quantidadeLinhas != null).length,
+    separador: pedidos.filter(p=>Boolean(p.idSeparador || p.separador?.trim())).length,
+    inicio: pedidos.filter(p=>horaParaMinutos(p.horaSeparacao) !== null).length,
+    tempoEfetivo: pedidos.filter(p=>analisarSeparacao(p).efetivo !== null).length,
+    entregador: pedidos.filter(p=>Boolean(p.idEntregador || p.entregador?.trim())).length,
+  };
 }
