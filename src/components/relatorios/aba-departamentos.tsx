@@ -15,7 +15,6 @@ import { DataBarPercent } from "./data-bar-percent";
 import { ReportViewSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { VisaoComparativoDimensao } from "./visao-comparativo-dimensao";
-import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
 import type { VendaProduto } from "@/lib/syspro-api";
 import { FiltroRelatorio } from "./filtro-relatorio";
 
@@ -40,7 +39,7 @@ export function AbaDepartamentos({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao, setVisao] = useState<"sintetico" | "analitico" | "comparativo" | "mix" | "historico">("sintetico");
+  const [visao, setVisao] = useState<"sintetico" | "analitico" | "comparativo" | "historico">("sintetico");
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [ordenacao, setOrdenacao] = useState<"faturamento" | "desconto" | "margem" | "produtos">("faturamento");
   const deptosOrdenados = useMemo(() => {
@@ -80,7 +79,6 @@ export function AbaDepartamentos({
           { value: "analitico", label: "Resumo por item", icon: FileText },
           { value: "historico", label: "Histórico", icon: FileText },
           { value: "comparativo", label: "Comparativo", icon: ArrowLeftRight },
-          { value: "mix", label: "Mercados", icon: LayoutList },
         ]}
         onViewChange={(novaVisao) => {
           setSelecionado(null);
@@ -119,7 +117,6 @@ export function AbaDepartamentos({
       </DataFilterBar>}
 
       {visao === "historico" && <VisaoParticipantes vendas={vendas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/>}
-      {visao === "mix" && <VisaoComposicaoVendas vendas={vendas} visao="departamentos" busca={busca} />}
       {visao === "comparativo" ? (
         <VisaoComparativoDimensao
           rotuloDimensao="Departamento"
