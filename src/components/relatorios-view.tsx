@@ -1024,10 +1024,10 @@ export function RelatoriosView({
           </select>
         </label>
         <PageHeader
-          titulo={relatorioAtivo?.label ?? "Relatório Analítico"}
-          meta={<><span className="block font-medium text-foreground">{rotuloEmpresa}</span><span className="block">Período aplicado: {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}</span></>}
+          titulo={relatorioAtivo?.label ?? "Relatórios"}
+          meta={<>{rotuloEmpresa} · {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}{consultadoEm ? ` · ${consultadoEm.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}` : ""}</>}
           acoes={
-            <Button type="button" size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" aria-pressed={visaoFavorita}
+            <Button type="button" size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" aria-pressed={visaoFavorita} aria-label={visaoFavorita?"Remover favorito":"Favoritar visão"} title={visaoFavorita?"Remover favorito":"Favoritar visão"}
               onClick={() => {
                 const proximo = !visaoFavorita;
                 try {
@@ -1039,7 +1039,7 @@ export function RelatoriosView({
                 }
               }}>
               <Star className={`size-4 ${visaoFavorita ? "fill-current text-atencao" : ""}`} aria-hidden="true" />
-              {visaoFavorita ? "Favorita" : "Favoritar visão"}
+              
             </Button>
           }
         />
@@ -1057,23 +1057,22 @@ export function RelatoriosView({
               (comparacaoPersonalizada.inicial !== periodoAnterior?.inicial ||
                 comparacaoPersonalizada.final !== periodoAnterior?.final)) ? (
               <p role="status" className="text-xs text-muted-foreground">
-                Alterações pendentes. Os resultados continuam no período aplicado. Clique em Consultar para atualizar.
+                Filtros alterados. Consulte para atualizar.
               </p>
             ) : null}
             {abaAtiva !== "margens" && !comparacaoDisponivel && !comparando && !loading && !erro ? (
               <p className="text-[length:var(--texto-xs)] text-muted-foreground" role="status">
-                Comparativo indisponível neste recorte — os números do período
-                atual seguem válidos.
+                Comparativo indisponível.
               </p>
             ) : null}
             
         </div>
 
-        {comparando && !loading && !erro && <p role="status" className="text-xs text-muted-foreground">Carregando comparativo. Os resultados atuais já estão disponíveis.</p>}
+        {comparando && !loading && !erro && <p role="status" className="text-xs text-muted-foreground">Carregando comparativo…</p>}
         {erro ? (
           <FeedbackState
             variant="error"
-            title="Não foi possível atualizar os relatórios"
+            title="Falha na consulta"
             description={erro}
             onRetry={() => consultar()}
           />
@@ -1090,7 +1089,7 @@ export function RelatoriosView({
               <FeedbackState
                 variant="empty"
                 title="Nenhuma venda encontrada"
-                description="Ajuste o período ou selecione outra empresa para consultar os relatórios."
+                description="Altere o período ou a empresa."
                 onRetry={() => consultar()}
                 retryLabel="Consultar novamente"
               />
@@ -1099,7 +1098,7 @@ export function RelatoriosView({
                 {/* Indicadores fora do bloco de resultados. */}
                 {abaAtiva !== "margens" && variacoesPeriodo && (
                   <section aria-labelledby="indicadores-periodo" className="min-w-0 space-y-3">
-                    <h2 id="indicadores-periodo" className="titulo-secao">Indicadores do período</h2>
+                    <h2 id="indicadores-periodo" className="sr-only">Indicadores do período</h2>
                   <PanoramaPeriodo
                     variacoes={variacoesPeriodo}
                     rotuloPeriodoAnterior={rotuloPeriodoAnterior}
@@ -1123,17 +1122,10 @@ export function RelatoriosView({
                 ) : null}
 
                 <section aria-labelledby="resultados-relatorio" className="min-w-0 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 id="resultados-relatorio" className="titulo-secao">Resultados</h2>
-                  {consultadoEm ? (
-                    <span className="text-[length:var(--texto-xs)] text-muted-foreground">
-                      Atualizado às {consultadoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                  ) : null}
-                </div>
+                  <h2 id="resultados-relatorio" className="sr-only">Resultados</h2>
 
             {!["clientes", "curva-abc", "vendedores", "departamentos"].includes(abaAtiva) && abasComBusca.has(abaAtiva) ? (
-              <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
+              <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
             ) : null}
 
                 {/* Visão de resultados */}
