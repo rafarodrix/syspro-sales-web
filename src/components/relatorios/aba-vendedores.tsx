@@ -91,10 +91,10 @@ export function AbaVendedores({
       <ReportViewSelector
         view={visao}
         options={[
-          { value: "sintetico", label: "Resumo", icon: LayoutList },
+          { value: "sintetico", label: "Sintético", icon: LayoutList },
           { value: "produtos", label: "Produtos", icon: PackageSearch },
           { value: "mix", label: "Departamentos", icon: LayoutList },
-          { value: "analitico", label: "Detalhamento", icon: FileText },
+          { value: "analitico", label: "Analítico", icon: FileText },
         ]}
         onViewChange={(proximaVisao) => {
           setVendedoresSelecionados([]);
