@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { erroPeriodo } from "@/lib/periodo";
+import { useConsultaPedidos } from "@/hooks/use-consulta-pedidos";
 import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
@@ -14,8 +14,8 @@ import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { SecaoTitulo } from "./relatorios/ui/secao-titulo";
 import {
   DateRangeFilter,
-  periodoUltimos7Dias,
-  salvarPeriodoCookie,
+  
+  
   type Periodo,
 } from "@/components/date-range-filter";
 import { Badge } from "@/components/ui/badge";
@@ -29,7 +29,7 @@ import {
   FILTROS_STATUS,
   ROTULO_SITUACAO_PEDIDO,
   formatarDuracaoMinutos,
-  montarLinhasPedido,
+  
   passaFiltroAtendimento,
   passaFiltroDocumento,
   passaFiltroLegenda,
@@ -43,7 +43,7 @@ import {
   type FiltroLegenda,
   type FiltroStatus,
   type LinhaPedido,
-  type PedidoSyspro,
+  
   type SituacaoPedido,
   emLancamento,
   tipoDocumento,
@@ -75,12 +75,6 @@ function dataCurta(data: string): string {
   return dia && mes ? `${dia}/${mes}` : (data ?? "—");
 }
 
-function dataLocalIso(data = new Date()): string {
-  const ano = data.getFullYear();
-  const mes = String(data.getMonth() + 1).padStart(2, "0");
-  const dia = String(data.getDate()).padStart(2, "0");
-  return `${ano}-${mes}-${dia}`;
-}
 
 /** Cor do badge seguindo a legenda do Syspro. */
 function badgeLegenda(status2: string) {
@@ -119,12 +113,7 @@ export function EntregasView({
   empresaNome: string;
   periodoInicial360?: Periodo;
 }) {
-  const [periodo, setPeriodo] = useState<Periodo>(() => periodoInicial360 ?? periodoUltimos7Dias());
-  const [periodoConsultado, setPeriodoConsultado] = useState<Periodo | null>(null);
-  const [linhas, setLinhas] = useState<LinhaPedido[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const [rotaNaoLiberada, setRotaNaoLiberada] = useState(false);
+  const {periodo,setPeriodo,periodoConsultado,linhas,loading,erro,rotaNaoLiberada,hoje,consultar} = useConsultaPedidos(empresaId,"entregas",periodoInicial360);
   const [busca, setBusca] = useState("");
   // Padrão operacional: a tela abre nos pedidos que ainda precisam de ação.
   const [status, setStatus] = useState<FiltroStatus>("aberto");
@@ -133,79 +122,6 @@ export function EntregasView({
   // Padrão: só pedidos de venda (orçamento não é entrega).
   const [documento, setDocumento] = useState<FiltroDocumento>("pedido");
   const [atendimento, setAtendimento] = useState<FiltroAtendimento>("entrega");
-  const [hoje, setHoje] = useState<string>(() => dataLocalIso());
-
-  const consultaAtiva = useRef<AbortController | null>(null);
-  const periodoInicial = useRef(periodo);
-
-  const executarConsulta = useCallback(async (proximoPeriodo: Periodo, silenciosa = false) => {
-    if (!empresaId) {
-      toast.error("Selecione uma empresa.");
-      return;
-    }
-    const erroDatas = erroPeriodo(proximoPeriodo);
-    if (erroDatas) { toast.error(erroDatas); return; }
-    consultaAtiva.current?.abort();
-    const controller = new AbortController();
-    consultaAtiva.current = controller;
-    setLoading(true);
-    setErro(null);
-    setRotaNaoLiberada(false);
-    try {
-      const resposta = await fetch("/api/pedidos", {
-        method: "POST",
-        signal: controller.signal,
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          empresaId,
-          dtInicial: proximoPeriodo.inicial,
-          dtFinal: proximoPeriodo.final,
-          forcarAtualizacao: !silenciosa,
-        }),
-      });
-      const dados = (await resposta.json().catch(() => ({}))) as {
-        pedidos?: PedidoSyspro[];
-        error?: string;
-        rotaNaoLiberada?: boolean;
-      };
-      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
-      if (!resposta.ok) {
-        setRotaNaoLiberada(Boolean(dados.rotaNaoLiberada));
-        throw new Error(dados.error || "Erro ao consultar os pedidos.");
-      }
-      if (!Array.isArray(dados.pedidos)) throw new Error("Resposta inválida dos pedidos.");
-      const agora = new Date();
-      const montadas = montarLinhasPedido(dados.pedidos, {
-        agoraMinutos: agora.getHours() * 60 + agora.getMinutes(),
-        hoje: dataLocalIso(agora),
-      });
-      setLinhas(montadas);
-      setPeriodoConsultado({ ...proximoPeriodo });
-      setHoje(dataLocalIso(agora));
-      salvarPeriodoCookie(proximoPeriodo);
-      if (!silenciosa) toast.success(`${montadas.length} pedido(s) no período.`);
-    } catch (causa) {
-      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
-      setPeriodoConsultado(null);
-      const mensagem = causa instanceof Error ? causa.message : "Erro ao consultar os pedidos.";
-      setErro(mensagem);
-      setLinhas([]);
-      toast.error(mensagem);
-    } finally {
-      if (consultaAtiva.current === controller) { consultaAtiva.current = null; setLoading(false); }
-    }
-  }, [empresaId]);
-
-  useEffect(() => {
-    // Schedule once per mounted company; Strict Mode cleanup cancels the initial scheduled call.
-    const timer = setTimeout(() => { if (empresaId) void executarConsulta(periodoInicial.current, true); }, 0);
-    return () => { clearTimeout(timer); consultaAtiva.current?.abort(); consultaAtiva.current = null; };
-  }, [empresaId, executarConsulta]);
-
-  function consultar(proximoPeriodo: Periodo = periodo) {
-    return executarConsulta(proximoPeriodo);
-  }
 
   const linhasFiltradas = useMemo(() => {
     const termo = busca.trim().toLowerCase();
