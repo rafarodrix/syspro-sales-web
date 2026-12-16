@@ -31,6 +31,10 @@ export const SLA_ENTREGA = {
 
 export interface PedidoSyspro {
   numero: string;
+  idPedido?: string;
+  quantidadeLinhas?: number | null;
+  quantidadeProdutos?: number | null;
+  quantidadeUnidades?: number | null;
   /** TP_PEDIDO: "PV" (pedido de venda) ou "DAV-OR" (orçamento). */
   tipoPedido: string;
   /** ORIGEM: "BALCAO", "ORCAMENTO" etc. */
@@ -481,4 +485,36 @@ export function resumirPedidos(
       }))
       .sort((a, b) => b.davs - a.davs),
   };
+}
+
+/** Métricas de separação sem confundir fila com trabalho efetivo. */
+export function analisarSeparacao(pedido: PedidoSyspro) {
+  const espera = minutosEntre(pedido.horaVenda, pedido.horaSeparacao);
+  const efetivo = minutosEntre(pedido.horaSeparacao, pedido.horaConferido);
+  const ciclo = minutosEntre(pedido.horaVenda, pedido.horaConferido);
+  const itens = pedido.quantidadeLinhas ?? null;
+  return {
+    espera, efetivo, ciclo, itens,
+    minutosPorItem: efetivo !== null && itens !== null && itens > 0 ? efetivo / itens : null,
+    complexidade: itens === null || itens <= 0 ? "Sem dados" : itens <= 5 ? "Pequeno" : itens <= 15 ? "Médio" : itens <= 30 ? "Grande" : "Muito grande",
+  };
+}
+
+export function resumirSeparadores(pedidos: PedidoSyspro[]) {
+  const grupos = new Map<string, PedidoSyspro[]>();
+  for (const pedido of pedidos) {
+    const nome = pedido.separador?.trim();
+    if (!nome || !pedido.horaConferido) continue;
+    const chave = JSON.stringify([pedido.empresaCodigo, nome]);
+    const lista = grupos.get(chave) ?? [];
+    lista.push(pedido);
+    grupos.set(chave, lista);
+  }
+  return [...grupos.entries()].map(([chave, lista]) => {
+    const medidas = lista.map(analisarSeparacao);
+    const validas = medidas.filter(m => m.efetivo !== null && m.efetivo > 0 && m.itens !== null && m.itens > 0);
+    const minutos = validas.reduce((s,m)=>s+m.efetivo!,0);
+    const itens = validas.reduce((s,m)=>s+m.itens!,0);
+    return {chave, separador:lista[0].separador!, pedidos:lista.length, medidos:validas.length, itens:validas.length ? itens : null, minutos:validas.length ? minutos : null, itensHora:minutos > 0 ? itens*60/minutos : null};
+  });
 }
