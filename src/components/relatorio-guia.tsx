@@ -55,8 +55,8 @@ export const GUIAS_RELATORIOS: Record<string, GuiaRelatorio> = {
     ],
     dica: "Para os clientes Top, avalie criar condições específicas (prazo, tabela) — são os que mais garantem previsibilidade de receita.",
     glossario: [
-      { termo: "Resumo", definicao: "Uma linha por cliente. Classe ABC, participação e acumulado usam o ranking completo por faturamento, mesmo ao filtrar ou reordenar. Ticket médio por nota." },
-      { termo: "Detalhamento", definicao: "Notas, produtos consolidados ou produtos por mês dos clientes selecionados. Clique na nota para abrir seus itens; clique no mês da grade de frequência para detalhar aquele mês." },
+      { termo: "Sintético", definicao: "Uma linha por cliente. Classe ABC, participação e acumulado usam o ranking completo por faturamento, mesmo ao filtrar ou reordenar. Ticket médio por nota." },
+      { termo: "Analítico", definicao: "Notas, produtos consolidados ou produtos por mês dos clientes selecionados. Clique na nota para abrir seus itens; clique no mês da grade de frequência para detalhar aquele mês." },
       { termo: "Comparação automática", definicao: "Meses completos usam o mesmo número de meses completos anteriores. Outros intervalos usam os dias imediatamente anteriores. O seletor também permite mês anterior, ano anterior ou datas personalizadas; os limites ficam visíveis antes de consultar." },
       { termo: "Dias com compra", definicao: "Datas distintas de emissão por cliente, contando várias notas no mesmo dia uma vez. Não mede visitas físicas. Consumidor genérico é excluído." },
       { termo: "Frequência", definicao: "Dias com compra divididos pelos meses completos selecionados, incluindo meses sem compra. Em janelas parciais, a taxa é normalizada por 30 dias. Comparações entre períodos usam taxas por 30 dias." },
@@ -99,9 +99,9 @@ export const GUIAS_RELATORIOS: Record<string, GuiaRelatorio> = {
     dica: "Use o mix para decidir onde concentrar estoque, espaço e verba de compra.",
     glossario: [
       { termo: "Mix de vendas", definicao: "Proporção da receita vinda de cada departamento/categoria." },
-      { termo: "Visão sintética", definicao: "Uma linha por departamento com SKUs distintos, pedidos/NF, ticket médio, faturamento e participação. Quantidades físicas agregadas não são usadas porque podem misturar UN, KG, CX e outras unidades." },
+      { termo: "Sintético", definicao: "Uma linha por produto e unidade comercial, com quantidade e faturamento consolidados." },
       { termo: "Taxa de desconto", definicao: "Fórmula: desconto concedido ÷ (faturamento líquido + desconto) × 100. É a taxa sobre o valor antes do desconto." },
-      { termo: "Visão analítica", definicao: "Uma linha por produto dentro dos departamentos, para identificar quais itens compõem o resultado." },
+      { termo: "Analítico", definicao: "Histórico das linhas de venda por documento, cliente e produto." },
     ],
   },
   vendedores: {
@@ -301,13 +301,13 @@ export function GlossarioRelatorio({
   relatorioLabel: string;
 }) {
   return (
-    <details className="group min-w-0 rounded-lg border border-linha bg-card">
-      <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 px-4 py-3 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-primary marker:hidden">
+    <details className="group min-w-0 border-t border-linha">
+      <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 py-2 text-xs font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary marker:hidden">
         <HelpCircle className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="min-w-0 flex-1 break-words">Como interpretar e definições <span className="block text-xs font-normal text-muted-foreground sm:inline">· {relatorioLabel}</span></span>
+        <span className="min-w-0 flex-1 break-words">Ajuda e definições<span className="sr-only"> · {relatorioLabel}</span></span>
         <span aria-hidden="true" className="shrink-0 text-muted-foreground motion-safe:transition-transform group-open:rotate-180">⌄</span>
       </summary>
-      <div className="space-y-5 border-t border-linha p-4">
+      <div className="space-y-3 border-t border-linha py-3">
         <section className="space-y-2">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Lightbulb className="size-3.5" />
