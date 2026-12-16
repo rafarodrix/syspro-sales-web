@@ -548,6 +548,9 @@ export function coberturaPedidos(pedidos: readonly PedidoSyspro[]) {
   return {
     total: pedidos.length,
     itens: pedidos.filter(p=>p.quantidadeLinhas != null).length,
+    produtos: pedidos.filter(p=>p.quantidadeProdutos != null).length,
+    unidades: pedidos.filter(p=>p.quantidadeUnidades != null).length,
+    espera: pedidos.filter(p=>analisarSeparacao(p).espera !== null).length,
     separador: pedidos.filter(p=>Boolean(p.idSeparador || p.separador?.trim())).length,
     inicio: pedidos.filter(p=>horaParaMinutos(p.horaSeparacao) !== null).length,
     tempoEfetivo: pedidos.filter(p=>analisarSeparacao(p).efetivo !== null).length,
