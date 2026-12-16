@@ -26,7 +26,7 @@ import { formatarDataInputParaBR } from "@/lib/vendas";
 import { Button } from "@/components/ui/button";
 import { TableControls } from "./table-controls";
 
-import { MIN_LARGURA, MAX_LARGURA, limitarLargura, ordenarRegistros, ordenarColunas, moverColuna, alternarColuna } from "@/lib/table-engine";
+import { MIN_LARGURA, MAX_LARGURA, limitarLargura, ordenarRegistros, ordenarColunas } from "@/lib/table-engine";
 
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -152,9 +152,6 @@ export function ReportTable<T>({
   const { chaveCarregada } = preferencias;
   const setSort = (valor: typeof sort) => preferencias.atualizar("sort", valor);
   const setSize = (valor: number) => preferencias.atualizar("size", valor);
-  const setDensity = (valor: typeof density) => preferencias.atualizar("density", valor);
-  const setVisibleColumnIds = (valor: string[] | ((v: string[]) => string[])) => preferencias.atualizar("visibleColumnIds", valor);
-  const setOrdemColunas = (valor: string[] | ((v: string[]) => string[])) => preferencias.atualizar("ordemColunas", valor);
   const setLarguras = (valor: Record<string, number> | ((v: Record<string, number>) => Record<string, number>)) => preferencias.atualizar("larguras", valor);
   useEffect(() => {
     let vigente = true;
@@ -259,12 +256,7 @@ export function ReportTable<T>({
             density={density}
             columns={colunasOrdenadas.map(column => ({ id: column.id, label: headerText(column.header) }))}
             visibleIds={visibleColumns.map(column => column.id)}
-            onDensity={setDensity}
-            onVisibility={(id, marcado) => setVisibleColumnIds(current => {
-              const idsValidos = current.filter(atual => columns.some(column => column.id === atual));
-              return alternarColuna(idsValidos.length ? idsValidos : columns.map(column => column.id), id, marcado);
-            })}
-            onMove={(id, direction) => setOrdemColunas(atual => moverColuna(atual, id, direction))}
+            onApply={preferencias.aplicarVisualizacao}
             onReset={() => { preferencias.restaurarPadrao(); setPage(1); }}
           />}
           {acoesExtras}
