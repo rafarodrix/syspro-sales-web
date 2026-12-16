@@ -34,6 +34,8 @@ export interface SysproKardexQuery extends SysproDateRange {
 // ------------------------------------------------------------------
 
 export interface VendaProduto {
+  /** Marca opcional, quando fornecida pela origem de vendas. */
+  produto_marca?: string;
   empresa_codigo: string;
   empresa_razao?: string;
   nf_cd_grupo_documento?: string;
@@ -350,6 +352,7 @@ function normalizarVenda(item: unknown, indice: number): VendaProduto {
     produto_vlr_custo_reposicao: numeroOpcional("produto_vlr_custo_reposicao"),
     produto_descricao: texto("produto_descricao"),
     produto_departamento: texto("produto_departamento"),
+    produto_marca: typeof venda.produto_marca === "string" ? venda.produto_marca.trim() || undefined : undefined,
     produto_un: texto("produto_un"),
     produto_qtde: numero("produto_qtde"),
     produto_vlr_item: numero("produto_vlr_item"),
