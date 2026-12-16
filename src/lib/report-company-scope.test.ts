@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escopoEmpresas, colunasPorEscopo, projetarExportacaoEmpresa, nomeArquivoRelatorio } from "./report-company-scope";
+import { escopoEmpresas, colunasPorEscopo, projetarExportacaoEmpresa, nomeArquivoRelatorio, rotuloEscopoEmpresas } from "./report-company-scope";
 
 describe("escopo empresarial dos relatórios", () => {
   const empresas = [{id:"matriz"},{id:"filial"}];
@@ -25,4 +25,12 @@ describe("escopo empresarial dos relatórios", () => {
   it("preserva a unidade no nome do arquivo individual", () => {
     expect(nomeArquivoRelatorio("Itens","Matriz","123","2026-12-01","2026-12-16")).toContain("Matriz-123");
   });
+});
+
+it("identifica apenas grupos comuns a todas as unidades selecionadas", () => {
+  const a={razaoSocial:"Matriz",grupoId:"g",grupoNome:"Grupo A"};
+  const b={razaoSocial:"Filial",grupoId:"g",grupoNome:"Grupo A"};
+  expect(rotuloEscopoEmpresas([a])).toBe("Matriz");
+  expect(rotuloEscopoEmpresas([a,b])).toBe("Grupo A · Consolidado (2 empresas)");
+  expect(rotuloEscopoEmpresas([a,{...b,grupoId:"outro"}])).toBe("Consolidado (2 empresas)");
 });
