@@ -66,3 +66,11 @@ describe("permissões por perfil", () => {
     expect(temAcessoTodasEmpresas("gerente")).toBe(false);
   });
 });
+
+it("isola separação e permite combinar perfis", () => {
+  expect(temPermissao("analise_separacao","separacao:visualizar")).toBe(true);
+  expect(temPermissao("analise_separacao","entregas:visualizar")).toBe(false);
+  expect(temPermissao("analise_entregas","separacao:visualizar")).toBe(false);
+  expect(temPermissao("analise_entregas,analise_separacao","entregas:visualizar")).toBe(true);
+  expect(rotaInicialPermitida("analise_separacao")).toBe("/relatorios/separacao");
+});

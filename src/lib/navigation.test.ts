@@ -37,7 +37,7 @@ describe("catálogo e navegação ativa", () => {
   });
   it("resolve entrega e breadcrumbs pelo catálogo", () => {
     expect(breadcrumbNavegacao("/dashboard", "")).toEqual({ secao: "Visão Geral", pagina: "Visão 360°" });
-    expect(breadcrumbNavegacao("/relatorios/pedidos", "")).toEqual({ secao: "Relatórios / Entrega", pagina: "Análise de Entrega" });
+    expect(breadcrumbNavegacao("/relatorios/pedidos", "")).toEqual({ secao: "Relatórios / Pedidos", pagina: "Análise de Entrega" });
     expect(breadcrumbNavegacao("/relatorios", "clientes")).toEqual({ secao: "Relatórios", pagina: "Clientes" });
   });
   it("exibe exclusivamente grupos autorizados", () => {
@@ -45,4 +45,9 @@ describe("catálogo e navegação ativa", () => {
     expect(grupos.map(g => g.label)).toEqual(["Compras"]);
     expect(grupos[0].links[0].ativo).toBe(true);
   });
+});
+
+it("isola atalhos de separação e entrega", () => {
+  expect(buscarComandos("analise_separacao","").map(i=>i.id)).toEqual(["separacao"]);
+  expect(buscarComandos("analise_entregas","").map(i=>i.id)).toEqual(["entregas"]);
 });

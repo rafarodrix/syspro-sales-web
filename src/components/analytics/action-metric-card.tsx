@@ -9,7 +9,7 @@ export function ActionMetricCard({
 }: {
   titulo: string;
   valor: string;
-  descricao: string;
+  descricao?: string;
   onClick?: () => void;
   acaoTitulo?: string;
 }) {
@@ -20,7 +20,7 @@ export function ActionMetricCard({
         {titulo}
       </span>
       <MetricValue valor={valor} compacto className="mt-1.5" />
-      <span className="mt-2 text-[length:var(--texto-xs)] leading-snug text-muted-foreground">{descricao}</span>
+      {descricao ? <span className="mt-2 text-[length:var(--texto-xs)] leading-snug text-muted-foreground">{descricao}</span> : null}
     </>
   );
 

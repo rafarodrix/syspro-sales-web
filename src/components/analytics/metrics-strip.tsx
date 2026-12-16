@@ -21,12 +21,12 @@ export interface MetricsStripItem {
  */
 export function MetricsStrip({ itens }: { itens: MetricsStripItem[] }) {
   return (
-    <div className="grid gap-x-5 gap-y-3 py-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr))]">
+    <div className="grid gap-x-4 gap-y-2 py-1.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr))]">
       {itens.map((item) => (
         <div
           key={item.rotulo}
           title={item.definicao}
-          className={`@container flex min-w-0 flex-col gap-1 py-1 ${
+          className={`@container flex min-w-0 flex-col gap-0.5 py-1 ${
                       item.definicao ? "cursor-help" : ""
                     }`}
         >

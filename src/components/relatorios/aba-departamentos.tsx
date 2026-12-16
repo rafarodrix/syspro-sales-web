@@ -10,12 +10,13 @@ import {
   formatarNumero,
   formatarPercentual,
 } from "@/lib/formatters";
+import { identidadeItem } from "@/lib/report-commercial-identity";
+import { analiseDepartamentos, consolidarProdutosVenda } from "@/lib/vendas";
 import type { ItemDepartamentoAnalise } from "@/lib/vendas";
 import { DataBarPercent } from "./data-bar-percent";
 import { ReportViewSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { VisaoComparativoDimensao } from "./visao-comparativo-dimensao";
-import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
 import type { VendaProduto } from "@/lib/syspro-api";
 import { FiltroRelatorio } from "./filtro-relatorio";
 
@@ -40,8 +41,9 @@ export function AbaDepartamentos({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao, setVisao] = useState<"sintetico" | "analitico" | "comparativo" | "mix" | "historico">("sintetico");
-  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [visao, setVisao] = useState<"departamentos" | "sintetico" | "comparativo" | "analitico" | "marcas">("sintetico");
+  const [selecionado, setSelecionado] = useState<{tipo:"departamento"|"marca";nome:string} | null>(null);
+  const [itemSelecionado,setItemSelecionado] = useState<string|null>(null);
   const [ordenacao, setOrdenacao] = useState<"faturamento" | "desconto" | "margem" | "produtos">("faturamento");
   const deptosOrdenados = useMemo(() => {
     const copia = [...deptosFiltrados];
@@ -58,32 +60,32 @@ export function AbaDepartamentos({
     }
   }, [deptosFiltrados, ordenacao]);
 
-  const itens = useMemo(
-    () =>
-      deptosFiltrados.flatMap((dep) =>
-        dep.produtos.map((produto) => ({ ...produto, departamento: dep.nome })),
-      ),
-    [deptosFiltrados],
-  );
-  const itensVisiveis = selecionado
-    ? itens.filter((item) => item.departamento === selecionado)
-    : itens;
-  const abrir = (nome: string) => {
-    setSelecionado(nome);
-    setVisao("analitico");
+  const marcasConsolidadas = useMemo(() => visao === "marcas" ? analiseDepartamentos(vendas, v => v.produto_marca?.trim() || "Sem marca informada") : [], [vendas,visao]);
+  const marcas = useMemo(() => marcasConsolidadas.filter(m => !busca.trim() || m.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))), [marcasConsolidadas,busca]);
+  const vendasEscopo = useMemo(()=> selecionado ? vendas.filter(v=> (selecionado.tipo==="marca" ? (v.produto_marca?.trim() || "Sem marca informada") : (v.produto_departamento?.trim() || "Sem departamento"))===selecionado.nome) : vendas,[vendas,selecionado]);
+  const itensConsolidados = useMemo(()=>visao==="sintetico" ? consolidarProdutosVenda(vendasEscopo).sort((a,b)=>b.faturamento-a.faturamento) : [],[vendasEscopo,visao]);
+  const itensVisiveis = useMemo(()=> itensConsolidados.filter(p=>!busca.trim() || [p.codigo,p.id,p.produto,p.departamento,p.empresaNome].some(v=>v?.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR")))),[itensConsolidados,busca]);
+  const vendasAnaliticas = useMemo(()=>itemSelecionado ? vendasEscopo.filter(v=>identidadeItem(v)===itemSelecionado) : vendasEscopo,[vendasEscopo,itemSelecionado]);
+  const abrir = (nome:string,tipo:"departamento"|"marca"="departamento") => {
+    setSelecionado({tipo,nome});
+    setItemSelecionado(null);
+    onBuscaChange("");
+    setVisao("sintetico");
   };
   const seletorVisao = (
       <ReportViewSelector
         view={visao}
         options={[
-          { value: "sintetico", label: "Departamentos", icon: LayoutList },
-          { value: "analitico", label: "Resumo por item", icon: FileText },
-          { value: "historico", label: "Histórico", icon: FileText },
+          { value: "sintetico", label: "Sintético", icon: LayoutList },
+          { value: "analitico", label: "Analítico", icon: FileText },
+          { value: "departamentos", label: "Departamentos", icon: LayoutList },
+          { value: "marcas", label: "Marcas", icon: LayoutList },
           { value: "comparativo", label: "Comparativo", icon: ArrowLeftRight },
-          { value: "mix", label: "Mercados", icon: LayoutList },
         ]}
         onViewChange={(novaVisao) => {
           setSelecionado(null);
+          setItemSelecionado(null);
+          onBuscaChange("");
           setVisao(novaVisao);
         }}
       />
@@ -100,8 +102,8 @@ export function AbaDepartamentos({
     <ReportVisaoProvider>
     <div className="space-y-4">
       {barraVisao}
-      {visao !== "historico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
-{visao === "sintetico" ? (
+      {visao !== "analitico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder={visao==="marcas"?"Marca":visao==="departamentos"||visao==="comparativo"?"Departamento":"Produto, código ou empresa"} temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+{visao === "departamentos" ? (
         <>
       <FiltroRelatorio
         rotulo="Ordenar departamentos"
@@ -118,8 +120,15 @@ export function AbaDepartamentos({
       ) : null}
       </DataFilterBar>}
 
-      {visao === "historico" && <VisaoParticipantes vendas={vendas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/>}
-      {visao === "mix" && <VisaoComposicaoVendas vendas={vendas} visao="departamentos" busca={busca} />}
+      {visao === "analitico" && <>{itemSelecionado && <Button size="sm" variant="secondary" onClick={()=>setItemSelecionado(null)}>Produto selecionado ×</Button>}<VisaoParticipantes key={itemSelecionado??"todos"} detalhamentoDireto={Boolean(itemSelecionado)} vendas={vendasAnaliticas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/></>}
+      {visao === "marcas" && <ReportTable caption="Marcas" data={marcas} rowKey={m=>m.nome} columns={[
+        {id:"marca",header:"Marca",kind:"name",value:m=>m.nome,cell:m=><button type="button" className="hover:underline" onClick={()=>abrir(m.nome,"marca")}>{m.nome}</button>},
+        {id:"produtos",header:"Produtos",kind:"number",value:m=>m.quantidadeProdutosDistintos,cell:m=>formatarNumero(m.quantidadeProdutosDistintos,0)},
+        {id:"pedidos",header:"Pedidos / NF",kind:"number",value:m=>m.pedidos,cell:m=>formatarNumero(m.pedidos,0)},
+        {id:"faturamento",header:"Faturamento",kind:"currency",value:m=>m.faturamento,cell:m=>formatarMoeda(m.faturamento)},
+        {id:"margem",header:"Margem",kind:"percent",value:m=>m.coberturaCusto>0?m.margemBruta:null,cell:m=>m.coberturaCusto>0?formatarPercentual(m.margemBruta,1):"—"},
+        {id:"participacao",header:"Participação",kind:"percent",value:m=>m.percentual,cell:m=>formatarPercentual(m.percentual,1)}
+      ]}/>}
       {visao === "comparativo" ? (
         <VisaoComparativoDimensao
           rotuloDimensao="Departamento"
@@ -130,7 +139,7 @@ export function AbaDepartamentos({
         />
       ) : null}
 
-      {visao === "analitico" ? (
+      {visao === "sintetico" ? (
         <>
           {selecionado ? (
             <Button
@@ -138,35 +147,35 @@ export function AbaDepartamentos({
               variant="secondary"
               onClick={() => setSelecionado(null)}
             >
-              {selecionado} ×
+              {selecionado.nome} ×
             </Button>
           ) : null}
           <ReportTable
-            caption="Produtos por departamento"
+            caption="Itens — Sintético"
             data={itensVisiveis}
-            rowKey={(item) => JSON.stringify([item.departamento,item.chave ?? item.id])}
+            rowKey={(item) => item.chave}
             columns={[
                 { id: "empresa", header: "Empresa", kind: "name", value: item => item.empresaNome ?? "", cell: item => item.empresaNome ?? "—" },
               {
                 id: "departamento",
                 header: <>Departamento</>,
                 kind: "name",
-                value: (item) => item.departamento,
+                value: (item) => item.departamento ?? "Sem departamento",
                 cell: (item) => <>{item.departamento}</>,
               },
               {
                 id: "codigoReferencia",
                 header: <>Código</>,
                 kind: "number",
-                value: (item) => item.codigoReferencia,
-                cell: (item) => <>{item.codigoReferencia || "—"}</>,
+                value: (item) => item.codigo || item.id,
+                cell: (item) => <>{item.codigo || item.id || "—"}</>,
               },
               {
                 id: "produto",
                 header: <>Produto</>,
                 kind: "name",
                 value: (item) => item.produto,
-                cell: (item) => <>{item.produto}</>,
+                cell: (item) => <button type="button" className="hover:underline" onClick={()=>{setItemSelecionado(item.chave);onBuscaChange("");setVisao("analitico");}}>{item.produto || "Sem descrição"}</button>,
               },
               {
                 id: "quantidade",
@@ -184,22 +193,22 @@ export function AbaDepartamentos({
                 id: "precoMedio",
                 header: <>Preço médio</>,
                 kind: "currency",
-                value: (item) => item.precoMedio,
-                cell: (item) => <>{formatarMoeda(item.precoMedio)}</>,
+                value: (item) => (item.quantidade ? item.faturamento/item.quantidade : 0),
+                cell: (item) => <>{formatarMoeda((item.quantidade ? item.faturamento/item.quantidade : 0))}</>,
               },
               {
                 id: "total",
                 header: <>Faturamento</>,
                 kind: "currency",
-                value: (item) => item.total,
-                cell: (item) => <>{formatarMoeda(item.total)}</>,
+                value: (item) => item.faturamento,
+                cell: (item) => <>{formatarMoeda(item.faturamento)}</>,
               },
             ]}
           />
         </>
-      ) : visao === "sintetico" ? (
+      ) : visao === "departamentos" ? (
         <ReportTable
-          caption="Resumo por departamento"
+          caption="Departamentos"
               hiddenColumnIds={["quantidadeProdutosDistintos","taxaDesconto","coberturaCusto"]}
           data={deptosOrdenados}
           rowKey={(dep) => dep.nome}
@@ -275,7 +284,7 @@ export function AbaDepartamentos({
               id: "margemBruta",
               header: <>Margem</>,
               kind: "percent",
-              value: (dep) => dep.margemBruta,
+              value: (dep) => dep.coberturaCusto>0?dep.margemBruta:null,
               cell: (dep) => dep.coberturaCusto > 0
                 ? <>{formatarPercentual(dep.margemBruta, 1)}</>
                 : <>—</>,

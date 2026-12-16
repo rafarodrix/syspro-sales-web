@@ -1,40 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
-import { erroPeriodo } from "@/lib/periodo";
+import { FileText, LayoutList } from "lucide-react";
+import { ReportViewSelector } from "./relatorios/report-view-toggle";
+import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
+import { useMemo, useState } from "react";
+import { useConsultaPedidos } from "@/hooks/use-consulta-pedidos";
 import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
-import { ExportDropdown } from "@/components/export-dropdown";
 import { FeedbackState } from "@/components/feedback-state";
 import { GlossarioRelatorio, GUIAS_RELATORIOS } from "@/components/relatorio-guia";
+import { ReportContext } from "./relatorios/report-context";
 import { ReportTable } from "./relatorios/report-table";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { SecaoTitulo } from "./relatorios/ui/secao-titulo";
 import {
   DateRangeFilter,
-  periodoUltimos7Dias,
-  salvarPeriodoCookie,
   type Periodo,
 } from "@/components/date-range-filter";
 import { Badge } from "@/components/ui/badge";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
-import { exportarParaCSV } from "@/lib/exportar-csv";
 import {
   FILTROS_ATENDIMENTO,
   FILTROS_DOCUMENTO,
   FILTROS_LEGENDA,
   FILTROS_STATUS,
-  ROTULO_SITUACAO_PEDIDO,
   formatarDuracaoMinutos,
-  montarLinhasPedido,
   passaFiltroAtendimento,
   passaFiltroDocumento,
   passaFiltroLegenda,
   passaFiltroStatus,
   resumirPedidos,
+  resumirEntregadores,
+  chaveResponsavelPedido,
   rotuloLegenda,
   situacaoPedido,
   type Etapa,
@@ -43,27 +42,10 @@ import {
   type FiltroLegenda,
   type FiltroStatus,
   type LinhaPedido,
-  type PedidoSyspro,
   type SituacaoPedido,
   emLancamento,
   tipoDocumento,
 } from "@/lib/pedidos";
-
-const COLUNAS_EXPORTACAO_PEDIDOS = [
-  "Data venda",
-  "DAV",
-  "Cliente",
-  "Hora venda",
-  "Separado",
-  "Alerta separação (min)",
-  "Saída para entrega",
-  "Alerta saída (min)",
-  "Fechamento",
-  "Alerta fechamento (min)",
-  "Ciclo até expedição (min)",
-  "Entregador",
-  "Situação",
-] as const;
 
 function horaCurta(hora: string | null): string {
   return hora ? hora.slice(0, 5) : "—";
@@ -75,12 +57,6 @@ function dataCurta(data: string): string {
   return dia && mes ? `${dia}/${mes}` : (data ?? "—");
 }
 
-function dataLocalIso(data = new Date()): string {
-  const ano = data.getFullYear();
-  const mes = String(data.getMonth() + 1).padStart(2, "0");
-  const dia = String(data.getDate()).padStart(2, "0");
-  return `${ano}-${mes}-${dia}`;
-}
 
 /** Cor do badge seguindo a legenda do Syspro. */
 function badgeLegenda(status2: string) {
@@ -119,12 +95,9 @@ export function EntregasView({
   empresaNome: string;
   periodoInicial360?: Periodo;
 }) {
-  const [periodo, setPeriodo] = useState<Periodo>(() => periodoInicial360 ?? periodoUltimos7Dias());
-  const [periodoConsultado, setPeriodoConsultado] = useState<Periodo | null>(null);
-  const [linhas, setLinhas] = useState<LinhaPedido[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const [rotaNaoLiberada, setRotaNaoLiberada] = useState(false);
+  const {periodo,setPeriodo,periodoConsultado,linhas,loading,erro,rotaNaoLiberada,hoje,consultar} = useConsultaPedidos(empresaId,"entregas",periodoInicial360);
+  const [visao,setVisao] = useState<"analitico"|"sintetico">("analitico");
+  const [responsavel,setResponsavel] = useState<string|null>(null);
   const [busca, setBusca] = useState("");
   // Padrão operacional: a tela abre nos pedidos que ainda precisam de ação.
   const [status, setStatus] = useState<FiltroStatus>("aberto");
@@ -133,79 +106,6 @@ export function EntregasView({
   // Padrão: só pedidos de venda (orçamento não é entrega).
   const [documento, setDocumento] = useState<FiltroDocumento>("pedido");
   const [atendimento, setAtendimento] = useState<FiltroAtendimento>("entrega");
-  const [hoje, setHoje] = useState<string>(() => dataLocalIso());
-
-  const consultaAtiva = useRef<AbortController | null>(null);
-  const periodoInicial = useRef(periodo);
-
-  const executarConsulta = useCallback(async (proximoPeriodo: Periodo, silenciosa = false) => {
-    if (!empresaId) {
-      toast.error("Selecione uma empresa.");
-      return;
-    }
-    const erroDatas = erroPeriodo(proximoPeriodo);
-    if (erroDatas) { toast.error(erroDatas); return; }
-    consultaAtiva.current?.abort();
-    const controller = new AbortController();
-    consultaAtiva.current = controller;
-    setLoading(true);
-    setErro(null);
-    setRotaNaoLiberada(false);
-    try {
-      const resposta = await fetch("/api/pedidos", {
-        method: "POST",
-        signal: controller.signal,
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          empresaId,
-          dtInicial: proximoPeriodo.inicial,
-          dtFinal: proximoPeriodo.final,
-          forcarAtualizacao: !silenciosa,
-        }),
-      });
-      const dados = (await resposta.json().catch(() => ({}))) as {
-        pedidos?: PedidoSyspro[];
-        error?: string;
-        rotaNaoLiberada?: boolean;
-      };
-      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
-      if (!resposta.ok) {
-        setRotaNaoLiberada(Boolean(dados.rotaNaoLiberada));
-        throw new Error(dados.error || "Erro ao consultar os pedidos.");
-      }
-      if (!Array.isArray(dados.pedidos)) throw new Error("Resposta inválida dos pedidos.");
-      const agora = new Date();
-      const montadas = montarLinhasPedido(dados.pedidos, {
-        agoraMinutos: agora.getHours() * 60 + agora.getMinutes(),
-        hoje: dataLocalIso(agora),
-      });
-      setLinhas(montadas);
-      setPeriodoConsultado({ ...proximoPeriodo });
-      setHoje(dataLocalIso(agora));
-      salvarPeriodoCookie(proximoPeriodo);
-      if (!silenciosa) toast.success(`${montadas.length} pedido(s) no período.`);
-    } catch (causa) {
-      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
-      setPeriodoConsultado(null);
-      const mensagem = causa instanceof Error ? causa.message : "Erro ao consultar os pedidos.";
-      setErro(mensagem);
-      setLinhas([]);
-      toast.error(mensagem);
-    } finally {
-      if (consultaAtiva.current === controller) { consultaAtiva.current = null; setLoading(false); }
-    }
-  }, [empresaId]);
-
-  useEffect(() => {
-    // Schedule once per mounted company; Strict Mode cleanup cancels the initial scheduled call.
-    const timer = setTimeout(() => { if (empresaId) void executarConsulta(periodoInicial.current, true); }, 0);
-    return () => { clearTimeout(timer); consultaAtiva.current?.abort(); consultaAtiva.current = null; };
-  }, [empresaId, executarConsulta]);
-
-  function consultar(proximoPeriodo: Periodo = periodo) {
-    return executarConsulta(proximoPeriodo);
-  }
 
   const linhasFiltradas = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -218,6 +118,7 @@ export function EntregasView({
     };
     return linhas
       .filter((linha) => {
+        if (responsavel && chaveResponsavelPedido(linha,"entregas") !== responsavel) return false;
         if (!passaFiltroDocumento(linha, documento)) return false;
         if (!passaFiltroAtendimento(linha, atendimento)) return false;
         if (!passaFiltroStatus(linha, status)) return false;
@@ -244,7 +145,7 @@ export function EntregasView({
         if (a.dataVenda !== b.dataVenda) return a.dataVenda < b.dataVenda ? -1 : 1;
         return (a.horaVenda ?? "").localeCompare(b.horaVenda ?? "");
       });
-  }, [linhas, busca, status, legenda, apenasEstourados, documento, atendimento]);
+  }, [linhas, busca, status, legenda, apenasEstourados, documento, atendimento, responsavel]);
 
   // Métricas do período não mudam com filtros operacionais da tabela.
   // Documento e atendimento definem o universo; status, busca e atrasos só refinam a lista.
@@ -257,6 +158,9 @@ export function EntregasView({
       ),
     [linhas, documento, atendimento],
   );
+  const entregadores = useMemo(()=>visao==="sintetico"?resumirEntregadores(linhasEscopo):[],[linhasEscopo,visao]);
+  const ranking = useMemo(()=>entregadores.filter(p=>!busca.trim() || p.entregador.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))),[entregadores,busca]);
+
   const resumoPeriodo = useMemo(() => resumirPedidos(linhasEscopo, { hoje }), [linhasEscopo, hoje]);
   const totalLancamento = useMemo(
     () =>
@@ -270,55 +174,25 @@ export function EntregasView({
   );
 
   const filtrosAtivos =
-    (busca.trim() ? 1 : 0) +
-    (status !== "aberto" ? 1 : 0) +
+    (busca.trim() ? 1 : 0) + (responsavel ? 1 : 0) +
+    (status !== (visao==="sintetico"?"todos":"aberto") ? 1 : 0) +
     (legenda !== "todas" ? 1 : 0) +
     (apenasEstourados ? 1 : 0) +
     (documento !== "pedido" ? 1 : 0) +
     (atendimento !== "entrega" ? 1 : 0);
 
-  function exportarCsv() {
-    if (loading || erro || !periodoConsultado) return;
-    if (linhasFiltradas.length === 0) {
-      toast.error("Nada para exportar com os filtros atuais.");
-      return;
-    }
-    const corpo = linhasFiltradas.map((linha) => [
-      linha.dataVenda,
-      linha.numero,
-      linha.cliente,
-      horaCurta(linha.horaVenda),
-      horaCurta(linha.horaConferido),
-      linha.separacao.minutos ?? "",
-      horaCurta(linha.horaSaida),
-      linha.saida.minutos ?? "",
-      horaCurta(linha.horaFechamento),
-      linha.fechamento.minutos ?? "",
-      linha.totalExpedicao.minutos ?? "",
-      linha.entregador ?? "",
-      ROTULO_SITUACAO_PEDIDO[situacaoPedido(linha)],
-    ]);
-    const periodoTexto = `${periodoConsultado.inicial}_a_${periodoConsultado.final}`;
-    exportarParaCSV(
-      `entrega-${empresaNome.replace(/[^\w-]+/g, "-").toLowerCase()}-${periodoTexto}`,
-      [...COLUNAS_EXPORTACAO_PEDIDOS],
-      corpo,
-    );
-    toast.success(`${linhasFiltradas.length} pedido(s) exportado(s).`);
-  }
-
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <ReportContext.Provider value={{titulo:"Entregas",preferenceScope:`entregas:${empresaId}`,contexto:{empresaNome,quantidadeEmpresas:1,periodo:periodoConsultado??periodo}}}>
+    <ReportVisaoProvider>
+    <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-col gap-3">
         <PageHeader
-          titulo="Análise de Entrega"
-          meta="Cada etapa do DAV: separação 15 min · saída 30 min · fechamento 50 min (provisório)"
+          titulo="Entregas"
         />
         <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
-        {!loading && !erro && periodoConsultado && <p role="status" className="text-xs text-muted-foreground">{formatarNumero(linhasFiltradas.length, 0)} de {formatarNumero(linhas.length, 0)} registros recebidos · filtros locais</p>}
-      {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Alterações pendentes. Dados da última consulta: {periodoConsultado.inicial} a {periodoConsultado.final}.</p>}
+      {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Período consultado: {periodoConsultado.inicial} a {periodoConsultado.final}.</p>}
       {erro ? (
         <FeedbackState
           variant="error"
@@ -330,36 +204,34 @@ export function EntregasView({
 
       {!loading && !erro && periodoConsultado ? (
         <section className="space-y-2">
-          <SecaoTitulo eyebrow="Ação" titulo="O que precisa de decisão" />
+          <SecaoTitulo titulo="Operação" />
           <MetricsStrip
             itens={[
               {
                 rotulo: "Em aberto",
                 valor: formatarNumero(resumoPeriodo.total - resumoPeriodo.entregues - resumoPeriodo.cancelados, 0),
-                detalhe: "pendentes + em entrega",
                 attention: resumoPeriodo.total - resumoPeriodo.entregues - resumoPeriodo.cancelados > 0,
                 definicao: "Pedidos do recorte que ainda não foram entregues nem cancelados.",
               },
               {
                 rotulo: "Atrasados",
                 valor: formatarNumero(resumoPeriodo.atrasados, 0),
-                detalhe: "fora do limite ou parados",
                 attention: resumoPeriodo.atrasados > 0,
                 definicao: "Pedidos em aberto que estouraram o limite em alguma etapa ou que continuam parados sendo de um dia anterior.",
               },
               {
-                rotulo: "Entregas em aberto",
+                rotulo: "Valor em aberto",
                 valor: formatarMoeda(resumoPeriodo.valorEmAberto),
                 detalhe: `${formatarNumero(resumoPeriodo.entregasEmAberto, 0)} pedidos`,
                 attention: resumoPeriodo.entregasEmAberto > 0,
                 definicao: "Valor dos pedidos de entrega que ainda não foram entregues nem cancelados.",
               },
               {
-                rotulo: "Viagens perdidas",
+                rotulo: "Desistências após saída",
                 valor: formatarNumero(resumoPeriodo.desistenciasComSaida, 0),
                 detalhe: formatarMoeda(resumoPeriodo.valorPerdido),
                 attention: resumoPeriodo.desistenciasComSaida > 0,
-                definicao: "Pedidos que saíram para entrega e voltaram como desistência: custo de entrega sem receita.",
+                definicao: "Pedidos cancelados após saída; não representa quantidade de viagens únicas.",
               },
             ]}
           />
@@ -368,11 +240,11 @@ export function EntregasView({
 
       {!loading && !erro && periodoConsultado ? (
         <section className="space-y-2">
-          <SecaoTitulo eyebrow="Contexto" titulo="Desempenho do período" />
+          <SecaoTitulo titulo="Tempos médios" />
           <MetricsStrip
             itens={[
               {
-                rotulo: "Separação",
+                rotulo: "Venda → separado",
                 valor: formatarDuracaoMinutos(resumoPeriodo.separacao.media),
                 detalhe: resumoPeriodo.separacao.percentualNoPrazo === null
                   ? "sem dado"
@@ -381,7 +253,7 @@ export function EntregasView({
                 definicao: "Fórmula: separado (H) − venda (D). Limite 15 min. Cobre separação + conferência, porque o Syspro não registra o início da separação.",
               },
               {
-                rotulo: "Saída",
+                rotulo: "Separado → saída",
                 valor: formatarDuracaoMinutos(resumoPeriodo.saida.media),
                 detalhe: resumoPeriodo.saida.percentualNoPrazo === null
                   ? "sem dado"
@@ -390,7 +262,7 @@ export function EntregasView({
                 definicao: "Fórmula: saída para entrega (J) − separado (H). Limite 30 min.",
               },
               {
-                rotulo: "Fechamento",
+                rotulo: "Saída → fechamento",
                 valor: formatarDuracaoMinutos(resumoPeriodo.fechamento.media),
                 detalhe: resumoPeriodo.fechamento.percentualNoPrazo === null
                   ? "sem dado"
@@ -399,9 +271,8 @@ export function EntregasView({
                 definicao: "Fórmula: fechamento (L) − saída (J). Limite provisório de 50 min.",
               },
               {
-                rotulo: "Ciclo total",
+                rotulo: "Venda → saída",
                 valor: formatarDuracaoMinutos(resumoPeriodo.totalExpedicao.media),
-                detalhe: "venda → saída",
                 definicao: "Fórmula: saída (J) − venda (D). Sem limite: mede o tempo total até a mercadoria sair.",
               },
 
@@ -410,12 +281,14 @@ export function EntregasView({
         </section>
       ) : null}
 
-      <section className="flex min-w-0 flex-col gap-3" aria-label="Resultados de entrega">
+      <section className="flex min-w-0 flex-col gap-2" aria-label="Resultados de entrega">
+        <ReportBarraVisao><ReportViewSelector view={visao} onViewChange={v=>{setVisao(v);setResponsavel(null);setBusca("");if(v==="sintetico"){setDocumento("pedido");setAtendimento("entrega");}setStatus(v==="sintetico"?"todos":"aberto");setLegenda("todas");setApenasEstourados(false);}} options={[{value:"analitico",label:"Analítico",icon:FileText},{value:"sintetico",label:"Sintético",icon:LayoutList}]}/></ReportBarraVisao>
+        {responsavel && <button type="button" className="self-start text-xs text-primary underline" onClick={()=>setResponsavel(null)}>Limpar entregador ×</button>}
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
 
-                {totalLancamento > 0 && status !== "lancamento" ? (
+                {visao==="analitico" && totalLancamento > 0 && status !== "lancamento" ? (
                   <button
                     type="button"
                     onClick={() => setStatus("lancamento")}
@@ -431,43 +304,45 @@ export function EntregasView({
           <DataFilterBar
             busca={busca}
             onBuscaChange={setBusca}
-            placeholder="Buscar por DAV, cliente ou entregador..."
+            placeholder={visao==="analitico"?"DAV, cliente ou entregador":"Entregador"}
             temFiltrosAtivos={filtrosAtivos > 0}
             onLimpar={() => {
               setBusca("");
-              setStatus("aberto");
+              setStatus(visao==="sintetico"?"todos":"aberto");
+              setResponsavel(null);
               setLegenda("todas");
               setApenasEstourados(false);
               setDocumento("pedido");
               setAtendimento("entrega");
             }}
           >
+            {visao==="analitico" && <>
             <FiltroRelatorio
-              rotulo="Filtrar por documento"
+              rotulo="Documento"
               valor={documento}
               opcoes={FILTROS_DOCUMENTO.map((opcao) => ({ valor: opcao.valor, rotulo: opcao.rotulo }))}
               onChange={(valor) => setDocumento(valor as FiltroDocumento)}
             />
             <FiltroRelatorio
-              rotulo="Filtrar por atendimento"
+              rotulo="Atendimento"
               valor={atendimento}
               opcoes={FILTROS_ATENDIMENTO.map((opcao) => ({ valor: opcao.valor, rotulo: opcao.rotulo }))}
               onChange={(valor) => setAtendimento(valor as FiltroAtendimento)}
             />
             <FiltroRelatorio
-              rotulo="Filtrar por status"
+              rotulo="Status"
               valor={status}
               opcoes={FILTROS_STATUS.map((opcao) => ({ valor: opcao.valor, rotulo: opcao.rotulo }))}
               onChange={(valor) => setStatus(valor as FiltroStatus)}
             />
             <FiltroRelatorio
-              rotulo="Filtrar por legenda"
+              rotulo="Legenda"
               valor={legenda}
               opcoes={FILTROS_LEGENDA.map((opcao) => ({ valor: opcao.valor, rotulo: opcao.rotulo }))}
               onChange={(valor) => setLegenda(valor as FiltroLegenda)}
             />
             <FiltroRelatorio
-              rotulo="Filtrar por limite de tempo"
+              rotulo="Prazo"
               valor={apenasEstourados ? "estourados" : "todos"}
               opcoes={[
                 { valor: "todos", rotulo: "Todos os pedidos" },
@@ -475,26 +350,31 @@ export function EntregasView({
               ]}
               onChange={(valor) => setApenasEstourados(valor === "estourados")}
             />
+            </>}
           </DataFilterBar>
 
-          {loading ? (
+          {!loading && !erro && periodoConsultado && visao==="sintetico" ? <>
+            <ReportTable caption="Entregadores — Sintético" exportObservacoes="Tempo saída → fechamento por pedido entregue com horários válidos. Não mede duração de viagens nem jornada do entregador." preferenceId={`entregadores-sintetico:${empresaId}`} data={ranking} rowKey={p=>p.chave} columns={[
+              {id:"entregador",header:"Entregador",kind:"name",value:p=>p.entregador,cell:p=><button type="button" className="hover:underline" onClick={()=>{setResponsavel(p.chave);setVisao("analitico");setBusca("");setStatus("todos");setLegenda("todas");setApenasEstourados(false);}}>{p.entregador}</button>},
+              {id:"pedidos",header:"Pedidos",kind:"number",value:p=>p.pedidos,cell:p=>p.pedidos},
+              {id:"entregues",header:"Entregues",kind:"number",value:p=>p.entregues,cell:p=>p.entregues},
+              {id:"emRota",header:"Em rota",kind:"number",value:p=>p.emRota,cell:p=>p.emRota},
+              {id:"desistencias",header:"Desistências",kind:"number",value:p=>p.desistencias,cell:p=>p.desistencias},
+              {id:"medidos",header:"Medidos",kind:"number",value:p=>p.medidos,cell:p=>p.medidos},
+              {id:"tempo",header:"Saída → fechamento",kind:"number",value:p=>p.mediaSaidaFechamento,cell:p=>formatarDuracaoMinutos(p.mediaSaidaFechamento)},
+              {id:"cobertura",header:"Cobertura",kind:"percent",value:p=>p.cobertura,cell:p=>p.cobertura===null?"—":formatarPercentual(p.cobertura,1)}
+            ]}/>
+          </> : loading ? (
             <FeedbackState variant="loading" title="Consultando pedidos" />
           ) : !erro && periodoConsultado && linhasFiltradas.length > 0 ? (
               <ReportTable<LinhaPedido>
                 label="pedidos"
-                caption="Pedidos e entregas"
+                caption="Entregas — Analítico"
+                exportObservacoes="Uma linha por pedido identificado. Tempos de etapa são intervalos registrados, não tempo efetivo de trabalho. Limites operacionais provisórios: 15/30/50 minutos."
                 preferenceId={`entregas-pedidos:${empresaId}`}
                 data={linhasFiltradas}
-                rowKey={(linha) => `${linha.dataVenda}-${linha.numero}`}
-                showExport={false}
-                  controlesTabela
-                acoesExtras={
-                  <ExportDropdown
-                    onExportarCsv={exportarCsv}
-                    disabled={loading || linhasFiltradas.length === 0}
-                    label="Exportar Excel"
-                  />
-                }
+                rowKey={(linha,indice) => linha.idPedido ? JSON.stringify([linha.empresaCodigo,linha.idPedido]) : JSON.stringify([linha.empresaCodigo,linha.dataVenda,linha.numero,indice])}
+                controlesTabela
                 columns={[
                   {
                     id: "data",
@@ -600,6 +480,7 @@ export function EntregasView({
                     kind: "name",
                     className: "w-24 whitespace-nowrap",
                     value: (linha) => linha.status2,
+                    exportValue: (linha) => rotuloLegenda(linha),
                     cell: (linha) => (
                       <Badge variant={badgeLegenda(linha.status2)}>
                         {rotuloLegenda(linha)}
@@ -607,20 +488,13 @@ export function EntregasView({
                     ),
                   },
                 ]}
-                resumo={(linhasRodape) => ({
-                  label: `${formatarNumero(linhasRodape.length, 0)} pedido(s)`,
-                  itens:
-                    filtrosAtivos > 0
-                      ? [{ rotulo: "Filtros ativos", valor: formatarNumero(filtrosAtivos, 0) }]
-                      : undefined,
-                })}
               />
           ) : erro ? null : periodoConsultado ? (
             <FeedbackState
               variant="empty"
               title="Nenhum pedido encontrado"
-              description={linhas.length ? `${formatarNumero(linhas.length, 0)} registro(s) recebidos do Syspro, mas nenhum corresponde aos filtros atuais.` : "O Syspro não retornou pedidos para esta empresa e período."}
-              action={linhas.length ? <button type="button" className="min-h-11 rounded-md px-3 text-sm font-medium text-primary underline underline-offset-4" onClick={() => { setBusca(""); setStatus("todos"); setLegenda("todas"); setApenasEstourados(false); setDocumento("todos"); setAtendimento("todos"); }}>Mostrar todos os registros consultados</button> : undefined}
+              description={linhas.length ? "Ajuste os filtros." : "Sem pedidos no período."}
+              action={linhas.length ? <button type="button" className="min-h-11 rounded-md px-3 text-sm font-medium text-primary underline underline-offset-4" onClick={() => { setBusca(""); setResponsavel(null); setStatus("todos"); setLegenda("todas"); setApenasEstourados(false); setDocumento("todos"); setAtendimento("todos"); }}>Limpar filtros</button> : undefined}
             />
           ) : (
             <FeedbackState
@@ -637,5 +511,7 @@ export function EntregasView({
         relatorioLabel="Análise de Entrega"
       />
     </div>
+    </ReportVisaoProvider>
+    </ReportContext.Provider>
   );
 }

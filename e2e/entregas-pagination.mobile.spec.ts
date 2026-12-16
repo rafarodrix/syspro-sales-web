@@ -16,12 +16,12 @@ test("Entregas consulta automaticamente e renderiza a quantidade selecionada", a
   const empresaId = fixture("create");
   try {
   let consultas = 0;
-  await page.route("**/api/pedidos", async route => {
+  await page.route(url => url.pathname === "/api/pedidos" && url.searchParams.get("visao") === "entregas", async route => {
     consultas++;
     await route.fulfill({ json: { pedidos } });
   });
   await page.goto("/relatorios/entregas?empresa=" + encodeURIComponent(empresaId));
-  const tabela = page.getByRole("region", { name: "Pedidos e entregas", exact: true });
+  const tabela = page.getByRole("region", { name: "Entregas — Analítico", exact: true });
   const paginacao = page.getByRole("navigation", { name: "Paginação de pedidos" });
   const tamanho = paginacao.getByLabel("Registros por página");
   await expect(tamanho).toBeEnabled();
@@ -45,7 +45,7 @@ test("Entregas distingue falha da API de consulta vazia", async ({ page }) => {
   const fixture = (operation: string) => execFileSync(process.execPath, ["--import", "tsx", "scripts/e2e-empresa.ts", operation], { encoding: "utf8" }).trim();
   const empresaId = fixture("create");
   try {
-  await page.route("**/api/pedidos", route => route.fulfill({ status: 502, json: { error: "Resposta inválida do SysproServer" } }));
+  await page.route(url => url.pathname === "/api/pedidos" && url.searchParams.get("visao") === "entregas", route => route.fulfill({ status: 502, json: { error: "Resposta inválida do SysproServer" } }));
   await page.goto("/relatorios/entregas?empresa=" + encodeURIComponent(empresaId));
   await expect(page.getByRole("alert").filter({ hasText: "Resposta inválida do SysproServer" })).toBeVisible();
   await expect(page.getByText("Nenhum pedido encontrado", { exact: true })).toHaveCount(0);

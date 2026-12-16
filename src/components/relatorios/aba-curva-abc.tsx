@@ -100,15 +100,15 @@ export function AbaCurvaABC({
           <ReportViewSelector
             view={visao}
             options={[
-              { value: "produto", label: "Produto", icon: Package },
-              { value: "fornecedor", label: "Fornecedor", icon: Factory },
+              { value: "produto", label: "Itens", icon: Package },
+              { value: "fornecedor", label: "Fornecedores", icon: Factory },
               { value: "xyz", label: "ABC/XYZ", icon: Grid3X3 },
             ]}
             onViewChange={(proxima) => setVisao(proxima as "produto" | "fornecedor" | "xyz")}
             ariaLabel="Curva ABC por"
           />
         </ReportBarraVisao>
-        <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar registros desta visão..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
+        <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
           <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />
           {visao !== "xyz" && <FiltroRelatorio
             rotulo="Classificar curva por"

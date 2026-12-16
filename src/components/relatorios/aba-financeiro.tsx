@@ -125,9 +125,9 @@ export function AbaFinanceiro({ relatorioFinanceiro, vendas }: AbaFinanceiroProp
       view={visao}
       onViewChange={setVisao}
       options={[
-        { value: "pagamento", label: "Forma de pagamento", icon: CreditCard },
-        { value: "documento", label: "Documento fiscal", icon: FileText },
-        { value: "mix", label: "Pagamento por modelo", icon: CreditCard },
+        { value: "pagamento", label: "Pagamentos", icon: CreditCard },
+        { value: "documento", label: "Documentos", icon: FileText },
+        { value: "mix", label: "Composição", icon: CreditCard },
       ]}
     />
   );

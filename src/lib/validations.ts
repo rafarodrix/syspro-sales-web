@@ -7,12 +7,13 @@ export const UserRoleSchema = z.enum([
   "vendas",
   "analise_compras",
   "analise_entregas",
+  "analise_separacao",
 ]);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
 const UserRolesSchema = z.array(UserRoleSchema)
   .min(1, "Selecione ao menos um perfil de acesso.")
-  .max(6, "Quantidade de perfis inválida.")
+  .max(UserRoleSchema.options.length, "Quantidade de perfis inválida.")
   .refine((roles) => new Set(roles).size === roles.length, "Não repita perfis de acesso.");
 
 export function sanitizarSysproUrl(rawUrl: string): string {

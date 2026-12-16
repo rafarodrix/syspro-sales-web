@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   SLA_ENTREGA,
+  analisarSeparacao,
+  resumirSeparadores,
+  resumirOperacaoSeparacao,
+  resumirEntregadores,
+  chaveResponsavelPedido,
+  consolidarPedidosOperacionais,
   formatarDuracaoMinutos,
   horaParaMinutos,
   minutosEntre,
@@ -240,4 +246,57 @@ describe("análise de entrega", () => {
     expect(formatarDuracaoMinutos(63)).toBe("1h03");
     expect(formatarDuracaoMinutos(null)).toBe("—");
   });
+});
+
+describe("produtividade de separação", () => {
+  it("distingue fila de trabalho efetivo e pondera pela quantidade de linhas", () => {
+    const a = pedido({separador:"Ana",horaSeparacao:"08:05:00",horaConferido:"08:10:00",quantidadeLinhas:10});
+    const b = pedido({numero:"2",separador:"Ana",horaSeparacao:"08:10:00",horaConferido:"08:25:00",quantidadeLinhas:20});
+    expect(analisarSeparacao(a)).toMatchObject({espera:5,efetivo:5,ciclo:10,minutosPorItem:0.5,complexidade:"Médio"});
+    expect(resumirSeparadores([a,b])[0]).toMatchObject({pedidos:2,medidos:2,itens:30,minutos:20,itensHora:90});
+  });
+  it("não atribui tempo de fila ao separador quando o início está ausente", () => {
+    const a = pedido({separador:"Ana",quantidadeLinhas:10});
+    expect(analisarSeparacao(a)).toMatchObject({espera:null,efetivo:null,ciclo:10,minutosPorItem:null});
+    expect(resumirSeparadores([a])[0]).toMatchObject({pedidos:1,medidos:0,itens:null,minutos:null,itensHora:null});
+  });
+  it("não mistura separadores homônimos entre empresas nem converte dados ausentes em zero", () => {
+    const a=pedido({separador:"Ana",horaSeparacao:"08:05:00",quantidadeLinhas:5});
+    const b=pedido({separador:"Ana",empresaCodigo:"02",horaSeparacao:"08:05:00"});
+    expect(resumirSeparadores([a,b])).toHaveLength(2);
+    expect(resumirSeparadores([b])[0].itensHora).toBeNull();
+    expect(analisarSeparacao(b).complexidade).toBe("Sem dados");
+  });
+});
+
+describe("regressão operacional", () => {
+  it("separa andamento por legenda de horários ausentes e pedidos concluídos", () => {
+    const registros = [
+      pedido({status:"ABERTO",status2:"PENDENTE",horaConferido:null}),
+      pedido({status:"ABERTO",status2:"EM SEPARACAO",horaConferido:null}),
+      pedido({status2:"ENTREGUE",horaConferido:null}),
+      pedido(),
+    ];
+    expect(resumirOperacaoSeparacao(registros)).toMatchObject({pendentes:1,emSeparacao:1,semRegistro:1,concluidos:1,mediaCiclo:10,mediaEfetiva:null,medidos:0});
+  });
+  it("mede fechamento apenas em pedidos entregues com horários válidos", () => {
+    const a = pedido({idEntregador:"1"});
+    const b = pedido({idEntregador:"1",numero:"2",horaSaida:null});
+    const c = pedido({idEntregador:"1",numero:"3",status2:"EM ENTREGA"});
+    expect(resumirEntregadores([a,b,c])[0]).toMatchObject({pedidos:3,entregues:2,emRota:1,medidos:1,cobertura:50,mediaSaidaFechamento:30});
+  });
+  it("não confunde código do responsável com nome nem empresas", () => {
+    const a=pedido({idSeparador:"123",separador:"Ana"});
+    expect(chaveResponsavelPedido(a,"separacao")).not.toBe(chaveResponsavelPedido(pedido({separador:"123"}),"separacao"));
+    expect(chaveResponsavelPedido(a,"separacao")).not.toBe(chaveResponsavelPedido({...a,empresaCodigo:"02"},"separacao"));
+  });
+});
+
+it("consolida o mesmo pedido sem escolher arbitrariamente uma entrega", () => {
+  const a=pedido({idPedido:"10",idEntregador:"1"});
+  const b={...a,idEntregador:"2",entregador:"Outro"};
+  expect(consolidarPedidosOperacionais([a,a])).toEqual([a]);
+  expect(consolidarPedidosOperacionais([a,b])).toEqual([{...a,idEntregador:undefined,entregador:null,horaSaida:null}]);
+  expect(consolidarPedidosOperacionais([a,{...a,empresaCodigo:"02"}])).toHaveLength(2);
+  expect(consolidarPedidosOperacionais([pedido(),pedido()])).toHaveLength(2);
 });

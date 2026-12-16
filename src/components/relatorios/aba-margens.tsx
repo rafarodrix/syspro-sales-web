@@ -154,9 +154,9 @@ export function AbaMargens({
     <ReportViewSelector
       view={visao}
       options={[
-        { value: "produto", label: "Produto", icon: LayoutList },
+        { value: "produto", label: "Itens", icon: LayoutList },
         { value: "curva", label: "Curva ABC", icon: Layers },
-        { value: "faixa", label: "Faixa de margem", icon: PieChart },
+        { value: "faixa", label: "Faixas de margem", icon: PieChart },
       ]}
       onViewChange={(proxima) => setVisao(proxima as VisaoMargem)}
     />
@@ -171,12 +171,10 @@ export function AbaMargens({
         <ActionMetricCard
           titulo="Venda total"
           valor={formatarMoeda(resumo.faturamentoAntesEdv)}
-          descricao="Antes das devoluções."
         />
         <ActionMetricCard
           titulo="Devoluções de venda"
           valor={formatarMoeda(resumo.devolucoesEdv)}
-          descricao="Devolvido pelo cliente."
         />
         <ActionMetricCard
           titulo="Vendas líquidas"

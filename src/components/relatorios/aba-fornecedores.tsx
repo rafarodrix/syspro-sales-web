@@ -151,7 +151,7 @@ export function AbaFornecedores({
           <ReportViewSelector
             view={visao}
             options={[
-              { value: "carteira", label: "Carteira", icon: Factory },
+              { value: "carteira", label: "Sintético", icon: Factory },
               { value: "itens", label: "Itens", icon: Boxes },
               { value: "mix", label: "Departamentos", icon: Factory },
             ]}
@@ -437,10 +437,10 @@ export function AbaFornecedores({
           </div>
         ) : null}
         <ReportDiagnostics tema="Carteira de fornecedores · período completo, antes dos filtros" metricas={[
-          { label: "Fornecedores identificados", value: formatarNumero(resumo.fornecedoresAtivos, 0), detail: "Fornecedores com vendas no período" },
-          { label: "Concentração Top 5", value: formatarPercentual(resumo.participacaoTop5, 1), detail: "Participação dos cinco maiores fornecedores" },
+          { label: "Fornecedores identificados", value: formatarNumero(resumo.fornecedoresAtivos, 0) },
+          { label: "Concentração Top 5", value: formatarPercentual(resumo.participacaoTop5, 1) },
           { label: "Índice de concentração (HHI)", value: formatarNumero(resumo.concentracaoHhi, 0), detail: rotuloConcentracao(resumo.concentracaoHhi) },
-          { label: "Fornecedores classe A", value: formatarNumero(fornecedoresClasseA, 0), detail: "Classificação ABC da carteira" },
+          { label: "Fornecedores classe A", value: formatarNumero(fornecedoresClasseA, 0) },
           { label: "Fornecedores com margem negativa", value: formatarNumero(fornecedoresMargemNegativa, 0), attention: fornecedoresMargemNegativa > 0 },
           { label: "Itens sem fornecedor", value: formatarNumero(resumo.itensSemFornecedor, 0), attention: resumo.itensSemFornecedor > 0 },
         ]} />

@@ -130,13 +130,13 @@ export function AbaClientes({
     <ReportViewSelector
       view={visao}
       options={[
-        { value: "sintetico", label: "Resumo", icon: LayoutList },
+        { value: "sintetico", label: "Sintético", icon: LayoutList },
         {
           value: "frequencia",
           label: "Frequência",
           icon: CalendarDays,
         },
-        { value: "analitico", label: "Detalhamento", icon: FileText },
+        { value: "analitico", label: "Analítico", icon: FileText },
         { value: "rfm", label: "RFM", icon: Users },
         { value: "mix", label: "Pagamentos", icon: FileText },
       ]}

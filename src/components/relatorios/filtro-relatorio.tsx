@@ -13,7 +13,7 @@ export function FiltroRelatorio({
   valor,
   opcoes,
   onChange,
-  largura = "w-44",
+  largura = "w-full sm:w-40",
   className,
 }: {
   rotulo: string;
@@ -26,7 +26,7 @@ export function FiltroRelatorio({
 }) {
   return (
     <Select value={valor} onValueChange={onChange}>
-      <SelectTrigger aria-label={rotulo} className={cn("min-h-11 max-w-full sm:min-h-9 sm:h-9 md:text-xs", largura, className)}>
+      <SelectTrigger aria-label={rotulo} title={rotulo} className={cn("min-h-11 min-w-0 max-w-full sm:min-h-9 sm:h-9 md:text-xs", largura, className)}>
         <SelectValue>{opcoes.find((opcao) => opcao.valor === valor)?.rotulo}</SelectValue>
       </SelectTrigger>
       <SelectContent>

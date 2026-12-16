@@ -2,11 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { aplicarLimite, autenticarApi, buscarEmpresaAutorizada, validarJson } from "@/lib/api-route";
 import { obterPedidos } from "@/lib/pedidos-service";
 import { SysproApiError } from "@/lib/syspro-api";
+import { z } from "zod";
 import { vendasQuerySchema } from "@/lib/validations";
 import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
 
 export async function POST(request: NextRequest) {
-  const autenticacao = await autenticarApi("entregas:visualizar", "Perfil sem permissão para consultar a análise de entregas.");
+  const visao = request.nextUrl.searchParams.get("visao") ?? "entregas";
+  const modo = z.enum(["separacao", "entregas"]).safeParse(visao);
+  if (!modo.success) return NextResponse.json({ error: "Visão inválida." }, { status: 400 });
+  const autenticacao = await autenticarApi(modo.data === "separacao" ? "separacao:visualizar" : "entregas:visualizar", "Perfil sem permissão para esta visão de pedidos.");
   if (!autenticacao.ok) return autenticacao.response;
   const session = autenticacao.value;
 
@@ -45,7 +49,7 @@ export async function POST(request: NextRequest) {
       forcarAtualizacao,
     });
     return NextResponse.json(
-      { pedidos },
+      { pedidos: modo.data === "separacao" ? pedidos.map(pedido => ({ ...pedido, entregador: null, idEntregador: undefined, horaSaida: null, horaFechamento: null })) : pedidos },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {

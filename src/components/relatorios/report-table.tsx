@@ -82,6 +82,7 @@ export function ReportTable<T extends RowData>({
   showExport = true,
   controlesTabela = false,
   hiddenColumnIds = [],
+  unavailableColumnIds = [],
   ordenacaoInicial = null,
   exportObservacoes,
   exportExtras,
@@ -108,6 +109,8 @@ export function ReportTable<T extends RowData>({
   controlesTabela?: boolean;
   /** Colunas secundárias inicialmente ocultas; preferências explícitas prevalecem. */
   hiddenColumnIds?: string[];
+  /** Colunas indisponíveis no recorte: excluídas também de preferências e exportações. */
+  unavailableColumnIds?: string[];
   ordenacaoInicial?: { id: string; descending: boolean } | null;
   exportObservacoes?: string;
   /** Saídas extras no mesmo dropdown de exportação da tabela. */
@@ -136,7 +139,7 @@ export function ReportTable<T extends RowData>({
 }) {
   const report = useReportContext();
   const quantidadeEmpresas = report?.contexto.quantidadeEmpresas;
-  const columns = useMemo(() => colunasPorEscopo(colunasRecebidas, quantidadeEmpresas), [colunasRecebidas, quantidadeEmpresas]);
+  const columns = useMemo(() => colunasPorEscopo(colunasRecebidas, quantidadeEmpresas).filter(c => !unavailableColumnIds.includes(c.id)), [colunasRecebidas, quantidadeEmpresas, unavailableColumnIds]);
   const barra = useBarraRelatorio();
   const { data: session } = authClient.useSession();
   const usuarioId = session?.user.id;
@@ -236,15 +239,16 @@ export function ReportTable<T extends RowData>({
   }, [page, recorte.pagina]);
   const safePage = recorte.pagina;
   const modeloPagina = table.getRowModel();
-  const rows = useMemo(() => modeloPagina.rows.map(row => row.original), [modeloPagina]);
-  const linhaDrawer = chaveDrawer === null ? undefined : rows.find((row,index) => rowKey(row,index) === chaveDrawer);
+  const rows = modeloPagina.rows;
+  const linhaDrawer = chaveDrawer === null ? undefined : rows.find(row => rowKey(row.original,row.index) === chaveDrawer)?.original;
   function classes(
     column: ReportColumn<T>,
     index: number,
     header = false,
   ) {
     return cn(
-      "px-2 py-2 tabular-nums sm:px-2.5",
+      "px-2 tabular-nums sm:px-2.5",
+      density === "compacta" ? "py-1" : "py-2",
       column.kind === "name"
         ? "min-w-32 max-w-56 sm:min-w-40 sm:max-w-64 whitespace-normal break-words text-left"
         : column.kind === "month"
@@ -266,7 +270,7 @@ export function ReportTable<T extends RowData>({
   }
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {caption && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
+      {caption && !barra && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
       {temBarra && (() => { const conteudo = (
         <ReportToolbar acoes={acoes}>
           {podeExportar && report ? <ExportarVisao
@@ -406,8 +410,9 @@ export function ReportTable<T extends RowData>({
         </TableHeader>
         <TableBody>
           {rows.length ? (
-            rows.map((row, rowIndex) => {
-              const chave = rowKey(row, rowIndex);
+            rows.map((registro, rowIndex) => {
+              const row = registro.original;
+              const chave = rowKey(row, registro.index);
               const aberta = Object.hasOwn(detalhesAbertos, chave) ? detalhesAbertos[chave] : modoDetalhe === "aberto";
               const emDrawer = detalheEm === "drawer";
               const abrir = () => (emDrawer ? setChaveDrawer(chave) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !(Object.hasOwn(atual, chave) ? atual[chave] : modoDetalhe === "aberto") })));
@@ -442,7 +447,7 @@ export function ReportTable<T extends RowData>({
                   </TableCell>
                 ) : null}
                 {visibleColumns.map((column, index) => (
-                  <TableCell key={column.id} style={estiloColuna(column.id)} className={cn(classes(column, index), density === "compacta" && "py-1", larguraColuna(column.id) !== undefined && "overflow-hidden whitespace-normal [overflow-wrap:anywhere]")}>
+                  <TableCell key={column.id} style={estiloColuna(column.id)} className={cn(classes(column, index), larguraColuna(column.id) !== undefined && "overflow-hidden whitespace-normal [overflow-wrap:anywhere]")}>
                     {column.cell(row, rowIndex)}
                   </TableCell>
                 ))}
