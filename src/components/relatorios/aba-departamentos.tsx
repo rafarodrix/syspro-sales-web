@@ -10,6 +10,7 @@ import {
   formatarNumero,
   formatarPercentual,
 } from "@/lib/formatters";
+import { analiseDepartamentos } from "@/lib/vendas";
 import type { ItemDepartamentoAnalise } from "@/lib/vendas";
 import { DataBarPercent } from "./data-bar-percent";
 import { ReportViewSelector } from "./report-view-toggle";
@@ -39,7 +40,7 @@ export function AbaDepartamentos({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao, setVisao] = useState<"sintetico" | "analitico" | "comparativo" | "historico">("sintetico");
+  const [visao, setVisao] = useState<"sintetico" | "analitico" | "comparativo" | "historico" | "marcas">("sintetico");
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [ordenacao, setOrdenacao] = useState<"faturamento" | "desconto" | "margem" | "produtos">("faturamento");
   const deptosOrdenados = useMemo(() => {
@@ -57,6 +58,7 @@ export function AbaDepartamentos({
     }
   }, [deptosFiltrados, ordenacao]);
 
+  const marcas = useMemo(() => analiseDepartamentos(vendas.map(v => ({...v, produto_departamento: v.produto_marca?.trim() || "Sem marca informada"}))).filter(m => !busca.trim() || m.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))), [vendas,busca]);
   const itens = useMemo(
     () =>
       deptosFiltrados.flatMap((dep) =>
@@ -77,7 +79,8 @@ export function AbaDepartamentos({
         options={[
           { value: "sintetico", label: "Departamentos", icon: LayoutList },
           { value: "analitico", label: "Resumo por item", icon: FileText },
-          { value: "historico", label: "Histórico", icon: FileText },
+          { value: "historico", label: "Histórico de vendas", icon: FileText },
+          { value: "marcas", label: "Marcas", icon: LayoutList },
           { value: "comparativo", label: "Comparativo", icon: ArrowLeftRight },
         ]}
         onViewChange={(novaVisao) => {
@@ -117,6 +120,14 @@ export function AbaDepartamentos({
       </DataFilterBar>}
 
       {visao === "historico" && <VisaoParticipantes vendas={vendas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/>}
+      {visao === "marcas" && <ReportTable caption="Resumo por marca" data={marcas} rowKey={m=>m.nome} columns={[
+        {id:"marca",header:"Marca",kind:"name",value:m=>m.nome,cell:m=>m.nome},
+        {id:"produtos",header:"Produtos",kind:"number",value:m=>m.quantidadeProdutosDistintos,cell:m=>formatarNumero(m.quantidadeProdutosDistintos,0)},
+        {id:"pedidos",header:"Pedidos / NF",kind:"number",value:m=>m.pedidos,cell:m=>formatarNumero(m.pedidos,0)},
+        {id:"faturamento",header:"Faturamento",kind:"currency",value:m=>m.faturamento,cell:m=>formatarMoeda(m.faturamento)},
+        {id:"margem",header:"Margem",kind:"percent",value:m=>m.margemBruta,cell:m=>m.coberturaCusto>0?formatarPercentual(m.margemBruta,1):"—"},
+        {id:"participacao",header:"Participação",kind:"percent",value:m=>m.percentual,cell:m=>formatarPercentual(m.percentual,1)}
+      ]}/>}
       {visao === "comparativo" ? (
         <VisaoComparativoDimensao
           rotuloDimensao="Departamento"
