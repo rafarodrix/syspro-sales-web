@@ -105,13 +105,15 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
   const [situacao,setSituacao] = useState("todas");
   const base = useMemo(()=>linhas.filter(p=>tipoDocumento(p)==="pedido" && !emLancamento(p) && p.status!=="CANCELADO" && p.status2!=="DESISTENCIA"),[linhas]);
   const filtradas = useMemo(()=>base.filter(p=>{
-    if(situacao==="pendentes" && p.horaConferido) return false;
+    if(situacao==="pendentes" && (p.horaConferido || p.horaSeparacao)) return false;
+    if(situacao==="em-separacao" && (!p.horaSeparacao || p.horaConferido)) return false;
     if(situacao==="concluidos" && !p.horaConferido) return false;
     const termo=busca.trim().toLocaleLowerCase("pt-BR");
     return [p.numero,p.cliente,p.separador].some(v=>(v??"").toLocaleLowerCase("pt-BR").includes(termo));
   }),[base,busca,situacao]);
   const ranking = useMemo(()=>resumirSeparadores(filtradas),[filtradas]);
   const concluidos = base.filter(p=>p.horaConferido);
+  const emSeparacao = base.filter(p=>p.horaSeparacao && !p.horaConferido);
   const medidos = concluidos.filter(p=>analisarSeparacao(p).efetivo!==null);
   const comItens = base.filter(p=>p.quantidadeLinhas!=null);
   const media = medidos.length ? medidos.reduce((s,p)=>s+analisarSeparacao(p).efetivo!,0)/medidos.length : null;
@@ -121,7 +123,8 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
     {erro ? <FeedbackState variant="error" title={rotaNaoLiberada?"Rota ainda não liberada":"Falha na consulta"} description={erro} onRetry={()=>consultar()}/> : null}
     {loading ? <FeedbackState variant="loading" title="Consultando pedidos"/> : !erro && periodoConsultado ? <>
       <MetricsStrip itens={[
-        {rotulo:"Aguardando separação",valor:numero(base.length-concluidos.length)},
+        {rotulo:"Aguardando separação",valor:numero(base.length-concluidos.length-emSeparacao.length)},
+        {rotulo:"Em separação",valor:numero(emSeparacao.length)},
         {rotulo:"Separados",valor:numero(concluidos.length)},
         {rotulo:"Tempo efetivo médio",valor:formatarDuracaoMinutos(media),detalhe:medidos.length+" pedidos com início e fim"},
         {rotulo:"Cobertura de itens",valor:comItens.length+" / "+base.length,detalhe:"Pedidos com quantidade informada"}
@@ -129,7 +132,7 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
       <p className="text-xs text-muted-foreground">Tempo efetivo exige início e conclusão registrados. Sem informação de itens ou início, produtividade permanece indisponível.</p>
       <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Buscar DAV, cliente ou separador..." temFiltrosAtivos={Boolean(busca)||situacao!=="todas"} onLimpar={()=>{setBusca("");setSituacao("todas");}}>
         <FiltroRelatorio rotulo="Visão" valor={visao} onChange={setVisao} opcoes={[{valor:"pedidos",rotulo:"Pedidos"},{valor:"separadores",rotulo:"Separadores"}]}/>
-        <FiltroRelatorio rotulo="Situação" valor={situacao} onChange={setSituacao} opcoes={[{valor:"todas",rotulo:"Todos"},{valor:"pendentes",rotulo:"Aguardando"},{valor:"concluidos",rotulo:"Separados"}]}/>
+        <FiltroRelatorio rotulo="Situação" valor={situacao} onChange={setSituacao} opcoes={[{valor:"todas",rotulo:"Todos"},{valor:"pendentes",rotulo:"Aguardando"},{valor:"em-separacao",rotulo:"Em separação"},{valor:"concluidos",rotulo:"Separados"}]}/>
       </DataFilterBar>
       {visao==="pedidos" ? <ReportTable<LinhaPedido> caption="Pedidos para separação" preferenceId={`separacao-pedidos:${empresaId}`} data={filtradas} rowKey={p=>p.idPedido??JSON.stringify([p.empresaCodigo,p.dataVenda,p.numero])} columns={[
         {id:"data",header:"Data",kind:"date",value:p=>p.dataVenda,cell:p=>p.dataVenda.split("-").reverse().join("/")},
