@@ -16,8 +16,6 @@ import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { SecaoTitulo } from "./relatorios/ui/secao-titulo";
 import {
   DateRangeFilter,
-  
-  
   type Periodo,
 } from "@/components/date-range-filter";
 import { Badge } from "@/components/ui/badge";
@@ -29,7 +27,6 @@ import {
   FILTROS_LEGENDA,
   FILTROS_STATUS,
   formatarDuracaoMinutos,
-  
   passaFiltroAtendimento,
   passaFiltroDocumento,
   passaFiltroLegenda,
@@ -45,7 +42,6 @@ import {
   type FiltroLegenda,
   type FiltroStatus,
   type LinhaPedido,
-  
   type SituacaoPedido,
   emLancamento,
   tipoDocumento,
@@ -377,7 +373,7 @@ export function EntregasView({
                 exportObservacoes="Uma linha por pedido identificado. Tempos de etapa são intervalos registrados, não tempo efetivo de trabalho. Limites operacionais provisórios: 15/30/50 minutos."
                 preferenceId={`entregas-pedidos:${empresaId}`}
                 data={linhasFiltradas}
-                rowKey={(linha) => linha.idPedido ?? `${linha.empresaCodigo}-${linha.dataVenda}-${linha.numero}`}
+                rowKey={(linha,indice) => linha.idPedido ? JSON.stringify([linha.empresaCodigo,linha.idPedido]) : JSON.stringify([linha.empresaCodigo,linha.dataVenda,linha.numero,indice])}
                 controlesTabela
                 columns={[
                   {
