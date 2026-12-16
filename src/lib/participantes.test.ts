@@ -39,3 +39,22 @@ describe("participantes", () => {
     expect(r.linhas).toHaveLength(0);
   });
 });
+
+// Invariantes determinísticas independentes de bibliotecas externas.
+describe("invariantes de participantes", () => {
+  it("reconcilia itens, participantes e detalhes em todos os agrupamentos", () => {
+    const vendas = Array.from({ length: 48 }, (_, i) => venda(
+      `${String(i % 28 + 1).padStart(2, "0")}/12/2026`,
+      { empresa_id: i % 2 ? "a" : "b", cliente_nome: `Cliente ${i % 7}`, nf_numero: String(i), produto_id: String(i % 3) },
+    ));
+    for (const agrupamento of ["cliente", "dia", "mes", "detalhado"] as const) {
+      const resultado = analisarParticipantes(vendas, { ...filtros, agrupamento });
+      expect(resultado.itens).toBe(vendas.length);
+      expect(resultado.linhas.reduce((s, l) => s + l.itens, 0)).toBe(resultado.itens);
+      expect(resultado.linhas.reduce((s, l) => s + l.detalhes.length, 0)).toBe(resultado.itens);
+      expect(new Set(resultado.linhas.map(l => l.chave)).size).toBe(resultado.linhas.length);
+      expect(resultado.participantes).toBe(14);
+      expect(analisarParticipantes([...vendas].reverse(), { ...filtros, agrupamento }).participantes).toBe(resultado.participantes);
+    }
+  });
+});
