@@ -1,14 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import { useConsultaPedidos } from "@/hooks/use-consulta-pedidos";
 import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
-import { ExportDropdown } from "@/components/export-dropdown";
 import { FeedbackState } from "@/components/feedback-state";
 import { GlossarioRelatorio, GUIAS_RELATORIOS } from "@/components/relatorio-guia";
+import { ReportContext } from "./relatorios/report-context";
 import { ReportTable } from "./relatorios/report-table";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { SecaoTitulo } from "./relatorios/ui/secao-titulo";
@@ -21,13 +20,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
-import { exportarParaCSV } from "@/lib/exportar-csv";
 import {
   FILTROS_ATENDIMENTO,
   FILTROS_DOCUMENTO,
   FILTROS_LEGENDA,
   FILTROS_STATUS,
-  ROTULO_SITUACAO_PEDIDO,
   formatarDuracaoMinutos,
   
   passaFiltroAtendimento,
@@ -50,22 +47,6 @@ import {
   emLancamento,
   tipoDocumento,
 } from "@/lib/pedidos";
-
-const COLUNAS_EXPORTACAO_PEDIDOS = [
-  "Data venda",
-  "DAV",
-  "Cliente",
-  "Hora venda",
-  "Separado",
-  "Alerta separação (min)",
-  "Saída para entrega",
-  "Alerta saída (min)",
-  "Fechamento",
-  "Alerta fechamento (min)",
-  "Ciclo até expedição (min)",
-  "Entregador",
-  "Situação",
-] as const;
 
 function horaCurta(hora: string | null): string {
   return hora ? hora.slice(0, 5) : "—";
@@ -198,37 +179,8 @@ export function EntregasView({
     (documento !== "pedido" ? 1 : 0) +
     (atendimento !== "entrega" ? 1 : 0);
 
-  function exportarCsv() {
-    if (loading || erro || !periodoConsultado) return;
-    if (linhasFiltradas.length === 0) {
-      toast.error("Nada para exportar com os filtros atuais.");
-      return;
-    }
-    const corpo = linhasFiltradas.map((linha) => [
-      linha.dataVenda,
-      linha.numero,
-      linha.cliente,
-      horaCurta(linha.horaVenda),
-      horaCurta(linha.horaConferido),
-      linha.separacao.minutos ?? "",
-      horaCurta(linha.horaSaida),
-      linha.saida.minutos ?? "",
-      horaCurta(linha.horaFechamento),
-      linha.fechamento.minutos ?? "",
-      linha.totalExpedicao.minutos ?? "",
-      linha.entregador ?? "",
-      ROTULO_SITUACAO_PEDIDO[situacaoPedido(linha)],
-    ]);
-    const periodoTexto = `${periodoConsultado.inicial}_a_${periodoConsultado.final}`;
-    exportarParaCSV(
-      `entrega-${empresaNome.replace(/[^\w-]+/g, "-").toLowerCase()}-${periodoTexto}`,
-      [...COLUNAS_EXPORTACAO_PEDIDOS],
-      corpo,
-    );
-    toast.success(`${linhasFiltradas.length} pedido(s) exportado(s).`);
-  }
-
   return (
+    <ReportContext.Provider value={{titulo:"Entregas",preferenceScope:`entregas:${empresaId}`,contexto:{empresaNome,quantidadeEmpresas:1,periodo:periodoConsultado??periodo}}}>
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3">
         <PageHeader
@@ -420,15 +372,7 @@ export function EntregasView({
                 preferenceId={`entregas-pedidos:${empresaId}`}
                 data={linhasFiltradas}
                 rowKey={(linha) => linha.idPedido ?? `${linha.empresaCodigo}-${linha.dataVenda}-${linha.numero}`}
-                showExport={false}
-                  controlesTabela
-                acoesExtras={
-                  <ExportDropdown
-                    onExportarCsv={exportarCsv}
-                    disabled={loading || linhasFiltradas.length === 0}
-                    label="Exportar Excel"
-                  />
-                }
+                controlesTabela
                 columns={[
                   {
                     id: "data",
@@ -571,5 +515,6 @@ export function EntregasView({
         relatorioLabel="Análise de Entrega"
       />
     </div>
+    </ReportContext.Provider>
   );
 }
