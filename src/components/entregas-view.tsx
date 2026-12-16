@@ -162,7 +162,8 @@ export function EntregasView({
       ),
     [linhas, documento, atendimento],
   );
-  const ranking = useMemo(()=>resumirEntregadores(linhasEscopo).filter(p=>!busca.trim() || p.entregador.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))),[linhasEscopo,busca]);
+  const entregadores = useMemo(()=>visao==="sintetico"?resumirEntregadores(linhasEscopo):[],[linhasEscopo,visao]);
+  const ranking = useMemo(()=>entregadores.filter(p=>!busca.trim() || p.entregador.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))),[entregadores,busca]);
 
   const resumoPeriodo = useMemo(() => resumirPedidos(linhasEscopo, { hoje }), [linhasEscopo, hoje]);
   const totalLancamento = useMemo(
@@ -178,7 +179,7 @@ export function EntregasView({
 
   const filtrosAtivos =
     (busca.trim() ? 1 : 0) + (responsavel ? 1 : 0) +
-    (status !== "aberto" ? 1 : 0) +
+    (status !== (visao==="sintetico"?"todos":"aberto") ? 1 : 0) +
     (legenda !== "todas" ? 1 : 0) +
     (apenasEstourados ? 1 : 0) +
     (documento !== "pedido" ? 1 : 0) +
@@ -285,7 +286,7 @@ export function EntregasView({
       ) : null}
 
       <section className="flex min-w-0 flex-col gap-2" aria-label="Resultados de entrega">
-        <ReportBarraVisao><ReportViewSelector view={visao} onViewChange={v=>{setVisao(v);setResponsavel(null);setBusca("");setStatus(v==="sintetico"?"todos":"aberto");setLegenda("todas");setApenasEstourados(false);}} options={[{value:"analitico",label:"Analítico",icon:FileText},{value:"sintetico",label:"Sintético",icon:LayoutList}]}/></ReportBarraVisao>
+        <ReportBarraVisao><ReportViewSelector view={visao} onViewChange={v=>{setVisao(v);setResponsavel(null);setBusca("");if(v==="sintetico"){setDocumento("pedido");setAtendimento("entrega");}setStatus(v==="sintetico"?"todos":"aberto");setLegenda("todas");setApenasEstourados(false);}} options={[{value:"analitico",label:"Analítico",icon:FileText},{value:"sintetico",label:"Sintético",icon:LayoutList}]}/></ReportBarraVisao>
         {responsavel && <button type="button" className="self-start text-xs text-primary underline" onClick={()=>setResponsavel(null)}>Limpar entregador ×</button>}
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1.5">
@@ -319,6 +320,7 @@ export function EntregasView({
               setAtendimento("entrega");
             }}
           >
+            {visao==="analitico" && <>
             <FiltroRelatorio
               rotulo="Documento"
               valor={documento}
@@ -331,7 +333,6 @@ export function EntregasView({
               opcoes={FILTROS_ATENDIMENTO.map((opcao) => ({ valor: opcao.valor, rotulo: opcao.rotulo }))}
               onChange={(valor) => setAtendimento(valor as FiltroAtendimento)}
             />
-            {visao==="analitico" && <>
             <FiltroRelatorio
               rotulo="Status"
               valor={status}
