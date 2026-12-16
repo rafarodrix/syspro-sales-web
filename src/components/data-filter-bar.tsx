@@ -33,7 +33,7 @@ export function DataFilterBar({
           onChange={(evento) => onBuscaChange(evento.target.value)}
           className="min-h-11 pl-9 pr-12 text-base sm:min-h-9 sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
           aria-label={placeholder}
-          placeholder={placeholder}
+          placeholder={placeholder.replace(/\.{3}$/,"")}
         />
         {busca && (
           <button
@@ -50,7 +50,7 @@ export function DataFilterBar({
       {children}
       {temFiltrosAtivos && onLimpar && (
         <Button type="button" variant="ghost" size="sm" className="min-h-11 text-sm text-muted-foreground hover:text-foreground sm:min-h-9" onClick={onLimpar}>
-          Limpar filtros
+          Limpar
         </Button>
       )}
     </>} />
