@@ -588,3 +588,22 @@ export function resumirOperacaoSeparacao(pedidos: readonly PedidoSyspro[]) {
   }
   return {pendentes,emSeparacao,concluidos,semRegistro,mediaCiclo:media(ciclos),mediaEfetiva:media(efetivos),medidos:efetivos.length};
 }
+
+/** Uma linha por pedido identificado. Se o vínculo de entrega divergir,
+ * preserva o pedido e não atribui responsável/saída arbitrariamente. */
+export function consolidarPedidosOperacionais(pedidos: readonly PedidoSyspro[]): PedidoSyspro[] {
+  const grupos = new Map<string, PedidoSyspro[]>();
+  const semId: PedidoSyspro[] = [];
+  for (const pedido of pedidos) {
+    if (!pedido.idPedido) { semId.push(pedido); continue; }
+    const chave = JSON.stringify([pedido.empresaCodigo, pedido.idPedido]);
+    const grupo = grupos.get(chave);
+    if (grupo) grupo.push(pedido); else grupos.set(chave,[pedido]);
+  }
+  return [...grupos.values()].map(grupo => {
+    const primeiro = grupo[0];
+    if (grupo.length===1) return primeiro;
+    const vinculos = new Set(grupo.map(p=>JSON.stringify([p.idEntregador??null,p.entregador,p.horaSaida])));
+    return vinculos.size===1 ? primeiro : {...primeiro,idEntregador:undefined,entregador:null,horaSaida:null};
+  }).concat(semId);
+}
