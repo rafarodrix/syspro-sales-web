@@ -50,16 +50,20 @@ export function analisarParticipantes(
   const contatos = new Map([...contatosPorEmpresa].map(([empresa, lista]) => [empresa, contatosSemAmbiguidade(lista)]));
   const grupos = new Map<string, { linha: LinhaParticipante; datas: Set<string>; produtos: Set<string>; departamentos: Set<string> }>();
   const participantes = new Set<string>();
+  const produtosFiltro = new Set(filtros.produtosSelecionados);
+  const departamentosFiltro = new Set(filtros.departamentosSelecionados);
+  const buscaProduto = termo(filtros.produto);
+  const buscaCliente = termo(filtros.cliente);
   let semData = 0;
   let itens = 0;
   for (const [indice, venda] of vendas.entries()) {
     const nome = normalizarNomeCliente(venda.cliente_nome);
     if (!nome || isClienteConsumidorGenerico(nome)) continue;
-    if (!termo([venda.produto_descricao, venda.produto_id, venda.produto_codigo_auxiliar ?? ""].join(" ")).includes(termo(filtros.produto))) continue;
-    if (filtros.produtosSelecionados?.length && !filtros.produtosSelecionados.includes(chaveProdutoParticipante(venda))) continue;
-    if (filtros.departamentosSelecionados?.length && !filtros.departamentosSelecionados.includes(venda.produto_departamento)) continue;
+    if (!termo([venda.produto_descricao, venda.produto_id, venda.produto_codigo_auxiliar ?? ""].join(" ")).includes(buscaProduto)) continue;
+    if (produtosFiltro.size && !produtosFiltro.has(chaveProdutoParticipante(venda))) continue;
+    if (departamentosFiltro.size && !departamentosFiltro.has(venda.produto_departamento)) continue;
     if (filtros.departamento && venda.produto_departamento !== filtros.departamento) continue;
-    if (!termo(nome).includes(termo(filtros.cliente))) continue;
+    if (!termo(nome).includes(buscaCliente)) continue;
     const data = dataCompraIso(venda.nf_dt_emissao);
     if (!data) { semData++; continue; }
     const empresa = venda.empresa_id || venda.empresa_codigo;
