@@ -35,6 +35,8 @@ import { nomesPerfis, temPermissao, rotaInicialPermitida } from "@/lib/role-perm
 interface Empresa {
   id: string;
   cnpj: string;
+  grupoId?: string;
+  grupoNome?: string;
   razaoSocial: string;
 }
 
