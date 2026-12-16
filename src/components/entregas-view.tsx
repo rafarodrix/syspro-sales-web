@@ -35,6 +35,8 @@ import {
   passaFiltroLegenda,
   passaFiltroStatus,
   resumirPedidos,
+  resumirEntregadores,
+  coberturaPedidos,
   rotuloLegenda,
   situacaoPedido,
   type Etapa,
@@ -114,6 +116,7 @@ export function EntregasView({
   periodoInicial360?: Periodo;
 }) {
   const {periodo,setPeriodo,periodoConsultado,linhas,loading,erro,rotaNaoLiberada,hoje,consultar} = useConsultaPedidos(empresaId,"entregas",periodoInicial360);
+  const [visao,setVisao] = useState("analitico");
   const [busca, setBusca] = useState("");
   // Padrão operacional: a tela abre nos pedidos que ainda precisam de ação.
   const [status, setStatus] = useState<FiltroStatus>("aberto");
@@ -173,6 +176,8 @@ export function EntregasView({
       ),
     [linhas, documento, atendimento],
   );
+  const ranking = useMemo(()=>resumirEntregadores(linhasEscopo),[linhasEscopo]);
+  const cobertura = useMemo(()=>coberturaPedidos(linhasEscopo),[linhasEscopo]);
   const resumoPeriodo = useMemo(() => resumirPedidos(linhasEscopo, { hoje }), [linhasEscopo, hoje]);
   const totalLancamento = useMemo(
     () =>
@@ -358,6 +363,7 @@ export function EntregasView({
               setAtendimento("entrega");
             }}
           >
+            <FiltroRelatorio rotulo="Visão" valor={visao} onChange={setVisao} opcoes={[{valor:"analitico",rotulo:"Analítico"},{valor:"sintetico",rotulo:"Sintético"}]}/>
             <FiltroRelatorio
               rotulo="Filtrar por documento"
               valor={documento}
@@ -393,7 +399,19 @@ export function EntregasView({
             />
           </DataFilterBar>
 
-          {loading ? (
+          {!loading && !erro && periodoConsultado && visao==="sintetico" ? <>
+            <p className="text-xs text-muted-foreground">Entregadores identificados: {cobertura.entregador} de {cobertura.total} registros do período. O sintético considera documento e atendimento, não os filtros operacionais do analítico.</p>
+            <ReportTable caption="Entregadores — Sintético" preferenceId={`entregadores-sintetico:${empresaId}`} data={ranking} rowKey={p=>p.chave} columns={[
+              {id:"entregador",header:"Entregador",kind:"name",value:p=>p.entregador,cell:p=>p.entregador},
+              {id:"pedidos",header:"Pedidos",kind:"number",value:p=>p.pedidos,cell:p=>p.pedidos},
+              {id:"entregues",header:"Entregues",kind:"number",value:p=>p.entregues,cell:p=>p.entregues},
+              {id:"emRota",header:"Em rota",kind:"number",value:p=>p.emRota,cell:p=>p.emRota},
+              {id:"desistencias",header:"Desistências",kind:"number",value:p=>p.desistencias,cell:p=>p.desistencias},
+              {id:"medidos",header:"Medidos",kind:"number",value:p=>p.medidos,cell:p=>p.medidos},
+              {id:"tempo",header:"Saída → fechamento",kind:"number",value:p=>p.mediaSaidaFechamento,cell:p=>formatarDuracaoMinutos(p.mediaSaidaFechamento)},
+              {id:"cobertura",header:"Cobertura",kind:"percent",value:p=>p.cobertura,cell:p=>p.cobertura===null?"—":formatarPercentual(p.cobertura,1)}
+            ]}/>
+          </> : loading ? (
             <FeedbackState variant="loading" title="Consultando pedidos" />
           ) : !erro && periodoConsultado && linhasFiltradas.length > 0 ? (
               <ReportTable<LinhaPedido>
@@ -401,7 +419,7 @@ export function EntregasView({
                 caption="Pedidos e entregas"
                 preferenceId={`entregas-pedidos:${empresaId}`}
                 data={linhasFiltradas}
-                rowKey={(linha) => `${linha.dataVenda}-${linha.numero}`}
+                rowKey={(linha) => linha.idPedido ?? `${linha.empresaCodigo}-${linha.dataVenda}-${linha.numero}`}
                 showExport={false}
                   controlesTabela
                 acoesExtras={
