@@ -53,3 +53,21 @@ describe("operações de colunas", () => {
     expect(alternarColuna(["a","b"],"b",false)).toEqual(["a"]);
   });
 });
+
+describe("contrato de paridade DataTable", () => {
+  it("ordena a coleção integral antes de qualquer paginação, preservando empates e ausentes", () => {
+    const rows = [{nome:"A",valor:10},{nome:"B",valor:null},{nome:"C",valor:2},{nome:"D",valor:10}];
+    expect(ordenarRegistros(rows, columns, {id:"valor",descending:false}).map(r=>r.nome)).toEqual(["C","A","D","B"]);
+    expect(ordenarRegistros(rows, columns, {id:"valor",descending:true}).map(r=>r.nome)).toEqual(["A","D","C","B"]);
+  });
+  it("movimentos sucessivos preservam o conjunto de IDs e a visibilidade", () => {
+    const ids = ["a","b","c","d"];
+    let ordem = ids;
+    for (const id of ids) for (const d of [-1,1] as const) ordem = moverColuna(ordem,id,d);
+    expect([...ordem].sort()).toEqual(ids);
+    expect(ids).toEqual(["a","b","c","d"]);
+    let visiveis = ids;
+    for (const id of ids) visiveis = alternarColuna(visiveis,id,false);
+    expect(visiveis).toHaveLength(1);
+  });
+});
