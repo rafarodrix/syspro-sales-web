@@ -82,6 +82,7 @@ export function ReportTable<T extends RowData>({
   showExport = true,
   controlesTabela = false,
   hiddenColumnIds = [],
+  unavailableColumnIds = [],
   ordenacaoInicial = null,
   exportObservacoes,
   exportExtras,
@@ -108,6 +109,8 @@ export function ReportTable<T extends RowData>({
   controlesTabela?: boolean;
   /** Colunas secundárias inicialmente ocultas; preferências explícitas prevalecem. */
   hiddenColumnIds?: string[];
+  /** Colunas indisponíveis no recorte: excluídas também de preferências e exportações. */
+  unavailableColumnIds?: string[];
   ordenacaoInicial?: { id: string; descending: boolean } | null;
   exportObservacoes?: string;
   /** Saídas extras no mesmo dropdown de exportação da tabela. */
@@ -136,7 +139,7 @@ export function ReportTable<T extends RowData>({
 }) {
   const report = useReportContext();
   const quantidadeEmpresas = report?.contexto.quantidadeEmpresas;
-  const columns = useMemo(() => colunasPorEscopo(colunasRecebidas, quantidadeEmpresas), [colunasRecebidas, quantidadeEmpresas]);
+  const columns = useMemo(() => colunasPorEscopo(colunasRecebidas, quantidadeEmpresas).filter(c => !unavailableColumnIds.includes(c.id)), [colunasRecebidas, quantidadeEmpresas, unavailableColumnIds]);
   const barra = useBarraRelatorio();
   const { data: session } = authClient.useSession();
   const usuarioId = session?.user.id;
@@ -236,8 +239,8 @@ export function ReportTable<T extends RowData>({
   }, [page, recorte.pagina]);
   const safePage = recorte.pagina;
   const modeloPagina = table.getRowModel();
-  const rows = useMemo(() => modeloPagina.rows.map(row => row.original), [modeloPagina]);
-  const linhaDrawer = chaveDrawer === null ? undefined : rows.find((row,index) => rowKey(row,index) === chaveDrawer);
+  const rows = modeloPagina.rows;
+  const linhaDrawer = chaveDrawer === null ? undefined : rows.find(row => rowKey(row.original,row.index) === chaveDrawer)?.original;
   function classes(
     column: ReportColumn<T>,
     index: number,
@@ -407,8 +410,9 @@ export function ReportTable<T extends RowData>({
         </TableHeader>
         <TableBody>
           {rows.length ? (
-            rows.map((row, rowIndex) => {
-              const chave = rowKey(row, rowIndex);
+            rows.map((registro, rowIndex) => {
+              const row = registro.original;
+              const chave = rowKey(row, registro.index);
               const aberta = Object.hasOwn(detalhesAbertos, chave) ? detalhesAbertos[chave] : modoDetalhe === "aberto";
               const emDrawer = detalheEm === "drawer";
               const abrir = () => (emDrawer ? setChaveDrawer(chave) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !(Object.hasOwn(atual, chave) ? atual[chave] : modoDetalhe === "aberto") })));
