@@ -50,7 +50,7 @@ import {
 import { FeedbackState } from "@/components/feedback-state";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { toast } from "sonner";
-import { escopoEmpresas } from "@/lib/report-company-scope";
+import { escopoEmpresas, rotuloEscopoEmpresas } from "@/lib/report-company-scope";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -94,6 +94,8 @@ interface EmpresaOption {
   id: string;
   cnpj: string;
   razaoSocial: string;
+  grupoId?: string;
+  grupoNome?: string;
 }
 
 interface Props {
@@ -339,9 +341,7 @@ export function RelatoriosView({
 
   const empresasSelecionadas = useMemo(() => escopoEmpresas(empresaId, empresas), [empresaId, empresas]);
   const modoConsolidado = empresasSelecionadas.length > 1;
-  const rotuloEmpresa = modoConsolidado
-    ? `Consolidado (${empresasSelecionadas.length} empresas)`
-    : (empresasSelecionadas[0]?.razaoSocial ?? "Empresa Selecionada");
+  const rotuloEmpresa = rotuloEscopoEmpresas(empresasSelecionadas);
   const consolidacaoEmpresas = useMemo(() => modoConsolidado ? analiseEmpresas(vendas) : [], [modoConsolidado, vendas]);
 
   // Cálculos analíticos otimizados com Lazy Memoization por aba ativa
