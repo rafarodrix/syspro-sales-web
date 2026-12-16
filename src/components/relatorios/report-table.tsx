@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useTable, tableFeatures, rowSortingFeature, rowPaginationFeature, columnOrderingFeature, columnVisibilityFeature, createSortedRowModel, createPaginatedRowModel, type ColumnDef, type RowData, functionalUpdate } from "@tanstack/react-table";
+import { useTable, type RowData, functionalUpdate } from "@tanstack/react-table";
+import { reportFeatures, reportColumnDefs } from "@/lib/report-table-model";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import {
@@ -28,9 +29,6 @@ import { Button } from "@/components/ui/button";
 import { TableControls } from "./table-controls";
 
 import { MIN_LARGURA, MAX_LARGURA, limitarLargura } from "@/lib/table-engine";
-
-const reportFeatures = tableFeatures({ rowSortingFeature, rowPaginationFeature, columnOrderingFeature, columnVisibilityFeature, sortedRowModel: createSortedRowModel(), paginatedRowModel: createPaginatedRowModel() });
-const collator = new Intl.Collator("pt-BR", { numeric: true });
 
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -167,21 +165,7 @@ export function ReportTable<T extends RowData>({
 
   const idsAtuais = chaveCarregada === identidadePreferencia ? visibleColumnIds : visibilidadePadrao;
   const ordemAtual = chaveCarregada === identidadePreferencia ? ordemColunas : columns.map(c => c.id);
-  const definicoes = useMemo<ColumnDef<typeof reportFeatures, T>[]>(() => columns.map(column => ({
-    id: column.id,
-    accessorFn: column.value,
-    enableSorting: Boolean(column.value),
-    sortUndefined: false,
-    sortFn: (a, b, id) => {
-      const av = a.getValue(id), bv = b.getValue(id);
-      // O modelo inverte o comparador na ordem descendente; ausentes ficam sempre no fim.
-      if (av == null || bv == null) {
-        const sinal = av == null ? (bv == null ? 0 : 1) : -1;
-        return sort?.descending ? -sinal : sinal;
-      }
-      return typeof av === "number" && typeof bv === "number" ? av - bv : collator.compare(String(av), String(bv));
-    },
-  })), [columns, sort?.descending]);
+  const definicoes = useMemo(() => reportColumnDefs(columns, sort?.descending), [columns, sort?.descending]);
   const recorte = calcularPaginacao(data.length, page, size);
   const table = useTable<typeof reportFeatures, T>({
     features: reportFeatures,
