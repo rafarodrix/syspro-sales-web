@@ -49,7 +49,7 @@ export function DataFilterBar({
       </div>
       {children}
       {temFiltrosAtivos && onLimpar && (
-        <Button type="button" variant="ghost" size="sm" className="min-h-11 text-sm text-muted-foreground hover:text-foreground sm:min-h-9" onClick={onLimpar}>
+        <Button type="button" variant="ghost" size="sm" className="min-h-11 text-sm text-muted-foreground hover:text-foreground sm:min-h-9" onClick={onLimpar} aria-label="Limpar filtros" title="Limpar filtros">
           Limpar
         </Button>
       )}
