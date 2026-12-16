@@ -32,7 +32,7 @@ export interface ReportDefinition {
 export const REPORT_DEFINITIONS: readonly ReportDefinition[] = [
   {
     id: "curva-abc",
-    label: "Curva ABC (Produtos)",
+    label: "Curva ABC",
     menuLabel: "Curva ABC",
     icone: Sparkles,
     cor: "text-muted-foreground",
@@ -64,15 +64,15 @@ export const REPORT_DEFINITIONS: readonly ReportDefinition[] = [
   },
   {
     id: "departamentos",
-    label: "Departamentos",
-    menuLabel: "Departamentos",
+    label: "Itens",
+    menuLabel: "Itens",
     icone: Layers,
     cor: "text-muted-foreground",
     desc: "Faturamento por categoria com itens detalhados",
   },
   {
     id: "vendedores",
-    label: "Equipe de Vendedores",
+    label: "Vendedores",
     menuLabel: "Vendedores",
     icone: Users,
     cor: "text-muted-foreground",
