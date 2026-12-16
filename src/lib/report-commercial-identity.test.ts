@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { VendaComEmpresa } from "./syspro-api";
 import { identidadeDocumento, identidadeItem, identidadeCliente, identidadeVendedor, identidadeFornecedor } from "./report-commercial-identity";
-import { agruparVendasPorNota, chaveDaNota } from "./vendas";
+import { analisarFornecedores, produtosPorFornecedor } from "./analise-fornecedores";
+import { analisarFrequenciaClientes } from "./clientes-frequencia";
+import { segmentarRfm } from "./clientes-rfm";
+import { indexarContatos } from "./itens-por-cliente";
+import { agruparVendasPorNota, chaveDaNota, analiseClientes, analiseVendedores, resumoVendas, calcularCurvaABC } from "./vendas";
 
 const venda = (empresa_id: string): VendaComEmpresa => ({
   empresa_id, empresa_codigo:"1", nf_numero:"100", nf_modelo:"55", nf_dt_emissao:"16/12/2026",
@@ -30,5 +34,23 @@ describe("identidades comerciais por unidade", () => {
     expect(notas).toHaveLength(2);
     expect(notas.reduce((s,n)=>s+n.total,0)).toBe(30);
     expect(chaveDaNota(a)).not.toBe(chaveDaNota({...a,nf_modelo:"65"}));
+  });
+});
+
+describe("reconciliação multiempresa", () => {
+  it("preserva entidades e receita entre os agregadores", () => {
+    const vendas=[venda("matriz"),venda("filial")];
+    const periodo={inicial:"2026-12-01",final:"2026-12-31"};
+    expect(analiseClientes(vendas).itens).toHaveLength(2);
+    expect(analiseVendedores(vendas)).toHaveLength(2);
+    expect(analisarFrequenciaClientes(vendas,[],periodo,null,false).itens).toHaveLength(2);
+    expect(segmentarRfm(vendas,periodo).itens).toHaveLength(2);
+    expect(analisarFornecedores(vendas).linhas).toHaveLength(2);
+    expect(produtosPorFornecedor(vendas).size).toBe(2);
+    expect(calcularCurvaABC(vendas).itens).toHaveLength(2);
+    expect(resumoVendas(vendas)).toMatchObject({faturamento:20,notas:2,clientesIdentificados:2});
+  });
+  it("não escolhe contato arbitrário quando dois cadastros têm o mesmo nome", () => {
+    expect(indexarContatos([{codigo:"1",nome:"Maria",telefone:"111"},{codigo:"2",nome:"Maria",telefone:"222"}]).has("MARIA")).toBe(false);
   });
 });
