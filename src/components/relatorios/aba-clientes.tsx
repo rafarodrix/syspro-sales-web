@@ -154,6 +154,7 @@ export function AbaClientes({
       // Código e telefone não vêm na rota de vendas: buscamos no cadastro.
       let contatos: Awaited<ReturnType<typeof indexarContatos>> | undefined;
       try {
+        if (contexto.quantidadeEmpresas === 1) {
         const resposta = await fetch("/api/clientes/cadastro", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -169,6 +170,7 @@ export function AbaClientes({
         };
         if (resposta.ok && json.clientes) contatos = indexarContatos(json.clientes);
         else toast.warning(json.error ?? "Cadastro de clientes indisponível: exportando sem telefone.");
+        } else toast.warning("Consulta consolidada: exportando sem cruzamento cadastral entre empresas.");
       } catch {
         toast.warning("Cadastro de clientes indisponível: exportando sem telefone.");
       }
