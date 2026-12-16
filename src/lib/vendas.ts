@@ -1704,7 +1704,7 @@ export function analiseGeografica(vendas: VendaProduto[]): ItemGeograficoAnalise
     praca.notas.add(chaveNota);
     acumularRentabilidade(praca.rentabilidade, venda);
     if (cliente && !isClienteConsumidorGenerico(cliente)) {
-      praca.clientes.add(cliente);
+      praca.clientes.add(identidadeCliente(venda));
     }
   }
 
@@ -2601,7 +2601,7 @@ export function analiseUFs(vendas: VendaProduto[]): ItemUFVendas[] {
       venda.cliente_nome?.trim() &&
       !isClienteConsumidorGenerico(venda.cliente_nome)
     ) {
-      atual.clientes.add(venda.cliente_nome.trim().toUpperCase());
+      atual.clientes.add(identidadeCliente(venda));
     }
     if (venda.cliente_cidade?.trim()) atual.cidades.add(venda.cliente_cidade.trim());
     porUf.set(uf, atual);
