@@ -1,4 +1,4 @@
-import { identidadeDocumento, identidadeItem, unidadeComercial } from "./report-commercial-identity";
+import { identidadeDocumento, identidadeItem, identidadeCliente, unidadeComercial } from "./report-commercial-identity";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import type { Periodo } from "@/lib/periodo";
 import {
@@ -191,6 +191,8 @@ export interface ItemVendedorAnalise extends IndicadoresRentabilidade {
 }
 
 export interface ItemClienteAnalise extends IndicadoresRentabilidade {
+  chave?: string;
+  empresaNome?: string;
   nome: string;
   cidade: string;
   uf: string;
@@ -939,6 +941,8 @@ export function analiseClientes(vendas: VendaProduto[]): RelatorioClientes {
   const clientesMap = new Map<
     string,
     {
+      chave: string;
+      empresaNome: string;
       nome: string;
       cidade: string;
       uf: string;
@@ -962,9 +966,12 @@ export function analiseClientes(vendas: VendaProduto[]): RelatorioClientes {
 
     faturamentoTotal += total;
 
-    let cli = clientesMap.get(nome);
+    const chave = identidadeCliente(venda);
+    let cli = clientesMap.get(chave);
     if (!cli) {
       cli = {
+        chave,
+        empresaNome: (venda as VendaComEmpresa).empresa_nome || venda.empresa_razao || unidadeComercial(venda),
         nome,
         cidade: venda.cliente_cidade?.trim() || "—",
         uf: venda.cliente_uf?.trim() || "—",
@@ -975,7 +982,7 @@ export function analiseClientes(vendas: VendaProduto[]): RelatorioClientes {
         produtos: new Set(),
         rentabilidade: novoAcumuladorRentabilidade(),
       };
-      clientesMap.set(nome, cli);
+      clientesMap.set(chave, cli);
     }
 
     cli.faturamento += total;
@@ -984,7 +991,7 @@ export function analiseClientes(vendas: VendaProduto[]): RelatorioClientes {
     cli.notas.add(chaveNota);
     acumularRentabilidade(cli.rentabilidade, venda);
     cli.produtos.add(
-      `${String(venda.produto_id ?? "").trim()}|${venda.produto_descricao?.trim() ?? ""}`,
+      identidadeItem(venda),
     );
   }
 
@@ -1000,6 +1007,8 @@ export function analiseClientes(vendas: VendaProduto[]): RelatorioClientes {
     const classe = classificarCurvaABC(percentualAnterior);
 
     return {
+      chave: c.chave,
+      empresaNome: c.empresaNome,
       nome: c.nome,
       cidade: c.cidade,
       uf: c.uf,
