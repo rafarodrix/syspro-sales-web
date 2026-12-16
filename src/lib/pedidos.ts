@@ -51,6 +51,11 @@ export interface PedidoSyspro {
   /** Fechamento da DAV (PEDIDO.HR_FECHAMENTO). */
   horaFechamento: string | null;
   entregador: string | null;
+  /**
+   * Quem separou o pedido (PEDIDO.ID_SEPARADOR → USUARIO.NOME).
+   * Coluna existe no Syspro mas ainda não é preenchida — fica nula até o ERP gravar.
+   */
+  separador?: string | null;
   status: string;
   status2: string;
   empresaCodigo: string;

@@ -36,6 +36,7 @@ function montarSql(inicial: string, final: string): string {
     "  e.HR_SAIDA as hora_saida,",
     "  p.HR_FECHAMENTO as hora_fechamento,",
     "  part.NOME as entregador,",
+    "  sep.NOME as separador,",
     "  p.STATUS as status,",
     "  p.STATUS2 as status2,",
     "  p.TP_PEDIDO as tipo_pedido,",
@@ -46,6 +47,7 @@ function montarSql(inicial: string, final: string): string {
     "from PEDIDO p",
     "left join ENTREGA e on e.ID_PEDIDO = p.ID_PEDIDO",
     "left join PARTICIPANTE part on part.ID_PARTICIPANTE = e.ID_ENTREGADOR",
+    "left join USUARIO sep on sep.ID_USUARIO = p.ID_SEPARADOR",
     "left join EMPRESA emp on emp.ID_EMPRESA = p.ID_EMPRESA",
     `where p.DT_VENDA between '${inicial}' and '${final}'`,
     "order by p.DT_VENDA, p.HR_VENDA",
@@ -74,6 +76,7 @@ function normalizarPedido(registro: Record<string, unknown>): PedidoSyspro | nul
     // Enquanto o pedido está aberto o Syspro repete o horário da venda aqui.
     horaFechamento: fechamentoConfiavel(texto(registro.hora_venda), texto(registro.hora_fechamento)),
     entregador: texto(registro.entregador),
+    separador: texto(registro.separador),
     tipoPedido: String(registro.tipo_pedido ?? "").trim().toUpperCase(),
     entrega: String(registro.entrega ?? "").trim().toUpperCase() === "SIM",
     valor: Number(registro.valor ?? 0) || 0,
