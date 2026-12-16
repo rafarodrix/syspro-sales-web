@@ -6,6 +6,7 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 interface SeletorMultiploProps {
   /** Opções disponíveis (já ordenadas pelo chamador, se desejar). */
   valores: string[];
+  rotulos?: ReadonlyMap<string,string>;
   /** Valores selecionados. Array vazio = "todos". */
   selecionados: string[];
   onChange: (selecionados: string[]) => void;
@@ -26,6 +27,7 @@ interface SeletorMultiploProps {
  */
 export function SeletorMultiplo({
   valores,
+  rotulos,
   selecionados,
   onChange,
   rotulo,
@@ -58,15 +60,15 @@ export function SeletorMultiplo({
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     if (!termo) return valores;
-    return valores.filter((valor) => valor.toLowerCase().includes(termo));
-  }, [valores, busca]);
+    return valores.filter((valor) => (rotulos?.get(valor) ?? valor).toLowerCase().includes(termo));
+  }, [valores, busca, rotulos]);
 
   const todosSelecionados = selecionados.length === 0;
   const plural = pluralRotulo ?? `${rotulo.toLowerCase()}s`;
   const rotuloSelecao = todosSelecionados
     ? todosRotulo ?? `Todos os ${plural}`
     : selecionados.length === 1
-      ? selecionados[0]
+      ? (rotulos?.get(selecionados[0]) ?? selecionados[0])
       : `${selecionados.length} ${plural} selecionados`;
 
   function alternarValor(valor: string) {
@@ -156,7 +158,7 @@ export function SeletorMultiplo({
                       <span className={`flex size-3.5 shrink-0 items-center justify-center rounded-sm border ${marcado ? "border-primary bg-primary" : "border-border"}`}>
                         {marcado && <Check className="size-2.5 text-primary-foreground" />}
                       </span>
-                      <span className="truncate">{valor}</span>
+                      <span className="truncate">{rotulos?.get(valor) ?? valor}</span>
                     </button>
                   </li>
                 );
