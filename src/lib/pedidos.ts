@@ -506,8 +506,8 @@ export function resumirSeparadores(pedidos: PedidoSyspro[]) {
   const grupos = new Map<string, PedidoSyspro[]>();
   for (const pedido of pedidos) {
     const nome = pedido.separador?.trim();
-    if (!nome || !pedido.horaConferido) continue;
-    const chave = JSON.stringify([pedido.empresaCodigo, pedido.idSeparador || nome]);
+    if (!pedido.horaConferido) continue;
+    const chave = chaveResponsavelPedido(pedido,"separacao");
     const lista = grupos.get(chave) ?? [];
     lista.push(pedido);
     grupos.set(chave, lista);
@@ -517,7 +517,7 @@ export function resumirSeparadores(pedidos: PedidoSyspro[]) {
     const validas = medidas.filter(m => m.efetivo !== null && m.efetivo > 0 && m.itens !== null && m.itens > 0);
     const minutos = validas.reduce((s,m)=>s+m.efetivo!,0);
     const itens = validas.reduce((s,m)=>s+m.itens!,0);
-    return {chave, separador:lista[0].separador!, pedidos:lista.length, medidos:validas.length, itens:validas.length ? itens : null, minutos:validas.length ? minutos : null, itensHora:minutos > 0 ? itens*60/minutos : null};
+    return {chave, separador:lista[0].separador?.trim() || "Sem identificação", pedidos:lista.length, mediaCiclo:media(medidas.map(m=>m.ciclo)), medidos:validas.length, itens:validas.length ? itens : null, minutos:validas.length ? minutos : null, itensHora:minutos > 0 ? itens*60/minutos : null};
   });
 }
 
@@ -526,7 +526,7 @@ export function resumirEntregadores(pedidos: readonly PedidoSyspro[]) {
   const grupos = new Map<string, PedidoSyspro[]>();
   for (const p of pedidos) {
     if (!p.entrega || tipoDocumento(p) !== "pedido" || emLancamento(p)) continue;
-    const chave = JSON.stringify([p.empresaCodigo, p.idEntregador || p.entregador?.trim() || null]);
+    const chave = chaveResponsavelPedido(p,"entregas");
     const lista = grupos.get(chave) ?? [];
     lista.push(p);
     grupos.set(chave, lista);
@@ -554,4 +554,19 @@ export function coberturaPedidos(pedidos: readonly PedidoSyspro[]) {
     tempoEfetivo: pedidos.filter(p=>analisarSeparacao(p).efetivo !== null).length,
     entregador: pedidos.filter(p=>Boolean(p.idEntregador || p.entregador?.trim())).length,
   };
+}
+
+/** IDs e nomes nunca compartilham o mesmo namespace. */
+export function chaveResponsavelPedido(pedido: PedidoSyspro, visao: "separacao" | "entregas"): string {
+  const id = visao === "separacao" ? pedido.idSeparador : pedido.idEntregador;
+  const nome = (visao === "separacao" ? pedido.separador : pedido.entregador)?.trim();
+  return JSON.stringify([pedido.empresaCodigo, id ? ["id",id] : nome ? ["nome",nome] : ["sem-identificacao"]]);
+}
+
+/** A legenda do ERP permite identificar andamento sem inventar horário de início. */
+export function situacaoSeparacao(pedido: PedidoSyspro): "concluidos" | "em-separacao" | "pendentes" | "sem-registro" {
+  if (pedido.horaConferido) return "concluidos";
+  if (pedido.horaSeparacao || pedido.status2 === "EM SEPARACAO") return "em-separacao";
+  if (["SEPARADO","EM ENTREGA","ENTREGUE","NO CAIXA"].includes(pedido.status2) || pedido.status === "FECHADO") return "sem-registro";
+  return "pendentes";
 }
