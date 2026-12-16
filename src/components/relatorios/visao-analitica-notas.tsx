@@ -1,3 +1,4 @@
+import { identidadeVendedor } from "@/lib/report-commercial-identity";
 import { ReportTableFrame } from "./report-table";
 import { useReportContext } from "./report-context";
 import { Fragment, useMemo, useState } from "react";
@@ -84,18 +85,15 @@ export function VisaoAnaliticaNotas({
   const [paginaAtual, setPaginaAtual] = useState(1);
   const [itensPorPagina, setItensPorPagina] = useState(25);
 
-  const valoresDisponiveis = useMemo(
-    () =>
-      Array.from(new Set(notas.map((nota) => String(nota[dimensaoChave]).trim()).filter(Boolean))).sort(
-        new Intl.Collator("pt-BR").compare,
-      ),
-    [notas, dimensaoChave],
-  );
-
+  const rotulos = useMemo(() => new Map(notas.map(nota => [
+    dimensaoChave === "vendedor" ? identidadeVendedor(nota.itens[0]) : String(nota[dimensaoChave]).trim(),
+    dimensaoChave === "vendedor" && contextoExportacao?.quantidadeEmpresas !== 1 ? `${nota.vendedor} · ${nota.empresaNome ?? nota.itens[0].empresa_codigo}` : String(nota[dimensaoChave]).trim()
+  ])), [notas, dimensaoChave, contextoExportacao?.quantidadeEmpresas]);
+  const valoresDisponiveis = useMemo(() => [...rotulos.keys()].sort((a,b)=>(rotulos.get(a)??a).localeCompare(rotulos.get(b)??b,"pt-BR")), [rotulos]);
   const notasFiltradas = useMemo(() => {
-    if (selecionados.length === 0) return notas;
+    if (!selecionados.length) return notas;
     const conjunto = new Set(selecionados);
-    return notas.filter((nota) => conjunto.has(String(nota[dimensaoChave]).trim()));
+    return notas.filter(nota => conjunto.has(dimensaoChave === "vendedor" ? identidadeVendedor(nota.itens[0]) : String(nota[dimensaoChave]).trim()));
   }, [notas, selecionados, dimensaoChave]);
 
   const totais = useMemo(() => {
@@ -170,6 +168,7 @@ export function VisaoAnaliticaNotas({
 
           <SeletorMultiplo
             valores={valoresDisponiveis}
+            rotulos={rotulos}
             selecionados={selecionados}
             onChange={(proximos) => {
               onSelecionadosChange(proximos);
