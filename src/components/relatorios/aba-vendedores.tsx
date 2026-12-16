@@ -64,7 +64,7 @@ export function AbaVendedores({
   const vendedoresExibidos = useMemo(() => {
     const emQueda = new Set(vendedoresEmQueda);
     const base = somenteQueda && comparacaoDisponivel
-      ? vendedoresFiltrados.filter((item) => emQueda.has(item.nome))
+      ? vendedoresFiltrados.filter((item) => emQueda.has(item.chave ?? item.nome))
       : vendedoresFiltrados;
     const copia = [...base];
     switch (ordenacao) {
@@ -154,8 +154,9 @@ export function AbaVendedores({
             caption="Resumo por vendedor"
               hiddenColumnIds={["produtosDistintos","taxaDesconto","lucroBruto","coberturaCusto","principalProduto"]}
             data={vendedoresExibidos}
-            rowKey={(vendedor) => vendedor.nome}
+            rowKey={(vendedor) => vendedor.chave ?? vendedor.nome}
             columns={[
+              { id: "empresa", header: "Empresa", kind: "name", value: vendedor => vendedor.empresaNome ?? "", cell: vendedor => vendedor.empresaNome ?? "—" },
               {
                 id: "nome",
                 header: <>Vendedor</>,
@@ -164,7 +165,7 @@ export function AbaVendedores({
                 cell: (vendedor) => (
                   <button
                     type="button"
-                    onClick={() => abrirAnaliticoDoVendedor(vendedor.nome)}
+                    onClick={() => abrirAnaliticoDoVendedor(vendedor.chave ?? vendedor.nome)}
                     className="inline-flex items-center gap-1.5 text-left hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                   >
                     {vendedor.nome}
