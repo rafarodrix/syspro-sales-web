@@ -1,3 +1,5 @@
+import { nomeArquivoRelatorio } from "@/lib/report-company-scope";
+import type { VendaComEmpresa } from "@/lib/syspro-api";
 import { identidadeCliente } from "@/lib/report-commercial-identity";
 import { VisaoRfm } from "./visao-rfm";
 import { ReportTable } from "./report-table";
@@ -151,42 +153,39 @@ export function AbaClientes({
   async function exportarItens() {
     setExportandoItens(true);
     try {
-      // Código e telefone não vêm na rota de vendas: buscamos no cadastro.
-      let contatos: Awaited<ReturnType<typeof indexarContatos>> | undefined;
-      try {
-        if (contexto.quantidadeEmpresas === 1) {
-        const resposta = await fetch("/api/clientes/cadastro", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            empresaId,
-            dtInicial: contexto.periodo.inicial,
-            dtFinal: contexto.periodo.final,
-          }),
-        });
-        const json = (await resposta.json().catch(() => ({}))) as {
-          clientes?: { codigo: string; nome: string; telefone: string }[];
-          error?: string;
-        };
-        if (resposta.ok && json.clientes) contatos = indexarContatos(json.clientes);
-        else toast.warning(json.error ?? "Cadastro de clientes indisponível: exportando sem telefone.");
-        } else toast.warning("Consulta consolidada: exportando sem cruzamento cadastral entre empresas.");
-      } catch {
-        toast.warning("Cadastro de clientes indisponível: exportando sem telefone.");
+      const selecionadas = vendas.filter(v => nomesFiltrados.has(identidadeCliente(v)));
+      const porUnidade = new Map<string, VendaProduto[]>();
+      for (const venda of selecionadas) {
+        const id = (venda as VendaComEmpresa).empresa_id || (contexto.quantidadeEmpresas === 1 && empresaId !== "todas" ? empresaId : "");
+        const lista = porUnidade.get(id) ?? [];
+        lista.push(venda);
+        porUnidade.set(id, lista);
       }
-
-      const linhas = montarItensPorCliente(
-        vendas.filter((venda) => nomesFiltrados.has(identidadeCliente(venda))),
-        contatos,
-      );
+      const linhas: (string | number)[][] = [];
+      for (const [id, lista] of porUnidade) {
+        let contatos: ReturnType<typeof indexarContatos> | undefined;
+        if (id && !id.includes(",")) {
+          try {
+            const resposta = await fetch("/api/clientes/cadastro", {
+              method: "POST", headers: {"Content-Type":"application/json"},
+              body: JSON.stringify({empresaId:id,dtInicial:contexto.periodo.inicial,dtFinal:contexto.periodo.final})
+            });
+            const json = await resposta.json() as {clientes?: {codigo:string;nome:string;telefone:string}[]};
+            if (resposta.ok && json.clientes) contatos = indexarContatos(json.clientes);
+          } catch { /* mantém linhas sem enriquecimento */ }
+        }
+        const dados = montarItensPorCliente(lista,contatos);
+        const unidade = (lista[0] as VendaComEmpresa).empresa_nome || lista[0].empresa_razao || id || "Unidade não identificada";
+        linhas.push(...dados.map(l => contexto.quantidadeEmpresas === 1 ? l : [...l,unidade]));
+      }
       if (linhas.length === 0) {
         toast.warning("Nenhum item para exportar com os filtros atuais.");
         return;
       }
       const semTelefone = linhas.filter((linha) => !String(linha[2]).trim()).length;
       exportarParaCSV(
-        `vendas-por-cliente-itens-${contexto.periodo.inicial}-a-${contexto.periodo.final}`,
-        COLUNAS_ITENS_CLIENTE,
+        nomeArquivoRelatorio("vendas-por-cliente-itens",contexto.empresaNome,contexto.cnpj,contexto.periodo.inicial,contexto.periodo.final),
+        contexto.quantidadeEmpresas === 1 ? COLUNAS_ITENS_CLIENTE : [...COLUNAS_ITENS_CLIENTE,"Empresa"],
         linhas,
       );
       toast.success(
