@@ -34,7 +34,7 @@ export function VisaoParticipantes({ vendas, empresaId, contexto, busca, onBusca
         const v = JSON.parse(localStorage.getItem(preferenceKey) ?? "{}");
         setProdutosSelecionados(Array.isArray(v.produtos) ? v.produtos.filter((s: unknown) => typeof s === "string") : []);
         setDepartamentosSelecionados(Array.isArray(v.departamentos) ? v.departamentos.filter((s: unknown) => typeof s === "string") : []);
-        setAgrupamento(["cliente","dia","mes","detalhado","item"].includes(v.agrupamento) ? v.agrupamento : "detalhado");
+        setAgrupamento(["cliente","dia","mes","detalhado"].includes(v.agrupamento) ? v.agrupamento : "detalhado");
       } catch { setProdutosSelecionados([]); setDepartamentosSelecionados([]); setAgrupamento("detalhado"); }
       setCarregado(preferenceKey);
     });
@@ -88,7 +88,7 @@ export function VisaoParticipantes({ vendas, empresaId, contexto, busca, onBusca
       <details className="text-xs"><summary className="cursor-pointer">Produtos ({produtosSelecionados.length})</summary><Input aria-label="Pesquisar opções de produto" placeholder="Nome ou código" value={buscaOpcoes} onChange={e=>setBuscaOpcoes(e.target.value)}/><div className="max-h-48 overflow-auto">{produtos.filter(([id,nome])=>[id,nome].join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").includes(buscaOpcoes.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR"))).map(([id,nome])=><label key={id} className="flex gap-2 py-1"><input type="checkbox" checked={produtosSelecionados.includes(id)} onChange={e=>setProdutosSelecionados(atual=>e.target.checked?[...atual,id]:atual.filter(v=>v!==id))}/>{nome}</label>)}</div></details>
       <details className="text-xs"><summary className="cursor-pointer">Departamentos ({departamentosSelecionados.length})</summary><div className="max-h-48 overflow-auto">{departamentos.map(d=><label key={d} className="flex gap-2 py-1"><input type="checkbox" checked={departamentosSelecionados.includes(d)} onChange={e=>setDepartamentosSelecionados(atual=>e.target.checked?[...atual,d]:atual.filter(v=>v!==d))}/>{d}</label>)}</div></details>
       </FiltrosPopover>
-      <FiltroRelatorio rotulo="Agrupar por" valor={agrupamento} onChange={v => setAgrupamento(v as AgrupamentoParticipantes)} opcoes={[{valor:"item",rotulo:"Item"},{valor:"cliente",rotulo:"Cliente"},{valor:"dia",rotulo:"Dia"},{valor:"mes",rotulo:"Mês"},{valor:"detalhado",rotulo:"Histórico detalhado"}]}/>
+      <FiltroRelatorio rotulo="Agrupar por" valor={agrupamento} onChange={v => setAgrupamento(v as AgrupamentoParticipantes)} opcoes={[{valor:"cliente",rotulo:"Cliente"},{valor:"dia",rotulo:"Dia"},{valor:"mes",rotulo:"Mês"},{valor:"detalhado",rotulo:"Histórico detalhado"}]}/>
     </DataFilterBar>
     <ReportMetricStrip items={[{label:"Clientes identificados (estimativa)",value:resultado.participantes},{label:"Linhas de venda",value:resultado.itens}]}/>
     <p className="text-xs text-muted-foreground">Data de emissão • Identificação por nome</p>
