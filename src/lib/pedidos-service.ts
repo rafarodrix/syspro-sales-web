@@ -36,6 +36,8 @@ function montarSql(inicial: string, final: string): string {
     "  p.HR_SEPARADO as hora_conferido,",
     "  e.HR_SAIDA as hora_saida,",
     "  p.HR_FECHAMENTO as hora_fechamento,",
+    "  e.ID_ENTREGADOR as id_entregador,",
+    "  p.ID_SEPARADOR as id_separador,",
     "  part.NOME as entregador,",
     "  sep.NOME as separador,",
     "  p.STATUS as status,",
@@ -62,20 +64,28 @@ function texto(valor: unknown): string | null {
   return limpo ? limpo : null;
 }
 
+function quantidade(valor: unknown, inteiro = false): number | null {
+  if (typeof valor !== "number" && (typeof valor !== "string" || !valor.trim())) return null;
+  const n = Number(valor);
+  return Number.isFinite(n) && n >= 0 && (!inteiro || Number.isInteger(n)) ? n : null;
+}
+
 function normalizarPedido(registro: Record<string, unknown>): PedidoSyspro | null {
   const numero = texto(registro.numero);
   if (!numero) return null;
   return {
     numero,
     idPedido: texto(registro.id_pedido) ?? undefined,
-    quantidadeLinhas: null,
-    quantidadeProdutos: null,
-    quantidadeUnidades: null,
+    idSeparador: texto(registro.id_separador) ?? undefined,
+    idEntregador: texto(registro.id_entregador) ?? undefined,
+    quantidadeLinhas: quantidade(registro.quantidade_linhas, true),
+    quantidadeProdutos: quantidade(registro.quantidade_produtos, true),
+    quantidadeUnidades: quantidade(registro.quantidade_unidades),
     cliente: texto(registro.cliente) ?? "—",
     dataVenda: normalizarDataIso(String(registro.data_venda ?? "")),
     horaVenda: texto(registro.hora_venda),
     // O Syspro ainda não registra a saída para separação (só o fim da conferência).
-    horaSeparacao: null,
+    horaSeparacao: texto(registro.hora_separacao),
     horaConferido: texto(registro.hora_conferido),
     horaSaida: texto(registro.hora_saida),
     // Enquanto o pedido está aberto o Syspro repete o horário da venda aqui.
