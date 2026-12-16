@@ -1,4 +1,4 @@
-import { identidadeDocumento } from "./report-commercial-identity";
+import { identidadeDocumento, identidadeItem, unidadeComercial } from "./report-commercial-identity";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import type { Periodo } from "@/lib/periodo";
 import {
@@ -57,6 +57,9 @@ export interface PontoFaturamento {
 
 export interface ProdutoRankeado extends IndicadoresRentabilidade {
   id: string;
+  chave?: string;
+  empresaId?: string;
+  empresaNome?: string;
   codigo: string;
   produto: string;
   departamento?: string;
@@ -118,6 +121,9 @@ export type MetricaCurvaABC = "faturamento" | "lucro" | "quantidade" | "custo";
 
 export interface ItemCurvaABC extends IndicadoresRentabilidade {
   id: string;
+  chave?: string;
+  empresaId?: string;
+  empresaNome?: string;
   codigoReferencia: string;
   produto: string;
   departamento: string;
@@ -153,6 +159,8 @@ export interface ItemDepartamentoAnalise extends IndicadoresRentabilidade {
   taxaDesconto: number;
   produtos: {
     id: string;
+    chave?: string;
+    empresaNome?: string;
     codigoReferencia: string;
     produto: string;
     un: string;
@@ -573,21 +581,23 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
 /** Consolidação canônica por produto; a apresentação define os rótulos e a métrica. */
 export function consolidarProdutosVenda(vendas: readonly VendaProduto[]) {
   const produtos = new Map<string, {
-    id: string; codigo: string; produto?: string; departamento?: string;
+    id: string; chave: string; empresaId: string; empresaNome: string; codigo: string; produto?: string; departamento?: string;
     un: string; quantidade: number; rentabilidade: AcumuladorRentabilidade;
   }>();
   for (const venda of vendas) {
     const id = normalizarCodigoProduto(venda.produto_id);
-    let atual = produtos.get(id);
+    const chave = identidadeItem(venda);
+    const origem = venda as VendaComEmpresa;
+    let atual = produtos.get(chave);
     if (!atual) {
       atual = {
-        id, codigo: venda.produto_codigo_auxiliar?.trim() || "",
+        id, chave, empresaId: unidadeComercial(venda), empresaNome: origem.empresa_nome || venda.empresa_razao || unidadeComercial(venda), codigo: venda.produto_codigo_auxiliar?.trim() || "",
         produto: venda.produto_descricao?.trim(),
         departamento: venda.produto_departamento?.trim(),
         un: venda.produto_un?.trim() || "UN",
         quantidade: 0, rentabilidade: novoAcumuladorRentabilidade(),
       };
-      produtos.set(id, atual);
+      produtos.set(chave, atual);
     }
     atual.quantidade += paraNumero(venda.produto_qtde);
     acumularRentabilidade(atual.rentabilidade, venda);
@@ -749,6 +759,8 @@ export function analiseDepartamentos(vendas: VendaProduto[]): ItemDepartamentoAn
       rentabilidade: AcumuladorRentabilidade;
       produtosMap: Map<string, {
         id: string;
+        chave: string;
+        empresaNome: string;
         codigoReferencia: string;
         produto: string;
         un: string;
@@ -767,7 +779,7 @@ export function analiseDepartamentos(vendas: VendaProduto[]): ItemDepartamentoAn
     const qtd = paraNumero(venda.produto_qtde);
     const idProd = normalizarCodigoProduto(venda.produto_id);
     const nomeProd = venda.produto_descricao?.trim() || "Produto sem descrição";
-    const chaveProd = idProd;
+    const chaveProd = identidadeItem(venda);
 
     faturamentoTotal += total;
 
@@ -801,6 +813,8 @@ export function analiseDepartamentos(vendas: VendaProduto[]): ItemDepartamentoAn
       acumularRentabilidade(rentabilidade, venda);
       depto.produtosMap.set(chaveProd, {
         id: idProd,
+        chave: chaveProd,
+        empresaNome: (venda as VendaComEmpresa).empresa_nome || venda.empresa_razao || unidadeComercial(venda),
         codigoReferencia: venda.produto_codigo_auxiliar?.trim() || "",
         produto: nomeProd,
         un: venda.produto_un?.trim() || "UN",
@@ -2408,13 +2422,13 @@ export function classeAPerdendoParticipacao(
 
 export function compararParticipacaoClasseA(atual: RelatorioCurvaABC, anterior: RelatorioCurvaABC, limite = 5): QuedaParticipacaoClasseA[] {
   const anteriorMap = new Map(
-    anterior.itens.map((item) => [`${item.id}|${item.produto}`, item]),
+    anterior.itens.map((item) => [(item.chave ?? `${item.id}|${item.produto}`), item]),
   );
 
   return atual.itens
     .filter((item) => item.classe === "A")
     .flatMap((item) => {
-      const ant = anteriorMap.get(`${item.id}|${item.produto}`);
+      const ant = anteriorMap.get((item.chave ?? `${item.id}|${item.produto}`));
       if (!ant) return [];
       const diferencaPp = item.percentual - ant.percentual;
       if (diferencaPp >= 0) return [];
@@ -2451,10 +2465,10 @@ export function compararMixABC(abcAtual: RelatorioCurvaABC, abcAnterior: Relator
   const atual = abcAtual.itens.slice(0, topN);
   const anterior = abcAnterior.itens.slice(0, topN);
   const chavesAnterior = new Set(
-    anterior.map((item) => `${item.id}|${item.produto}`),
+    anterior.map((item) => (item.chave ?? `${item.id}|${item.produto}`)),
   );
   const itensMantidos = atual.filter((item) =>
-    chavesAnterior.has(`${item.id}|${item.produto}`),
+    chavesAnterior.has((item.chave ?? `${item.id}|${item.produto}`)),
   ).length;
   const itensAtuais = atual.length;
   const itensNovosNoTop = Math.max(0, itensAtuais - itensMantidos);
