@@ -1232,6 +1232,8 @@ export function RelatoriosView({
                 {abaAtiva === "departamentos" && (
                   <AbaDepartamentos
                     vendas={vendas}
+                    empresaId={empresaId}
+                    contexto={{ empresaNome: rotuloEmpresa, cnpj: modoConsolidado ? undefined : empresaAtual?.cnpj, periodo: periodoConsultado }}
                     deptosFiltrados={deptosFiltrados}
                     busca={busca}
                     onBuscaChange={setBusca}
