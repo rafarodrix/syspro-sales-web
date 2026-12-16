@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { Button } from "@/components/ui/button";
+import { DataFilterBar } from "@/components/data-filter-bar";
+import { FiltrosPopover } from "@/components/ui/filtros-popover";
 import { ReportTable } from "./report-table";
 import { ReportMetricStrip } from "./report-toolbar";
 import { FiltroRelatorio } from "./filtro-relatorio";
@@ -12,10 +13,9 @@ import { analisarParticipantes, chaveProdutoParticipante, type AgrupamentoPartic
 import { toast } from "sonner";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 
-export function VisaoParticipantes({ vendas, empresaId, contexto, busca }: {
-  vendas: VendaComEmpresa[]; empresaId: string; contexto: ContextoExportacao; busca: string;
+export function VisaoParticipantes({ vendas, empresaId, contexto, busca, onBuscaChange }: {
+  vendas: VendaComEmpresa[]; empresaId: string; contexto: ContextoExportacao; busca: string; onBuscaChange: (valor: string) => void;
 }) {
-  const [produto, setProduto] = useState("");
   const [buscaOpcoes, setBuscaOpcoes] = useState("");
   const [produtosSelecionados, setProdutosSelecionados] = useState<string[]>([]);
   const [departamentosSelecionados, setDepartamentosSelecionados] = useState<string[]>([]);
@@ -30,19 +30,18 @@ export function VisaoParticipantes({ vendas, empresaId, contexto, busca }: {
       if (!ativo) return;
       try {
         const v = JSON.parse(localStorage.getItem(preferenceKey) ?? "{}");
-        setProduto(typeof v.produto === "string" ? v.produto : "");
         setProdutosSelecionados(Array.isArray(v.produtos) ? v.produtos.filter((s: unknown) => typeof s === "string") : []);
         setDepartamentosSelecionados(Array.isArray(v.departamentos) ? v.departamentos.filter((s: unknown) => typeof s === "string") : []);
         setAgrupamento(["cliente","dia","mes","detalhado"].includes(v.agrupamento) ? v.agrupamento : "cliente");
-      } catch { setProduto(""); setProdutosSelecionados([]); setDepartamentosSelecionados([]); setAgrupamento("cliente"); }
+      } catch { setProdutosSelecionados([]); setDepartamentosSelecionados([]); setAgrupamento("cliente"); }
       setCarregado(preferenceKey);
     });
     return () => { ativo = false; };
   }, [preferenceKey]);
   useEffect(() => {
     if (!preferenceKey || carregado !== preferenceKey) return;
-    try { localStorage.setItem(preferenceKey, JSON.stringify({produto, produtos:produtosSelecionados, departamentos:departamentosSelecionados, agrupamento})); } catch { /* armazenamento indisponível */ }
-  }, [preferenceKey, carregado, produto, produtosSelecionados, departamentosSelecionados, agrupamento]);
+    try { localStorage.setItem(preferenceKey, JSON.stringify({produtos:produtosSelecionados, departamentos:departamentosSelecionados, agrupamento})); } catch { /* armazenamento indisponível */ }
+  }, [preferenceKey, carregado, produtosSelecionados, departamentosSelecionados, agrupamento]);
   const [cadastro, setCadastro] = useState<{ chave: string; contatos: Map<string, ContatoCliente[]>; erro: boolean } | null>(null);
   const chave = JSON.stringify([empresaId, contexto.periodo.inicial, contexto.periodo.final]);
   const ids = useMemo(() => [...new Set(vendas.map(v => v.empresa_id).filter((id): id is string => Boolean(id)))].sort(), [vendas]);
@@ -78,17 +77,17 @@ export function VisaoParticipantes({ vendas, empresaId, contexto, busca }: {
       const lista = contatos.get(escopo);
       if (empresas.size === 1 && lista) for (const id of empresas) contatos.set(id, lista);
     }
-    return analisarParticipantes(vendas, {produto, departamento:"", produtosSelecionados, departamentosSelecionados, cliente: busca, agrupamento}, contatos);
-  }, [vendas, produto, produtosSelecionados, departamentosSelecionados, busca, agrupamento, cadastro, chaveEscopo, escopo]);
+    return analisarParticipantes(vendas, {busca, produto:"", departamento:"", produtosSelecionados, departamentosSelecionados, cliente:"", agrupamento}, contatos);
+  }, [vendas, produtosSelecionados, departamentosSelecionados, busca, agrupamento, cadastro, chaveEscopo, escopo]);
   const produtos = useMemo(() => [...new Map(vendas.map(v => [chaveProdutoParticipante(v), v.produto_descricao])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")), [vendas]);
   return <div className="flex min-w-0 flex-col gap-3">
-    <div className="flex flex-wrap items-center gap-2">
-      <Input aria-label="Produto ou serviço" placeholder="Produto ou serviço" value={produto} onChange={e => setProduto(e.target.value)} className="w-full sm:w-64"/>
+    <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar cliente, telefone, produto ou serviço..." temFiltrosAtivos={Boolean(busca.trim() || produtosSelecionados.length || departamentosSelecionados.length || agrupamento !== "cliente")} onLimpar={()=>{onBuscaChange("");setBuscaOpcoes("");setProdutosSelecionados([]);setDepartamentosSelecionados([]);setAgrupamento("cliente");}}>
+      <FiltrosPopover ativos={Number(produtosSelecionados.length>0)+Number(departamentosSelecionados.length>0)}>
       <details className="text-xs"><summary className="cursor-pointer">Produtos ({produtosSelecionados.length})</summary><Input aria-label="Pesquisar opções de produto" placeholder="Nome ou código" value={buscaOpcoes} onChange={e=>setBuscaOpcoes(e.target.value)}/><div className="max-h-48 overflow-auto">{produtos.filter(([id,nome])=>[id,nome].join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").includes(buscaOpcoes.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR"))).map(([id,nome])=><label key={id} className="flex gap-2 py-1"><input type="checkbox" checked={produtosSelecionados.includes(id)} onChange={e=>setProdutosSelecionados(atual=>e.target.checked?[...atual,id]:atual.filter(v=>v!==id))}/>{nome}</label>)}</div></details>
       <details className="text-xs"><summary className="cursor-pointer">Departamentos ({departamentosSelecionados.length})</summary><div className="max-h-48 overflow-auto">{departamentos.map(d=><label key={d} className="flex gap-2 py-1"><input type="checkbox" checked={departamentosSelecionados.includes(d)} onChange={e=>setDepartamentosSelecionados(atual=>e.target.checked?[...atual,d]:atual.filter(v=>v!==d))}/>{d}</label>)}</div></details>
+      </FiltrosPopover>
       <FiltroRelatorio rotulo="Agrupar por" valor={agrupamento} onChange={v => setAgrupamento(v as AgrupamentoParticipantes)} opcoes={[{valor:"cliente",rotulo:"Cliente"},{valor:"dia",rotulo:"Dia"},{valor:"mes",rotulo:"Mês"},{valor:"detalhado",rotulo:"Detalhado"}]}/>
-      <Button variant="ghost" size="sm" onClick={()=>{setProduto("");setBuscaOpcoes("");setProdutosSelecionados([]);setDepartamentosSelecionados([]);setAgrupamento("cliente");}}>Limpar filtros</Button>
-    </div>
+    </DataFilterBar>
     <ReportMetricStrip items={[{label:"Participantes estimados",value:resultado.participantes},{label:"Itens",value:resultado.itens}]}/>
     <p className="text-xs text-muted-foreground">Data de emissão • Identificação por nome</p>
     {!escopo ? <p role="status" className="text-xs text-muted-foreground">Selecione uma empresa para consultar telefones.</p> : cadastro?.chave !== chaveEscopo ? <p role="status" className="text-xs text-muted-foreground">Consultando telefones…</p> : cadastro.erro ? <p role="status" className="text-xs text-muted-foreground">Telefones parcialmente indisponíveis.</p> : null}
