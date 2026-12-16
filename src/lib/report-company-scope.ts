@@ -17,3 +17,11 @@ export function nomeArquivoRelatorio(titulo:string, empresa:string, cnpj:string|
   const escopo = [empresa,cnpj].filter(Boolean).join("-");
   return [titulo,escopo,inicial,"a",final].join("-").replace(/[<>:"/\\|?*\u0000-\u001f]/g,"-");
 }
+
+/** Projeta cabeçalhos e células juntos, sem modificar a coleção original. */
+export function projetarExportacaoEmpresa(colunas:string[], linhas:(string|number)[][], quantidade?:number) {
+  if (linhas.some(l=>l.length!==colunas.length)) throw new Error("Dimensões inconsistentes da exportação");
+  const indices = colunas.map((_,i)=>i).filter(i=>quantidade!==1 || !["empresa","empresa / escopo"].includes(colunas[i].trim().toLocaleLowerCase("pt-BR")));
+  if (!indices.length) throw new Error("Exportação sem colunas");
+  return {colunas:indices.map(i=>colunas[i]), linhas:linhas.map(l=>indices.map(i=>l[i]))};
+}
