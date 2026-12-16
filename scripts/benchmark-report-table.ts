@@ -1,5 +1,5 @@
 import { performance } from "node:perf_hooks";
-import { constructTable } from "@tanstack/react-table";
+import { renderReportTableModel } from "../src/lib/report-table-test-support";
 import { reportFeatures, reportColumnDefs } from "../src/lib/report-table-model";
 import { ordenarRegistros } from "../src/lib/table-engine";
 import { prepararPesquisa } from "../src/lib/global-search";
@@ -23,11 +23,11 @@ for (const quantidade of [1000, 10000, 100000]) {
     id, nome: "Produto " + ((id * 7919) % quantidade), valor: id % 13 === 0 ? null : (id * 7919) % 100003,
   }));
   const defs = reportColumnDefs(columns);
-  const criar = () => constructTable({
+  const criar = () => renderReportTableModel({
     features: reportFeatures, data, columns: defs,
     initialState: {sorting:[{id:"valor",desc:false}],pagination:{pageIndex:0,pageSize:25}},
     autoResetPageIndex:false,
-  });
+  }, table => table);
   const esperado = ordenarRegistros(data,columns,{id:"valor",descending:false});
   const tabela = criar();
   const obtido = tabela.getSortedRowModel().rows;
@@ -45,4 +45,4 @@ for (const quantidade of [1000, 10000, 100000]) {
   };
   console.log(JSON.stringify(resultado));
 }
-console.log(JSON.stringify({node:process.version,platform:process.platform,arch:process.arch,escopo:"modelo headless, sem DOM/rede/serializacao de arquivo; paginaCacheAquecido mede leitura, nao troca de pagina"}));
+console.log(JSON.stringify({node:process.version,platform:process.platform,arch:process.arch,escopo:"modelo React SSR sem DOM/rede/serializacao de arquivo; montagem inclui custo SSR; paginaCacheAquecido mede leitura, nao troca de pagina"}));
