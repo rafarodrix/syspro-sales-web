@@ -1,3 +1,4 @@
+import { prepararPesquisa } from "./global-search";
 import type { VendaProduto } from "@/lib/syspro-api";
 import { erroPeriodo, type Periodo } from "@/lib/periodo";
 import {
@@ -101,13 +102,10 @@ export function filtrarFrequencia(
   classe: string,
   segmento: SegmentoFrequencia,
 ): FrequenciaCliente[] {
-  const termo = busca.trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR");
+  const corresponde = prepararPesquisa(busca);
   return itens.filter(
     (item) =>
-      (!termo ||
-        `${item.nome} ${item.cidade} ${item.uf}`
-          .toLocaleUpperCase("pt-BR")
-          .includes(termo)) &&
+      corresponde([{valor:item.nome},{valor:item.cidade},{valor:item.uf}]) &&
       (classe === "todas" || item.classe === classe) &&
       (segmento !== "regulares" ||
         item.mesesComCompra === item.porMes.length) &&
