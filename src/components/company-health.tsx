@@ -1,6 +1,5 @@
 "use client";
-import { useState } from "react";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 const INTERVALO = 30_000;
 const RECUO = 60_000;
@@ -8,16 +7,7 @@ type Estado = { id: string; status: "nao-verificado" | "indisponivel" | "credenc
 type Props = { userId: string; empresas: readonly {id:string; razaoSocial:string}[]; selecionada?: string };
 type Resposta = { estados: Estado[]; limitado: boolean };
 
-export function CompanyHealth(props: Props) {
-  return <CompanyHealthSession key={props.userId} {...props}/>;
-}
-
-function CompanyHealthSession(props: Props) {
-  const [client] = useState(() => new QueryClient());
-  return <QueryClientProvider client={client}><CompanyHealthStatus {...props}/></QueryClientProvider>;
-}
-
-function CompanyHealthStatus({ userId, empresas, selecionada }: Props) {
+export function CompanyHealth({ userId, empresas, selecionada }: Props) {
   const consulta = useQuery({
     queryKey: ["empresas-status", userId, empresas.map(e=>e.id).sort()],
     enabled: empresas.length > 0,
