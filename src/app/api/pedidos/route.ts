@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
       forcarAtualizacao,
     });
     return NextResponse.json(
-      { pedidos: modo.data === "separacao" ? pedidos.map(pedido => ({ ...pedido, entregador: null, horaSaida: null, horaFechamento: null })) : pedidos },
+      { pedidos: modo.data === "separacao" ? pedidos.map(pedido => ({ ...pedido, entregador: null, idEntregador: undefined, horaSaida: null, horaFechamento: null })) : pedidos },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
