@@ -61,7 +61,7 @@ export function AbaGeografico({
           { value: "uf", label: "Estados", icon: Map },
           { value: "cidade", label: "Cidades", icon: LayoutList },
           { value: "comparativo", label: "Comparativo", icon: ArrowLeftRight },
-          { value: "mix", label: "Equipe por UF", icon: LayoutList },
+          { value: "mix", label: "Vendedores", icon: LayoutList },
           { value: "analitico", label: "Analítico", icon: FileText },
         ]}
         onViewChange={(proximaVisao) => {
