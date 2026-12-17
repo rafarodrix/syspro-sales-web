@@ -1,14 +1,10 @@
 import { formatarMoeda, formatarPercentual } from "./formatters";
 import { formatarDataInputParaBR } from "./vendas";
 
-type Coluna<T> = {
-  value?: (row: T) => string | number | null | undefined;
-  exportValue?: (row: T) => string | number;
-  kind?: string;
-};
+import type { ReportExportColumn } from "./report-table-model";
 
 /** Recebe a coleção integral ordenada, nunca apenas a página visível. */
-export function linhasExportacaoRelatorio<T>(rows: readonly T[], columns: readonly Coluna<T>[], excel = false) {
+export function linhasExportacaoRelatorio<T>(rows: readonly T[], columns: readonly ReportExportColumn<T>[], excel = false) {
   return rows.map(row => columns.map(column => {
     const value = column.value?.(row);
     if (excel) return typeof value === "number" ? value : column.exportValue?.(row) ?? value ?? "—";

@@ -7,11 +7,11 @@ export function limitarLargura(valor: number) {
   return Math.max(MIN_LARGURA, Math.min(MAX_LARGURA, Math.round(valor)));
 }
 
-type Coluna<T> = { id: string; value?: (row: T) => string | number | null | undefined };
+import type { ReportValueColumn } from "@/lib/report-table-model";
 type Ordenacao = ConfiguracaoTabela["sort"];
 const comparador = new Intl.Collator("pt-BR", { numeric: true });
 
-export function ordenarRegistros<T>(data: T[], columns: readonly Coluna<T>[], sort: Ordenacao): T[] {
+export function ordenarRegistros<T>(data: T[], columns: readonly ReportValueColumn<T>[], sort: Ordenacao): T[] {
   const value = columns.find(column => column.id === sort?.id)?.value;
   if (!value || !sort) return data;
   return data.map(row => ({ row, valor: value(row) })).sort((a, b) => {
@@ -25,7 +25,7 @@ export function ordenarRegistros<T>(data: T[], columns: readonly Coluna<T>[], so
 }
 
 export function reconciliarPreferencias<T>(
-  columns: readonly Coluna<T>[],
+  columns: readonly ReportValueColumn<T>[],
   hiddenColumnIds: readonly string[],
   ordenacaoInicial: Ordenacao,
   saved: ConfiguracaoTabela | null,

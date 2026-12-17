@@ -7,7 +7,7 @@ import type { ConfiguracaoTabela } from "@/lib/preferencias-tabela";
 import { PreferenceQueue } from "@/lib/preference-queue";
 
 const fila = new PreferenceQueue();
-type Coluna<T> = { id: string; value?: (row: T) => string | number | null | undefined };
+import type { ReportValueColumn } from "@/lib/report-table-model";
 type Status = "carregando" | "local" | "pronto" | "salvando" | "erro-leitura" | "erro-gravacao";
 type Estado = ReturnType<typeof reconciliarPreferencias>;
 
@@ -15,7 +15,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
   usuarioId?: string;
   preferenceKey: string | null;
   identidade: string;
-  columns: readonly Coluna<T>[];
+  columns: readonly ReportValueColumn<T>[];
   hiddenColumnIds: readonly string[];
   ordenacaoInicial: ConfiguracaoTabela["sort"];
 }) {
