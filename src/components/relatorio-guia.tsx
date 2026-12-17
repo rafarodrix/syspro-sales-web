@@ -35,7 +35,7 @@ export const GUIAS_RELATORIOS: Record<string, GuiaRelatorio> = {
     comoLer: [
       "Classe A: itens que concentram aproximadamente os primeiros 80% da métrica selecionada.",
       "Classe C: faixa final após 95% do acumulado; baixa participação não comprova estoque parado.",
-      "Compare quantidades somente entre unidades equivalentes. ABC/XYZ exige ao menos oito semanas completas.",
+      "ABC/XYZ consulta 8, 12 ou 26 semanas, terminando na data final comercial. A classificação por quantidade separa empresa e unidade; X: CV até 50%, Y: acima de 50% até 100%, Z: acima de 100%.",
       "A contribuição para a variação mostra quais produtos adicionaram ou retiraram mais receita entre os períodos.",
     ],
     dica: "Use a classe A como base para reposição prioritária e para negociar com fornecedores (são os itens que mais movimentam).",
@@ -64,7 +64,7 @@ export const GUIAS_RELATORIOS: Record<string, GuiaRelatorio> = {
       { termo: "Dias com compra", definicao: "Datas distintas de emissão por cliente, contando várias notas no mesmo dia uma vez. Não mede visitas físicas. Consumidor genérico é excluído." },
       { termo: "Frequência", definicao: "Dias com compra divididos pelos meses completos selecionados, incluindo meses sem compra. Em janelas parciais, a taxa é normalizada por 30 dias. Comparações entre períodos usam taxas por 30 dias." },
       { termo: "Intervalo médio", definicao: "Média dos intervalos entre dias consecutivos de compra dentro do período atual; exige pelo menos duas datas distintas." },
-      { termo: "Identificação e recência", definicao: "Agrupamento por nome padronizado, sujeito a homônimos. Última compra observada nas janelas consultadas; dias sem compra medidos até o final do período atual." },
+      { termo: "Identificação e recência", definicao: "Identidade comercial por empresa, nome normalizado, cidade e UF; ainda sujeita a homônimos. Última compra observada nas janelas consultadas; dias sem compra medidos até o final do período atual." },
     ],
   },
   sazonalidade: {
@@ -97,7 +97,7 @@ export const GUIAS_RELATORIOS: Record<string, GuiaRelatorio> = {
     comoLer: [
       "Departamentos com maior faturamento são o coração do negócio; os menores podem ser complemento ou oportunidade não explorada.",
       "Observe SKUs distintos, pedidos/NF, ticket médio e participação; quantidades físicas agregadas entre UN, KG, CX etc. não são comparáveis.",
-      "O diagnóstico de contribuição mostra quais departamentos explicam mais o crescimento ou a queda da receita.",
+      "Use o comparativo para identificar quais departamentos ganharam ou perderam participação.",
     ],
     dica: "Use o mix para decidir onde concentrar estoque, espaço e verba de compra.",
     glossario: [
@@ -113,7 +113,7 @@ export const GUIAS_RELATORIOS: Record<string, GuiaRelatorio> = {
     comoLer: [
       "Olhe o ticket médio junto do faturamento: vendedor com ticket alto vende melhor o valor, não só o volume.",
       "Cruzando com a taxa de desconto, identifica-se quem vende com menor ou maior concessão comercial; sem custo/CMV não é possível concluir margem.",
-      "O diagnóstico separa crescimento puxado por mais pedidos, por maior ticket ou por ambos, e sinaliza receita crescente com ticket em queda.",
+      "Compare pedidos e ticket médio entre os períodos para interpretar a evolução da receita.",
     ],
     dica: "Metas individuais fazem mais sentido quando consideram o perfil de cada um (balcão vs. venda direta).",
     glossario: [
