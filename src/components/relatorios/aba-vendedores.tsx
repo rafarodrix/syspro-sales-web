@@ -3,12 +3,10 @@ import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/
 import { analiseVendedores as calcularBaseComparativa } from "@/lib/vendas";
 import { VisaoComparativoDimensao, dimensaoComercial } from "./visao-comparativo-dimensao";
 import { DataFilterBar } from "@/components/data-filter-bar";
-import { Button } from "@/components/ui/button";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
 import {
   FileText,
-  TrendingDown,
   LayoutList,
   MousePointerClick,
   PackageSearch,
@@ -46,8 +44,6 @@ interface AbaVendedoresProps {
   produtosPorVendedor: ItemProdutoPorDimensao[];
   /** Notas do período (agrupadas por NF), usadas na visão analítica. */
   notasAgrupadas: VendaAgrupada[];
-  /** Vendedores com faturamento menor que no período comparado. */
-  vendedoresEmQueda?: string[];
 }
 
 export function AbaVendedores({
@@ -60,7 +56,6 @@ export function AbaVendedores({
   comparacaoDisponivel = false,
   produtosPorVendedor,
   notasAgrupadas,
-  vendedoresEmQueda = [],
 }: AbaVendedoresProps) {
   const [comparativo, setComparativo] = useState(false);
   const pares = useMemo(()=>comparativo ? filtrarParesComparativos(calcularBaseComparativa(vendas),vendedoresAnteriores,i=>i.chave??i.nome,i=>correspondePesquisaComparativa(busca,i.nome,i.empresaNome,i.principalProduto)) : {atual:[],anterior:[]},[comparativo,vendas,vendedoresAnteriores,busca]);
@@ -69,14 +64,9 @@ export function AbaVendedores({
     string[]
   >([]);
   const [ordenacao, setOrdenacao] = useState<OrdenacaoVendedor>("faturamento");
-  const [somenteQueda, setSomenteQueda] = useState(false);
 
   const vendedoresExibidos = useMemo(() => {
-    const emQueda = new Set(vendedoresEmQueda);
-    const base = somenteQueda && comparacaoDisponivel
-      ? vendedoresFiltrados.filter((item) => emQueda.has(item.chave ?? item.nome))
-      : vendedoresFiltrados;
-    const copia = [...base];
+    const copia = [...vendedoresFiltrados];
     switch (ordenacao) {
       case "desconto":
         return copia.sort((a, b) => b.descontoConcedido - a.descontoConcedido);
@@ -90,7 +80,7 @@ export function AbaVendedores({
       default:
         return copia.sort((a, b) => b.faturamento - a.faturamento);
     }
-  }, [ordenacao, somenteQueda, comparacaoDisponivel, vendedoresEmQueda, vendedoresFiltrados]);
+  }, [ordenacao, vendedoresFiltrados]);
 
   function abrirAnaliticoDoVendedor(nome: string) {
     setVendedoresSelecionados([nome]);
@@ -138,19 +128,7 @@ export function AbaVendedores({
         ]}
         onChange={(valor) => setOrdenacao(valor as OrdenacaoVendedor)}
       />
-      {comparacaoDisponivel && <Button
-        type="button"
-        size="sm"
-        variant={somenteQueda ? "default" : "outline"}
-        className="min-h-11 text-xs sm:min-h-9"
-        aria-pressed={somenteQueda}
-        aria-label="Queda no comparativo"
-        title="Mostrar apenas vendedores com queda de faturamento no comparativo"
-        onClick={() => setSomenteQueda((atual) => !atual)}
-      >
-        <span className="hidden xl:inline">Queda no comparativo</span>
-        <TrendingDown className="size-3.5 xl:hidden" />
-      </Button>}
+
         </>
       ) : null}
       </DataFilterBar>}
