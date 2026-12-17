@@ -1,4 +1,6 @@
 "use client";
+import { ComparativoToggle } from "./comparativo-toggle";
+
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -182,7 +184,7 @@ export function AbaMargens({
   return (
     <ReportVisaoProvider>
     <div className="space-y-4">
-      <ReportBarraVisao controlesDireita={visao==="produto"?<Button type="button" size="sm" variant={comparativo?"secondary":"outline"} aria-pressed={comparativo} onClick={()=>setComparativo(v=>!v)}>Comparativo</Button>:null}>{seletorVisao}</ReportBarraVisao>
+      <ReportBarraVisao controlesDireita={visao==="produto"?<ComparativoToggle ativo={comparativo} onChange={setComparativo}/>:null}>{seletorVisao}</ReportBarraVisao>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <ActionMetricCard
