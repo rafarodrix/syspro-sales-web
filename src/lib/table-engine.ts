@@ -1,5 +1,6 @@
 import { tamanhoPaginaValido } from "./pagination";
 import type { ConfiguracaoTabela } from "./preferencias-tabela";
+import { compareReportValues, type ReportValueColumn } from "@/lib/report-table-model";
 
 export const MIN_LARGURA = 80;
 export const MAX_LARGURA = 720;
@@ -7,7 +8,6 @@ export function limitarLargura(valor: number) {
   return Math.max(MIN_LARGURA, Math.min(MAX_LARGURA, Math.round(valor)));
 }
 
-import { compareReportValues, type ReportValueColumn } from "@/lib/report-table-model";
 type Ordenacao = ConfiguracaoTabela["sort"];
 
 export function ordenarRegistros<T>(data: T[], columns: readonly ReportValueColumn<T>[], sort: Ordenacao): T[] {
@@ -32,8 +32,9 @@ export function reconciliarPreferencias<T>(
   // Colunas recém-adicionadas respeitam o padrão sem sobrescrever escolhas existentes.
   if (saved) for (const id of hiddenColumnIds) if (!saved.ordemColunas.includes(id)) escondidas.add(id);
   const visiveis = ids.filter(id => !escondidas.has(id));
+  const ordenacaoValida = (sort: Ordenacao) => sort && columns.some(c => c.id === sort.id && typeof c.value === "function") ? sort : null;
   return {
-    sort: saved?.sort === null ? null : saved?.sort && columns.some(c => c.id === saved.sort?.id && typeof c.value === "function") ? saved.sort : ordenacaoInicial,
+    sort: saved?.sort === null ? null : ordenacaoValida(saved?.sort ?? null) ?? ordenacaoValida(ordenacaoInicial),
     size: tamanhoPaginaValido(saved?.size),
     modoVisualizacao: saved?.modoVisualizacao ?? "tabela" as const,
     density: saved?.density ?? "confortavel" as const,
