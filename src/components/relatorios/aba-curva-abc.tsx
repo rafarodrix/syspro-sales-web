@@ -134,7 +134,7 @@ export function AbaCurvaABC({
               { value: "fornecedor", label: "Fornecedores", icon: Factory },
               { value: "xyz", label: "ABC/XYZ", icon: Grid3X3 },
             ]}
-            onViewChange={(proxima) => setVisao(proxima as "produto" | "fornecedor" | "xyz")}
+            onViewChange={(proxima) => { if (proxima !== visao) { setComparativo(false); setVisao(proxima as "produto" | "fornecedor" | "xyz"); } }}
             ariaLabel="Curva ABC por"
           />
         </ReportBarraVisao>
