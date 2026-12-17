@@ -35,7 +35,7 @@ export function ReportFilters({
       </summary>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {children}
-        {count && onClear ? (
+        {count > 0 && onClear ? (
           <Button size="sm" variant="ghost" className="min-h-11 sm:min-h-8" onClick={onClear}>
             Limpar filtros
           </Button>

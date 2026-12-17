@@ -46,8 +46,8 @@ export function InstallGuide() {
   return <Dialog>
     <DialogTrigger asChild><Button variant="outline" className="min-h-11">Instalar aplicativo</Button></DialogTrigger>
     <DialogContent>
-      <DialogTitle>Syspro na tela inicial</DialogTitle>
-      <DialogDescription>Abra o Syspro ERP como aplicativo, sem precisar procurar o endereço.</DialogDescription>
+      <DialogTitle>Syspro Reports na tela inicial</DialogTitle>
+      <DialogDescription>Abra o Syspro Reports como aplicativo, sem precisar procurar o endereço.</DialogDescription>
       {event ? <Button onClick={async () => {
         try { await event.prompt(); await event.userChoice; } finally { setEvent(null); }
       }}>Instalar</Button> : null}
@@ -131,5 +131,5 @@ export function AppDiagnostics() {
   }catch{setInfo({...base,servidor:"Sem resposta confirmada",versao:"Não verificada"});}
   finally{window.clearTimeout(timer);setConsultando(false);}
  }
- return <Dialog open={aberto} onOpenChange={setAberto}><DialogTrigger asChild><Button variant="outline" className="min-h-11">Sobre o aplicativo</Button></DialogTrigger><DialogContent><DialogTitle>Syspro ERP · Trilink</DialogTitle><DialogDescription>Diagnóstico do aplicativo, sem consultar dados do ERP.</DialogDescription><dl className="grid gap-3 text-sm">{Object.entries({Build:atual,Modo:info.modo,Rede:info.rede,Servidor:info.servidor,"Service Worker":info.worker,Atualização:info.versao}).map(([k,v])=><div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="break-all">{v}</dd></div>)}</dl><Button disabled={consultando} onClick={()=>void verificar()} className="min-h-11">{consultando?"Verificando...":"Verificar conexão e versão"}</Button><Button variant="outline" className="min-h-11" onClick={async()=>{try{await navigator.clipboard.writeText(JSON.stringify({build:atual,...info},null,2));setMensagem("Diagnóstico copiado.");}catch{setMensagem("Não foi possível copiar o diagnóstico.");}}}>Copiar diagnóstico</Button><p role="status" className="text-xs">{mensagem}</p></DialogContent></Dialog>;
+ return <Dialog open={aberto} onOpenChange={setAberto}><DialogTrigger asChild><Button variant="outline" className="min-h-11">Sobre o aplicativo</Button></DialogTrigger><DialogContent><DialogTitle>Syspro Reports · Trilink</DialogTitle><DialogDescription>Diagnóstico do aplicativo, sem consultar dados do ERP.</DialogDescription><dl className="grid gap-3 text-sm">{Object.entries({Build:atual,Modo:info.modo,Rede:info.rede,Servidor:info.servidor,"Service Worker":info.worker,Atualização:info.versao}).map(([k,v])=><div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="break-all">{v}</dd></div>)}</dl><Button disabled={consultando} onClick={()=>void verificar()} className="min-h-11">{consultando?"Verificando...":"Verificar conexão e versão"}</Button><Button variant="outline" className="min-h-11" onClick={async()=>{try{await navigator.clipboard.writeText(JSON.stringify({build:atual,...info},null,2));setMensagem("Diagnóstico copiado.");}catch{setMensagem("Não foi possível copiar o diagnóstico.");}}}>Copiar diagnóstico</Button><p role="status" className="text-xs">{mensagem}</p></DialogContent></Dialog>;
 }

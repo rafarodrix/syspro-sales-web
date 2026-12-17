@@ -279,7 +279,7 @@ function AppShellContent({
                   style={{ width: "auto" }}
                   className="h-9 w-auto hidden dark:block object-contain shrink-0"
                 />
-                <span className="text-xs font-medium text-muted-foreground">Syspro ERP</span>
+                <span className="text-xs font-medium text-muted-foreground">Syspro Reports</span>
               </div>
             )}
           </Link>
@@ -336,10 +336,10 @@ function AppShellContent({
       {/* ========================================================= */}
       <div className="app-shell-content flex flex-1 flex-col min-w-0 h-full overflow-hidden">
         {/* Topbar Executiva com Layout Flex Protegido contra Colisões */}
-        <header className="shrink-0 flex min-h-14 lg:h-14 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background px-3 sm:px-6 z-40">
+        <header className="shrink-0 flex min-h-12 lg:h-14 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background px-3 sm:px-6 z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
-            <Link href={criarLinkComEmpresa(destinoInicial)} prefetch={false} aria-label="Trilink — início, Syspro ERP" className="flex min-h-11 min-w-0 flex-col justify-center gap-0.5 lg:hidden"><Image src="/logo-escura.png" alt="Trilink" width={128} height={36} className="h-6 w-auto max-w-full object-contain dark:hidden"/><Image src="/logo-clara.png" alt="Trilink" width={128} height={36} className="hidden h-6 w-auto max-w-full object-contain dark:block"/><span className="truncate text-[10px] text-muted-foreground">Syspro ERP</span></Link>
+            <Link href={criarLinkComEmpresa(destinoInicial)} prefetch={false} aria-label="Trilink — início, Syspro Reports" className="flex min-h-11 min-w-0 flex-col justify-center gap-0.5 lg:hidden"><Image src="/logo-escura.png" alt="Trilink" width={128} height={36} className="h-6 w-auto max-w-full object-contain dark:hidden"/><Image src="/logo-clara.png" alt="Trilink" width={128} height={36} className="hidden h-6 w-auto max-w-full object-contain dark:block"/><span className="truncate text-[10px] text-muted-foreground">Syspro Reports</span></Link>
 
             {/* Breadcrumb Elegante com Truncate */}
             <div className="hidden lg:flex items-center gap-2 text-xs min-w-0 truncate">
@@ -391,22 +391,22 @@ function AppShellContent({
         <nav aria-label="Navegação rápida" className="no-print flex shrink-0 items-stretch justify-around border-t border-linha bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
           {linksGerais.filter(item => ["/dashboard", "/vendas", "/estoque"].includes(item.href)).map(({href,label,icon:Icone}) => (
             <Link prefetch={false} key={href} href={criarLinkComEmpresa(href)} aria-current={pathname === href ? "page" : undefined}
-              className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname === href ? "font-semibold text-primary" : "text-muted-foreground"}`}>
+              className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs ${pathname === href ? "font-semibold text-primary" : "text-muted-foreground"}`}>
               <Icone aria-hidden className={`size-5 ${pathname === href ? corDominio(href) : ""}`} strokeWidth={pathname === href ? 2.5 : 1.75} />
               {href === "/dashboard" ? "Início" : label}
             </Link>
           ))}
           {podeVerRelatorios ? (
-            <Link prefetch={false} href={criarLinkComEmpresa("/financeiro/receber")} aria-current={pathname.startsWith("/financeiro") ? "location" : undefined} className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname.startsWith("/financeiro") ? "font-semibold text-primary" : "text-muted-foreground"}`}><Wallet aria-hidden className="size-5"/>Financeiro</Link>
+            <Link prefetch={false} href={criarLinkComEmpresa("/financeiro/receber")} aria-current={pathname.startsWith("/financeiro") ? "location" : undefined} className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs ${pathname.startsWith("/financeiro") ? "font-semibold text-primary" : "text-muted-foreground"}`}><Wallet aria-hidden className="size-5"/>Financeiro</Link>
           ) : podeVerAlgumRelatorio ? (
             <Link prefetch={false} href={criarLinkComEmpresa(destinoRelatorios)} aria-current={pathname.startsWith("/relatorios") ? "location" : undefined}
-              className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname.startsWith("/relatorios") ? "font-semibold text-primary" : "text-muted-foreground"}`}>
+              className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs ${pathname.startsWith("/relatorios") ? "font-semibold text-primary" : "text-muted-foreground"}`}>
               <BarChart3 aria-hidden className="size-5" /> Análises
             </Link>
           ) : null}
           <button ref={abrirMenuRef} type="button" aria-expanded={mobileOpen} aria-haspopup="dialog"
             onClick={() => setMobileOpen(true)}
-            className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs text-muted-foreground">
+            className="flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs text-muted-foreground">
             <Ellipsis aria-hidden className="size-5" /> Mais
           </button>
         </nav>
