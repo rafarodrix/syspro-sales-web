@@ -22,3 +22,6 @@ Filtros de visão em Drawer responsivo, busca e ações compactas; agrupamento d
 
 ## Acabamento integrado — PR #32
 Mantém identidade, start_url, scope, estratégia network-only e ativação segura do worker. Atualiza somente a contingência pública (cache v3) para a marca Syspro Reports e safe areas. AppShell inclui atalho de teclado para o conteúdo; Drawer preserva safe areas também em tablets e controles de toque. Tabelas analíticas usam até oito colunas iniciais, mantendo as demais configuráveis. Validação de regressão e dispositivos físicos pendente; não há aprovação de build ou E2E registrada nesta etapa.
+
+## Revisão técnica incremental
+Referências: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Best_practices ; https://web.dev/learn/pwa/service-workers ; https://web.dev/learn/pwa/update . Manter worker nativo, sem skipWaiting e sem cache autenticado. Navigation Preload não habilitado: exige validação do contrato no-store e medição em produção antes de alterar a navegação. Bloqueio síncrono da instalação e do compartilhamento evita reentrada; checagem de versão tem intervalo mínimo de 60 segundos entre tentativas, sem bloquear a pintura. Botões respeitam redução de movimento. Homologação ainda necessária.

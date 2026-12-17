@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 
@@ -27,6 +27,8 @@ export function ConnectionStatus() {
 export function InstallGuide() {
   const [event, setEvent] = useState<InstallEvent | null>(null);
   const [installed, setInstalled] = useState(false);
+  const [instalando, setInstalando] = useState(false);
+  const emInstalacao = useRef(false);
   useEffect(() => {
     const media = window.matchMedia("(display-mode: standalone)");
     const update = () => setInstalled(media.matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
@@ -48,9 +50,14 @@ export function InstallGuide() {
     <DialogContent>
       <DialogTitle>Syspro Reports na tela inicial</DialogTitle>
       <DialogDescription>Abra o Syspro Reports como aplicativo, sem precisar procurar o endereço.</DialogDescription>
-      {event ? <Button onClick={async () => {
-        try { await event.prompt(); await event.userChoice; } finally { setEvent(null); }
-      }}>Instalar</Button> : null}
+      {event ? <Button disabled={instalando} onClick={async () => {
+        if (emInstalacao.current) return;
+        emInstalacao.current = true;
+        setInstalando(true);
+        try { await event.prompt(); await event.userChoice; }
+        catch { /* instruções manuais permanecem disponíveis */ }
+        finally { emInstalacao.current = false; setInstalando(false); setEvent(null); }
+      }}>{instalando ? "Instalando…" : "Instalar"}</Button> : null}
       <div className="space-y-3 text-sm">
         <p><strong>iPhone:</strong> no Safari, abra Compartilhar e escolha Adicionar à Tela de Início.</p>
         <p><strong>Android:</strong> no menu do navegador, escolha Instalar aplicativo ou Adicionar à tela inicial, se disponível.</p>
@@ -82,8 +89,10 @@ export function BuildUpdateNotice() {
     if (!atual || atual === "development") return;
     let ativo = true;
     let consulta: AbortController | null = null;
+    let ultimaConsulta = 0;
     async function verificar() {
-      if (document.visibilityState !== "visible" || !navigator.onLine || consulta) return;
+      if (document.visibilityState !== "visible" || !navigator.onLine || consulta || Date.now() - ultimaConsulta < 60_000) return;
+      ultimaConsulta = Date.now();
       const controller = new AbortController();
       consulta = controller;
       const timeout = window.setTimeout(()=>controller.abort(),10_000);
