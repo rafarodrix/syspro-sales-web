@@ -4,7 +4,6 @@ import { useState, useRef, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Link from "next/link";
 import { InstitutionalLogo } from "@/components/institutional-logo";
-import { limparCacheSessao } from "@/lib/cache-consulta";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   BarChart3,
@@ -79,7 +78,6 @@ function AuthenticatedShell(props: AppShellProps) {
   useEffect(() => {
     const revogar = (event: StorageEvent) => {
       if (!["syspro:session-revoked","syspro:session-changed"].includes(event.key ?? "") || !event.newValue) return;
-      limparCacheSessao();
       void client.cancelQueries();
       client.clear();
       window.location.replace(event.key === "syspro:session-revoked" ? "/login" : "/");

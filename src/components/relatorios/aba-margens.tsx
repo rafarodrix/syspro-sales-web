@@ -23,7 +23,7 @@ import {
 } from "@/lib/analise-margens";
 import { rastrearMargemEdv } from "@/lib/analytics-contract";
 import { useReportContext } from "./report-context";
-import { chaveConsulta } from "@/lib/cache-consulta";
+import { chaveConsulta } from "@/lib/query-key";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import { useConsulta } from "@/lib/use-consulta";
 import { ReportTable } from "./report-table";

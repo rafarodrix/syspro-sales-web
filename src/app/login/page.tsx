@@ -4,7 +4,6 @@ import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { InstitutionalLogo } from "@/components/institutional-logo";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { limparCacheSessao } from "@/lib/cache-consulta";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,7 +33,6 @@ function LoginForm() {
         setErro("Não foi possível entrar. Confira seu e-mail e senha e tente novamente.");
         return;
       }
-      limparCacheSessao();
       try { localStorage.setItem("syspro:session-changed", crypto.randomUUID()); } catch { /* armazenamento indisponível */ }
       window.location.replace(next);
     } catch {
