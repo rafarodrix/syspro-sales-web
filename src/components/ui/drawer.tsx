@@ -53,9 +53,9 @@ function Drawer({
             "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom sm:data-[state=open]:slide-in-from-right sm:data-[state=closed]:slide-out-to-right duration-150 ease-out motion-reduce:animate-none"
           )}
         >
-          <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-2.5">
+          <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border px-4 py-2.5">
             <div className="min-w-0 flex-1">
-              <DialogPrimitive.Title className="titulo-secao break-words text-foreground">
+              <DialogPrimitive.Title className="titulo-secao [overflow-wrap:anywhere] text-foreground">
                 {titulo}
               </DialogPrimitive.Title>
               {meta ? (
@@ -72,7 +72,7 @@ function Drawer({
               </DialogPrimitive.Close>
             </div>
           </div>
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-6 [scrollbar-gutter:stable]">{children}</div>
+          <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain scroll-pb-6 [scrollbar-gutter:stable]">{children}</div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
