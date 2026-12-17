@@ -422,8 +422,9 @@ function AppShellContent({
 
           {/* Rodapé discreto de contexto */}
           <footer className="mt-8 shrink-0 border-t border-linha pt-3 text-xs text-muted-foreground">
-            <div className="flex justify-end">
-              <span className="text-[11px]">Trilink Software{process.env.NEXT_PUBLIC_REPORTS_BUILD_ID && process.env.NEXT_PUBLIC_REPORTS_BUILD_ID !== "development" ? ` · Build ${process.env.NEXT_PUBLIC_REPORTS_BUILD_ID.slice(0, 8)}` : ""}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div id="report-footer-help" className="no-print flex min-w-0 flex-wrap items-center gap-2 empty:hidden" />
+              <span className="ml-auto text-[11px]">Trilink Software{process.env.NEXT_PUBLIC_REPORTS_BUILD_ID && process.env.NEXT_PUBLIC_REPORTS_BUILD_ID !== "development" ? ` · Build ${process.env.NEXT_PUBLIC_REPORTS_BUILD_ID.slice(0, 8)}` : ""}</span>
             </div>
           </footer>
         </main>
