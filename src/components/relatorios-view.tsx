@@ -218,8 +218,8 @@ export function RelatoriosView({
   );
   const resumoRastreavel = abaAtiva === "margens" ? undefined : resumoAtualComparativo;
   const variacoesPeriodo = useMemo(
-    () => compararResumosVendas(resumoAtualComparativo, resumoAnteriorComparativo, comparacaoDisponivel && baseComparativaAnterior.length > 0),
-    [resumoAtualComparativo, resumoAnteriorComparativo, comparacaoDisponivel, baseComparativaAnterior.length],
+    () => compararResumosVendas(resumoAtualComparativo, resumoAnteriorComparativo, comparacaoDisponivel),
+    [resumoAtualComparativo, resumoAnteriorComparativo, comparacaoDisponivel],
   );
   const rotuloPeriodoAnterior = useMemo(() => {
     if (!periodoAnterior?.inicial || !periodoAnterior?.final) return undefined;
@@ -530,18 +530,8 @@ export function RelatoriosView({
     return relatorioVendedores.filter(v => anterior.has(v.chave ?? v.nome) && v.faturamento < anterior.get(v.chave ?? v.nome)!).map(v => v.chave ?? v.nome);
   }, [abaAtiva, comparacaoDisponivel, vendasAnteriores, relatorioVendedores]);
 
-  const clientesAnteriores = useMemo(() => {
-    if (abaAtiva !== "clientes" || !comparacaoDisponivel) return [];
-    const termo = busca.trim().toLowerCase();
-    return analiseClientes(vendasClientesAnteriores).itens.filter(item =>
-      (filtroClasseCli === "todas" || item.classe === filtroClasseCli) &&
-      (!termo || [item.nome,item.cidade,item.uf].some(v => v.toLowerCase().includes(termo))));
-  }, [abaAtiva,comparacaoDisponivel,vendasClientesAnteriores,busca,filtroClasseCli]);
-  const vendedoresAnteriores = useMemo(() => {
-    if (abaAtiva !== "vendedores" || !comparacaoDisponivel) return [];
-    const termo = busca.trim().toLowerCase();
-    return analiseVendedores(vendasAnteriores).filter(item => !termo || [item.nome,item.empresaNome,item.principalProduto].some(v => v?.toLowerCase().includes(termo)));
-  }, [abaAtiva,comparacaoDisponivel,vendasAnteriores,busca]);
+  const clientesAnteriores = useMemo(() => abaAtiva === "clientes" && comparacaoDisponivel ? analiseClientes(vendasClientesAnteriores).itens : [], [abaAtiva,comparacaoDisponivel,vendasClientesAnteriores]);
+  const vendedoresAnteriores = useMemo(() => abaAtiva === "vendedores" && comparacaoDisponivel ? analiseVendedores(vendasAnteriores) : [], [abaAtiva,comparacaoDisponivel,vendasAnteriores]);
   const cidadesAnteriores = useMemo(() => abaAtiva === "geografico" && comparacaoDisponivel ? analiseGeografica(vendasAnteriores) : [], [abaAtiva,comparacaoDisponivel,vendasAnteriores]);
 
   const deptosAnteriores = useMemo(
@@ -960,7 +950,7 @@ export function RelatoriosView({
               <FeedbackState variant="loading" title="Consultando relatórios" />
             ) : erro ? null : abaAtiva !== "margens" && vendas.length === 0 &&
               !(
-                abaAtiva === "clientes" &&
+                ["clientes","vendedores","departamentos","geografico","curva-abc","fornecedores"].includes(abaAtiva) &&
                 comparacaoDisponivel &&
                 vendasAnteriores.length > 0
               ) ? (
