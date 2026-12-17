@@ -38,7 +38,7 @@ export function VisaoProdutosPorDimensao({ itens, dimensaoRotulo, dimensaoPlural
       <ReportTable caption={`Produtos por ${dimensaoRotulo.toLowerCase()}`} preferenceId={`produtos-por-${dimensaoPlural}`}
         data={dados} label="produtos" controlesTabela listaDisponivel
         rowKey={i => JSON.stringify([i.dimensao,i.produtoId,i.codigoReferencia,i.produto,i.un])}
-        hiddenColumnIds={["custoReposicao","cobertura"]}
+        hiddenColumnIds={["departamento","pedidos","desconto","custoReposicao","cobertura"]}
         columns={[
           {id:"dimensao",header:dimensaoRotulo,kind:"name",value:i=>i.dimensao,cell:i=>i.dimensao},
           {id:"codigo",header:"Código",kind:"name",value:i=>i.codigoReferencia,cell:i=>i.codigoReferencia || "—"},

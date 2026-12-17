@@ -146,7 +146,7 @@ export function VisaoAnaliticaNotas({
         : <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9" onClick={exportarCsv} disabled={!notasFiltradas.length}><Download className="size-4" aria-hidden/> CSV</Button>)}
       <ReportTable<VendaAgrupada> caption={`Notas por ${dimensaoRotulo.toLowerCase()}`} preferenceId={nomeCsvBase}
         data={notasFiltradas} rowKey={nota=>nota.id} label="notas" controlesTabela listaDisponivel
-        hiddenColumnIds={["modelo"]}
+        hiddenColumnIds={["modelo","uf","skus","bruto"]}
         unavailableColumnIds={dimensaoTemColunaPropria || dimensaoChave === "cliente" || dimensaoChave === "cidade" ? ["dimensao"] : []}
         columns={[
           {id:"numero",header:"NF",kind:"name",value:n=>n.numero,cell:n=>n.numero},

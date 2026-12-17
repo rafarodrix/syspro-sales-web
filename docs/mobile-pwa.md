@@ -19,3 +19,6 @@ Menu de exportação remonta sessão ao alterar chave, loading ou disabled; resu
 
 ## Refinamento de dezembro — primeira entrega
 Filtros de visão em Drawer responsivo, busca e ações compactas; agrupamento de Participantes no painel. Gatilhos de exportação e visualização mantêm nome acessível. Manifest e metadata preservam identidade técnica (id, scope, start_url). Navegação e paginação compactadas, avisos reduzidos e safe areas do Drawer revisadas. Worker e política de cache não alterados. Homologação pendente, inclusive consumidores que dependiam de filtros inline e dispositivos reais.
+
+## Acabamento integrado — PR #32
+Mantém identidade, start_url, scope, estratégia network-only e ativação segura do worker. Atualiza somente a contingência pública (cache v3) para a marca Syspro Reports e safe areas. AppShell inclui atalho de teclado para o conteúdo; Drawer preserva safe areas também em tablets e controles de toque. Tabelas analíticas usam até oito colunas iniciais, mantendo as demais configuráveis. Validação de regressão e dispositivos físicos pendente; não há aprovação de build ou E2E registrada nesta etapa.

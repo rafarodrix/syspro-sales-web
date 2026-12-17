@@ -21,7 +21,7 @@ export function ConnectionStatus() {
       window.removeEventListener("offline", update);
     };
   }, []);
-  return offline ? <p role="status" className="no-print shrink-0 bg-muted px-3 py-2 text-xs text-foreground">Sem conexão · Dados podem estar desatualizados.</p> : null;
+  return offline ? <p role="status" className="no-print shrink-0 bg-muted px-3 py-2 text-xs text-foreground">Sem conexão · Dados exibidos podem estar desatualizados.</p> : null;
 }
 
 export function InstallGuide() {

@@ -379,8 +379,9 @@ function AppShellContent({
       {/* 3. CONTEÚDO PRINCIPAL + TOPBAR EXECUTIVA ANTI-SOBREPOSIÇÃO */}
       {/* ========================================================= */}
       <div className="app-shell-content flex flex-1 flex-col min-w-0 min-h-0 h-full overflow-hidden">
+        <a href="#conteudo-principal" onClick={event => { event.preventDefault(); document.getElementById("conteudo-principal")?.focus(); }} className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-3 focus:text-foreground focus:outline-2 focus:outline-primary">Ir para o conteúdo</a>
         {/* Topbar Executiva com Layout Flex Protegido contra Colisões */}
-        <header className="shrink-0 flex min-h-12 lg:h-14 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background px-3 sm:px-6 z-40">
+        <header className="shrink-0 flex min-h-[calc(3rem+env(safe-area-inset-top))] lg:min-h-14 lg:h-14 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background px-3 sm:px-6 z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <Link href={criarLinkComEmpresa(destinoInicial)} prefetch={false} aria-label="Trilink — início, Syspro Reports" className="flex min-h-11 min-w-0 flex-col justify-center gap-0.5 lg:hidden"><InstitutionalLogo eager className="h-6" /><span className="truncate text-[10px] text-muted-foreground">Syspro Reports</span></Link>
@@ -420,7 +421,7 @@ function AppShellContent({
         <BuildUpdateNotice />
 
         {/* Área de Visualização do Conteúdo */}
-        <main className="app-shell-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-3 sm:p-5 lg:p-6 pb-4 lg:pb-6 flex flex-col justify-between">
+        <main id="conteudo-principal" tabIndex={-1} className="app-shell-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-3 sm:p-5 lg:p-6 pb-4 lg:pb-6 flex flex-col justify-between">
           <div className="w-full min-w-0 max-w-full flex-1 shrink-0">
             <ReportFooterContext.Provider value={reportFooter}>{children}</ReportFooterContext.Provider>
           </div>
