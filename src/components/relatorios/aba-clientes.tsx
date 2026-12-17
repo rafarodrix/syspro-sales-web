@@ -1,3 +1,5 @@
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
+import { analiseClientes as calcularBaseComparativa } from "@/lib/vendas";
 import { VisaoComparativoDimensao, dimensaoComercial } from "./visao-comparativo-dimensao";
 import { nomeArquivoRelatorio } from "@/lib/report-company-scope";
 import type { VendaComEmpresa } from "@/lib/syspro-api";
@@ -71,6 +73,7 @@ export function AbaClientes({
   periodoAnterior,
 }: AbaClientesProps) {
   const [comparativo, setComparativo] = useState(false);
+  const pares = useMemo(()=>comparativo ? filtrarParesComparativos(calcularBaseComparativa(vendas).itens,clientesAnteriores,i=>i.chave??i.nome,i=>(classe==="todas"||i.classe===classe)&&correspondePesquisaComparativa(busca,i.nome,i.cidade,i.uf,i.empresaNome)) : {atual:[],anterior:[]},[comparativo,vendas,clientesAnteriores,busca,classe]);
   const [visao, setVisao] = useState<"sintetico" | "analitico" | "frequencia" | "rfm" | "mix">(
     "sintetico",
   );
@@ -289,8 +292,8 @@ export function AbaClientes({
       {visao === "mix" && <VisaoComposicaoVendas vendas={notasFiltradas.flatMap(nota => nota.itens)} visao="clientes" />}
       {visao === "sintetico" && comparativo ? <VisaoComparativoDimensao
           rotuloDimensao="Cliente"
-          itensAtuais={clientesFiltrados.map(dimensaoComercial)}
-          itensAnteriores={clientesAnteriores.map(dimensaoComercial)}
+          itensAtuais={pares.atual.map(dimensaoComercial)}
+          itensAnteriores={pares.anterior.map(dimensaoComercial)}
           comparacaoDisponivel={comparacaoDisponivel}
           rotuloPeriodoAnterior={periodoAnterior}
           metricas={["pedidos","ticket","lucro","margem"]}
