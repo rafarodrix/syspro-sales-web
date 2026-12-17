@@ -1,4 +1,6 @@
 "use client";
+import { ComparativoToggle } from "./comparativo-toggle";
+
 
 import { useMemo, useState } from "react";
 import { VisaoAbcXyz } from "./visao-abc-xyz";
@@ -116,7 +118,7 @@ export function AbaCurvaABC({
   return (
     <ReportVisaoProvider>
       <div className="flex flex-col gap-4">
-        <ReportBarraVisao controlesDireita={visao!=="xyz"?<Button size="sm" variant={comparativo?"secondary":"outline"} aria-pressed={comparativo} onClick={()=>setComparativo(v=>!v)}>Comparativo</Button>:null}>
+        <ReportBarraVisao controlesDireita={visao!=="xyz"?<ComparativoToggle ativo={comparativo} onChange={setComparativo}/>:null}>
           <ReportViewSelector
             view={visao}
             options={[
