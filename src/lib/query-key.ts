@@ -9,6 +9,8 @@ export function chaveConsulta(partes: Record<string, string | number | boolean |
 /** Preserve existing cache identity; QueryClient is scoped to the authenticated session. */
 export const reportQueryKeys = {
   consulta: (usuarioId: string | null, chave: string) => ["consulta", usuarioId, chave] as const,
+  pedidos: (empresaId: string, visao: "separacao" | "entregas", periodo: { inicial: string; final: string }) =>
+    ["pedidos", empresaId, visao, periodo.inicial, periodo.final] as const,
   vendas: (empresaId: string, periodo: { inicial: string; final: string }) =>
     ["vendas", JSON.stringify([empresaId, periodo.inicial, periodo.final])] as const,
 };
