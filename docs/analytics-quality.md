@@ -1,9 +1,9 @@
 # Analytics quality — Engineering Core adoption
 
-Engineering Core is the normative source for shared visual architecture, quality, accessibility and evidence. The analytics-reporting profile specializes it. docs/design-system.md owns local brand, tokens and product-specific implementation; historical decisions are retained as evidence, not competing standards. Resolve conflicts through an explicit migration decision; preserve business semantics and authorization. Reuse PageHeader, SearchToolbar, ReportTable, MetricsStrip, FeedbackState and ExportDropdown; do not create competing components. Preserve Radix, Recharts and the existing Next.js / Prisma / SQLite architecture. The browser never calls the Syspro API directly.
+Engineering Core is the normative source for shared visual architecture, quality, accessibility and evidence. The analytics-reporting profile specializes it. docs/design-system.md owns local brand, tokens and product-specific implementation; historical decisions are retained as evidence, not competing standards. Resolve conflicts through an explicit migration decision; preserve business semantics and authorization. Reuse PageHeader, SearchToolbar, ReportTable, MetricsStrip, FeedbackState and ExportDropdown; do not create competing components. Preserve Base UI, Recharts and the existing Next.js / Prisma / SQLite architecture; Radix references in historical records do not authorize restoring the old primitive library. The browser never calls the Syspro API directly.
 
 ## Source audit
-The configuration tools/engineering/source-audit.json targets src and existing semantic tokens. No exclusions. It requires a reviewed and pinned Engineering Core revision exposing audit-source; the pinned revision is 7307e58; execution remains pending. After central release and consumer sync, execute:
+The configuration tools/engineering/source-audit.json targets src and existing semantic tokens. No exclusions. It requires a reviewed and pinned Engineering Core revision exposing audit-source; the current pinned revision is c885e2bd0b19c4e4a251e54dd7ec13e14a37aa1f (engineering.config.json and isolated npm lock); validate the installed revision and execute:
 
 ```sh
 node tools/engineering/node_modules/@engineering-core/toolkit/bin/engineering.mjs audit-source tools/engineering/source-audit.json
