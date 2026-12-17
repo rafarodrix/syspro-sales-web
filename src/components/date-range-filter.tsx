@@ -124,7 +124,8 @@ export function DateRangeFilter({
   return (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
       <Select
-        value={presets.find(p => p.value.inicial === value.inicial && p.value.final === value.final)?.label ?? ""}
+        value={presets.find(p => p.value.inicial === value.inicial && p.value.final === value.final)?.label ?? null}
+        items={presets.map(p => ({ value: p.label, label: p.label }))}
         onValueChange={label => {
           const preset = presets.find(p => p.label === label);
           if (!preset) return;
