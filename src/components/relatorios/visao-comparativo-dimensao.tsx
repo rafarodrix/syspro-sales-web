@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo } from "react";
+import { useLocalReportPreference } from "@/lib/use-local-report-preference";
 import { ReportTable, type ReportColumn } from "./report-table";
 import { FiltroRelatorio } from "./filtro-relatorio";
 import { useReportContext } from "./report-context";
@@ -57,20 +58,23 @@ export function VisaoComparativoDimensao({
   comparacaoDisponivel,
   metricas = [],
 }: VisaoComparativoDimensaoProps) {
-  const [ordenacao, setOrdenacao] = useState<OrdenacaoComparativo>("impacto");
-
-  const linhas = useMemo(
-    () => compararDimensao(itensAtuais, itensAnteriores),
-    [itensAtuais, itensAnteriores],
-  );
-  const ordenadas = useMemo(() => ordenarComparativo(linhas, ordenacao), [linhas, ordenacao]);
-  const resumo = useMemo(() => resumirComparativo(ordenadas), [ordenadas]);
-
-  const [metrica, setMetrica] = useState<MetricaComparativa | "faturamento">("faturamento");
   const contexto = useReportContext();
   const chavePreferencia = contexto ? `syspro:comparativo:v2:${JSON.stringify([contexto.preferenceScope,contexto.contexto.cnpj??"consolidado",contexto.contexto.empresaNome,rotuloDimensao])}` : null;
-  useEffect(()=>{if(!chavePreferencia){setOrdenacao("impacto");setMetrica("faturamento");return;}try{const p=JSON.parse(localStorage.getItem(chavePreferencia)??"{}");setOrdenacao(ORDENACOES_COMPARATIVO.some(i=>i.valor===p.ordenacao)?p.ordenacao:"impacto");setMetrica(["quantidade","pedidos","ticket","lucro","margem","cobertura","faturamento"].includes(p.metrica)?p.metrica:"faturamento");}catch{setOrdenacao("impacto");setMetrica("faturamento");}},[chavePreferencia]);
-  const salvar = (o:OrdenacaoComparativo,m:MetricaComparativa|"faturamento")=>{try{if(chavePreferencia)localStorage.setItem(chavePreferencia,JSON.stringify({ordenacao:o,metrica:m}));}catch{/* storage unavailable */}};
+  const [preferenciaSalva, salvarPreferencia] = useLocalReportPreference(chavePreferencia);
+  const { ordenacao, metrica } = useMemo(() => {
+    const padrao: { ordenacao: OrdenacaoComparativo; metrica: MetricaComparativa | "faturamento" } = {ordenacao:"impacto",metrica:"faturamento"};
+    try {
+      const p = JSON.parse(preferenciaSalva ?? "{}");
+      return {
+        ordenacao: ORDENACOES_COMPARATIVO.some(i=>i.valor===p.ordenacao) ? p.ordenacao as OrdenacaoComparativo : padrao.ordenacao,
+        metrica: ["quantidade","pedidos","ticket","lucro","margem","cobertura","faturamento"].includes(p.metrica) ? p.metrica as MetricaComparativa | "faturamento" : padrao.metrica,
+      };
+    } catch { return padrao; }
+  }, [preferenciaSalva]);
+  const salvar = (o:OrdenacaoComparativo,m:MetricaComparativa|"faturamento") => salvarPreferencia(JSON.stringify({ordenacao:o,metrica:m}));
+  const linhas = useMemo(() => compararDimensao(itensAtuais,itensAnteriores),[itensAtuais,itensAnteriores]);
+  const ordenadas = useMemo(() => ordenarComparativo(linhas,ordenacao),[linhas,ordenacao]);
+  const resumo = useMemo(() => resumirComparativo(ordenadas),[ordenadas]);
   const disponiveis = itensAtuais.some(i=>i.metricas?.cobertura!=null)||itensAnteriores.some(i=>i.metricas?.cobertura!=null) ? [...new Set<MetricaComparativa>([...metricas,"cobertura"])] : metricas;
   const ativa = metrica !== "faturamento" && disponiveis.includes(metrica) ? metrica : null;
   const rotulos: Record<MetricaComparativa, string> = { quantidade:"Quantidade", pedidos:"Pedidos / NF", ticket:"Ticket médio", lucro:"Lucro bruto", margem:"Margem", cobertura:"Cobertura de custos" };
@@ -125,7 +129,7 @@ export function VisaoComparativoDimensao({
       />
 
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {disponiveis.length > 0 && <FiltroRelatorio rotulo="Métrica adicional" valor={ativa ?? "faturamento"} opcoes={[{valor:"faturamento",rotulo:"Somente faturamento"},...disponiveis.map(m=>({valor:m,rotulo:rotulos[m]}))]} onChange={v=>{const m=v as MetricaComparativa|"faturamento";setMetrica(m);salvar(ordenacao,m);}}/>}
+        {disponiveis.length > 0 && <FiltroRelatorio rotulo="Métrica adicional" valor={ativa ?? "faturamento"} opcoes={[{valor:"faturamento",rotulo:"Somente faturamento"},...disponiveis.map(m=>({valor:m,rotulo:rotulos[m]}))]} onChange={v=>{const m=v as MetricaComparativa|"faturamento";salvar(ordenacao,m);}}/>}
         <FiltroRelatorio
           rotulo="Ordenar por"
           valor={ordenacao}
@@ -133,7 +137,7 @@ export function VisaoComparativoDimensao({
             valor: item.valor,
             rotulo: item.rotulo,
           }))}
-          onChange={(valor) => {const o=valor as OrdenacaoComparativo;setOrdenacao(o);salvar(o,metrica);}}
+          onChange={(valor) => {const o=valor as OrdenacaoComparativo;salvar(o,metrica);}}
         />
         <span className="text-xs text-muted-foreground">
           {ordenadas.length} {rotuloDimensao.toLowerCase()}(s)
