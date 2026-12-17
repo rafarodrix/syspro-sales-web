@@ -168,7 +168,7 @@ export function AbaMargens({
         { value: "produto", label: "Itens", icon: LayoutList },
         { value: "faixa", label: "Faixas de margem", icon: PieChart },
       ]}
-      onViewChange={(proxima) => setVisao(proxima as VisaoMargem)}
+      onViewChange={(proxima) => { if (proxima !== visao) { setComparativo(false); setVisao(proxima as VisaoMargem); } }}
     />
   );
 
