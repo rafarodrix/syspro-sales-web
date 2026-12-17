@@ -137,7 +137,7 @@ export function AbaMargens({
   }, [busca, curva, ordenacao, situacao]);
   const itens = useMemo(()=>filtrar(dados?.itens ?? []),[filtrar,dados?.itens]);
   const itensAnteriores = useMemo(()=>filtrar(anterior.dados?.itens ?? []),[filtrar,anterior.dados?.itens]);
-  const projetar = (item:ItemAnaliseMargem) => ({chave:JSON.stringify([item.empresaId,item.produtoId ?? item.codigo,item.unidade]),nome:[item.produto,item.codigo,item.empresaNome,item.unidade].filter(Boolean).join(" · "),faturamento:item.valorVendido-item.valorDevolvido,metricas:{lucro:item.lucroDepoisEdv,margem:item.margemDepoisEdv}});
+  const projetar = (item:ItemAnaliseMargem) => ({chave:JSON.stringify([item.empresaId,item.produtoId ?? item.codigo,item.unidade]),nome:[item.produto,item.codigo,item.empresaNome,item.unidade].filter(Boolean).join(" · "),faturamento:item.valorVendaLiquida,faturamentoComCusto:item.lucroDepoisEdv===null?0:item.valorVendaLiquida,metricas:{cobertura:item.valorVendaLiquida>0?(item.lucroDepoisEdv===null?0:100):null,lucro:item.lucroDepoisEdv,margem:item.margemDepoisEdv}});
 
   const agregado = useMemo(
     () => (visao === "produto" ? [] : agregarMargens(itens, visao)),
