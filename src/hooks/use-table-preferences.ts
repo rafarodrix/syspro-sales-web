@@ -112,5 +112,5 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
     setEstado(reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null));
   }
 
-  return { estado, atualizar, aplicarVisualizacao, restaurarPadrao, pronto, chaveCarregada, status: pronto ? status : "carregando" as const, tentarNovamente };
+  return { estado: pronto ? estado : reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null), atualizar, aplicarVisualizacao, restaurarPadrao, pronto, chaveCarregada, status: pronto ? status : "carregando" as const, tentarNovamente };
 }
