@@ -1171,6 +1171,7 @@ export function RelatoriosView({
                 {abaAtiva === "departamentos" && (
                   <AbaDepartamentos
                     vendas={vendas}
+                    vendasAnteriores={vendasAnteriores}
                     empresaId={empresaId}
                     contexto={{ empresaNome: rotuloEmpresa, quantidadeEmpresas: empresasSelecionadas.length, cnpj: modoConsolidado ? undefined : empresasSelecionadas[0]?.cnpj, periodo: periodoConsultado }}
                     deptosFiltrados={deptosFiltrados}
