@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { PdfShareDialog } from "@/components/pdf-share-dialog";
+import { FileShareDialog } from "@/components/file-share-dialog";
 import { Download, FileText, Printer, ChevronDown, Table } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +31,7 @@ export interface ExportDropdownProps {
   extras?: ExportExtra[];
   onExportarPdf?: () => void;
   prepararPdf?: () => Promise<File | void>;
+  prepararCsv?: () => Promise<File | void>;
   prepararExcel?: () => Promise<File | void>;
   chaveExportacao?: string;
   onExportarCsv?: () => void;
@@ -49,6 +50,7 @@ function ExportDropdownSession({
   onExportarPdf,
   prepararPdf,
   prepararExcel,
+  prepararCsv,
   chaveExportacao,
   onExportarCsv,
   onImprimir = () => window.print(),
@@ -63,7 +65,7 @@ function ExportDropdownSession({
   useEffect(()=>{ativo.current=true;return()=>{ativo.current=false};},[]);
   async function preparar(gerar: (()=>Promise<File | void>) | undefined){if(!gerar||emGeracao.current)return;emGeracao.current=true;setArquivo(null);setGerando(true);try{const file=await gerar();if(ativo.current&&file)setArquivo({file,chave:chaveExportacao});}catch{if(ativo.current)toast.error("Não foi possível preparar o arquivo.");}finally{emGeracao.current=false;if(ativo.current)setGerando(false);}}
   return (<>
-    {arquivo&&arquivo.chave===chaveExportacao&&!disabled&&<PdfShareDialog arquivo={arquivo.file} onClose={()=>setArquivo(null)}/>}
+    {arquivo&&arquivo.chave===chaveExportacao&&!disabled&&<FileShareDialog arquivo={arquivo.file} onClose={()=>setArquivo(null)}/>}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
@@ -117,9 +119,9 @@ function ExportDropdownSession({
           </DropdownMenuItem>
         )}
 
-        {onExportarCsv && (
+        {(prepararCsv || onExportarCsv) && (
           <DropdownMenuItem
-            onSelect={onExportarCsv}
+            onSelect={prepararCsv ? ()=>void preparar(prepararCsv) : onExportarCsv}
             className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
           >
             <Table className="size-3.5" />
@@ -132,7 +134,7 @@ function ExportDropdownSession({
 
         {onImprimir && (
           <>
-            {(onExportarPdf || prepararPdf || onExportarCsv) && <DropdownMenuSeparator />}
+            {(onExportarPdf || prepararPdf || prepararCsv || onExportarCsv || prepararExcel) && <DropdownMenuSeparator />}
             <DropdownMenuItem
               onSelect={onImprimir}
               className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"

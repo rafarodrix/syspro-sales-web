@@ -3,6 +3,8 @@
  * (UTF-8 com BOM, separador ";" e decimais com ",").
  */
 
+import { baixarArquivo } from "./download-file";
+
 const CARACTERES_INJECAO = ["=", "+", "-", "@", "\t", "\r"];
 const NUMERO_PT_BR = /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+([.,]\d+)?$/;
 
@@ -35,23 +37,10 @@ export function gerarConteudoCSV(colunas: string[], linhas: (string | number | n
   return "\uFEFF" + cabecalho + "\r\n" + corpo;
 }
 
+export function prepararArquivoCsv(nomeArquivo: string, colunas: string[], linhas: (string | number | null | undefined)[][]): File {
+  if (!colunas.length || linhas.some(linha => linha.length !== colunas.length)) throw new Error("Coleção de exportação inconsistente.");
+  return new File([gerarConteudoCSV(colunas, linhas)], nomeArquivo+".csv", {type:"text/csv;charset=utf-8"});
+}
 export function exportarParaCSV(nomeArquivo: string, colunas: string[], linhas: (string | number | null | undefined)[][]) {
-  if (!colunas.length || linhas.some(linha => linha.length !== colunas.length)) {
-    throw new Error("Coleção de exportação inconsistente.");
-  }
-  const csvCompleto = gerarConteudoCSV(colunas, linhas);
-  const blob = new Blob([csvCompleto], { type: "text/csv;charset=utf-8;" });
-
-  const link = document.createElement("a");
-  const url = URL.createObjectURL(blob);
-  link.setAttribute("href", url);
-  link.setAttribute("download", `${nomeArquivo}.csv`);
-  link.style.visibility = "hidden";
-  document.body.appendChild(link);
-  try {
-    link.click();
-  } finally {
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
+  baixarArquivo(prepararArquivoCsv(nomeArquivo,colunas,linhas));
 }

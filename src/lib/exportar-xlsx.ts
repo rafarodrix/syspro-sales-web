@@ -1,3 +1,4 @@
+import { baixarArquivo } from "./download-file";
 import { zipSync, strToU8 } from "fflate";
 
 type Celula = string | number | null | undefined;
@@ -38,11 +39,5 @@ export function prepararArquivoXlsx(nome: string, colunas: string[], linhas: Cel
 }
 
 export function exportarParaXlsx(nome: string, colunas: string[], linhas: Celula[][]) {
-  const blob = prepararArquivoXlsx(nome, colunas, linhas);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = nome+".xlsx";
-  document.body.appendChild(link);
-  try { link.click(); } finally { link.remove(); window.setTimeout(()=>URL.revokeObjectURL(url), 60000); }
+  baixarArquivo(prepararArquivoXlsx(nome,colunas,linhas));
 }

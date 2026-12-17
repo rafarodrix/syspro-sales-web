@@ -1,7 +1,7 @@
 import { nomeArquivoRelatorio, projetarExportacaoEmpresa } from "@/lib/report-company-scope";
 import { toast } from "sonner";
 import { ExportDropdown } from "@/components/export-dropdown";
-import { exportarParaCSV } from "@/lib/exportar-csv";
+import { prepararArquivoCsv } from "@/lib/exportar-csv";
 import type { exportarPdfAnalitico } from "@/lib/pdf-export";
 
 export type ContextoExportacao = Parameters<
@@ -91,11 +91,10 @@ export function ExportarVisao({
       prepararExcel={excel}
       label={rotulo}
       disabled={(quantidade ?? linhas?.length ?? 0) === 0}
-      onExportarCsv={() => {
+      prepararCsv={async () => {
         try {
           const dados = tabular(coletar());
-          exportarParaCSV(nomeArquivo, dados.colunas, dados.linhas);
-          toast.success("CSV gerado.");
+          return prepararArquivoCsv(nomeArquivo, dados.colunas, dados.linhas);
         } catch {
           toast.error("Não foi possível gerar o CSV. Tente novamente.");
         }
