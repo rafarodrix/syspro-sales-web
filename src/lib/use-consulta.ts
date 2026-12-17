@@ -3,7 +3,7 @@
 import { useCallback, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-const TTL_CONSULTA_PADRAO = 5 * 60_000;
+import { reportQueryKeys, reportQueryPolicy, REPORT_QUERY_TTL_MS } from "@/lib/query-key";
 
 export interface ResultadoConsulta<T> {
   dados: T | null;
@@ -15,7 +15,7 @@ export interface ResultadoConsulta<T> {
 }
 
 /** Cache exclusivamente no QueryClient autenticado do AppShell. */
-export function useConsulta<T>({ chave, buscar, ttlMs = TTL_CONSULTA_PADRAO, habilitado = true, usuarioId }: {
+export function useConsulta<T>({ chave, buscar, ttlMs = REPORT_QUERY_TTL_MS, habilitado = true, usuarioId }: {
   chave: string;
   buscar: (forcarAtualizacao: boolean, signal?: AbortSignal) => Promise<T>;
   ttlMs?: number;
@@ -24,26 +24,24 @@ export function useConsulta<T>({ chave, buscar, ttlMs = TTL_CONSULTA_PADRAO, hab
 }): ResultadoConsulta<T> {
   const client = useQueryClient();
   const usuario = usuarioId ?? null;
-  const queryKey = ["consulta", usuario, chave] as const;
+  const queryKey = reportQueryKeys.consulta(usuario, chave);
   const atualizando = useRef(false);
   const consulta = useQuery({
     queryKey,
     queryFn: ({signal}) => buscar(false, signal),
     enabled: habilitado,
-    staleTime: ttlMs,
-    gcTime: TTL_CONSULTA_PADRAO,
-    retry: false,
+    ...reportQueryPolicy(ttlMs),
     refetchOnWindowFocus: false,
   });
   const atualizar = useCallback(() => {
     if (!habilitado || atualizando.current) return;
     atualizando.current = true;
-    const key = ["consulta", usuario, chave] as const;
+    const key = reportQueryKeys.consulta(usuario, chave);
     void (async () => {
       try {
         await client.cancelQueries({queryKey:key,exact:true});
         await client.invalidateQueries({queryKey:key,exact:true,refetchType:"none"});
-        await client.fetchQuery({queryKey:key,queryFn:({signal})=>buscar(true,signal),staleTime:ttlMs,gcTime:TTL_CONSULTA_PADRAO,retry:false});
+        await client.fetchQuery({queryKey:key,queryFn:({signal})=>buscar(true,signal),...reportQueryPolicy(ttlMs)});
       } catch { /* erro publicado pelo QueryClient */ }
       finally { atualizando.current = false; }
     })();
