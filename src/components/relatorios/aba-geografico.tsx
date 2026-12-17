@@ -1,3 +1,5 @@
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
+import { analiseGeografica, analiseUFs } from "@/lib/vendas";
 import { ComparativoToggle } from "./comparativo-toggle";
 import { DataBarPercent } from "./data-bar-percent";
 import { ReportTable } from "./report-table";
@@ -54,6 +56,8 @@ export function AbaGeografico({
         : cidadesFiltradas,
     [cidadesFiltradas, uf],
   );
+  const paresUF=useMemo(()=>comparativo && visao==="uf"?filtrarParesComparativos(analiseUFs(vendas),ufsAnteriores,i=>i.uf,i=>correspondePesquisaComparativa(busca,i.uf)):{atual:[],anterior:[]},[comparativo,visao,vendas,ufsAnteriores,busca]);
+  const paresCidade=useMemo(()=>comparativo && visao==="cidade"?filtrarParesComparativos(analiseGeografica(vendas).filter(i=>!uf||i.uf===uf),cidadesAnteriores.filter(i=>!uf||i.uf===uf),i=>JSON.stringify([i.cidade,i.uf]),i=>correspondePesquisaComparativa(busca,i.cidade,i.uf)):{atual:[],anterior:[]},[comparativo,visao,vendas,cidadesAnteriores,uf,busca]);
   const abrirCidade = (cidade: string) => {
     setSelecionadas([cidade]);
     setVisao("analitico");
@@ -89,8 +93,8 @@ export function AbaGeografico({
       {comparativo && (visao === "uf" || visao === "cidade") && <VisaoComparativoDimensao
           key={visao}
           rotuloDimensao={visao === "uf" ? "UF" : "Cidade"}
-          itensAtuais={visao === "uf" ? ufsFiltradas.map(item => dimensaoComercial({...item,nome:item.uf,chave:item.uf})) : cidades.map(item => dimensaoComercial({...item,nome:item.cidade+" / "+item.uf,chave:JSON.stringify([item.cidade,item.uf])}))}
-          itensAnteriores={visao === "uf" ? ufsAnteriores.filter(item => item.uf.toLowerCase().includes(busca.trim().toLowerCase())).map(item => dimensaoComercial({...item,nome:item.uf,chave:item.uf})) : cidadesAnteriores.filter(item => (!uf || item.uf === uf) && (!busca.trim() || item.cidade.toLowerCase().includes(busca.trim().toLowerCase()) || item.uf.toLowerCase().includes(busca.trim().toLowerCase()))).map(item => dimensaoComercial({...item,nome:item.cidade+" / "+item.uf,chave:JSON.stringify([item.cidade,item.uf])}))}
+          itensAtuais={visao === "uf" ? paresUF.atual.map(item=>dimensaoComercial({...item,nome:item.uf,chave:item.uf})) : paresCidade.atual.map(item=>dimensaoComercial({...item,nome:item.cidade+" / "+item.uf,chave:JSON.stringify([item.cidade,item.uf])}))}
+          itensAnteriores={visao === "uf" ? paresUF.anterior.map(item=>dimensaoComercial({...item,nome:item.uf,chave:item.uf})) : paresCidade.anterior.map(item=>dimensaoComercial({...item,nome:item.cidade+" / "+item.uf,chave:JSON.stringify([item.cidade,item.uf])}))}
           comparacaoDisponivel={comparacaoDisponivel}
           rotuloPeriodoAnterior={rotuloPeriodoAnterior}
           metricas={["pedidos","ticket","lucro","margem"]}
