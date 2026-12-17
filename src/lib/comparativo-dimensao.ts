@@ -198,3 +198,17 @@ export function resumirMetricasComparativas(itens: readonly ItemDimensaoFaturame
   const pedidos = itens.every(i=>Array.isArray(i.documentos)) ? new Set(itens.flatMap(i=>i.documentos!)).size : null;
   return {faturamento, lucro, margem:lucro!==null && coberto!==null && coberto>0 ? lucro/coberto*100:null,cobertura:coberto!==null && faturamento>0?coberto/faturamento*100:null,pedidos,ticket:pedidos!==null&&pedidos>0?faturamento/pedidos:null};
 }
+
+/** Seleciona a identidade comercial uma única vez; mantém ambos os lados do par.
+ * A elegibilidade pode vir de qualquer período (pesquisa ou classe).
+ */
+export function filtrarParesComparativos<T>(atual: readonly T[], anterior: readonly T[], chave: (item:T)=>string, corresponde:(item:T)=>boolean) {
+  const ids=new Set([...atual,...anterior].filter(corresponde).map(chave));
+  return {atual:atual.filter(i=>ids.has(chave(i))),anterior:anterior.filter(i=>ids.has(chave(i)))};
+}
+export function correspondePesquisaComparativa(busca:string, ...campos:(string|null|undefined)[]) {
+  const normalizar=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim();
+  const termos=normalizar(busca).split(/\s+/).filter(Boolean);
+  const base=normalizar(campos.filter(Boolean).join(" "));
+  return termos.every(t=>base.includes(t));
+}
