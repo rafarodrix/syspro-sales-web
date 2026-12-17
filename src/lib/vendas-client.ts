@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { reportQueryKeys, reportQueryPolicy } from "@/lib/query-key";
-import { aguardarConsulta } from "@/lib/consulta-compartilhada";
+import { aguardarConsulta, invalidarConsulta } from "@/lib/consulta-compartilhada";
 import { ResumoVendas } from "@/lib/vendas";
 import type { Periodo } from "@/components/date-range-filter";
 import type { VendaProduto } from "@/lib/syspro-api";
@@ -63,8 +63,7 @@ export async function buscarVendasApi(
     const client = opcoes.queryClient;
     const queryKey = reportQueryKeys.vendas(empresaId, periodo);
     if (opcoes.forcarAtualizacao) {
-      await client.cancelQueries({ queryKey, exact: true });
-      await client.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
+      await invalidarConsulta(client, queryKey, opcoes.signal);
     }
     opcoes.signal?.throwIfAborted();
     const voo = client.fetchQuery({
