@@ -277,7 +277,7 @@ export function ReportTable<T extends RowData>({
     <div className="flex min-w-0 flex-col gap-2">
       {caption && !barra && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
       {temBarra && (() => { const conteudo = (
-        <ReportToolbar acoes={acoes} compactarAcoes={listaDisponivel}>
+        <ReportToolbar acoes={acoes} compactarAcoes>
           {listaDisponivel && <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9" aria-label={modoLista ? "Visualizar tabela" : "Visualizar lista"} title={modoLista ? "Visualizar tabela" : "Visualizar lista"} disabled={!preferenciasProntas} onClick={() => { preferencias.atualizar("modoVisualizacao", modoLista ? "tabela" : "lista"); setChaveDrawer(null); }}>
             {modoLista ? <Table2 className="size-4" aria-hidden /> : <LayoutList className="size-4" aria-hidden />}
             <span className="hidden sm:inline">{modoLista ? "Tabela" : "Lista"}</span>

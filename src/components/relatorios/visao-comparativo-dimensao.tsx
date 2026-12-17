@@ -118,7 +118,7 @@ export function VisaoComparativoDimensao({
         </span>
       </div>
 
-      <ReportTable
+      <ReportTable listaDisponivel
         data={ordenadas}
         rowKey={(linha) => linha.nome}
         label={rotuloDimensao.toLowerCase()}

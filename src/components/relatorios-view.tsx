@@ -1015,11 +1015,11 @@ export function RelatoriosView({
             </Button>
           }
         />
-        <SearchToolbar filtros={<>
+        <SearchToolbar recolherMobile filtros={<>
           <DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} compact persistirCookie={false} />
           {abaAtiva !== "margens" && <ComparacaoPeriodo periodo={periodo} modo={modoComparacao} personalizado={comparacaoPersonalizada} onModo={setModoComparacao} onPersonalizado={setComparacaoPersonalizada} loading={loading} />}
         </>}
-        acoes={<Button type="button" size="sm" className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>{loading ? "Consultando..." : "Consultar"}</Button>}
+        acoes={<Button type="button" size="sm" className="min-h-11 sm:min-h-9" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>{loading ? "Consultando..." : "Consultar"}</Button>}
         />
         <div className="space-y-1 empty:hidden">
             {periodo.inicial !== periodoConsultado.inicial ||

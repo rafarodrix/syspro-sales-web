@@ -20,7 +20,7 @@ export function VisaoComposicaoVendas({ vendas, visao, busca = "" }: {
   return (
     <>
       <p className="text-xs text-muted-foreground">{descricao}</p>
-      <ReportTable
+      <ReportTable listaDisponivel
         caption={config.titulo}
         preferenceId={`composicao-${visao}`}
         data={linhas}
