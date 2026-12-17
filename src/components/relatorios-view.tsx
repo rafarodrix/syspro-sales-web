@@ -958,7 +958,7 @@ export function RelatoriosView({
             ) : (
               <>
                 {/* Indicadores fora do bloco de resultados. */}
-                {abaAtiva !== "margens" && variacoesPeriodo && (
+                {abaAtiva !== "margens" && abaAtiva !== "curva-abc" && abaAtiva !== "fornecedores" && variacoesPeriodo && (
                   <section aria-labelledby="indicadores-periodo" className="min-w-0 space-y-3">
                     <h2 id="indicadores-periodo" className="sr-only">Indicadores do período</h2>
                   <PanoramaPeriodo
@@ -967,6 +967,7 @@ export function RelatoriosView({
                     compacto
                     comparacaoDisponivel={comparacaoDisponivel}
                     mostrarClientes={abaAtiva === "clientes"}
+                    indicadores={abaAtiva === "clientes" ? ["clientesIdentificados", "ticket"] : abaAtiva === "vendedores" ? ["faturamento", "ticket"] : abaAtiva === "departamentos" ? ["faturamento", "margemBruta"] : ["faturamento"]}
                     resumo={resumoRastreavel}
                     contexto={{empresaId, empresaNome: rotuloEmpresa, periodo: periodoConsultado, universo: "Período consultado, antes dos filtros locais da tabela"}}
                     itensExtra={indicadoresContextuais}
