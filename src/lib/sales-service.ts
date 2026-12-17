@@ -7,6 +7,8 @@ import { medirOperacao, registrarEvento } from "@/lib/observability";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
 import { aguardarConsulta } from "@/lib/consulta-compartilhada";
+import { aplicarMarcas, carregarMarcasPorProduto } from "@/lib/marcas-produtos";
+import { normalizarDataIso } from "@/lib/periodo";
 
 export interface EmpresaInfo {
   id: string;
@@ -189,7 +191,25 @@ export async function obterVendas({
             empresa_cnpj: emp.cnpj,
           }));
 
-        return filtradas;
+        // A rota de exportação não traz a marca: complementa pela rota dinâmica
+        // (PRODUTO.ID_MARCA → MARCA.DESCRICAO) quando o campo estiver ausente.
+        // Falha aqui não derruba a consulta — segue sem marca, como antes.
+        if (filtradas.length === 0 || filtradas.every((v) => v.produto_marca?.trim())) {
+          return filtradas;
+        }
+        try {
+          const marcas = await carregarMarcasPorProduto(
+            config,
+            emp.empresaCodigo,
+            normalizarDataIso(dtIniNormalizada),
+            normalizarDataIso(dtFimNormalizada),
+            consultaSignal,
+          );
+          return aplicarMarcas(filtradas, marcas);
+        } catch {
+          consultaSignal.throwIfAborted();
+          return filtradas;
+        }
       } catch (err) {
         consultaSignal.throwIfAborted();
         registrarEvento("sales_integration_failure", { empresaId: emp.id, status: (err as { status?: number } | null)?.status });
