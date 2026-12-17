@@ -16,7 +16,7 @@ export function FiltrosPopover({ children, ativos = 0, rotulo = "Filtros" }: {
   return (
     <>
       <Button type="button" variant="outline" size="sm"
-        className="min-h-11 shrink-0 gap-1.5 px-2.5 sm:min-h-9"
+        className="min-h-11 min-w-11 shrink-0 gap-1.5 px-2.5 sm:min-h-9 sm:min-w-9"
         aria-label={nome} title={nome} aria-haspopup="dialog"
         aria-expanded={aberto} onClick={() => setAberto(true)}>
         <SlidersHorizontal className="size-4" aria-hidden />
