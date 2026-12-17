@@ -28,3 +28,57 @@ Main d6dc7d8, contendo a consolidação anterior homologada no HEAD 01a0206 (576
 - Separar pendências de produção de melhorias de código; OPS01 é requisito de deploy e não pode ser adiado por este backlog.
 - Não habilitar CI remoto automaticamente; seguir validação local e registrar evidências por SHA.
 - PR permanece em rascunho até implementação e homologação. Nenhum segredo, dado de cliente ou credencial na documentação.
+
+
+## Ampliação aprovada — Mobile e PWA (17/12/2026)
+Auditoria inicial da main d6dc7d8: SearchToolbar, DataFilterBar e ReportToolbar usam flex-wrap; ReportFilters já tem details; TableControls usa Radix Popover com rascunho, densidade e colunas; ReportTable usa TanStack e preferências por escopo; manifest ainda se chama Syspro ERP. PWA existente tem instalação, diagnóstico, aviso de build e worker network-only com apenas offline.html público em CacheStorage. Não recriar essas estruturas. IDs MOB preservam os IDs UI anteriores.
+| ID | Entrega | Prioridade |
+| --- | --- | --- |
+| MOB01 | Toolbar adaptativa: busca primária, filtros e overflow; container queries quando úteis | P0 |
+| MOB02 | Painel de filtros mobile com foco, safe area, aplicar/cancelar conforme semântica atual | P0 |
+| MOB03 | Menu de ações secundárias, exportações e preferências sem duplicação de controles | P0 |
+| MOB04 | Contagem de filtros efetivamente ativos | P0 |
+| MOB05 | Resumo compacto do período e escopo aplicados, distinguir alterações pendentes | P0 |
+| MOB06 | Remover títulos e descrições redundantes | P0 |
+| MOB07 | Tokens de espaçamento e densidade por contexto | P0 |
+| MOB08 | Cabeçalho compacto com contexto e navegação | P0 |
+| MOB09 | Tabela responsiva, overflow restrito à região da tabela | P0 |
+| MOB10 | Lista alternativa opcional usando mesmas linhas/colunas autorizadas e ordenação | P0 |
+| MOB11 | Detalhes em drawer adaptativo, preservar ações e foco | P0 |
+| MOB12 | Paginação compacta com contagem e navegação | P0 |
+| MOB13 | Revisar navegação móvel existente, sem adicionar barra duplicada | P0 |
+| MOB14 | Dashboard compacto sem remover contexto de indicadores | P0 |
+| MOB15 | Gráficos e indicadores adaptativos, unidades e acessibilidade | P1 |
+| MOB16 | Favoritos e recentes por usuário, revalidar permissões | P1 |
+| MOB17 | Skeletons estáveis e estados de carregamento | P1 |
+| MOB18 | Estados vazio, erro, offline e retry contextual | P1 |
+| MOB19 | Tema claro/escuro e contraste | P1 |
+| MOB20 | Preferências de densidade e visualização por usuário/escopo | P1 |
+| MOB21 | Acessibilidade: foco, teclado, nomes e toque preferencial 44–48px | P0 |
+| MOB22 | Sem overflow da página a 320 CSS px; exceção interna de tabela quando necessária | P0 |
+| MOB23 | Teclado virtual, zoom, orientação e dvh | P0 |
+| MOB24 | Formulários, selects, calendários e multisseleção adaptativos | P1 |
+| PWA01 | Identidade Syspro Reports, preservar id/start_url/scope, arte oficial pendente | P0 |
+| PWA02 | Consolidar detecção standalone existente | P0 |
+| PWA03 | Safe areas e status bar, inclusive landscape | P0 |
+| PWA04 | Ciclo de atualização worker, duas abas, sem reload automático | P0 |
+| PWA05 | Aviso discreto de versão, distinguir build de worker | P0 |
+| PWA06 | Offline, retorno da conexão e dados em memória desatualizados | P0 |
+| PWA07 | Sessão, logout, troca de usuário/empresa e invalidação Query | P0 |
+| PWA08 | CacheStorage somente offline público, sem dados autenticados persistidos | P0 |
+| PWA09 | Instalação por capacidade e guia iOS/Android | P1 |
+| PWA10 | Atalhos seguros a relatórios favoritos; avaliar limites de manifest | P1 |
+| PWA11 | Web Share com canShare e download alternativo, preservar escopo | P1 |
+| PWA12 | Restaurar rota permitida e contexto não sensível, validar sessão | P1 |
+| PWA13 | Notificações gerenciais opt-in; estudo separado de permissões e privacidade | P2 |
+
+### Abordagem técnica
+Reutilizar Radix, Tailwind, Lucide e TanStack existentes. Sem nova biblioteca de UI ou PWA por padrão. Separar filtros da consulta (servidor, aplicar explícito) dos filtros de visão (local/imediato); não transformar mudança de layout em consulta automática. Não montar duas cópias ativas do mesmo formulário. Menu deve usar ações reais, nunca esconder a única opção acessível. Lista e tabela compartilham modelo, exportação, escopo e paginação; preservar preferências anteriores. Core recebe apenas abstrações validadas e reutilizáveis, sem dependência do ERP. Não promover mudanças no Core sem revisão da revisão oficial e contrato dos consumidores.
+
+### Referências
+- https://www.patternfly.org/components/toolbar/ e https://www.patternfly.org/components/overflow-menu/design-guidelines/
+- https://www.w3.org/TR/WCAG22/ e https://www.w3.org/WAI/WCAG22/Understanding/reflow
+- https://web.dev/learn/pwa/installation/ e https://web.dev/learn/pwa/update/
+
+### Gate de homologação
+Inventariar consumidores de SearchToolbar, DataFilterBar, ReportToolbar, ReportTable, TableControls, dashboard, app shell e exportadores. Piloto Participantes, depois migrar todos os relatórios e telas comerciais/financeiras aplicáveis. Testar 320/360/390/430px, tablet e desktop, temas e zoom, teclado e leitores de tela; filtros mantidos ao mudar viewport e cancelar sem alterar consulta. Testar exportação, isolamento, troca de sessão/empresa, offline/cache, atualização com duas abas, instalação e share em dispositivos físicos iOS/Android. Medir LCP <=2,5s, INP <=200ms, CLS <=0,1 como metas p75 em ambiente representativo, não como resultados já obtidos. Executar engineering:validate:full e E2E local com ambiente autorizado no fechamento do lote. Registrar evidências por SHA. Não fazer merge/deploy nem habilitar CI remoto nesta etapa.
