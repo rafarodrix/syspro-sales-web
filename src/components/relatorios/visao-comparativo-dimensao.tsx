@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ReportTable } from "./report-table";
+import { ReportTable, type ReportColumn } from "./report-table";
 import { FiltroRelatorio } from "./filtro-relatorio";
 import { Badge } from "@/components/ui/badge";
 import { Tendencia } from "./ui/tendencia";
@@ -9,6 +9,9 @@ import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import {
   compararDimensao,
+  compararMetrica,
+  type MetricaComparativa,
+  type LinhaComparativoDimensao,
   ordenarComparativo,
   resumirComparativo,
   ORDENACOES_COMPARATIVO,
@@ -27,6 +30,7 @@ interface VisaoComparativoDimensaoProps {
    * período anterior consultado, em vez de mostrar uma tabela vazia.
    */
   comparacaoDisponivel: boolean;
+  metricas?: MetricaComparativa[];
 }
 
 /**
@@ -40,6 +44,7 @@ export function VisaoComparativoDimensao({
   itensAnteriores,
   rotuloPeriodoAnterior,
   comparacaoDisponivel,
+  metricas = [],
 }: VisaoComparativoDimensaoProps) {
   const [ordenacao, setOrdenacao] = useState<OrdenacaoComparativo>("impacto");
 
@@ -49,6 +54,20 @@ export function VisaoComparativoDimensao({
   );
   const resumo = useMemo(() => resumirComparativo(linhas), [linhas]);
   const ordenadas = useMemo(() => ordenarComparativo(linhas, ordenacao), [linhas, ordenacao]);
+
+  const [metrica, setMetrica] = useState<MetricaComparativa | "faturamento">("faturamento");
+  const ativa = metrica !== "faturamento" && metricas.includes(metrica) ? metrica : null;
+  const rotulos: Record<MetricaComparativa, string> = { quantidade:"Quantidade", pedidos:"Pedidos / NF", ticket:"Ticket médio", lucro:"Lucro bruto", margem:"Margem" };
+  const colunasExtras: ReportColumn<LinhaComparativoDimensao>[] = ativa ? (() => {
+    const tipo = ativa === "margem" ? "percent" : ativa === "quantidade" || ativa === "pedidos" ? "number" : "currency";
+    const formato = (v: number | null) => v === null ? "—" : tipo === "percent" ? formatarPercentual(v,1) : tipo === "number" ? formatarNumero(v, ativa === "pedidos" ? 0 : 2) : formatarMoeda(v);
+    const valores = (l: LinhaComparativoDimensao) => compararMetrica(l.metricasAtuais?.[ativa] ?? null,l.metricasAnteriores?.[ativa] ?? null);
+    return [
+      {id:ativa+"Atual",header:rotulos[ativa]+" atual",kind:tipo,value:l=>valores(l).atual,cell:l=>formato(valores(l).atual)},
+      {id:ativa+"Anterior",header:rotulos[ativa]+" anterior",kind:tipo,value:l=>valores(l).anterior,cell:l=>formato(valores(l).anterior)},
+      {id:ativa+"Delta",header:rotulos[ativa]+(ativa==="margem"?" Δ (p.p.)":" Δ"),kind:ativa==="margem"?"number":tipo,value:l=>valores(l).delta,cell:l=>ativa==="margem"&&valores(l).delta!==null?formatarNumero(valores(l).delta!,1)+" p.p.":formato(valores(l).delta)},
+    ];
+  })() : [];
 
   if (!comparacaoDisponivel) {
     return (
@@ -103,6 +122,7 @@ export function VisaoComparativoDimensao({
       />
 
       <div className="flex flex-wrap items-center gap-2">
+        {metricas.length > 0 && <FiltroRelatorio rotulo="Métrica adicional" valor={ativa ?? "faturamento"} opcoes={[{valor:"faturamento",rotulo:"Somente faturamento"},...metricas.map(m=>({valor:m,rotulo:rotulos[m]}))]} onChange={v=>setMetrica(v as MetricaComparativa | "faturamento")}/>}
         <FiltroRelatorio
           rotulo="Ordenar por"
           valor={ordenacao}
@@ -164,6 +184,7 @@ export function VisaoComparativoDimensao({
             ),
           },
           { id: "variacaoPercentual", header: "Variação (%)", kind: "percent", value: linha => linha.variacaoPercentual, cell: linha => linha.variacaoPercentual === null ? "—" : formatarPercentual(linha.variacaoPercentual, 1) },
+          ...colunasExtras,
           {
             id: "participacaoAtual",
             header: <>Participação atual</>,
