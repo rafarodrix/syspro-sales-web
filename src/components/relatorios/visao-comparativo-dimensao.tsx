@@ -120,7 +120,8 @@ export function VisaoComparativoDimensao({
 
       <ReportTable listaDisponivel
         data={ordenadas}
-        rowKey={(linha) => linha.nome}
+        caption={`Comparativo — ${rotuloDimensao}`}
+        rowKey={(linha) => linha.chave}
         label={rotuloDimensao.toLowerCase()}
         columns={[
           {
@@ -131,20 +132,20 @@ export function VisaoComparativoDimensao({
             cell: (linha) => (
               <span className="flex items-center gap-2">
                 {linha.nome}
-                {linha.novo ? <Badge variant="secondary">novo</Badge> : null}
+                {linha.novo ? <Badge variant="secondary">novo</Badge> : linha.semMovimentoAtual ? <Badge variant="outline">sem movimento atual</Badge> : null}
               </span>
             ),
           },
           {
             id: "atual",
-            header: <>Atual</>,
+            header: <>Faturamento atual</>,
             kind: "currency",
             value: (linha) => linha.atual,
             cell: (linha) => <>{formatarMoeda(linha.atual)}</>,
           },
           {
             id: "anterior",
-            header: <>Anterior</>,
+            header: <>Faturamento anterior</>,
             kind: "currency",
             value: (linha) => linha.anterior,
             cell: (linha) => <>{formatarMoeda(linha.anterior)}</>,
@@ -162,6 +163,7 @@ export function VisaoComparativoDimensao({
               />
             ),
           },
+          { id: "variacaoPercentual", header: "Variação (%)", kind: "percent", value: linha => linha.variacaoPercentual, cell: linha => linha.variacaoPercentual === null ? "—" : formatarPercentual(linha.variacaoPercentual, 1) },
           {
             id: "participacaoAtual",
             header: <>Participação atual</>,
@@ -192,7 +194,7 @@ export function VisaoComparativoDimensao({
                 }
               >
                 {linha.variacaoParticipacao > 0 ? "+" : ""}
-                {formatarPercentual(linha.variacaoParticipacao, 1)}
+                {formatarNumero(linha.variacaoParticipacao, 1)} p.p.
               </span>
             ),
           },
