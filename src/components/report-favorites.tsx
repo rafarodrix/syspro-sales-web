@@ -26,7 +26,7 @@ export function ReportFavoritesProvider({userId, role, children}:{userId:string;
           favoritos=[...new Set<string>([...(Array.isArray(local.favoritos)?local.favoritos.filter((x:unknown):x is string=>typeof x==="string"):[]),...itensRelatorios.filter(i=>localStorage.getItem("syspro:favorite-report:"+userId+":"+i.id)==="1").map(i=>i.id)])].slice(0,12);
         } catch { favoritos=[]; }
         favoritos=favoritos.filter(permitido);
-        if(favoritos.length && !await salvarFavoritos(userId,favoritos)) throw Error("Migração não confirmada");
+        if(!await salvarFavoritos(userId,favoritos)) throw Error("Migração não confirmada");
       }
       if(ativo){atual.current=favoritos.filter(permitido);setEstado({favoritos:atual.current,pronto:true});}
     }).catch(()=>{if(ativo)toast.error("Não foi possível carregar os favoritos.");});

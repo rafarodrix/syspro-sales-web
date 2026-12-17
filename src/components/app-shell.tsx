@@ -78,11 +78,11 @@ function AuthenticatedShell(props: AppShellProps) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }));
   useEffect(() => {
     const revogar = (event: StorageEvent) => {
-      if (event.key !== "syspro:session-revoked" || !event.newValue) return;
+      if (!["syspro:session-revoked","syspro:session-changed"].includes(event.key ?? "") || !event.newValue) return;
       limparCacheSessao();
       void client.cancelQueries();
       client.clear();
-      window.location.replace("/login");
+      window.location.replace(event.key === "syspro:session-revoked" ? "/login" : "/");
     };
     window.addEventListener("storage", revogar);
     return () => window.removeEventListener("storage", revogar);

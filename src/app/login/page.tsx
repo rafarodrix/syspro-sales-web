@@ -35,6 +35,7 @@ function LoginForm() {
         return;
       }
       limparCacheSessao();
+      try { localStorage.setItem("syspro:session-changed", crypto.randomUUID()); } catch { /* armazenamento indisponível */ }
       window.location.replace(next);
     } catch {
       setErro("Não foi possível conectar ao servidor. Tente novamente.");

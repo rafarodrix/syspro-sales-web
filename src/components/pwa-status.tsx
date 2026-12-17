@@ -64,6 +64,19 @@ export function InstallGuide() {
 export function BuildUpdateNotice() {
   const atual = process.env.NEXT_PUBLIC_REPORTS_BUILD_ID;
   const [novaVersao, setNovaVersao] = useState<string | null>(null);
+  const [workerPendente, setWorkerPendente] = useState(false);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let ativo = true;
+    async function verificarWorker() {
+      try { const r = await navigator.serviceWorker.getRegistration(); if (ativo) setWorkerPendente(Boolean(r?.waiting)); } catch { /* indisponível */ }
+    }
+    void verificarWorker();
+    const timer = window.setInterval(verificarWorker, 30_000);
+    navigator.serviceWorker.addEventListener("controllerchange", verificarWorker);
+    document.addEventListener("visibilitychange", verificarWorker);
+    return () => { ativo = false; window.clearInterval(timer); navigator.serviceWorker.removeEventListener("controllerchange", verificarWorker); document.removeEventListener("visibilitychange", verificarWorker); };
+  }, []);
 
   useEffect(() => {
     if (!atual || atual === "development") return;
@@ -101,13 +114,13 @@ export function BuildUpdateNotice() {
     };
   }, [atual]);
 
-  if (!novaVersao) return null;
+  if (!novaVersao && !workerPendente) return null;
   return (
     <div className="no-print flex shrink-0 items-center justify-between gap-2 border-b border-linha bg-muted px-3 py-1">
-      <span role="status" className="text-xs">Nova versão disponível.</span>
-      <Button variant="outline" size="sm" className="min-h-11 shrink-0 sm:min-h-9" onClick={() => {
+      <span role="status" className="text-xs">{novaVersao ? "Nova versão disponível." : "Atualização do aplicativo em espera. Feche todas as abas para concluir."}</span>
+      {novaVersao && <Button variant="outline" size="sm" className="min-h-11 shrink-0 sm:min-h-9" onClick={() => {
         if (window.confirm("Atualizar agora? Consultas e alterações ainda não salvas podem ser perdidas.")) window.location.reload();
-      }}>Atualizar</Button>
+      }}>Atualizar</Button>}
     </div>
   );
 }
