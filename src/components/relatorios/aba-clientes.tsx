@@ -115,6 +115,7 @@ export function AbaClientes({
         ? "anterior"
         : "atual",
     );
+    setComparativo(false);
     setVisao("analitico");
   }
 
@@ -133,6 +134,8 @@ export function AbaClientes({
         { value: "mix", label: "Pagamentos", icon: FileText },
       ]}
       onViewChange={(proximaVisao) => {
+          if (proximaVisao === visao) return;
+          setComparativo(false);
         if (proximaVisao === "analitico" && visao !== "analitico")
           setOrigem(visao === "frequencia" ? "frequencia" : "sintetico");
         setVisao(proximaVisao);
