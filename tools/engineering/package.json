@@ -7,7 +7,7 @@
     "npm": ">=12.2.3 <13"
   },
   "devDependencies": {
-    "@engineering-core/toolkit": "github:rafarodrix/Engineering-Core#adba0cbf9ab63093b3ff82dd1cfe3fd6d98bbf3e"
+    "@engineering-core/toolkit": "github:rafarodrix/Engineering-Core#9b52f733e0ab25a4230b04f9a14c128c37ad7d59"
   },
   "packageManager": "npm@12.2.3"
 }
