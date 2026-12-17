@@ -3,7 +3,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { ReportTable, type ReportColumn } from "./report-table";
 import { FiltroRelatorio } from "./filtro-relatorio";
-import { Badge } from "@/components/ui/badge";
 import { useReportContext } from "./report-context";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
@@ -74,8 +73,6 @@ export function VisaoComparativoDimensao({
   const salvar = (o:OrdenacaoComparativo,m:MetricaComparativa|"faturamento")=>{try{if(chavePreferencia)localStorage.setItem(chavePreferencia,JSON.stringify({ordenacao:o,metrica:m}));}catch{/* storage unavailable */}};
   const disponiveis = itensAtuais.some(i=>i.metricas?.cobertura!=null)||itensAnteriores.some(i=>i.metricas?.cobertura!=null) ? [...new Set<MetricaComparativa>([...metricas,"cobertura"])] : metricas;
   const ativa = metrica !== "faturamento" && disponiveis.includes(metrica) ? metrica : null;
-  const totalA = useMemo(()=>resumirMetricasComparativas(ordenadas.flatMap(i=>i.baseAtual??[])),[ordenadas]);
-  const totalB = useMemo(()=>resumirMetricasComparativas(ordenadas.flatMap(i=>i.baseAnterior??[])),[ordenadas]);
   const rotulos: Record<MetricaComparativa, string> = { quantidade:"Quantidade", pedidos:"Pedidos / NF", ticket:"Ticket médio", lucro:"Lucro bruto", margem:"Margem", cobertura:"Cobertura de custos" };
   const colunasExtras: ReportColumn<LinhaComparativoDimensao>[] = ativa ? (() => {
     const tipo = ativa === "margem" || ativa === "cobertura" ? "percent" : ativa === "quantidade" || ativa === "pedidos" ? "number" : "currency";
@@ -124,19 +121,6 @@ export function VisaoComparativoDimensao({
             definicao:
               "Quantidade de dimensões com faturamento maior que no período anterior (inclui as que não existiam antes).",
           },
-          {
-            rotulo: "Maior alta",
-            valor: resumo.maiorAlta?.nome ?? "—",
-            detalhe: resumo.maiorAlta ? formatarMoeda(resumo.maiorAlta.variacaoValor) : undefined,
-            definicao: "Dimensão que mais somou faturamento no período atual.",
-          },
-          {
-            rotulo: "Maior queda",
-            valor: resumo.maiorQueda?.nome ?? "—",
-            detalhe: resumo.maiorQueda ? formatarMoeda(resumo.maiorQueda.variacaoValor) : undefined,
-            attention: Boolean(resumo.maiorQueda),
-            definicao: "Dimensão que mais perdeu faturamento em relação ao período anterior.",
-          },
         ]}
       />
 
@@ -157,14 +141,25 @@ export function VisaoComparativoDimensao({
         </span>
       </div>
 
-      {(totalA.cobertura!==null || totalB.cobertura!==null) && <p className="text-xs text-muted-foreground">Cobertura de custos do recorte: atual {totalA.cobertura===null?"—":formatarPercentual(totalA.cobertura,1)} · anterior {totalB.cobertura===null?"—":formatarPercentual(totalB.cobertura,1)}. Margem ponderada: {totalA.margem===null?"—":formatarPercentual(totalA.margem,1)} / {totalB.margem===null?"—":formatarPercentual(totalB.margem,1)}.</p>}
-      {(totalA.pedidos!==null || totalB.pedidos!==null) && <p className="text-xs text-muted-foreground">Documentos distintos: atual {totalA.pedidos===null?"—":formatarNumero(totalA.pedidos,0)} · anterior {totalB.pedidos===null?"—":formatarNumero(totalB.pedidos,0)}. Ticket médio: {totalA.ticket===null?"—":formatarMoeda(totalA.ticket)} / {totalB.ticket===null?"—":formatarMoeda(totalB.ticket)}.</p>}
       <ReportTable listaDisponivel
         data={ordenadas}
         caption={`Comparativo — ${rotuloDimensao}`}
         preferenceId={`comparativo-${rotuloDimensao}-${ativa ?? "faturamento"}`}
         exportObservacoes={`Período anterior: ${rotuloPeriodoAnterior ?? "ver cabeçalho"}. Totais do recorte filtrado. Participação calculada antes da seleção de quedas. Margens e tickets não são somados; ausência de custo ou base é indicada por traço.`}
-        resumo={lista=>{const t=resumirComparativo(lista);return {label:`${lista.length} registros`,itens:[{rotulo:"Atual",valor:formatarMoeda(t.totalAtual)},{rotulo:"Anterior",valor:formatarMoeda(t.totalAnterior)},{rotulo:"Variação",valor:formatarMoeda(t.variacaoTotal)}]};}}
+        resumo={lista=>{
+          const t=resumirComparativo(lista);
+          const a=resumirMetricasComparativas(lista.flatMap(i=>i.baseAtual??[]));
+          const b=resumirMetricasComparativas(lista.flatMap(i=>i.baseAnterior??[]));
+          const par=(rotulo:string,atual:number|null,anterior:number|null,formatar:(v:number)=>string)=>({rotulo,valor:`${atual===null?"—":formatar(atual)} / ${anterior===null?"—":formatar(anterior)}`});
+          const adicionais=[
+            par("Documentos (atual / anterior)",a.pedidos,b.pedidos,v=>formatarNumero(v,0)),
+            par("Ticket médio (atual / anterior)",a.ticket,b.ticket,formatarMoeda),
+            par("Lucro (atual / anterior)",a.lucro,b.lucro,formatarMoeda),
+            par("Margem ponderada (atual / anterior)",a.margem,b.margem,v=>formatarPercentual(v,1)),
+            par("Cobertura de custos (atual / anterior)",a.cobertura,b.cobertura,v=>formatarPercentual(v,1)),
+          ].filter(i=>i.valor!=="— / —");
+          return {label:`${lista.length} registros`,itens:[{rotulo:"Atual",valor:formatarMoeda(t.totalAtual)},{rotulo:"Anterior",valor:formatarMoeda(t.totalAnterior)},{rotulo:"Variação",valor:formatarMoeda(t.variacaoTotal)},...adicionais]};
+        }}
         rowKey={(linha) => linha.chave}
         label={rotuloDimensao.toLowerCase()}
         columns={[
@@ -174,9 +169,8 @@ export function VisaoComparativoDimensao({
             kind: "name",
             value: (linha) => linha.nome,
             cell: (linha) => (
-              <span className="flex items-center gap-2">
+              <span className="min-w-0 break-words">
                 {linha.nome}
-                {linha.novo ? <Badge variant="secondary">novo</Badge> : linha.semMovimentoAtual ? <Badge variant="outline">sem movimento atual</Badge> : null}
               </span>
             ),
           },
