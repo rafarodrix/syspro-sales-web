@@ -120,7 +120,7 @@ export function AbaCurvaABC({
           />}
         </DataFilterBar>
 
-        {visao === "xyz" ? (contexto ? <VisaoAbcXyz vendas={vendas} periodo={contexto.contexto.periodo} busca={busca} classe={classe}/> : <p>Período indisponível.</p>) : visao === "produto" ? (
+        {visao === "xyz" ? (contexto ? <VisaoAbcXyz vendas={vendas} periodo={contexto.contexto.periodo} busca={busca} classe={classe} onClasseChange={onClasseChange}/> : <p>Período indisponível.</p>) : visao === "produto" ? (
           <>
             <ReportTable
               caption="Curva ABC de produtos"
