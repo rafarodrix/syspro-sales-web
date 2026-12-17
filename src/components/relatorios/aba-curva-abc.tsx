@@ -301,7 +301,7 @@ export function AbaCurvaABC({
 
           </>
         )}
-        <ReportDiagnostics tema="Período completo · classificação selecionada" metricas={metricas} crescimento={produto ? contribuicao?.crescimento : undefined} queda={produto ? contribuicao?.queda : undefined} />
+        {visao !== "xyz" && <ReportDiagnostics tema="Período completo · classificação selecionada" metricas={metricas} crescimento={produto ? contribuicao?.crescimento : undefined} queda={produto ? contribuicao?.queda : undefined} />}
       </div>
     </ReportVisaoProvider>
   );
