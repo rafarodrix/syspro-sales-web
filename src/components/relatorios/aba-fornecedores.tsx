@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { VisaoComparativoDimensao } from "./visao-comparativo-dimensao";
 import { Boxes, Factory } from "lucide-react";
 import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
 
@@ -48,15 +50,24 @@ function SeloClasse({ classe }: { classe: ClasseFornecedor }) {
  */
 export function AbaFornecedores({
   vendas,
+  vendasAnteriores = [],
+  comparacaoDisponivel = false,
+  rotuloPeriodoAnterior,
   periodo,
 }: {
   vendas: (VendaProduto | VendaComEmpresa)[];
   periodo?: Periodo;
+  vendasAnteriores?: VendaProduto[];
+  comparacaoDisponivel?: boolean;
+  rotuloPeriodoAnterior?: string;
 }) {
+  const [comparativo, setComparativo] = useState(false);
   const [visao, setVisao] = useState<VisaoFornecedor>("carteira");
   const [busca, setBusca] = useState("");
 
   const { linhas, resumo } = useMemo(() => analisarFornecedores(vendas), [vendas]);
+  const anterior = useMemo(() => analisarFornecedores(vendasAnteriores), [vendasAnteriores]);
+  const projetar = (l: LinhaFornecedor) => ({chave:l.chave,nome:[l.fornecedor,l.empresaNome].filter(Boolean).join(" · "),faturamento:l.valorLiquido,metricas:{lucro:l.temCusto?l.lucro:null,margem:l.temCusto?l.margem:null}});
   const produtos = useMemo(() => produtosPorFornecedor(vendas), [vendas]);
 
   // Base cujo SysproServer ainda não devolve fornecedor: nada a analisar.
@@ -147,7 +158,7 @@ export function AbaFornecedores({
   return (
     <ReportVisaoProvider>
       <div className="space-y-4">
-        <ReportBarraVisao>
+        <ReportBarraVisao controlesDireita={visao === "carteira" ? <Button size="sm" type="button" className="min-h-11 sm:min-h-9" variant={comparativo?"secondary":"outline"} aria-pressed={comparativo} onClick={()=>setComparativo(v=>!v)}>Comparativo</Button>:null}>
           <ReportViewSelector
             view={visao}
             options={[
@@ -168,7 +179,7 @@ export function AbaFornecedores({
             <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
               {null}
             </DataFilterBar>
-            <ReportTable
+            {comparativo ? <VisaoComparativoDimensao rotuloDimensao="Fornecedor" itensAtuais={filtradas.map(projetar)} itensAnteriores={anterior.linhas.filter(l=>l.fornecedor.toLowerCase().includes(busca.trim().toLowerCase())).map(projetar)} comparacaoDisponivel={comparacaoDisponivel && !(vendasAnteriores.length>0 && anterior.resumo.fornecedoresAtivos===0)} rotuloPeriodoAnterior={rotuloPeriodoAnterior} metricas={["lucro","margem"]}/> : <ReportTable
               label="carteira de fornecedores"
               caption="Carteira completa de fornecedores"
               hiddenColumnIds={["custoAquisicao","vendaBruta","descontos","acrescimos","clientes"]}
@@ -324,7 +335,7 @@ export function AbaFornecedores({
               }
               modoDetalhe="fechado"
               detalhePrimeiraColuna
-            />
+            />}
           </div>
         ) : null}
 
