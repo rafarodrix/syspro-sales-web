@@ -14,10 +14,11 @@ Aplicação **web local** (roda no servidor do cliente, não em nuvem) para cons
 | Camada | Tecnologia |
 |---|---|
 | Frontend/Backend | Next.js **16** (App Router, Turbopack) + React 19 + TypeScript estrito |
-| UI | Tailwind v4 + shadcn/ui (radix, preset nova) |
+| UI | Tailwind v4 + shadcn/ui com Base UI; conferir consumidores e lock antes de remover legado |
 | Auth | Better Auth 1.x (email/senha, cookie HttpOnly) + RBAC por permissões |
 | Dados | Prisma **7** + SQLite (arquivo `./dev.db` na **raiz**) |
 | Fonte externa | API de exportação do Syspro (ver skill `syspro-api-exporta`) |
+| Consultas e tabelas | TanStack Query 5 e TanStack Table 9; preservar contratos locais |
 
 ## Estrutura
 
@@ -107,13 +108,8 @@ npm run roles:normalize # migra perfis legados para os valores canônicos
 - **Gráficos:** Recharts via `src/components/analytics/grafico.tsx` (`Sparkline`, `GraficoLinha` e `GraficoBarras` com drill-down por clique; barras com `LabelList` no valor e rótulo de categoria em 190px). `isAnimationActive={false}` para não piscar em atualização; grade só horizontal em `var(--linha)`.
 - **Stack decidida:** Recharts e animações CSS com tw-animate-css; Motion removido. TanStack Table 9 sustenta ReportTable e TanStack Query 5 sustenta as consultas autenticadas; consolidar os wrappers existentes sem caches paralelos. Kibo UI como referência de bloco, não dependência.
 
-## Cache de consulta cliente (`cache-consulta.ts` + `useConsulta`)
-- **Toda consulta pesada feita no cliente passa por `useConsulta`** (`src/lib/use-consulta.ts`): cache com TTL, dedupe de requisições simultâneas, `atualizar()` manual e chave por usuário/empresa/período. Não escreva `Map` local no componente nem `useEffect` + `fetch` solto.
-- **Chave = o que muda o resultado.** Ordenação, busca, curva, situação e visão são filtros locais: aplicar `useMemo` sobre `dados`, nunca dentro da chave.
-- **Nunca abortar a consulta ao desmontar**: deixe terminar para o cache esquentar. Abortar perdia ~20s de trabalho a cada troca de aba.
-- **`loading` só quando não há dado**: `carregando && !dados` mostra skeleton; com dado em cache a tela abre preenchida. Estado inicial `loading=true` + early-return no efeito deixa a aba presa em skeleton (bug real que existia aqui).
-- **Escopo do usuário**: chame `definirUsuarioDoCache(userId)`; trocar de usuário limpa o cache inteiro.
-- **Servidor também não deve consultar o que a aba não usa**: `/relatorios` aceita `semVendas` e a aba `margens` (consulta própria) não carrega vendas — era 8,7 MB / 5,5 s por navegação contra 79 KB / 2,2 s.
+## Cache de consulta cliente
+Aplicar [scalability-observability](../scalability-observability/SKILL.md) para as fronteiras QueryClient/servidor, chaves, cancelamento e atualização manual. Não recriar cache manual. Filtros de apresentação que não alteram a consulta remota ficam fora da chave; distinguir carregamento inicial de atualização com dados já disponíveis. O servidor não deve consultar o que a aba não usa: `/relatorios` aceita `semVendas` para margens com consulta própria (medição histórica: 8,7 MB / 5,5 s versus 79 KB / 2,2 s; revalidar no candidato).
 
 ## Autoatendimento do usuário (senha)
 - **O usuário troca a própria senha** pelo rodapé da sidebar (`AlterarSenhaDialog`, ícone de chave ao lado de "Sair"), com senha atual + nova + confirmação, mínimo de 8 e `revokeOtherSessions: true`.
@@ -142,9 +138,6 @@ npm run roles:normalize # migra perfis legados para os valores canônicos
 - **Controles mutuamente exclusivos** (presets de data, seletor de visão, densidade) são pílulas segmentadas: container `rounded-lg bg-muted/40 p-0.5`, item ativo `bg-background shadow-2xs`, inativos `ghost` sem borda.
 - **`MetricsStrip` é grade com separadores de 1px** (`grid gap-px bg-border/50`, colunas `minmax(9.5rem,1fr)`), não células com borda: colunas alinhadas e sem borda acumulada.
 - **Período e Comparação lado a lado a partir de `lg`** (não `xl`), com `Comparar com` sem rótulo duplicado e sem repetir o intervalo — o intervalo comparado já aparece no rodapé. Botão `Consultar` com largura natural (`lg:w-auto lg:self-end`), nunca esticado.
-
-## Cache de consulta pesada
-- Aba que dispara consulta custosa ao montar (ex.: **Vendas & Margem**, que roda vendas + Kardex sem saldo) precisa de cache em memória por `empresa+período` com TTL e botão **Atualizar**. Sem isso, cada troca de visão refaz a consulta e a tela pisca por dezenas de segundos. Implementação: `Map` no módulo + estado derivado durante o render (evita `setState` dentro de `useEffect`, que o lint bloqueia).
 
 ## `ReportTable` é a tabela única do app
 Capacidades da `src/components/relatorios/report-table.tsx` — use antes de montar `<Table>` na mão:
