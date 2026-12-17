@@ -112,7 +112,7 @@ export function AbaVendedores({
     <ReportVisaoProvider>
     <div className="space-y-4">
       {barraVisao}
-      {(visao === "sintetico" || visao === "mix" || visao === "produtos") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+      {(visao === "sintetico" || visao === "mix" || visao === "produtos" || visao === "analitico") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
 
       </DataFilterBar>}
 
@@ -266,6 +266,7 @@ export function AbaVendedores({
       ) : (
         <VisaoAnaliticaNotas
           notas={notasAgrupadas}
+          busca={busca}
           dimensaoChave="vendedor"
           dimensaoRotulo="Vendedor"
           selecionados={vendedoresSelecionados}
