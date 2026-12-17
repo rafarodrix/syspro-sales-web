@@ -68,8 +68,8 @@ export function VisaoComparativoDimensao({
 
   const [metrica, setMetrica] = useState<MetricaComparativa | "faturamento">("faturamento");
   const contexto = useReportContext();
-  const chavePreferencia = contexto ? `syspro:comparativo:${contexto.preferenceScope}:${rotuloDimensao}` : null;
-  useEffect(()=>{if(!chavePreferencia)return;try{const p=JSON.parse(localStorage.getItem(chavePreferencia)??"{}");setOrdenacao(ORDENACOES_COMPARATIVO.some(i=>i.valor===p.ordenacao)?p.ordenacao:"impacto");setMetrica(["quantidade","pedidos","ticket","lucro","margem","cobertura","faturamento"].includes(p.metrica)?p.metrica:"faturamento");}catch{setOrdenacao("impacto");setMetrica("faturamento");}},[chavePreferencia]);
+  const chavePreferencia = contexto ? `syspro:comparativo:v2:${JSON.stringify([contexto.preferenceScope,contexto.contexto.cnpj??"consolidado",contexto.contexto.empresaNome,rotuloDimensao])}` : null;
+  useEffect(()=>{if(!chavePreferencia){setOrdenacao("impacto");setMetrica("faturamento");return;}try{const p=JSON.parse(localStorage.getItem(chavePreferencia)??"{}");setOrdenacao(ORDENACOES_COMPARATIVO.some(i=>i.valor===p.ordenacao)?p.ordenacao:"impacto");setMetrica(["quantidade","pedidos","ticket","lucro","margem","cobertura","faturamento"].includes(p.metrica)?p.metrica:"faturamento");}catch{setOrdenacao("impacto");setMetrica("faturamento");}},[chavePreferencia]);
   const salvar = (o:OrdenacaoComparativo,m:MetricaComparativa|"faturamento")=>{try{if(chavePreferencia)localStorage.setItem(chavePreferencia,JSON.stringify({ordenacao:o,metrica:m}));}catch{/* storage unavailable */}};
   const disponiveis = itensAtuais.some(i=>i.metricas?.cobertura!=null)||itensAnteriores.some(i=>i.metricas?.cobertura!=null) ? [...new Set<MetricaComparativa>([...metricas,"cobertura"])] : metricas;
   const ativa = metrica !== "faturamento" && disponiveis.includes(metrica) ? metrica : null;
@@ -124,7 +124,7 @@ export function VisaoComparativoDimensao({
         ]}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         {disponiveis.length > 0 && <FiltroRelatorio rotulo="Métrica adicional" valor={ativa ?? "faturamento"} opcoes={[{valor:"faturamento",rotulo:"Somente faturamento"},...disponiveis.map(m=>({valor:m,rotulo:rotulos[m]}))]} onChange={v=>{const m=v as MetricaComparativa|"faturamento";setMetrica(m);salvar(ordenacao,m);}}/>}
         <FiltroRelatorio
           rotulo="Ordenar por"
