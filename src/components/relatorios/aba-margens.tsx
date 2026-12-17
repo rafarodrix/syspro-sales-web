@@ -18,10 +18,7 @@ import {
 import type { Periodo } from "@/lib/periodo";
 import {
   agregarMargens,
-  CRITERIOS_ORDENACAO_MARGEM,
-  ordenarItensMargem,
   type AnaliseMargens,
-  type CriterioOrdenacaoMargem,
   type ItemAnaliseMargem,
   type LinhaAgregadaMargem,
 } from "@/lib/analise-margens";
@@ -110,7 +107,6 @@ export function AbaMargens({
   const [visao, setVisao] = useState<VisaoMargem>("produto");
   const [produtoChave, setProdutoChave] = useState<string | null>(null);
   const produtoSelecionado = dados?.itens.find(item => JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]) === produtoChave);
-  const [ordenacao, setOrdenacao] = useState<CriterioOrdenacaoMargem>("faturamento");
   const [curva, setCurva] = useState<"todas" | "A" | "B" | "C">("todas");
   const [situacao, setSituacao] = useState<SituacaoMargem>(() => {
     return ["negativa", "baixa", "saudavel", "sem-custo"].includes(situacaoInicial ?? "")
@@ -134,8 +130,8 @@ export function AbaMargens({
       if (situacao === "saudavel" && !(item.margemDepoisEdv !== null && item.margemDepoisEdv >= 20)) return false;
       return correspondePesquisaComparativa(busca,item.codigo,item.produto,item.marca,item.empresaNome);
     });
-    return ordenarItensMargem(filtrados, ordenacao);
-  }, [busca, curva, ordenacao, situacao]);
+    return filtrados;
+  }, [busca, curva, situacao]);
   const itens = useMemo(()=>filtrar(dados?.itens ?? []),[filtrar,dados?.itens]);
   const pares = useMemo(()=>filtrarParesComparativos(dados?.itens??[],anterior.dados?.itens??[],i=>JSON.stringify([i.empresaId,i.produtoId??i.codigo,i.unidade]),i=>filtrar([i]).length>0),[dados?.itens,anterior.dados?.itens,filtrar]);
   const projetar = (item:ItemAnaliseMargem) => ({chave:JSON.stringify([item.empresaId,item.produtoId ?? item.codigo,item.unidade]),nome:[item.produto,item.codigo,item.empresaNome,item.unidade].filter(Boolean).join(" · "),faturamento:item.valorVendaLiquida,faturamentoComCusto:item.lucroDepoisEdv===null?0:item.valorVendaLiquida,metricas:{cobertura:item.valorVendaLiquida>0?(item.lucroDepoisEdv===null?0:100):null,lucro:item.lucroDepoisEdv,margem:item.margemDepoisEdv}});
@@ -261,23 +257,15 @@ export function AbaMargens({
           ]}
           onChange={(valor) => setCurva(valor as "todas" | "A" | "B" | "C")}
         />
-        <FiltroRelatorio
-          rotulo="Ordenar produtos"
-          valor={ordenacao}
-          opcoes={CRITERIOS_ORDENACAO_MARGEM.map((criterio) => ({
-            valor: criterio.valor,
-            rotulo: criterio.rotulo,
-          }))}
-          onChange={(valor) => setOrdenacao(valor as CriterioOrdenacaoMargem)}
-        />
       </DataFilterBar>
 
       {visao === "produto" && comparativo ? (anterior.erro ? <FeedbackState variant="error" title="Falha no comparativo de margens" description={anterior.erro} onRetry={anterior.atualizar}/> : anterior.carregando || anterior.atualizando ? <p role="status">Consultando margens do período anterior…</p> : <VisaoComparativoDimensao rotuloDimensao="Produto" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={Boolean(anterior.dados && periodoAnterior)} rotuloPeriodoAnterior={periodoAnterior ? `${periodoAnterior.inicial} a ${periodoAnterior.final}` : undefined} metricas={["lucro","margem"]}/>) : visao === "produto" ? (
         <ReportTable<ItemAnaliseMargem>
           caption="Margem por produto antes e depois das devoluções"
-              hiddenColumnIds={["impacto"]}
+              hiddenColumnIds={[]}
           label="produtos"
           data={itens}
+          ordenacaoInicial={{id:"faturamento",descending:true}}
           rowKey={(item) => `${item.empresaId}-${item.produtoId ?? item.codigo}`}
           stickyFirst
           exportObservacoes="Margens calculadas exclusivamente com custo de reposição. A devolução é vinculada por ID interno do produto (não exportado); o Kardex não permite atribuir devolução a vendedor ou cliente."
