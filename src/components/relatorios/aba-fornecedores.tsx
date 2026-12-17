@@ -463,14 +463,14 @@ export function AbaFornecedores({
 /** Produtos do fornecedor, abertos na própria linha da tabela. */
 function DetalheProdutos({ lista }: { lista: ProdutoDoFornecedor[] }) {
   if (!lista.length) {
-    return <p className="px-1 py-2 text-[11px] text-muted-foreground">Sem produtos no período.</p>;
+    return <p className="px-1 py-2 text-[length:var(--texto-xs)] text-muted-foreground">Sem produtos no período.</p>;
   }
   return (
     <div className="space-y-1.5">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+      <p className="text-[length:var(--texto-2xs)] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
         Produtos do fornecedor ({formatarNumero(lista.length, 0)})
       </p>
-      <table className="w-full table-fixed text-[11px]">
+      <table className="w-full table-fixed text-[length:var(--texto-xs)]">
         <thead className="text-muted-foreground">
           <tr>
             <th className="w-auto py-1 text-left font-medium">Produto</th>
@@ -493,7 +493,7 @@ function DetalheProdutos({ lista }: { lista: ProdutoDoFornecedor[] }) {
         </tbody>
       </table>
       {lista.length > 40 ? (
-        <p className="pt-1 text-[11px] text-muted-foreground">
+        <p className="pt-1 text-[length:var(--texto-xs)] text-muted-foreground">
           Exibindo 40 de {formatarNumero(lista.length, 0)} produtos.
         </p>
       ) : null}

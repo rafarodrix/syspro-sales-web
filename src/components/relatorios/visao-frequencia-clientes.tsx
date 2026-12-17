@@ -254,11 +254,11 @@ export function VisaoFrequenciaClientes({
                 className={cn(
                   item.tendencia === "em-risco" ||
                     item.tendencia === "inativo"
-                    ? "border-rose-500/40 text-rose-700 dark:text-rose-400"
+                    ? "border-negativo/40 text-negativo"
                     : item.tendencia === "desacelerando"
-                      ? "border-amber-500/40 text-amber-700 dark:text-amber-400"
+                      ? "border-atencao/40 text-atencao"
                       : item.tendencia === "acelerando"
-                        ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                        ? "border-positivo/40 text-positivo"
                         : "",
                 )}
               >
@@ -276,9 +276,9 @@ export function VisaoFrequenciaClientes({
                 className={cn(
                   "font-semibold",
                   item.prioridade === "alta"
-                    ? "text-rose-600 dark:text-rose-400"
+                    ? "text-negativo"
                     : item.prioridade === "media"
-                      ? "text-amber-600 dark:text-amber-400"
+                      ? "text-atencao"
                       : "text-muted-foreground",
                 )}
               >

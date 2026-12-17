@@ -34,6 +34,8 @@ export interface ExportDropdownProps {
   prepararCsv?: () => Promise<File | void>;
   prepararExcel?: () => Promise<File | void>;
   chaveExportacao?: string;
+  /** Identidade referencial do resultado aplicado; não serializa registros no React key. */
+  snapshotExportacao?: unknown;
 
   onImprimir?: () => void;
   loading?: boolean;
@@ -57,6 +59,7 @@ function ExportDropdownSession({
   prepararExcel,
   prepararCsv,
   chaveExportacao,
+  snapshotExportacao,
 
   onImprimir = () => window.print(),
   loading = false,
@@ -67,14 +70,14 @@ function ExportDropdownSession({
   printDisabled = false,
   iconOnly = false,
 }: ExportDropdownProps) {
-  const [arquivo,setArquivo]=useState<{file:File;chave:string|undefined}|null>(null);
+  const [arquivo,setArquivo]=useState<{file:File;chave:string|undefined;snapshot:unknown}|null>(null);
   const [gerando,setGerando]=useState(false);
   const emGeracao=useRef(false);
   const ativo=useRef(true);
   useEffect(()=>{ativo.current=true;return()=>{ativo.current=false};},[]);
-  async function preparar(gerar: (()=>Promise<File | void>) | undefined){if(!gerar||emGeracao.current)return;emGeracao.current=true;setArquivo(null);setGerando(true);try{const file=await gerar();if(ativo.current&&file)setArquivo({file,chave:chaveExportacao});}catch{if(ativo.current)toast.error("Não foi possível preparar o arquivo.");}finally{emGeracao.current=false;if(ativo.current)setGerando(false);}}
+  async function preparar(gerar: (()=>Promise<File | void>) | undefined){if(!gerar||emGeracao.current)return;emGeracao.current=true;setArquivo(null);setGerando(true);try{const file=await gerar();if(ativo.current&&file)setArquivo({file,chave:chaveExportacao,snapshot:snapshotExportacao});}catch{if(ativo.current)toast.error("Não foi possível preparar o arquivo.");}finally{emGeracao.current=false;if(ativo.current)setGerando(false);}}
   return (<>
-    {arquivo&&arquivo.chave===chaveExportacao&&!disabled&&<FileShareDialog arquivo={arquivo.file} onClose={()=>setArquivo(null)}/>}
+    {arquivo&&arquivo.chave===chaveExportacao&&arquivo.snapshot===snapshotExportacao&&!disabled&&<FileShareDialog arquivo={arquivo.file} onClose={()=>setArquivo(null)}/>}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
@@ -106,7 +109,7 @@ function ExportDropdownSession({
               <Icone className="size-3.5" aria-hidden />
               <div className="flex flex-col text-left min-w-0">
                 <span className="font-medium leading-snug">{extra.titulo}</span>
-                <span className="text-[11px] text-muted-foreground">{extra.descricao}</span>
+                <span className="text-[length:var(--texto-xs)] text-muted-foreground">{extra.descricao}</span>
               </div>
             </DropdownMenuItem>
           );

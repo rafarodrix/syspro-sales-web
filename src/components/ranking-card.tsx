@@ -73,7 +73,7 @@ export function RankingCard({
                       <span className="font-semibold text-foreground">
                         {formatarMoeda(item.total)}
                       </span>
-                      <span className="text-muted-foreground text-[11px]">
+                      <span className="text-muted-foreground text-[length:var(--texto-xs)]">
                         {formatarPercentual(item.percentual, 1)}
                       </span>
                     </div>

@@ -26,19 +26,21 @@ export function reconciliarPreferencias<T>(
   saved: ConfiguracaoTabela | null,
 ) {
   const ids = columns.map(c => c.id);
+  if (new Set(ids).size !== ids.length) throw new Error("Identificadores de colunas duplicados");
+  const obrigatorias = new Set(columns.filter(c => c.required || c.fixed).map(c => c.id));
   const conhecidos = new Set(ids);
   const ordem = saved?.ordemColunas.filter(id => conhecidos.has(id)) ?? [];
   const escondidas = new Set(saved?.hiddenColumnIds ?? hiddenColumnIds);
   // Colunas recém-adicionadas respeitam o padrão sem sobrescrever escolhas existentes.
   if (saved) for (const id of hiddenColumnIds) if (!saved.ordemColunas.includes(id)) escondidas.add(id);
-  const visiveis = ids.filter(id => !escondidas.has(id));
+  const visiveis = ids.filter(id => obrigatorias.has(id) || !escondidas.has(id));
   const ordenacaoValida = (sort: Ordenacao) => sort && columns.some(c => c.id === sort.id && typeof c.value === "function") ? sort : null;
   return {
     sort: saved?.sort === null ? null : ordenacaoValida(saved?.sort ?? null) ?? ordenacaoValida(ordenacaoInicial),
     size: tamanhoPaginaValido(saved?.size),
     modoVisualizacao: saved?.modoVisualizacao ?? "tabela" as const,
     density: saved?.density ?? "confortavel" as const,
-    ordemColunas: [...new Set([...ordem, ...ids])],
+    ordemColunas: conciliarOrdemFixa(columns, [...new Set([...ordem, ...ids])]),
     visibleColumnIds: visiveis.length ? visiveis : (() => {
       const padrao = ids.filter(id => !hiddenColumnIds.includes(id));
       return padrao.length ? padrao : ids.slice(0, 1);
@@ -68,4 +70,15 @@ export function moverColuna(ordem: readonly string[], id: string, deslocamento: 
 export function alternarColuna(ids: readonly string[], id: string, visivel: boolean): string[] {
   if (visivel) return [...new Set([...ids, id])];
   return ids.length <= 1 ? [...ids] : ids.filter(atual => atual !== id);
+}
+
+/** As colunas fixas mantêm a posição declarada; as demais ocupam os espaços livres. */
+export function conciliarOrdemFixa<T extends { id: string; fixed?: boolean }>(columns: readonly T[], ordem: readonly string[]): string[] {
+  const fixas = new Set(columns.filter(c => c.fixed).map(c => c.id));
+  const moveis = ordenarColunas(columns.filter(c => !fixas.has(c.id)), ordem).map(c => c.id);
+  return columns.map(c => c.fixed ? c.id : moveis.shift()!);
+}
+type EstadoTabela = ReturnType<typeof reconciliarPreferencias>;
+export function restaurarVisualizacao(atual: EstadoTabela, padrao: EstadoTabela): EstadoTabela {
+  return { ...atual, density: padrao.density, ordemColunas: padrao.ordemColunas, visibleColumnIds: padrao.visibleColumnIds, larguras: padrao.larguras };
 }

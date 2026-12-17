@@ -7,7 +7,7 @@ export const reportFeatures = tableFeatures({
 
 /** Shared value contract for sorting, preferences and exports. */
 export type ReportValue = string | number | null | undefined;
-export type ReportValueColumn<T> = { id: string; value?: (row: T) => ReportValue };
+export type ReportValueColumn<T> = { id: string; value?: (row: T) => ReportValue; required?: boolean; fixed?: boolean };
 export type ReportExportColumn<T> = Pick<ReportValueColumn<T>, "value"> & {
   exportValue?: (row: T) => string | number;
   kind?: string;

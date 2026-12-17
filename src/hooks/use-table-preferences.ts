@@ -2,15 +2,36 @@
 
 import { useEffect, useRef, useState } from "react";
 import { carregarPreferenciaTabela, salvarPreferenciaTabela } from "@/app/actions/table-preferences";
-import { reconciliarPreferencias } from "@/lib/table-engine";
-import type { ConfiguracaoTabela } from "@/lib/preferencias-tabela";
+import { reconciliarPreferencias, restaurarVisualizacao } from "@/lib/table-engine";
+import { camposAlteradosPreferencia, type ConfiguracaoTabela } from "@/lib/preferencias-tabela";
 import { PreferenceQueue } from "@/lib/preference-queue";
 
 import type { ReportValueColumn } from "@/lib/report-table-model";
 
 const fila = new PreferenceQueue();
-type Status = "carregando" | "local" | "pronto" | "salvando" | "erro-leitura" | "erro-gravacao";
+type Status = "carregando" | "local" | "pronto" | "salvando" | "erro-leitura" | "erro-gravacao" | "conflito";
 type Estado = ReturnType<typeof reconciliarPreferencias>;
+type Contexto = { identidade: string; token: symbol; revisao: string | null; base: ConfiguracaoTabela | null; conflito: boolean };
+function configuracaoDoEstado(estado: Estado, ids: string[]): ConfiguracaoTabela {
+  const { sort, size, modoVisualizacao, density, ordemColunas, larguras, visibleColumnIds } = estado;
+  return { sort, size, modoVisualizacao, density, ordemColunas, larguras, hiddenColumnIds: ids.filter(id => !visibleColumnIds.includes(id)) };
+}
+
+async function gravar(contexto: Contexto, usuarioId: string, preferenceKey: string, config: ConfiguracaoTabela): Promise<Status> {
+  if (contexto.conflito) return "conflito";
+  const campos = camposAlteradosPreferencia(contexto.base, config);
+  if (!campos.length) return "pronto";
+  try {
+    const resposta = await salvarPreferenciaTabela(usuarioId, preferenceKey, config, contexto.revisao, campos);
+    if (resposta.ok) {
+      contexto.revisao = resposta.revisao;
+      contexto.base = config;
+      return "pronto";
+    }
+    if (resposta.conflito) { contexto.conflito = true; return "conflito"; }
+  } catch { /* reported below */ }
+  return "erro-gravacao";
+}
 
 export function useTablePreferences<T>({ usuarioId, preferenceKey, legacyPreferenceKey, identidade, columns, hiddenColumnIds, ordenacaoInicial }: {
   usuarioId?: string;
@@ -27,14 +48,14 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, legacyPrefere
   const [tentativa, setTentativa] = useState(0);
   const ultimoEstado = useRef<{ identidade: string; json: string | null } | null>(null);
   const chaveFila = usuarioId && preferenceKey ? JSON.stringify([usuarioId, preferenceKey]) : null;
-  const ativo = useRef<{ identidade: string; token: symbol } | null>(null);
+  const ativo = useRef<Contexto | null>(null);
   const gravacaoAtual = useRef<symbol | null>(null);
   const pronto = chaveCarregada === identidade;
   const persistir = status === "pronto" || status === "salvando" || status === "erro-gravacao";
 
   useEffect(() => {
     let vigente = true;
-    const contexto = { identidade, token: Symbol() };
+    const contexto: Contexto = { identidade, token: Symbol(), revisao: null, base: null, conflito: false };
     ativo.current = contexto;
     gravacaoAtual.current = null;
     async function carregar() {
@@ -43,13 +64,15 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, legacyPrefere
       try {
         if (chaveFila && usuarioId && preferenceKey) {
           const resposta = await fila.executar(chaveFila, () => carregarPreferenciaTabela(usuarioId, preferenceKey, legacyPreferenceKey ?? undefined));
-          if (resposta.ok) { resultado = resposta.configuracao; proximo = "pronto"; }
+          if (resposta.ok) { resultado = resposta.configuracao; contexto.revisao = resposta.revisao; proximo = "pronto"; }
           else proximo = "erro-leitura";
         }
       } catch { proximo = "erro-leitura"; }
       if (!vigente) return;
       ultimoEstado.current = { identidade, json: null };
-      setEstado(reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, resultado));
+      const restaurado = reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, resultado);
+      contexto.base = configuracaoDoEstado(restaurado, columns.map(c => c.id));
+      setEstado(restaurado);
       setStatus(proximo);
       setChaveCarregada(identidade);
     }
@@ -80,10 +103,9 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, legacyPrefere
     gravacaoAtual.current = gravacao;
     void fila.executar(chaveFila, async () => {
       if (ativo.current === contexto && gravacaoAtual.current === gravacao) setStatus("salvando");
-      let sucesso = false;
-      try { sucesso = await salvarPreferenciaTabela(usuarioId, preferenceKey, configuracao); } catch { /* reported below */ }
+      const proximo = await gravar(contexto, usuarioId, preferenceKey, configuracao);
       if (ativo.current === contexto && gravacaoAtual.current === gravacao && ultimoEstado.current?.json === json) {
-        setStatus(sucesso ? "pronto" : "erro-gravacao");
+        setStatus(proximo);
       }
     });
   }, [pronto, persistir, chaveFila, usuarioId, preferenceKey, identidade, sort, size, modoVisualizacao, density, ordemColunas, larguras, ids, visibleColumnIds]);
@@ -94,7 +116,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, legacyPrefere
   }
 
   function tentarNovamente() {
-    if (status === "erro-leitura") {
+    if (status === "erro-leitura" || status === "conflito") {
       setChaveCarregada(null);
       setStatus("carregando");
       setTentativa(n => n + 1);
@@ -107,9 +129,8 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, legacyPrefere
       const json = JSON.stringify(configuracao);
       setStatus("salvando");
       void fila.executar(chaveFila, async () => {
-        let sucesso = false;
-        try { sucesso = await salvarPreferenciaTabela(usuarioId, preferenceKey, configuracao); } catch { /* reported below */ }
-        if (ativo.current === contexto && gravacaoAtual.current === gravacao && ultimoEstado.current?.json === json) setStatus(sucesso ? "pronto" : "erro-gravacao");
+        const proximo = await gravar(contexto, usuarioId, preferenceKey, configuracao);
+        if (ativo.current === contexto && gravacaoAtual.current === gravacao && ultimoEstado.current?.json === json) setStatus(proximo);
       });
     }
   }
@@ -120,7 +141,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, legacyPrefere
 
   function restaurarPadrao() {
     if (!pronto) return;
-    setEstado(reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null));
+    setEstado(atual => restaurarVisualizacao(atual, reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null)));
   }
 
   return { estado: pronto ? estado : reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null), atualizar, aplicarVisualizacao, restaurarPadrao, pronto, chaveCarregada, status: pronto ? status : "carregando" as const, tentarNovamente };

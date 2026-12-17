@@ -746,7 +746,7 @@ export function DashboardView({
                     {formatarMoeda(destaques.melhorDia.total)}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-[length:var(--texto-xs)] text-muted-foreground">
                   {destaques.melhorDia.pedidos} pedidos faturados
                 </span>
               </div>
@@ -754,7 +754,7 @@ export function DashboardView({
 
             {destaques.maiorVenda ? (
               <div className="px-3 py-2.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <span className="text-[length:var(--texto-xs)] font-bold uppercase tracking-wider text-muted-foreground">
                   Maior pedido / NF
                 </span>
                 <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
@@ -765,7 +765,7 @@ export function DashboardView({
                     {formatarMoeda(destaques.maiorVenda.total)}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground font-mono">
+                <span className="text-[length:var(--texto-xs)] text-muted-foreground font-mono">
                   NF nº {destaques.maiorVenda.numero}
                 </span>
               </div>
@@ -773,7 +773,7 @@ export function DashboardView({
 
             {destaques.topVendedor ? (
               <div className="px-3 py-2.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <span className="text-[length:var(--texto-xs)] font-bold uppercase tracking-wider text-muted-foreground">
                   Melhor vendedor
                 </span>
                 <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
@@ -784,7 +784,7 @@ export function DashboardView({
                     {formatarMoeda(destaques.topVendedor.total)}
                   </span>
                 </div>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-[length:var(--texto-xs)] text-muted-foreground">
                   {formatarPercentual(destaques.topVendedor.percentual, 1)} do faturamento
                 </span>
               </div>
@@ -810,7 +810,7 @@ export function DashboardView({
                   Participação por empresa
                 </CardTitle>
               </div>
-              <Badge variant="outline" className="text-[11px] font-mono">
+              <Badge variant="outline" className="text-[length:var(--texto-xs)] font-mono">
                 {rankingPorEmpresa.length} unidades
               </Badge>
             </div>
@@ -828,7 +828,7 @@ export function DashboardView({
                     <span className="font-bold text-xs text-foreground group-hover:text-primary transition-colors break-words min-w-0">
                       {emp.nome}
                     </span>
-                    <Badge variant="secondary" className="font-mono text-[11px] shrink-0 font-bold">
+                    <Badge variant="secondary" className="font-mono text-[length:var(--texto-xs)] shrink-0 font-bold">
                       {formatarPercentual(emp.percentual, 1)}
                     </Badge>
                   </div>
@@ -836,7 +836,7 @@ export function DashboardView({
                     <span className="num text-base font-semibold text-foreground">
                       {formatarMoeda(emp.faturamento)}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-[length:var(--texto-xs)] text-muted-foreground">
                       {emp.pedidos} NF · margem {emp.coberturaCusto > 0 ? formatarPercentual(emp.margemBruta, 1) : "—"}
                     </span>
                   </div>

@@ -30,7 +30,7 @@ import { linhasExportacaoRelatorio } from "@/lib/report-table-export";
 import { Button } from "@/components/ui/button";
 import { TableControls } from "./table-controls";
 
-import { MIN_LARGURA, MAX_LARGURA, limitarLargura } from "@/lib/table-engine";
+import { MIN_LARGURA, MAX_LARGURA, limitarLargura, reconciliarPreferencias, conciliarOrdemFixa } from "@/lib/table-engine";
 
 const COLUNAS_VAZIAS: string[] = [];
 
@@ -147,7 +147,7 @@ export function ReportTable<T extends RowData>({
 }) {
   const report = useReportContext();
   const quantidadeEmpresas = report?.contexto.quantidadeEmpresas;
-  const columns = useMemo(() => colunasPorEscopo(colunasRecebidas, quantidadeEmpresas).filter(c => !unavailableColumnIds.includes(c.id)), [colunasRecebidas, quantidadeEmpresas, unavailableColumnIds]);
+  const columns = useMemo(() => colunasPorEscopo(colunasRecebidas, quantidadeEmpresas).filter(c => !unavailableColumnIds.includes(c.id)).map((c, index) => stickyFirst && index === 0 ? { ...c, required: true, fixed: true } : c), [colunasRecebidas, quantidadeEmpresas, unavailableColumnIds, stickyFirst]);
   const barra = useBarraRelatorio();
   const { data: session } = authClient.useSession();
   const usuarioId = session?.user.id;
@@ -157,9 +157,9 @@ export function ReportTable<T extends RowData>({
   const [arraste, setArraste] = useState<{ identidade: string; id: string; largura: number } | null>(null);
   const gesto = useRef<{ identidade: string; id: string; ponteiro: number; x: number; largura: number } | null>(null);
   const { preferenceKey, legacyPreferenceKey } = chavesPreferenciaTabela({ usuarioId, preferenceId, legacyPreferenceId, reportScope: report?.preferenceScope, unidade: quantidadeEmpresas === 1 });
-  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, legacyPreferenceKey, preferenceId, columns.map(c => c.id), [...hiddenColumnIds].sort(), ordenacaoInicial]);
-  const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
-  const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
+  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, legacyPreferenceKey, preferenceId, columns.map(c => [c.id, !!c.required, !!c.fixed]), [...hiddenColumnIds].sort(), ordenacaoInicial]);
+  const padraoVisual = reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null);
+  const visibilidadePadrao = padraoVisual.visibleColumnIds;
   const preferencias = useTablePreferences({ usuarioId, preferenceKey, legacyPreferenceKey, identidade: identidadePreferencia, columns, hiddenColumnIds, ordenacaoInicial });
   const { sort, size, density, visibleColumnIds, ordemColunas, larguras } = preferencias.estado;
   const { chaveCarregada } = preferencias;
@@ -208,21 +208,17 @@ export function ReportTable<T extends RowData>({
       else setPage(next.pageIndex + 1);
     },
     onColumnOrderChange: updater => {
-      preferencias.atualizar("ordemColunas", functionalUpdate(updater, ordemAtual));
+      preferencias.atualizar("ordemColunas", conciliarOrdemFixa(columns, functionalUpdate(updater, ordemAtual)));
     },
     onColumnVisibilityChange: updater => {
       const next = functionalUpdate(updater, columnVisibility);
-      const ids = columns.filter(c => next[c.id] !== false).map(c => c.id);
+      const ids = columns.filter(c => c.required || c.fixed || next[c.id] !== false).map(c => c.id);
       if (ids.length) preferencias.atualizar("visibleColumnIds", ids);
     },
     autoResetPageIndex: false,
     manualPagination: !pagination,
   });
   const porId = new Map(columns.map(c => [c.id, c]));
-  const colunasOrdenadas = table.getAllLeafColumns().flatMap(c => {
-    const coluna = porId.get(c.id);
-    return coluna ? [coluna] : [];
-  });
   const selecionadas = table.getVisibleLeafColumns().flatMap(c => {
     const coluna = porId.get(c.id);
     return coluna ? [coluna] : [];
@@ -296,26 +292,25 @@ export function ReportTable<T extends RowData>({
             contexto={report.contexto}
             colunas={visibleColumns.map((column) => headerText(column.header))}
             observacoes={[exportObservacoes, resumo ? [totais.label,...(totais.itens??[]).map(item=>`${item.rotulo}: ${item.valor}`)].join(" · ") : undefined].filter(Boolean).join("\n")}
+            snapshotExportacao={sorted}
             quantidade={sorted.length}
             obterLinhasExcel={() => linhasExportacaoRelatorio(sorted, visibleColumns, true)}
             obterLinhas={() => linhasExportacaoRelatorio(sorted, visibleColumns)}
           /> : null}
           {temControles && <TableControls key={identidadePreferencia}
             pronto={preferenciasProntas}
-            density={density}
-            columns={colunasOrdenadas.map(column => ({ id: column.id, label: headerText(column.header) }))}
-            visibleIds={visibleColumns.map(column => column.id)}
-            larguras={larguras}
+            atual={{ density, ordemColunas, visibleColumnIds, larguras }}
+            padrao={{ density: padraoVisual.density, ordemColunas: padraoVisual.ordemColunas, visibleColumnIds: padraoVisual.visibleColumnIds, larguras: padraoVisual.larguras }}
+            columns={columns.map(column => ({ id: column.id, label: headerText(column.header), required: column.required, fixed: column.fixed }))}
             onApply={preferencias.aplicarVisualizacao}
-            onReset={() => { preferencias.restaurarPadrao(); setPage(1); }}
           />}
           {acoesExtras}
         </ReportToolbar>
         ); return barra?.slot ? createPortal(conteudo, barra.slot) : conteudo; })()}
-      {(preferencias.status === "erro-leitura" || preferencias.status === "erro-gravacao") && (
+      {(preferencias.status === "erro-leitura" || preferencias.status === "erro-gravacao" || preferencias.status === "conflito" || preferencias.status === "salvando") && (
         <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>{preferencias.status === "erro-leitura" ? "Preferências indisponíveis. Alterações não serão salvas nesta sessão." : "Preferências não salvas."}</span>
-          <Button type="button" variant="ghost" size="sm" onClick={preferencias.tentarNovamente}>Tentar novamente</Button>
+          <span>{preferencias.status === "erro-leitura" ? "Preferências indisponíveis. Alterações não serão salvas nesta sessão." : preferencias.status === "conflito" ? "Preferências alteradas em outra sessão. Suas alterações locais não foram salvas." : preferencias.status === "salvando" ? "Salvando preferências…" : "Preferências não salvas."}</span>
+          {preferencias.status !== "salvando" && <Button type="button" variant="ghost" size="sm" onClick={preferencias.tentarNovamente}>{preferencias.status === "conflito" ? "Recarregar e descartar alterações locais" : "Tentar novamente"}</Button>}
         </div>
       )}
       {sort && !visibleColumns.some(c => c.id === sort.id) && <div className="no-print flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>Ordenado por coluna oculta: {headerText(columns.find(c=>c.id===sort.id)?.header)} · {sort.descending ? "decrescente" : "crescente"}</span><Button type="button" variant="ghost" size="sm" disabled={!preferenciasProntas} onClick={()=>setSort(null)}>Limpar ordenação</Button></div>}

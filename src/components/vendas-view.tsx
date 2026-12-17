@@ -642,7 +642,7 @@ export function VendasView({
                             {nota.cliente}
                           </div>
                           {nota.cidade || nota.uf ? (
-                            <div className="text-[11px] text-muted-foreground">
+                            <div className="text-[length:var(--texto-xs)] text-muted-foreground">
                               {[nota.cidade, nota.uf].filter(Boolean).join(" · ")}
                             </div>
                           ) : null}
@@ -795,7 +795,7 @@ function TabelaItens({ itens }: { itens: VendaProduto[] }) {
               key={`${item.produto_id}-${indice}`}
               className="border-b last:border-0 hover:bg-muted/20"
             >
-              <td className="p-2.5 font-mono text-muted-foreground text-[11px]">
+              <td className="p-2.5 font-mono text-muted-foreground text-[length:var(--texto-xs)]">
                 {item.produto_codigo_auxiliar || "—"}
               </td>
               <td className="p-2.5 font-semibold text-foreground">

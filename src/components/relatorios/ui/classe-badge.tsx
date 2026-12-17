@@ -8,9 +8,9 @@ export type ClasseABC = "A" | "B" | "C";
  * mesmas cores para o mesmo conceito — antes cada tela repetia o mapeamento.
  */
 const TONS: Record<ClasseABC, string> = {
-  A: "border-emerald-600/30 bg-emerald-600 text-white hover:bg-emerald-600",
-  B: "border-blue-600/30 bg-blue-600 text-white hover:bg-blue-600",
-  C: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  A: "border-positivo/30 bg-sucesso-suave text-positivo",
+  B: "border-informacao/30 bg-informacao-suave text-informacao",
+  C: "border-atencao/40 bg-alerta-suave text-atencao",
 };
 
 export function ClasseBadge({

@@ -1,0 +1,42 @@
+{
+  "requiredRoutes": [
+    "/login",
+    "/estoque"
+  ],
+  "requiredViewports": [
+    "320x568",
+    "390x844",
+    "768x1024",
+    "1440x900"
+  ],
+  "requiredThemes": [
+    "light",
+    "dark"
+  ],
+  "requiredTargets": [
+    "campo"
+  ],
+  "requiredFields": [
+    "campo"
+  ],
+  "requiredPairs": [
+    "text",
+    "input-boundary"
+  ],
+  "targetSelectors": {
+    "/login": {
+      "campo": "#email"
+    },
+    "/estoque": {
+      "campo": "#estoque-codigo-auxiliar"
+    }
+  },
+  "fieldSelectors": {
+    "/login": {
+      "campo": "#email"
+    },
+    "/estoque": {
+      "campo": "#estoque-codigo-auxiliar"
+    }
+  }
+}

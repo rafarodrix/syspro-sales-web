@@ -1,3 +1,4 @@
+import { PWA_BRAND_COLOR, PWA_LIGHT_BACKGROUND } from "@/lib/brand-appearance";
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -11,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "any",
-    background_color: "#fafafa",
-    theme_color: "#2454b0",
+    background_color: PWA_LIGHT_BACKGROUND,
+    theme_color: PWA_BRAND_COLOR,
     icons: [
       { src: "/pwa-icons/192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/pwa-icons/512.png", sizes: "512x512", type: "image/png", purpose: "any" },

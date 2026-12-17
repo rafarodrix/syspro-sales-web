@@ -433,6 +433,8 @@ export function ComprasView({
                   acoesExtras={
                     <ExportDropdown
                       prepararCsv={async () => prepararCsvCompras()}
+                      snapshotExportacao={itensFiltrados}
+                      chaveExportacao={JSON.stringify([empresaId, periodoConsultado, alvoDias])}
                       disabled={loading || !!erro || itensFiltrados.length === 0}
                       label="Exportar CSV"
                     />

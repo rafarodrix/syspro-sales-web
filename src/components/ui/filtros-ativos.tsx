@@ -32,7 +32,7 @@ export function FiltrosAtivos({
       {filtros.map((filtro) => (
         <span
           key={`${filtro.rotulo}:${filtro.valor}`}
-          className="inline-flex h-6 items-center gap-1 rounded-md border border-border/70 bg-muted/40 pl-2 pr-1 text-[11px] text-foreground"
+          className="inline-flex h-6 items-center gap-1 rounded-md border border-border/70 bg-muted/40 pl-2 pr-1 text-[length:var(--texto-xs)] text-foreground"
         >
           <span className="text-muted-foreground">{filtro.rotulo}:</span>
           <span className="max-w-[14rem] truncate font-medium">{filtro.valor}</span>
@@ -50,7 +50,7 @@ export function FiltrosAtivos({
         <button
           type="button"
           onClick={onLimparTodos}
-          className="h-6 rounded px-1.5 text-[11px] font-semibold text-primary hover:underline"
+          className="h-6 rounded px-1.5 text-[length:var(--texto-xs)] font-semibold text-primary hover:underline"
         >
           Limpar todos
         </button>

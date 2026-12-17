@@ -239,7 +239,7 @@ export function AbaVendedores({
                     <DataBarPercent
                       valor={formatarPercentual(vendedor.percentual, 1)}
                       percentual={vendedor.percentual}
-                      cor="bg-violet-500/20"
+                      cor="bg-primary/20"
                     />
                   </>
                 ),

@@ -188,7 +188,7 @@ function colunasFinanceiras<T extends ItemSazonalidadeBase>(): ReportColumn<T>[]
             }
           >
             {formatarPercentual(linha.margemBruta, 1)}
-            {parcial ? <sup className="ml-0.5 text-[9px]">*</sup> : null}
+            {parcial ? <sup className="ml-0.5 text-[length:var(--texto-2xs)]">*</sup> : null}
           </span>
         );
       },

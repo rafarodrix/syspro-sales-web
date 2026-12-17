@@ -327,7 +327,7 @@ export function AbaCurvaABC({
                 },
               ]}
               renderDetalhe={(item) => (
-                <div className="flex flex-wrap gap-4 px-3 py-2 text-[11px] text-muted-foreground">
+                <div className="flex flex-wrap gap-4 px-3 py-2 text-[length:var(--texto-xs)] text-muted-foreground">
                   <span>
                     Faturamento:{" "}
                     <strong className="num text-foreground">{formatarMoeda(item.faturamento)}</strong>

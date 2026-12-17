@@ -264,7 +264,7 @@ function AppShellContent({
             {!collapsed && !mobile && <>
               <span className="min-w-0 flex-1 text-left">
                 <span className="block truncate text-xs font-semibold">{userName}</span>
-                <span className="block truncate text-[11px] font-normal text-muted-foreground">{perfilLabel}</span>
+                <span className="block truncate text-[length:var(--texto-xs)] font-normal text-muted-foreground">{perfilLabel}</span>
               </span>
               <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             </>}
@@ -384,7 +384,7 @@ function AppShellContent({
         <header className="shrink-0 flex min-h-[calc(3rem+env(safe-area-inset-top))] lg:min-h-14 lg:h-14 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background px-3 sm:px-6 z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
-            <Link href={criarLinkComEmpresa(destinoInicial)} prefetch={false} aria-label="Trilink — início, Syspro Reports" className="flex min-h-11 min-w-0 flex-col justify-center gap-0.5 lg:hidden"><InstitutionalLogo eager className="h-6" /><span className="truncate text-[10px] text-muted-foreground">Syspro Reports</span></Link>
+            <Link href={criarLinkComEmpresa(destinoInicial)} prefetch={false} aria-label="Trilink — início, Syspro Reports" className="flex min-h-11 min-w-0 flex-col justify-center gap-0.5 lg:hidden"><InstitutionalLogo eager className="h-6" /><span className="truncate text-[length:var(--texto-2xs)] text-muted-foreground">Syspro Reports</span></Link>
 
             {/* Breadcrumb Elegante com Truncate */}
             <div className="hidden lg:flex items-center gap-2 text-xs min-w-0 truncate">
@@ -430,7 +430,7 @@ function AppShellContent({
           <footer className="mt-8 shrink-0 border-t border-linha pt-3 text-xs text-muted-foreground">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div ref={setReportFooter} id="report-footer-help" className="no-print flex min-w-0 flex-wrap items-center gap-2 empty:hidden" />
-              <span className="ml-auto text-[11px]">Trilink Software{process.env.NEXT_PUBLIC_REPORTS_BUILD_ID && process.env.NEXT_PUBLIC_REPORTS_BUILD_ID !== "development" ? ` · Build ${process.env.NEXT_PUBLIC_REPORTS_BUILD_ID.slice(0, 8)}` : ""}</span>
+              <span className="ml-auto text-[length:var(--texto-xs)]">Trilink Software{process.env.NEXT_PUBLIC_REPORTS_BUILD_ID && process.env.NEXT_PUBLIC_REPORTS_BUILD_ID !== "development" ? ` · Build ${process.env.NEXT_PUBLIC_REPORTS_BUILD_ID.slice(0, 8)}` : ""}</span>
             </div>
           </footer>
         </main>

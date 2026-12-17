@@ -90,7 +90,7 @@ function SeletorPerfis({
           </label>
         );
       })}
-      <p className="text-[11px] text-muted-foreground sm:col-span-2">
+      <p className="text-[length:var(--texto-xs)] text-muted-foreground sm:col-span-2">
         Administrador inclui todos os acessos. Os demais perfis podem ser combinados.
       </p>
     </fieldset>

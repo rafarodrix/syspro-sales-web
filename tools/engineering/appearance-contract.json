@@ -1,0 +1,295 @@
+{
+  "modes": [
+    "light",
+    "dark"
+  ],
+  "palettes": [
+    "blue",
+    "indigo",
+    "emerald",
+    "graphite"
+  ],
+  "contrasts": [
+    "standard"
+  ],
+  "surfaces": [
+    "original",
+    "slate",
+    "zinc",
+    "stone"
+  ],
+  "requiredPairs": [
+    {
+      "id": "body",
+      "kind": "normal"
+    },
+    {
+      "id": "card",
+      "kind": "normal"
+    },
+    {
+      "id": "popover",
+      "kind": "normal"
+    },
+    {
+      "id": "muted",
+      "kind": "normal"
+    },
+    {
+      "id": "secondary",
+      "kind": "normal"
+    },
+    {
+      "id": "accent",
+      "kind": "normal"
+    },
+    {
+      "id": "primary",
+      "kind": "normal"
+    },
+    {
+      "id": "sidebar",
+      "kind": "normal"
+    },
+    {
+      "id": "sidebar-primary",
+      "kind": "normal"
+    },
+    {
+      "id": "sidebar-accent",
+      "kind": "normal"
+    },
+    {
+      "id": "positive",
+      "kind": "normal"
+    },
+    {
+      "id": "negative",
+      "kind": "normal"
+    },
+    {
+      "id": "warning",
+      "kind": "normal"
+    },
+    {
+      "id": "information",
+      "kind": "normal"
+    },
+    {
+      "id": "success-chip",
+      "kind": "normal"
+    },
+    {
+      "id": "error-chip",
+      "kind": "normal"
+    },
+    {
+      "id": "warning-chip",
+      "kind": "normal"
+    },
+    {
+      "id": "info-chip",
+      "kind": "normal"
+    },
+    {
+      "id": "input-background",
+      "kind": "nontext"
+    },
+    {
+      "id": "input-card",
+      "kind": "nontext"
+    },
+    {
+      "id": "focus",
+      "kind": "nontext"
+    },
+    {
+      "id": "focus-card",
+      "kind": "nontext"
+    },
+    {
+      "id": "chart-1",
+      "kind": "nontext"
+    },
+    {
+      "id": "chart-2",
+      "kind": "nontext"
+    },
+    {
+      "id": "chart-3",
+      "kind": "nontext"
+    },
+    {
+      "id": "chart-4",
+      "kind": "nontext"
+    },
+    {
+      "id": "chart-5",
+      "kind": "nontext"
+    }
+  ],
+  "probes": [
+    {
+      "id": "body",
+      "kind": "normal",
+      "foreground": "var(--foreground)",
+      "background": "var(--background)"
+    },
+    {
+      "id": "card",
+      "kind": "normal",
+      "foreground": "var(--card-foreground)",
+      "background": "var(--card)"
+    },
+    {
+      "id": "popover",
+      "kind": "normal",
+      "foreground": "var(--popover-foreground)",
+      "background": "var(--popover)"
+    },
+    {
+      "id": "muted",
+      "kind": "normal",
+      "foreground": "var(--muted-foreground)",
+      "background": "var(--muted)"
+    },
+    {
+      "id": "secondary",
+      "kind": "normal",
+      "foreground": "var(--secondary-foreground)",
+      "background": "var(--secondary)"
+    },
+    {
+      "id": "accent",
+      "kind": "normal",
+      "foreground": "var(--accent-foreground)",
+      "background": "var(--accent)"
+    },
+    {
+      "id": "primary",
+      "kind": "normal",
+      "foreground": "var(--primary-foreground)",
+      "background": "var(--primary)"
+    },
+    {
+      "id": "sidebar",
+      "kind": "normal",
+      "foreground": "var(--sidebar-foreground)",
+      "background": "var(--sidebar)"
+    },
+    {
+      "id": "sidebar-primary",
+      "kind": "normal",
+      "foreground": "var(--sidebar-primary-foreground)",
+      "background": "var(--sidebar-primary)"
+    },
+    {
+      "id": "sidebar-accent",
+      "kind": "normal",
+      "foreground": "var(--sidebar-accent-foreground)",
+      "background": "var(--sidebar-accent)"
+    },
+    {
+      "id": "positive",
+      "kind": "normal",
+      "foreground": "var(--positivo)",
+      "background": "var(--card)"
+    },
+    {
+      "id": "negative",
+      "kind": "normal",
+      "foreground": "var(--negativo)",
+      "background": "var(--card)"
+    },
+    {
+      "id": "warning",
+      "kind": "normal",
+      "foreground": "var(--atencao)",
+      "background": "var(--card)"
+    },
+    {
+      "id": "information",
+      "kind": "normal",
+      "foreground": "var(--informacao)",
+      "background": "var(--card)"
+    },
+    {
+      "id": "success-chip",
+      "kind": "normal",
+      "foreground": "var(--sucesso)",
+      "background": "var(--sucesso-suave)"
+    },
+    {
+      "id": "error-chip",
+      "kind": "normal",
+      "foreground": "var(--erro)",
+      "background": "var(--erro-suave)"
+    },
+    {
+      "id": "warning-chip",
+      "kind": "normal",
+      "foreground": "var(--alerta)",
+      "background": "var(--alerta-suave)"
+    },
+    {
+      "id": "info-chip",
+      "kind": "normal",
+      "foreground": "var(--informacao)",
+      "background": "var(--informacao-suave)"
+    },
+    {
+      "id": "input-background",
+      "kind": "nontext",
+      "foreground": "var(--input)",
+      "background": "var(--background)"
+    },
+    {
+      "id": "input-card",
+      "kind": "nontext",
+      "foreground": "var(--input)",
+      "background": "var(--card)"
+    },
+    {
+      "id": "focus",
+      "kind": "nontext",
+      "foreground": "var(--ring)",
+      "background": "var(--background)"
+    },
+    {
+      "id": "focus-card",
+      "kind": "nontext",
+      "foreground": "var(--ring)",
+      "background": "var(--card)"
+    },
+    {
+      "id": "chart-1",
+      "kind": "nontext",
+      "foreground": "var(--chart-1)",
+      "background": "var(--card)"
+    },
+    {
+      "id": "chart-2",
+      "kind": "nontext",
+      "foreground": "var(--chart-2)",
+      "background": "var(--card)"
+    },
+    {
+      "id": "chart-3",
+      "kind": "nontext",
+      "foreground": "var(--chart-3)",
+      "background": "var(--card)"
+    },
+    {
+      "id": "chart-4",
+      "kind": "nontext",
+      "foreground": "var(--chart-4)",
+      "background": "var(--card)"
+    },
+    {
+      "id": "chart-5",
+      "kind": "nontext",
+      "foreground": "var(--chart-5)",
+      "background": "var(--card)"
+    }
+  ]
+}

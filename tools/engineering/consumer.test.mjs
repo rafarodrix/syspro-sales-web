@@ -35,3 +35,26 @@ test("local specialization preserves seven entrypoints and five routed reference
  assert.equal(suite.cases.length,6);
  assert.deepEqual(config.managed.skills,["engineering-governance","engineering-quality"]);
 });
+
+test("institutional surface selectors match the pinned Core catalog",()=>{
+ const catalog=read("tools/engineering/node_modules/@engineering-core/toolkit/templates/shadcn-theme-catalog.json");
+ const css=readFileSync(resolve(root,"src/app/globals.css"),"utf8");
+ const keys=["background","foreground","card","card-foreground","popover","popover-foreground","muted","secondary","secondary-foreground","accent","accent-foreground","border","sidebar","sidebar-foreground","sidebar-accent","sidebar-accent-foreground","sidebar-border"];
+ for(const base of ["slate","zinc","stone"])for(const mode of ["light","dark"]){
+  const expected=(base==="slate"?catalog.legacy[base]:catalog.themes[base])[mode];
+  const selector=(mode==="light"?'html[data-base="'+base+'"], [data-preview-base="'+base+'"]':'html.dark[data-base="'+base+'"], [data-preview-mode="dark"][data-preview-base="'+base+'"]')+" {";
+  const start=css.indexOf(selector);
+  assert.notEqual(start,-1,selector);
+  const body=css.slice(start,css.indexOf("}",start));
+  for(const key of keys)assert.ok(body.includes("--"+key+": "+expected[key]+";"),base+" "+mode+" "+key);
+ }
+ const appearance=read("tools/engineering/appearance-contract.json");
+ const model=readFileSync(resolve(root,"src/lib/appearance.ts"),"utf8");
+ for(const [symbol,values] of [["PALETAS",appearance.palettes],["BASES",appearance.surfaces]]){
+  const start=model.indexOf("export const "+symbol+" = [");
+  const end=model.indexOf("] as const;",start);
+  assert.notEqual(start,-1);
+  assert.deepEqual([...model.slice(start,end).matchAll(/id: "([^"]+)"/g)].map(m=>m[1]),values);
+ }
+ assert.equal(appearance.modes.length*appearance.palettes.length*appearance.surfaces.length*appearance.contrasts.length,32);
+});

@@ -316,7 +316,7 @@ export function AbaDepartamentos({
                   <DataBarPercent
                     valor={formatarPercentual(dep.percentual, 1)}
                     percentual={dep.percentual}
-                    cor="bg-blue-500/20"
+                    cor="bg-informacao/20"
                   />
                 </>
               ),

@@ -32,7 +32,7 @@ export function Tendencia({
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-bold text-primary",
+          "inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-mono text-[length:var(--texto-xs)] font-bold text-primary",
           className,
         )}
         title="Sem faturamento no período de comparação"
@@ -54,8 +54,8 @@ export function Tendencia({
     tom === "positivo" ? ArrowUpRight : tom === "negativo" ? ArrowDownRight : Minus;
 
   const tons: Record<TendenciaTom, string> = {
-    positivo: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-    negativo: "bg-rose-500/15 text-rose-700 dark:text-rose-400",
+    positivo: "bg-sucesso-suave text-positivo",
+    negativo: "bg-erro-suave text-negativo",
     neutro: "bg-muted text-muted-foreground",
     novo: "bg-primary/10 text-primary",
   };
@@ -75,7 +75,7 @@ export function Tendencia({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums",
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[length:var(--texto-xs)] font-bold tabular-nums",
         tons[tom],
         className,
       )}
