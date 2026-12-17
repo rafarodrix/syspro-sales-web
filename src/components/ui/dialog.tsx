@@ -67,7 +67,7 @@ function DialogContent({
           <DialogClose asChild>
             <Button
               variant="ghost"
-              className="absolute top-2 right-2 size-11 sm:size-8"
+              className="absolute top-2 right-2 size-11 sm:size-8 any-pointer-coarse:size-11"
               size="icon-sm"
             >
               <XIcon
@@ -85,7 +85,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex min-w-0 flex-col gap-2 pr-10 sm:pr-7", className)}
+      className={cn("flex min-w-0 flex-col gap-2 pr-10 sm:pr-7 any-pointer-coarse:pr-10", className)}
       {...props}
     />
   )
