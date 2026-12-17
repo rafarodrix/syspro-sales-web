@@ -9,10 +9,12 @@
 
 export interface ItemDimensaoFaturamento {
   nome: string;
+  chave?: string;
   faturamento: number;
 }
 
 export interface LinhaComparativoDimensao {
+  chave: string;
   nome: string;
   atual: number;
   anterior: number;
@@ -24,6 +26,7 @@ export interface LinhaComparativoDimensao {
   /** Variação da participação em pontos percentuais. */
   variacaoParticipacao: number;
   novo: boolean;
+  semMovimentoAtual: boolean;
 }
 
 export type OrdenacaoComparativo =
@@ -52,21 +55,23 @@ export function compararDimensao(
   const totalAtual = atual.reduce((soma, item) => soma + item.faturamento, 0);
   const totalAnterior = anterior.reduce((soma, item) => soma + item.faturamento, 0);
 
-  const mapa = new Map<string, { nome: string; atual: number; anterior: number }>();
+  const mapa = new Map<string, { chave: string; nome: string; atual: number; anterior: number; presenteAtual: boolean; presenteAnterior: boolean }>();
 
   for (const item of atual) {
-    const chave = normalizarChave(item.nome);
+    const chave = item.chave ?? normalizarChave(item.nome);
     if (!chave) continue;
-    const registro = mapa.get(chave) ?? { nome: item.nome, atual: 0, anterior: 0 };
+    const registro = mapa.get(chave) ?? { chave, nome: item.nome, atual: 0, anterior: 0, presenteAtual: false, presenteAnterior: false };
     registro.atual += item.faturamento;
+    registro.presenteAtual = true;
     mapa.set(chave, registro);
   }
 
   for (const item of anterior) {
-    const chave = normalizarChave(item.nome);
+    const chave = item.chave ?? normalizarChave(item.nome);
     if (!chave) continue;
-    const registro = mapa.get(chave) ?? { nome: item.nome, atual: 0, anterior: 0 };
+    const registro = mapa.get(chave) ?? { chave, nome: item.nome, atual: 0, anterior: 0, presenteAtual: false, presenteAnterior: false };
     registro.anterior += item.faturamento;
+    registro.presenteAnterior = true;
     mapa.set(chave, registro);
   }
 
@@ -75,6 +80,7 @@ export function compararDimensao(
     const participacaoAtual = totalAtual > 0 ? (registro.atual / totalAtual) * 100 : 0;
     const participacaoAnterior = totalAnterior > 0 ? (registro.anterior / totalAnterior) * 100 : 0;
     return {
+      chave: registro.chave,
       nome: registro.nome,
       atual: registro.atual,
       anterior: registro.anterior,
@@ -84,7 +90,8 @@ export function compararDimensao(
       participacaoAtual,
       participacaoAnterior,
       variacaoParticipacao: participacaoAtual - participacaoAnterior,
-      novo: registro.anterior <= 0 && registro.atual > 0,
+      novo: !registro.presenteAnterior && registro.presenteAtual,
+      semMovimentoAtual: !registro.presenteAtual && registro.presenteAnterior,
     };
   });
 }
