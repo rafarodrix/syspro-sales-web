@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChartNoAxesCombined } from "lucide-react";
+import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { formatarMoeda } from "@/lib/formatters";
 import type { ItemContribuicaoVariacao } from "@/lib/vendas";
@@ -13,7 +14,7 @@ export interface DiagnosticoMetrica {
 }
 
 export function ReportDiagnostics({
-  titulo = "Diagnóstico",
+  titulo = "Análise complementar",
   tema,
   metricas = [],
   crescimento = [],
@@ -29,18 +30,20 @@ export function ReportDiagnostics({
   if (!metricas.length && !crescimento.length && !queda.length) return null;
 
   return (
-    <details className="group min-w-0 border-t border-linha">
-      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-2 py-2 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-primary marker:hidden">
-        <span>{titulo}</span>
-        <span className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
-          <ChevronDown aria-hidden className="size-4 motion-safe:transition-transform group-open:rotate-180" />
-        </span>
-      </summary>
-      <section className="space-y-3 border-t border-linha py-3" aria-label={titulo}>
-        {tema ? (
-          <p className="text-[11px] text-muted-foreground">{tema}</p>
-        ) : null}
-
+    <Dialog>
+      <div className="no-print flex items-center">
+        <DialogTrigger asChild>
+          <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8">
+            <ChartNoAxesCombined className="size-4" aria-hidden />{titulo === "Diagnóstico" ? "Análise complementar" : titulo}
+          </button>
+        </DialogTrigger>
+      </div>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{titulo === "Diagnóstico" ? "Análise complementar" : titulo}</DialogTitle>
+          <DialogDescription>{tema || "Indicadores complementares do relatório."}</DialogDescription>
+        </DialogHeader>
+        <section className="min-w-0 space-y-3">
       {metricas.length ? (
         <MetricsStrip itens={metricas.map(item => ({ rotulo: item.label, valor: item.value, detalhe: item.detail, attention: item.attention }))} />
       ) : null}
@@ -56,7 +59,8 @@ export function ReportDiagnostics({
         </div>
       ) : null}
       </section>
-    </details>
+      </DialogContent>
+    </Dialog>
   );
 }
 
