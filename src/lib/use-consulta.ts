@@ -42,11 +42,12 @@ export function useConsulta<T>({ chave, buscar, ttlMs = TTL_CONSULTA_PADRAO, hab
     void (async () => {
       try {
         await client.cancelQueries({queryKey:key,exact:true});
-        await client.fetchQuery({queryKey:key,queryFn:({signal})=>buscar(true,signal),staleTime:0,gcTime:TTL_CONSULTA_PADRAO,retry:false});
+        await client.invalidateQueries({queryKey:key,exact:true,refetchType:"none"});
+        await client.fetchQuery({queryKey:key,queryFn:({signal})=>buscar(true,signal),staleTime:ttlMs,gcTime:TTL_CONSULTA_PADRAO,retry:false});
       } catch { /* erro publicado pelo QueryClient */ }
       finally { atualizando.current = false; }
     })();
-  }, [client,usuario,chave,buscar,habilitado]);
+  }, [client,usuario,chave,buscar,habilitado,ttlMs]);
   return {
     dados: consulta.data ?? null,
     erro: consulta.isError ? (consulta.error instanceof Error ? consulta.error.message : "Não foi possível consultar os dados.") : null,

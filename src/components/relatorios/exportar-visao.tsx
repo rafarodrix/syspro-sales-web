@@ -61,7 +61,7 @@ export function ExportarVisao({
     const campos = [...metadados, ...(incluirObservacoes && observacoes ? [["Observações", observacoes]] : [])];
     return { colunas: [...projecao.colunas, ...campos.map(c=>c[0])], linhas: projecao.linhas.map(l=>[...l,...campos.map(c=>c[1])]) };
   }
-  async function pdf(modo: "download" | "imprimir" | "arquivo") {
+  async function pdf(modo: "imprimir" | "arquivo") {
     try {
       const dados = projetar(coletar());
       const { exportarPdfAnalitico } = await import("@/lib/pdf-export");

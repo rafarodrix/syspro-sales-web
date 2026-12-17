@@ -29,12 +29,12 @@ export interface ExportDropdownProps {
    * clientes"). Ficam dentro do menu para não poluir a barra com botões.
    */
   extras?: ExportExtra[];
-  onExportarPdf?: () => void;
+
   prepararPdf?: () => Promise<File | void>;
   prepararCsv?: () => Promise<File | void>;
   prepararExcel?: () => Promise<File | void>;
   chaveExportacao?: string;
-  onExportarCsv?: () => void;
+
   onImprimir?: () => void;
   loading?: boolean;
   disabled?: boolean;
@@ -47,12 +47,12 @@ export function ExportDropdown(props: ExportDropdownProps) {
 
 function ExportDropdownSession({
   extras = [],
-  onExportarPdf,
+
   prepararPdf,
   prepararExcel,
   prepararCsv,
   chaveExportacao,
-  onExportarCsv,
+
   onImprimir = () => window.print(),
   loading = false,
   disabled = false,
@@ -106,35 +106,33 @@ function ExportDropdownSession({
           <DropdownMenuSeparator className="my-1 border-border/50" />
         ) : null}
 
-        {(onExportarPdf || prepararPdf) && (
+        {prepararPdf && (
           <DropdownMenuItem
-            onSelect={prepararPdf ? ()=>void preparar(prepararPdf) : onExportarPdf}
+            onSelect={()=>void preparar(prepararPdf)}
             className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
           >
             <FileText className="size-3.5" />
             <div className="flex flex-col text-left min-w-0">
               <span className="font-medium leading-snug">PDF</span>
-              
             </div>
           </DropdownMenuItem>
         )}
 
-        {(prepararCsv || onExportarCsv) && (
+        {prepararCsv && (
           <DropdownMenuItem
-            onSelect={prepararCsv ? ()=>void preparar(prepararCsv) : onExportarCsv}
+            onSelect={()=>void preparar(prepararCsv)}
             className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
           >
             <Table className="size-3.5" />
             <div className="flex flex-col text-left min-w-0">
               <span className="font-medium leading-snug">CSV</span>
-              
             </div>
           </DropdownMenuItem>
         )}
 
         {onImprimir && (
           <>
-            {(onExportarPdf || prepararPdf || prepararCsv || onExportarCsv || prepararExcel) && <DropdownMenuSeparator />}
+            {(prepararPdf || prepararCsv || prepararExcel) && <DropdownMenuSeparator />}
             <DropdownMenuItem
               onSelect={onImprimir}
               className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
@@ -142,7 +140,6 @@ function ExportDropdownSession({
               <Printer className="size-3.5" />
               <div className="flex flex-col text-left min-w-0">
                 <span className="font-medium leading-snug">Imprimir</span>
-                
               </div>
             </DropdownMenuItem>
           </>
