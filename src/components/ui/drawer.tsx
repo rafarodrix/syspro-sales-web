@@ -49,7 +49,7 @@ function Drawer({
           aria-describedby={undefined}
           style={{ "--drawer-width": largura } as React.CSSProperties}
           className={cn(
-            "fixed inset-x-0 bottom-0 z-50 flex max-h-[95dvh] min-w-0 w-full flex-col rounded-t-2xl bg-card pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[var(--drawer-width)] sm:max-w-full sm:rounded-none sm:border-l sm:border-border sm:pb-0 sm:pl-0",
+            "fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.5rem)] min-w-0 w-full flex-col rounded-t-2xl bg-card pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[var(--drawer-width)] sm:max-w-full sm:rounded-none sm:border-l sm:border-border sm:pb-0 sm:pl-0",
             "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom sm:data-[state=open]:slide-in-from-right sm:data-[state=closed]:slide-out-to-right duration-150 ease-out motion-reduce:animate-none"
           )}
         >
@@ -72,7 +72,7 @@ function Drawer({
               </DialogPrimitive.Close>
             </div>
           </div>
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">{children}</div>
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-6 [scrollbar-gutter:stable]">{children}</div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

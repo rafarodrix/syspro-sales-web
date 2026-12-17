@@ -122,7 +122,7 @@ export function DateRangeFilter({
   }
 
   return (
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
       <Select
         value={presets.find(p => p.value.inicial === value.inicial && p.value.final === value.final)?.label ?? ""}
         onValueChange={label => {
@@ -140,7 +140,7 @@ export function DateRangeFilter({
           {presets.map(preset => <SelectItem key={preset.label} value={preset.label}>{preset.label}</SelectItem>)}
         </SelectContent>
       </Select>
-      <div role="group" aria-label="Intervalo de datas" className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+      <div role="group" aria-label="Intervalo de datas" className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 min-[420px]:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] sm:flex sm:w-auto">
         <label htmlFor={id + "-inicio"} className="shrink-0 text-xs text-muted-foreground">De</label>
         <Input
           id={id + "-inicio"}
@@ -150,7 +150,7 @@ export function DateRangeFilter({
           aria-describedby={erro ? id + "-erro" : undefined}
           value={value.inicial}
           onChange={event => onChange({ ...value, inicial: event.target.value })}
-          className="min-w-0 flex-1 text-base tabular-nums sm:w-[138px] sm:flex-none sm:text-xs"
+          className="w-full min-w-0 max-w-full text-base tabular-nums sm:w-[138px] sm:flex-none sm:text-xs"
           onKeyDown={event => {
             if (event.key === "Enter" && onConsultar && !erro && !loading && !consultaDesabilitada) consultar(value);
           }}
@@ -164,7 +164,7 @@ export function DateRangeFilter({
           aria-describedby={erro ? id + "-erro" : undefined}
           value={value.final}
           onChange={event => onChange({ ...value, final: event.target.value })}
-          className="min-w-0 flex-1 text-base tabular-nums sm:w-[138px] sm:flex-none sm:text-xs"
+          className="w-full min-w-0 max-w-full text-base tabular-nums sm:w-[138px] sm:flex-none sm:text-xs"
           onKeyDown={event => {
             if (event.key === "Enter" && onConsultar && !erro && !loading && !consultaDesabilitada) consultar(value);
           }}
