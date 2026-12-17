@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { reportQueryKeys, reportQueryPolicy } from "@/lib/query-key";
-import { aguardarConsulta } from "@/lib/consulta-compartilhada";
+import { aguardarConsulta, invalidarConsulta } from "@/lib/consulta-compartilhada";
 import { toast } from "sonner";
 import { erroPeriodo } from "@/lib/periodo";
 import { periodoUltimos7Dias, salvarPeriodoCookie, type Periodo } from "@/components/date-range-filter";
@@ -49,8 +49,7 @@ export function useConsultaPedidos(empresaId:string, visao:"separacao"|"entregas
     try {
       const queryKey = reportQueryKeys.pedidos(empresaId, visao, proximoPeriodo);
       if (!silenciosa) {
-        await queryClient.cancelQueries({ queryKey, exact: true });
-        await queryClient.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
+        await invalidarConsulta(queryClient, queryKey, controller.signal);
       }
       controller.signal.throwIfAborted();
       const voo = queryClient.fetchQuery({
