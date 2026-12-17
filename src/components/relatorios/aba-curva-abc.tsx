@@ -90,7 +90,7 @@ export function AbaCurvaABC({
   const anteriorFornecedor = useMemo(()=>comparacaoDisponivel && comparativo ? curvaAbcPorFornecedor(vendasAnteriores,metrica) : null,[comparacaoDisponivel,comparativo,vendasAnteriores,metrica]);
   type LinhaClasse = { chave:string; nome:string; classe:string; valor:number; participacao:number };
   const projetarProduto = (i:ItemCurvaABC):LinhaClasse => ({chave:i.chave ?? JSON.stringify([i.empresaId,i.id,i.un]),nome:[i.produto,i.codigoReferencia,i.empresaNome].filter(Boolean).join(" · "),classe:i.classe,valor:i.valorClassificacao,participacao:i.percentual});
-  const projetarFornecedor = (i:typeof curvaFornecedor.itens[number]):LinhaClasse => ({chave:i.fornecedor,nome:i.fornecedor,classe:i.classe,valor:i.valorClassificacao,participacao:i.percentual});
+  const projetarFornecedor = (i:typeof curvaFornecedor.itens[number]):LinhaClasse => ({chave:i.chave,nome:[i.fornecedor,i.empresaNome].filter(Boolean).join(" · "),classe:i.classe,valor:i.valorClassificacao,participacao:i.percentual});
   const atual = visao==="produto"?relatorioABC.itens.map(projetarProduto):curvaFornecedor.itens.map(projetarFornecedor);
   const anterior = visao==="produto"?(anteriorABC?.itens??[]).map(projetarProduto):(anteriorFornecedor?.itens??[]).map(projetarFornecedor);
   const mapaAtual=new Map(atual.map(i=>[i.chave,i]));
@@ -246,7 +246,7 @@ export function AbaCurvaABC({
             <ReportTable
               caption="Curva ABC de fornecedores"
               data={fornecedoresFiltrados}
-              rowKey={(item) => item.fornecedor}
+              rowKey={(item) => item.chave}
               stickyFirst
               exportObservacoes={`Classificação por ${ROTULOS_METRICA[metrica].toLowerCase()}: classe A até 80% do acumulado, B até 95% e C o restante.`}
               columns={[
@@ -261,8 +261,8 @@ export function AbaCurvaABC({
                   id: "fornecedor",
                   header: <>Fornecedor</>,
                   kind: "name",
-                  value: (item) => item.fornecedor,
-                  cell: (item) => <span className="block max-w-[24rem] truncate">{item.fornecedor}</span>,
+                  value: (item) => [item.fornecedor,item.empresaNome].filter(Boolean).join(" · "),
+                  cell: (item) => <span className="block max-w-[24rem] truncate">{item.fornecedor} · {item.empresaNome}</span>,
                 },
                 {
                   id: "skus",
@@ -323,7 +323,7 @@ export function AbaCurvaABC({
               )}
               detalheEm="drawer"
               detalhePrimeiraColuna
-              tituloDetalhe={item => item.fornecedor}
+              tituloDetalhe={item => [item.fornecedor,item.empresaNome].filter(Boolean).join(" · ")}
               modoDetalhe="fechado"
             />
 
