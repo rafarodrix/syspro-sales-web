@@ -621,7 +621,7 @@ export function DashboardView({
               titulo="Produtos por pedido"
               rastreabilidade={rastrearIndicador("produtosPorPedido", resumo, contextoKpi, podeVerVendas)}
               valor={indicadores.produtosPorPedido.status === "observed" ? formatarNumero(indicadores.produtosPorPedido.value, 1) : "—"}
-              
+
               variacao={variacaoSkusPorNota?.texto}
               valorAnterior={
                 indicadoresAnteriores?.produtosPorPedido.status === "observed"

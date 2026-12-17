@@ -806,12 +806,12 @@ export function RelatoriosView({
         </label>
         <PageHeader
           titulo={relatorioAtivo?.label ?? "Relatórios"}
-          
+
           acoes={
             <Button type="button" size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" aria-pressed={visaoFavorita} aria-label={visaoFavorita?"Remover favorito":"Favoritar visão"} title={visaoFavorita?"Remover favorito":"Favoritar visão"}
               disabled={!preferenciasFavoritos?.pronto} onClick={() => preferenciasFavoritos?.alternar(abaAtiva)}>
               <Star className={`size-4 ${visaoFavorita ? "fill-current text-atencao" : ""}`} aria-hidden="true" />
-              
+
             </Button>
           }
         />
@@ -837,7 +837,7 @@ export function RelatoriosView({
                 Comparativo indisponível.
               </p>
             ) : null}
-            
+
         </div>
 
         {comparando && !loading && !erro && <p role="status" className="text-xs text-muted-foreground">Carregando comparativo…</p>}

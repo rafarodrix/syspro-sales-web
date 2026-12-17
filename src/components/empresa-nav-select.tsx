@@ -56,7 +56,7 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
     setAberto(open);
   }
 
-  function aplicar(ids: string[]) {
+  function aplicar(ids: string[], inicio: number) {
     if (emTroca.current || !ids.length || (!consolidavel && ids.length !== 1)) return;
     const solicitados = new Set(ids);
     const validos = empresas.filter(e => solicitados.has(e.id)).map(e => e.id);
@@ -68,7 +68,7 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
       return;
     }
     emTroca.current = true;
-    inicioTroca.current = { inicio: performance.now(), alvo };
+    inicioTroca.current = { inicio, alvo };
     setAberto(false);
     const params = new URLSearchParams(searchParams.toString());
     params.set("empresa", alvo);
@@ -106,11 +106,11 @@ export function EmpresaNavSelect({ empresas, empresaSelecionada = "" }: {
             <input type={consolidavel ? "checkbox" : "radio"} name={consolidavel ? undefined : "empresa-individual"} checked={selecionadosSet.has(emp.id)} onChange={e => setSelecionados(prev => !consolidavel ? [emp.id] : e.target.checked ? [...prev, emp.id] : prev.filter(id => id !== emp.id))} className="size-5 shrink-0 accent-primary" />
             <span className="min-w-0 break-words"><span className="block font-medium">{emp.razaoSocial}</span><span className="block text-xs text-muted-foreground">{emp.cnpj}</span>{emp.grupoNome && emp.grupoNome !== emp.razaoSocial && <span className="block text-xs text-muted-foreground">{emp.grupoNome}</span>}</span>
           </label>
-          <Button variant="ghost" className="min-h-11 shrink-0" onClick={() => aplicar([emp.id])}>Apenas esta</Button>
+          <Button variant="ghost" className="min-h-11 shrink-0" onClick={() => aplicar([emp.id], performance.now())}>Apenas esta</Button>
         </div>)}
         {!visiveis.length && <p className="py-3 text-sm text-muted-foreground">Nenhuma empresa encontrada.</p>}
       </div>
-      <Button disabled={!selecionados.length || (!consolidavel && selecionados.length !== 1)} className="min-h-11 w-full" onClick={() => aplicar(selecionados)}>Aplicar seleção ({selecionados.length})</Button>
+      <Button disabled={!selecionados.length || (!consolidavel && selecionados.length !== 1)} className="min-h-11 w-full" onClick={() => aplicar(selecionados, performance.now())}>Aplicar seleção ({selecionados.length})</Button>
     </DialogContent>
   </Dialog>;
 }
