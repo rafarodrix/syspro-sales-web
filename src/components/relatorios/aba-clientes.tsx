@@ -1,3 +1,4 @@
+import { VisaoComparativoDimensao, dimensaoComercial } from "./visao-comparativo-dimensao";
 import { nomeArquivoRelatorio } from "@/lib/report-company-scope";
 import type { VendaComEmpresa } from "@/lib/syspro-api";
 import { identidadeCliente } from "@/lib/report-commercial-identity";
@@ -34,6 +35,8 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 
 interface AbaClientesProps {
   clientesFiltrados: ItemClienteAnalise[];
+  clientesAnteriores?: ItemClienteAnalise[];
+  comparacaoDisponivel?: boolean;
   /** Linhas de venda (item a item) do período: base do "Exportar itens". */
   vendas: VendaProduto[];
   empresaId: string;
@@ -52,6 +55,8 @@ interface AbaClientesProps {
 
 export function AbaClientes({
   clientesFiltrados,
+  clientesAnteriores = [],
+  comparacaoDisponivel = false,
   vendas,
   empresaId,
   notasAnteriores,
@@ -65,6 +70,7 @@ export function AbaClientes({
   contexto,
   periodoAnterior,
 }: AbaClientesProps) {
+  const [comparativo, setComparativo] = useState(false);
   const [visao, setVisao] = useState<"sintetico" | "analitico" | "frequencia" | "rfm" | "mix">(
     "sintetico",
   );
@@ -254,7 +260,7 @@ export function AbaClientes({
   }
 
   const barraVisao = (
-    <ReportBarraVisao>{seletorVisao}</ReportBarraVisao>
+    <ReportBarraVisao controlesDireita={visao === "sintetico" ? <Button type="button" size="sm" className="min-h-11 sm:min-h-9" variant={comparativo ? "secondary" : "outline"} aria-pressed={comparativo} onClick={() => setComparativo(v => !v)}>Comparativo</Button> : null}>{seletorVisao}</ReportBarraVisao>
   );
 
   return (
@@ -263,7 +269,7 @@ export function AbaClientes({
       {barraVisao}
       {<DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar cliente..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
         {visao !== "rfm" && <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />}
-        {visao === "sintetico" && <FiltroRelatorio
+        {visao === "sintetico" && !comparativo && <FiltroRelatorio
               rotulo="Ordenar clientes"
               valor={ordem}
               onChange={(valor) => {
@@ -281,7 +287,14 @@ export function AbaClientes({
       {<p className="text-xs text-muted-foreground">Identificação estimada por empresa, nome e localização; consumidor genérico fora da frequência.</p>}
 
       {visao === "mix" && <VisaoComposicaoVendas vendas={notasFiltradas.flatMap(nota => nota.itens)} visao="clientes" />}
-      {visao === "sintetico" ? (<div>
+      {visao === "sintetico" && comparativo ? <VisaoComparativoDimensao
+          rotuloDimensao="Cliente"
+          itensAtuais={clientesFiltrados.map(dimensaoComercial)}
+          itensAnteriores={clientesAnteriores.map(dimensaoComercial)}
+          comparacaoDisponivel={comparacaoDisponivel}
+          rotuloPeriodoAnterior={periodoAnterior}
+          metricas={["pedidos","ticket","lucro","margem"]}
+        /> : visao === "sintetico" ? (<div>
         <div className="flex flex-col gap-3">
           {/* Ranking de clientes no padrão único de relatórios */}
           <ReportTable
