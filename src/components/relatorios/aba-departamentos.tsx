@@ -1,3 +1,4 @@
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 import { ComparativoToggle } from "./comparativo-toggle";
 import { VisaoParticipantes } from "./visao-participantes";
 import type { ContextoExportacao } from "./exportar-visao";
@@ -94,7 +95,8 @@ export function AbaDepartamentos({
     const escopo = selecionado ? vendasAnteriores.filter(v => (selecionado.tipo === "marca" ? (v.produto_marca?.trim() || "Sem marca informada") : (v.produto_departamento?.trim() || "Sem departamento")) === selecionado.nome) : vendasAnteriores;
     return consolidarProdutosVenda(escopo).map(produtoComparavel);
   }, [comparar,comparacaoDisponivel,visao,deptosAnteriores,vendasAnteriores,selecionado]);
-  const itensAtuais = visao === "departamentos" ? deptosFiltrados.map(dimensaoComparavel) : visao === "marcas" ? marcas.map(dimensaoComparavel) : itensVisiveis.map(produtoComparavel);
+  const itensAtuais = visao === "departamentos" ? analiseDepartamentos(vendas).map(dimensaoComparavel) : visao === "marcas" ? marcasConsolidadas.map(dimensaoComparavel) : itensConsolidados.map(produtoComparavel);
+  const pares = filtrarParesComparativos(itensAtuais,itensAnteriores,i=>i.chave??i.nome,i=>correspondePesquisaComparativa(busca,i.nome,"busca" in i && typeof i.busca==="string"?i.busca:undefined));
   const seletorVisao = (
       <ReportViewSelector
         view={visao}
@@ -150,27 +152,19 @@ export function AbaDepartamentos({
         {id:"margem",header:"Margem",kind:"percent",value:m=>m.coberturaCusto>0?m.margemBruta:null,cell:m=>m.coberturaCusto>0?formatarPercentual(m.margemBruta,1):"—"},
         {id:"participacao",header:"Participação",kind:"percent",value:m=>m.percentual,cell:m=>formatarPercentual(m.percentual,1)}
       ]}/>}
+      {visao==="sintetico" && selecionado && <Button size="sm" variant="secondary" onClick={()=>setSelecionado(null)}>{selecionado.nome} ×</Button>}
       {comparar && <VisaoComparativoDimensao
           key={visao}
           rotuloDimensao={dimensao}
-          metricas={visao === "sintetico" ? ["quantidade","lucro","margem"] : ["pedidos","ticket","lucro","margem"]}
-          itensAtuais={itensAtuais}
-          itensAnteriores={itensAnteriores.filter(item => !busca.trim() || (("busca" in item && typeof item.busca === "string" ? item.busca : item.nome) || "").toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR")))}
+          metricas={visao === "sintetico" ? ["quantidade","pedidos","ticket","lucro","margem"] : ["pedidos","ticket","lucro","margem"]}
+          itensAtuais={pares.atual}
+          itensAnteriores={pares.anterior}
           comparacaoDisponivel={comparacaoDisponivel}
           rotuloPeriodoAnterior={rotuloPeriodoAnterior}
         />}
 
       {!comparar && visao === "sintetico" ? (
         <>
-          {selecionado ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setSelecionado(null)}
-            >
-              {selecionado.nome} ×
-            </Button>
-          ) : null}
           <ReportTable
             caption="Itens — Sintético"
             data={itensVisiveis}
