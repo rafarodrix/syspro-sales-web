@@ -122,7 +122,7 @@ export function rotaAtiva(href: string, pathname: string, aba: string): boolean 
 export function breadcrumbNavegacao(pathname: string, aba: string) {
   const item = comandosNavegacao.find(i => rotaAtiva(i.href, pathname, aba));
   if (item) return item.breadcrumb ?? { secao: item.categoria, pagina: item.label };
-  return pathname === "/relatorios" ? { secao: "Relatórios", pagina: "Central de Relatórios" } : { secao: "Syspro ERP", pagina: "Visão Geral" };
+  return pathname === "/relatorios" ? { secao: "Relatórios", pagina: "Central de Relatórios" } : { secao: "Syspro Reports", pagina: "Visão Geral" };
 }
 
 export function gruposRelatoriosPermitidos(perfis: PerfisFonte, pathname: string, aba: string) {

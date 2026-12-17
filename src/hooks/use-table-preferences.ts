@@ -54,12 +54,12 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identidade, chaveFila, usuarioId, preferenceKey, tentativa]);
 
-  const { sort, size, density, ordemColunas, larguras, visibleColumnIds } = estado;
+  const { sort, size, modoVisualizacao, density, ordemColunas, larguras, visibleColumnIds } = estado;
   const ids = JSON.stringify(columns.map(c => c.id));
   useEffect(() => {
     if (!pronto || !persistir || !chaveFila || !usuarioId || !preferenceKey) return;
     const configuracao: ConfiguracaoTabela = {
-      sort, size, density, ordemColunas, larguras,
+      sort, size, modoVisualizacao, density, ordemColunas, larguras,
       hiddenColumnIds: (JSON.parse(ids) as string[]).filter(id => !visibleColumnIds.includes(id)),
     };
     const json = JSON.stringify(configuracao);
@@ -78,7 +78,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
         setStatus(sucesso ? "pronto" : "erro-gravacao");
       }
     });
-  }, [pronto, persistir, chaveFila, usuarioId, preferenceKey, identidade, sort, size, density, ordemColunas, larguras, ids, visibleColumnIds]);
+  }, [pronto, persistir, chaveFila, usuarioId, preferenceKey, identidade, sort, size, modoVisualizacao, density, ordemColunas, larguras, ids, visibleColumnIds]);
 
   function atualizar<K extends keyof Estado>(campo: K, valor: Estado[K] | ((anterior: Estado[K]) => Estado[K])) {
     setEstado(anterior => ({ ...anterior, [campo]: typeof valor === "function" ? (valor as (v: Estado[K]) => Estado[K])(anterior[campo]) : valor }));
@@ -90,7 +90,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
       setStatus("carregando");
       setTentativa(n => n + 1);
     } else if (status === "erro-gravacao" && chaveFila && usuarioId && preferenceKey) {
-      const configuracao: ConfiguracaoTabela = { sort, size, density, ordemColunas, larguras, hiddenColumnIds: (JSON.parse(ids) as string[]).filter(id => !visibleColumnIds.includes(id)) };
+      const configuracao: ConfiguracaoTabela = { sort, size, modoVisualizacao, density, ordemColunas, larguras, hiddenColumnIds: (JSON.parse(ids) as string[]).filter(id => !visibleColumnIds.includes(id)) };
       const json = JSON.stringify(configuracao);
       setStatus("salvando");
       void fila.executar(chaveFila, async () => {

@@ -16,7 +16,7 @@ import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { dataInputParaSyspro } from "@/lib/vendas";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
-import { exportarParaCSV } from "@/lib/exportar-csv";
+import { prepararArquivoCsv } from "@/lib/exportar-csv";
 import { faixasAging, type CategoriaTitulo, type ResumoTitulos, type TituloNormalizado } from "@/lib/titulos";
 
 interface RespostaTitulos {
@@ -143,7 +143,7 @@ export function TitulosView({
       toast.error("Nada para exportar.");
       return;
     }
-    exportarParaCSV(
+    return prepararArquivoCsv(
       `${categoria}-${(dados?.empresaNome ?? "empresa").replace(/[^\w-]+/g, "-").toLowerCase()}-${consultado?.inicial ?? ""}-a-${consultado?.final ?? ""}`,
       [
         "Empresa",
@@ -178,7 +178,7 @@ export function TitulosView({
         item.formaPagto ?? "",
       ]),
     );
-    toast.success(`${itensVisiveis.length} título(s) exportado(s).`);
+
   }
 
   return (
@@ -186,10 +186,10 @@ export function TitulosView({
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo={titulo}
-          meta="Títulos com vencimento no período consultado · valores do Syspro, sem recálculo"
+          meta={dados && consultado ? `${dados.empresaNome} · Vencimentos de ${formatarDataInputParaBR(consultado.inicial)} a ${formatarDataInputParaBR(consultado.final)}` : "Títulos por vencimento · valores do Syspro, sem recálculo"}
         />
 
-        <SearchToolbar filtros={<>
+        <SearchToolbar recolherMobile filtros={<>
           <FiltroRelatorio
             rotulo="Situação dos títulos"
             valor={modo}
@@ -353,7 +353,7 @@ export function TitulosView({
               </Button>
           </DataFilterBar>
 
-          <ReportTable<TituloNormalizado>
+          <ReportTable<TituloNormalizado> listaDisponivel
             label="títulos"
             caption={`${titulo} por vencimento`}
             preferenceId={`titulos:${categoria}:${empresaId}`}
@@ -381,7 +381,7 @@ export function TitulosView({
             }}
             showExport={false}
             acoesExtras={
-              <ExportDropdown onExportarCsv={exportar} disabled={!itensVisiveis.length} label="Exportar" />
+              <ExportDropdown prepararCsv={async () => exportar()} disabled={!itensVisiveis.length} label="Exportar" />
             }
             columns={[
               {

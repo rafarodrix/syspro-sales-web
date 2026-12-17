@@ -3,7 +3,6 @@
 import { useContext, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { limparCacheSessao } from "@/lib/cache-consulta";
 import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
@@ -20,11 +19,11 @@ export function useLogout() {
     try {
       const { error } = await authClient.signOut();
       if (error) { toast.error("Não foi possível encerrar a sessão."); return; }
-      limparCacheSessao();
       if (queryClient) {
         await queryClient.cancelQueries();
         queryClient.clear();
       }
+      try { localStorage.setItem("syspro:session-revoked", crypto.randomUUID()); } catch { /* storage unavailable */ }
       document.cookie = "syspro_empresa_ativa=; path=/; max-age=0; SameSite=Lax";
       window.location.replace("/login");
     } catch {

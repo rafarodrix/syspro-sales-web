@@ -188,8 +188,9 @@ export function EntregasView({
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo="Entregas"
+          meta={periodoConsultado ? `${empresaNome} · ${periodoConsultado.inicial} a ${periodoConsultado.final}` : empresaNome}
         />
-        <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
+        <SearchToolbar recolherMobile filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
       {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Período consultado: {periodoConsultado.inicial} a {periodoConsultado.final}.</p>}
@@ -354,7 +355,7 @@ export function EntregasView({
           </DataFilterBar>
 
           {!loading && !erro && periodoConsultado && visao==="sintetico" ? <>
-            <ReportTable caption="Entregadores — Sintético" exportObservacoes="Tempo saída → fechamento por pedido entregue com horários válidos. Não mede duração de viagens nem jornada do entregador." preferenceId={`entregadores-sintetico:${empresaId}`} data={ranking} rowKey={p=>p.chave} columns={[
+            <ReportTable listaDisponivel caption="Entregadores — Sintético" exportObservacoes="Tempo saída → fechamento por pedido entregue com horários válidos. Não mede duração de viagens nem jornada do entregador." preferenceId={`entregadores-sintetico:${empresaId}`} data={ranking} rowKey={p=>p.chave} columns={[
               {id:"entregador",header:"Entregador",kind:"name",value:p=>p.entregador,cell:p=><button type="button" className="hover:underline" onClick={()=>{setResponsavel(p.chave);setVisao("analitico");setBusca("");setStatus("todos");setLegenda("todas");setApenasEstourados(false);}}>{p.entregador}</button>},
               {id:"pedidos",header:"Pedidos",kind:"number",value:p=>p.pedidos,cell:p=>p.pedidos},
               {id:"entregues",header:"Entregues",kind:"number",value:p=>p.entregues,cell:p=>p.entregues},

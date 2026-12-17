@@ -21,7 +21,7 @@ export interface MetricsStripItem {
  */
 export function MetricsStrip({ itens }: { itens: MetricsStripItem[] }) {
   return (
-    <div className="grid gap-x-4 gap-y-2 py-1.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr))]">
+    <div className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-1 py-1 sm:gap-x-4 sm:gap-y-2 sm:[grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr))]">
       {itens.map((item) => (
         <div
           key={item.rotulo}
@@ -31,7 +31,7 @@ export function MetricsStrip({ itens }: { itens: MetricsStripItem[] }) {
                     }`}
         >
           <div className="flex items-center justify-between gap-1">
-          <span className="break-words text-xs font-medium text-muted-foreground">
+          <span className="[overflow-wrap:anywhere] text-xs font-medium text-muted-foreground">
             {item.rotulo}
           </span>
           {item.rastreabilidade && <MetricTrace titulo={item.rotulo} dados={item.rastreabilidade} />}

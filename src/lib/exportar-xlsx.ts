@@ -1,3 +1,4 @@
+import { baixarArquivo } from "./download-file";
 import { zipSync, strToU8 } from "fflate";
 
 type Celula = string | number | null | undefined;
@@ -33,13 +34,10 @@ export function gerarXlsx(colunas: string[], linhas: Celula[][]): Uint8Array {
   });
 }
 
+export function prepararArquivoXlsx(nome: string, colunas: string[], linhas: Celula[][]): File {
+  return new File([Uint8Array.from(gerarXlsx(colunas, linhas))], nome+".xlsx", {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+
 export function exportarParaXlsx(nome: string, colunas: string[], linhas: Celula[][]) {
-  const dados = gerarXlsx(colunas, linhas);
-  const blob = new Blob([Uint8Array.from(dados)], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = nome+".xlsx";
-  document.body.appendChild(link);
-  try { link.click(); } finally { link.remove(); window.setTimeout(()=>URL.revokeObjectURL(url), 60000); }
+  baixarArquivo(prepararArquivoXlsx(nome,colunas,linhas));
 }

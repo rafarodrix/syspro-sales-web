@@ -16,7 +16,7 @@ import {
   type Periodo,
 } from "@/components/date-range-filter";
 import { useConsultaVendas } from "@/hooks/use-consulta-vendas";
-import { exportarParaCSV } from "@/lib/exportar-csv";
+import { prepararArquivoCsv } from "@/lib/exportar-csv";
 import { exportarPdfVendas } from "@/lib/pdf-export";
 import { formatarMoeda, formatarNumero, formatarPercentual, formatarDataBr } from "@/lib/formatters";
 import { calcularMargemItem } from "@/lib/metricas-negocio";
@@ -318,7 +318,7 @@ export function VendasView({
         }
       />
 
-      <SearchToolbar
+      <SearchToolbar recolherMobile
         filtros={
           <DateRangeFilter
             value={periodo}
@@ -348,7 +348,7 @@ export function VendasView({
                 <ExportDropdown
                   prepararPdf={()=>handleExportarPdf("arquivo")}
                   chaveExportacao={JSON.stringify([empresaId,periodoConsultado,buscaVenda,filtroEmpresa,filtroVendedor,filtroDepartamento,filtroFormaPagto,filtroModelo,filtroMargem,notasFiltradas.length])}
-                  onExportarCsv={() => exportarCsv(notasFiltradas.flatMap((nota) => nota.itens))}
+                  prepararCsv={async () => exportarCsv(notasFiltradas.flatMap((nota) => nota.itens))}
                   onImprimir={() => handleExportarPdf("imprimir")}
                   disabled={loading || !!erro || notasFiltradas.length === 0}
                   label="Exportar"
@@ -771,7 +771,7 @@ function exportarCsv(vendas: VendaProduto[]) {
     valorItem(venda),
     ];
   });
-  exportarParaCSV(`vendas-syspro-${new Date().toISOString().slice(0, 10)}`, cabecalho, linhas);
+  return prepararArquivoCsv(`vendas-syspro-${new Date().toISOString().slice(0, 10)}`, cabecalho, linhas);
 }
 
 

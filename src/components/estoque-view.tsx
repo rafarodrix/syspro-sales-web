@@ -16,7 +16,7 @@ import { SecaoTitulo } from "@/components/relatorios/ui/secao-titulo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { exportarParaCSV } from "@/lib/exportar-csv";
+import { prepararArquivoCsv } from "@/lib/exportar-csv";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
 import type { CategoriaKardex, MovimentoKardexPublico } from "@/lib/kardex";
 import { dataInputParaSyspro } from "@/lib/vendas";
@@ -274,7 +274,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-zA-Z0-9-]+/g, "-")
       .toLowerCase();
-    exportarParaCSV(
+    return prepararArquivoCsv(
       `kardex-${nomeEmpresa}-${codigoConsultado}-${periodoConsultado.inicial}-a-${periodoConsultado.final}`,
       ["Grupo de estoque", "Data", "Código auxiliar", "Produto", "Documento", "Grupo documental", "Categoria", "Participante", "Direção", "Quantidade", "Saldo", "Valor"],
       movimentosFiltrados.map((item) => [
@@ -292,7 +292,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
         Math.abs(item.valorTotal),
       ]),
     );
-    toast.success(`${movimentosFiltrados.length} movimento(s) exportado(s).`);
+
   }
 
   return (
@@ -303,13 +303,13 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
           meta={periodoConsultado ? `${empresaAtual?.razaoSocial ?? "Empresa"} · Item ${codigoConsultado} · ${dataVisual(periodoConsultado.inicial)} a ${dataVisual(periodoConsultado.final)}` : "Histórico de movimentações por produto"}
           acoes={
             <ExportDropdown
-              onExportarCsv={exportarMovimentos}
+              prepararCsv={async () => exportarMovimentos()}
               disabled={loading || !!erro || !periodoConsultado || movimentosFiltrados.length === 0}
               label="Exportar movimentos"
             />
           }
         />
-        <SearchToolbar filtros={<>
+        <SearchToolbar recolherMobile filtros={<>
           <div className="w-full min-w-0 sm:w-48">
             <Label htmlFor="estoque-codigo-auxiliar" className="sr-only">Código auxiliar do produto</Label>
             <Input

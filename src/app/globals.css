@@ -509,3 +509,7 @@ html.dark[data-base="stone"], [data-preview-mode="dark"][data-preview-base="ston
   --sidebar-accent: var(--muted);
   --sidebar-border: var(--border);
 }
+
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}

@@ -21,7 +21,7 @@ export function ConnectionStatus() {
       window.removeEventListener("offline", update);
     };
   }, []);
-  return offline ? <p role="status" className="no-print shrink-0 bg-muted px-3 py-2 text-xs text-foreground">Sem conexão. Os dados exibidos podem estar desatualizados. Consulte novamente quando a conexão voltar.</p> : null;
+  return offline ? <p role="status" className="no-print shrink-0 bg-muted px-3 py-2 text-xs text-foreground">Sem conexão · Dados podem estar desatualizados.</p> : null;
 }
 
 export function InstallGuide() {
@@ -46,8 +46,8 @@ export function InstallGuide() {
   return <Dialog>
     <DialogTrigger asChild><Button variant="outline" className="min-h-11">Instalar aplicativo</Button></DialogTrigger>
     <DialogContent>
-      <DialogTitle>Syspro na tela inicial</DialogTitle>
-      <DialogDescription>Abra o Syspro ERP como aplicativo, sem precisar procurar o endereço.</DialogDescription>
+      <DialogTitle>Syspro Reports na tela inicial</DialogTitle>
+      <DialogDescription>Abra o Syspro Reports como aplicativo, sem precisar procurar o endereço.</DialogDescription>
       {event ? <Button onClick={async () => {
         try { await event.prompt(); await event.userChoice; } finally { setEvent(null); }
       }}>Instalar</Button> : null}
@@ -64,6 +64,19 @@ export function InstallGuide() {
 export function BuildUpdateNotice() {
   const atual = process.env.NEXT_PUBLIC_REPORTS_BUILD_ID;
   const [novaVersao, setNovaVersao] = useState<string | null>(null);
+  const [workerPendente, setWorkerPendente] = useState(false);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let ativo = true;
+    async function verificarWorker() {
+      try { const r = await navigator.serviceWorker.getRegistration(); if (ativo) setWorkerPendente(Boolean(r?.waiting)); } catch { /* indisponível */ }
+    }
+    void verificarWorker();
+    const timer = window.setInterval(verificarWorker, 30_000);
+    navigator.serviceWorker.addEventListener("controllerchange", verificarWorker);
+    document.addEventListener("visibilitychange", verificarWorker);
+    return () => { ativo = false; window.clearInterval(timer); navigator.serviceWorker.removeEventListener("controllerchange", verificarWorker); document.removeEventListener("visibilitychange", verificarWorker); };
+  }, []);
 
   useEffect(() => {
     if (!atual || atual === "development") return;
@@ -101,13 +114,13 @@ export function BuildUpdateNotice() {
     };
   }, [atual]);
 
-  if (!novaVersao) return null;
+  if (!novaVersao && !workerPendente) return null;
   return (
-    <div className="no-print flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-linha bg-muted px-3 py-2">
-      <span role="status" className="text-xs">Nova versão disponível. Atualize após concluir seu trabalho.</span>
-      <Button variant="outline" size="sm" onClick={() => {
+    <div className="no-print flex shrink-0 items-center justify-between gap-2 border-b border-linha bg-muted px-3 py-1">
+      <span role="status" className="text-xs">{novaVersao ? "Nova versão disponível." : "Atualização do aplicativo em espera. Feche todas as abas para concluir."}</span>
+      {novaVersao && <Button variant="outline" size="sm" className="min-h-11 shrink-0 sm:min-h-9" onClick={() => {
         if (window.confirm("Atualizar agora? Consultas e alterações ainda não salvas podem ser perdidas.")) window.location.reload();
-      }}>Atualizar</Button>
+      }}>Atualizar</Button>}
     </div>
   );
 }
@@ -131,5 +144,5 @@ export function AppDiagnostics() {
   }catch{setInfo({...base,servidor:"Sem resposta confirmada",versao:"Não verificada"});}
   finally{window.clearTimeout(timer);setConsultando(false);}
  }
- return <Dialog open={aberto} onOpenChange={setAberto}><DialogTrigger asChild><Button variant="outline" className="min-h-11">Sobre o aplicativo</Button></DialogTrigger><DialogContent><DialogTitle>Syspro ERP · Trilink</DialogTitle><DialogDescription>Diagnóstico do aplicativo, sem consultar dados do ERP.</DialogDescription><dl className="grid gap-3 text-sm">{Object.entries({Build:atual,Modo:info.modo,Rede:info.rede,Servidor:info.servidor,"Service Worker":info.worker,Atualização:info.versao}).map(([k,v])=><div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="break-all">{v}</dd></div>)}</dl><Button disabled={consultando} onClick={()=>void verificar()} className="min-h-11">{consultando?"Verificando...":"Verificar conexão e versão"}</Button><Button variant="outline" className="min-h-11" onClick={async()=>{try{await navigator.clipboard.writeText(JSON.stringify({build:atual,...info},null,2));setMensagem("Diagnóstico copiado.");}catch{setMensagem("Não foi possível copiar o diagnóstico.");}}}>Copiar diagnóstico</Button><p role="status" className="text-xs">{mensagem}</p></DialogContent></Dialog>;
+ return <Dialog open={aberto} onOpenChange={setAberto}><DialogTrigger asChild><Button variant="outline" className="min-h-11">Sobre o aplicativo</Button></DialogTrigger><DialogContent><DialogTitle>Syspro Reports · Trilink</DialogTitle><DialogDescription>Diagnóstico do aplicativo, sem consultar dados do ERP.</DialogDescription><dl className="grid gap-3 text-sm">{Object.entries({Build:atual,Modo:info.modo,Rede:info.rede,Servidor:info.servidor,"Service Worker":info.worker,Atualização:info.versao}).map(([k,v])=><div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="break-all">{v}</dd></div>)}</dl><Button disabled={consultando} onClick={()=>void verificar()} className="min-h-11">{consultando?"Verificando...":"Verificar conexão e versão"}</Button><Button variant="outline" className="min-h-11" onClick={async()=>{try{await navigator.clipboard.writeText(JSON.stringify({build:atual,...info},null,2));setMensagem("Diagnóstico copiado.");}catch{setMensagem("Não foi possível copiar o diagnóstico.");}}}>Copiar diagnóstico</Button><p role="status" className="text-xs">{mensagem}</p></DialogContent></Dialog>;
 }

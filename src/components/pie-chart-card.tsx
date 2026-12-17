@@ -150,12 +150,12 @@ export function PieChartCard({
             </div>
           ) : <div className="py-8 text-center text-xs text-muted-foreground">Nenhum pagamento declarado no período.</div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-12 sm:items-center">
+          <div className="grid min-w-0 grid-cols-1 gap-2 sm:gap-4 sm:grid-cols-12 sm:items-center">
             {/* Gráfico Donut Interativo (Bklit Style) */}
             <div className="relative flex items-center justify-center sm:col-span-6">
               <svg
                 viewBox="0 0 200 200"
-                className="size-40 max-w-full sm:size-44 overflow-visible select-none" aria-hidden="true"
+                className="size-32 max-w-full sm:size-44 overflow-visible select-none" aria-hidden="true"
               >
                 {fatias.map((fatia, index) => {
                   const isHovered = hoveredIndex === index;
@@ -227,7 +227,7 @@ export function PieChartCard({
                         style={{ backgroundColor: item.cor }}
                       />
                       <span
-                        className="break-words font-medium text-foreground"
+                        className="[overflow-wrap:anywhere] font-medium text-foreground"
                         title={item.nome}
                       >
                         {item.nome}

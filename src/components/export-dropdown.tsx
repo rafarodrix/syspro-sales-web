@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { PdfShareDialog } from "@/components/pdf-share-dialog";
+import { FileShareDialog } from "@/components/file-share-dialog";
 import { Download, FileText, Printer, ChevronDown, Table } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,10 +29,12 @@ export interface ExportDropdownProps {
    * clientes"). Ficam dentro do menu para não poluir a barra com botões.
    */
   extras?: ExportExtra[];
-  onExportarPdf?: () => void;
+
   prepararPdf?: () => Promise<File | void>;
+  prepararCsv?: () => Promise<File | void>;
+  prepararExcel?: () => Promise<File | void>;
   chaveExportacao?: string;
-  onExportarCsv?: () => void;
+
   onImprimir?: () => void;
   loading?: boolean;
   disabled?: boolean;
@@ -45,10 +47,12 @@ export function ExportDropdown(props: ExportDropdownProps) {
 
 function ExportDropdownSession({
   extras = [],
-  onExportarPdf,
+
   prepararPdf,
+  prepararExcel,
+  prepararCsv,
   chaveExportacao,
-  onExportarCsv,
+
   onImprimir = () => window.print(),
   loading = false,
   disabled = false,
@@ -59,24 +63,27 @@ function ExportDropdownSession({
   const emGeracao=useRef(false);
   const ativo=useRef(true);
   useEffect(()=>{ativo.current=true;return()=>{ativo.current=false};},[]);
-  async function preparar(){if(!prepararPdf||emGeracao.current)return;emGeracao.current=true;setArquivo(null);setGerando(true);try{const file=await prepararPdf();if(ativo.current&&file)setArquivo({file,chave:chaveExportacao});}catch{if(ativo.current)toast.error("Não foi possível preparar o PDF.");}finally{emGeracao.current=false;if(ativo.current)setGerando(false);}}
+  async function preparar(gerar: (()=>Promise<File | void>) | undefined){if(!gerar||emGeracao.current)return;emGeracao.current=true;setArquivo(null);setGerando(true);try{const file=await gerar();if(ativo.current&&file)setArquivo({file,chave:chaveExportacao});}catch{if(ativo.current)toast.error("Não foi possível preparar o arquivo.");}finally{emGeracao.current=false;if(ativo.current)setGerando(false);}}
   return (<>
-    {arquivo&&arquivo.chave===chaveExportacao&&!disabled&&<PdfShareDialog arquivo={arquivo.file} onClose={()=>setArquivo(null)}/>}
+    {arquivo&&arquivo.chave===chaveExportacao&&!disabled&&<FileShareDialog arquivo={arquivo.file} onClose={()=>setArquivo(null)}/>}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
           size="sm"
           disabled={disabled || loading || gerando}
-          className="min-h-11 gap-1.5 text-xs font-medium sm:min-h-9"
+          aria-label={gerando ? "Gerando arquivo..." : label}
+          title={label}
+          className="min-h-11 min-w-11 gap-1.5 text-xs font-medium sm:min-h-9 sm:min-w-9"
         >
           <Download className="size-3.5 text-muted-foreground" aria-hidden />
-          <span>{gerando ? "Gerando PDF..." : label}</span>
-          <ChevronDown className="size-3 text-muted-foreground opacity-70 ml-0.5" />
+          <span className={gerando ? "inline" : "hidden sm:inline"}>{gerando ? "Gerando arquivo..." : label}</span>
+          <ChevronDown aria-hidden className="hidden size-3 text-muted-foreground opacity-70 ml-0.5 sm:inline" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56 max-w-[calc(100vw_-_2rem)]">
 
+        {prepararExcel && <DropdownMenuItem onSelect={()=>void preparar(prepararExcel)} className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"><Table className="size-3.5" aria-hidden />Excel (.xlsx)</DropdownMenuItem>}
         {extras.map((extra) => {
           const Icone = extra.icone ?? Table;
           return (
@@ -99,35 +106,33 @@ function ExportDropdownSession({
           <DropdownMenuSeparator className="my-1 border-border/50" />
         ) : null}
 
-        {(onExportarPdf || prepararPdf) && (
+        {prepararPdf && (
           <DropdownMenuItem
-            onSelect={prepararPdf ? ()=>void preparar() : onExportarPdf}
+            onSelect={()=>void preparar(prepararPdf)}
             className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
           >
             <FileText className="size-3.5" />
             <div className="flex flex-col text-left min-w-0">
               <span className="font-medium leading-snug">PDF</span>
-              
             </div>
           </DropdownMenuItem>
         )}
 
-        {onExportarCsv && (
+        {prepararCsv && (
           <DropdownMenuItem
-            onSelect={onExportarCsv}
+            onSelect={()=>void preparar(prepararCsv)}
             className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
           >
             <Table className="size-3.5" />
             <div className="flex flex-col text-left min-w-0">
               <span className="font-medium leading-snug">CSV</span>
-              
             </div>
           </DropdownMenuItem>
         )}
 
         {onImprimir && (
           <>
-            {(onExportarPdf || prepararPdf || onExportarCsv) && <DropdownMenuSeparator />}
+            {(prepararPdf || prepararCsv || prepararExcel) && <DropdownMenuSeparator />}
             <DropdownMenuItem
               onSelect={onImprimir}
               className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
@@ -135,7 +140,6 @@ function ExportDropdownSession({
               <Printer className="size-3.5" />
               <div className="flex flex-col text-left min-w-0">
                 <span className="font-medium leading-snug">Imprimir</span>
-                
               </div>
             </DropdownMenuItem>
           </>

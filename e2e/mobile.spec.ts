@@ -54,6 +54,10 @@ for (const rota of rotas) {
 
     if (rota === "/relatorios/entregas") {
       await expect(page.getByRole("heading", { name: "Entregas", exact: true })).toBeVisible();
+      const filtros = page.getByRole("button", { name: "Filtros e período", exact: true });
+      await expect(filtros).toHaveAttribute("aria-expanded", "false");
+      await filtros.click();
+      await expect(filtros).toHaveAttribute("aria-expanded", "true");
       await expect(page.getByRole("button", { name: "Consultar" })).toBeVisible();
     }
 

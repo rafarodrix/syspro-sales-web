@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Link from "next/link";
-import Image from "next/image";
+import { InstitutionalLogo } from "@/components/institutional-logo";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   BarChart3,
@@ -15,12 +15,13 @@ import {
   KeyRound,
   LogOut,
 } from "lucide-react";
+import { ReportFavoritesProvider, useReportFavorites } from "@/components/report-favorites";
 import { salvarWorkspace } from "@/app/actions/workspace";
 import { PreferenceQueue } from "@/lib/preference-queue";
 import { toast } from "sonner";
 import { CompanyHealth } from "@/components/company-health";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
-import { Palette } from "lucide-react";
+import { Palette, Star } from "lucide-react";
 import { ThemeMenuItems } from "@/components/theme-menu-items";
 import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
 import { useLogout } from "@/components/logout-button";
@@ -29,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { BuildUpdateNotice, ConnectionStatus, InstallGuide, AppDiagnostics } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
 import { CommandPalette } from "@/components/command-palette";
-import { itensGerais, itensAdministracao, criarLinkNavegacao, breadcrumbNavegacao, gruposRelatoriosPermitidos } from "@/lib/navigation";
+import { itensGerais, itensAdministracao, criarLinkNavegacao, breadcrumbNavegacao, gruposRelatoriosPermitidos, itensRelatorios, rotaAtiva } from "@/lib/navigation";
 import { nomesPerfis, temPermissao, rotaInicialPermitida } from "@/lib/role-permissions";
 
 interface Empresa {
@@ -69,12 +70,22 @@ function extrairIniciais(nome: string): string {
 }
 
 export function AppShell(props: AppShellProps) {
-  return <AuthenticatedShell key={JSON.stringify([props.userId, props.userRole, props.empresas.map(e => e.id).sort()])} {...props} />;
+  return <AuthenticatedShell key={JSON.stringify([props.userId, props.userRole, props.empresas.map(e => e.id).sort(), props.empresaSelecionada ?? null])} {...props} />;
 }
 
 function AuthenticatedShell(props: AppShellProps) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }));
-  return <QueryClientProvider client={client}><AppShellContent {...props}/></QueryClientProvider>;
+  useEffect(() => {
+    const revogar = (event: StorageEvent) => {
+      if (!["syspro:session-revoked","syspro:session-changed"].includes(event.key ?? "") || !event.newValue) return;
+      void client.cancelQueries();
+      client.clear();
+      window.location.replace(event.key === "syspro:session-revoked" ? "/login" : "/");
+    };
+    window.addEventListener("storage", revogar);
+    return () => window.removeEventListener("storage", revogar);
+  }, [client]);
+  return <QueryClientProvider client={client}><ReportFavoritesProvider userId={props.userId} role={props.userRole}><AppShellContent {...props}/></ReportFavoritesProvider></QueryClientProvider>;
 }
 
 function AppShellContent({
@@ -122,6 +133,48 @@ function AppShellContent({
   }
 
   const breadcrumb = breadcrumbNavegacao(pathname, abaAtiva);
+  const chaveAtalhos = JSON.stringify(["syspro:report-recents:v1", userId]);
+  const permitidos = itensRelatorios.filter(item => temPermissao(userRole, item.permissao));
+  const atual = permitidos.find(item => rotaAtiva(item.href, pathname, abaAtiva));
+  const atualId = atual?.id;
+  const [atalhos, setAtalhos] = useState<{ chave: string; recentes: string[] } | null>(null);
+  useEffect(() => {
+    let ativo = true;
+    queueMicrotask(() => {
+      if (!ativo) return;
+      try {
+        const dados = JSON.parse(localStorage.getItem(chaveAtalhos) ?? localStorage.getItem(JSON.stringify(["syspro:report-shortcuts:v1", userId])) ?? "{}");
+        const ids = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))].slice(0,12) : [];
+        setAtalhos({chave:chaveAtalhos,recentes:ids(dados.recentes)});
+      } catch { setAtalhos({chave:chaveAtalhos,recentes:[]}); }
+    });
+    return () => { ativo = false; };
+  }, [chaveAtalhos,userId]);
+  useEffect(() => {
+    if (!atualId) return;
+    let ativo = true;
+    queueMicrotask(() => {
+      if (ativo) setAtalhos(v => v?.chave === chaveAtalhos && v.recentes[0] !== atualId ? {...v,recentes:[atualId,...v.recentes.filter(id=>id!==atualId)].slice(0,6)} : v);
+    });
+    return () => { ativo = false; };
+  }, [atualId,chaveAtalhos,atalhos?.chave]);
+  useEffect(() => {
+    if (atalhos?.chave !== chaveAtalhos) return;
+    try { localStorage.setItem(chaveAtalhos,JSON.stringify({recentes:atalhos.recentes})); } catch { /* armazenamento indisponível */ }
+  }, [atalhos,chaveAtalhos]);
+  const preferenciasFavoritos = useReportFavorites();
+  const favoritos = preferenciasFavoritos?.favoritos ?? [];
+  const recentes = atalhos?.chave === chaveAtalhos ? atalhos.recentes : [];
+  function renderAtalhos() {
+    return <section aria-label="Atalhos de relatórios" className="space-y-2">
+      {atualId && preferenciasFavoritos?.pronto && <Button type="button" variant="outline" className="min-h-11 w-full justify-start" aria-pressed={favoritos.includes(atualId)} onClick={()=>preferenciasFavoritos.alternar(atualId)}><Star aria-hidden className={favoritos.includes(atualId)?"fill-current size-4":"size-4"}/>{favoritos.includes(atualId)?"Remover dos favoritos":"Favoritar relatório"}</Button>}
+      {([["Favoritos",favoritos],["Recentes",recentes]] as const).map(([titulo,ids])=>{
+        const links = ids.flatMap(id=>permitidos.filter(item=>item.id===id));
+        return links.length ? <div key={titulo}><p className="text-xs font-medium text-muted-foreground">{titulo}</p>{links.map(item=><Link key={item.id} prefetch={false} href={criarLinkComEmpresa(item.href)} className="flex min-h-11 items-center gap-2 rounded-md px-2 text-xs hover:bg-muted"><item.icone className="size-4 shrink-0" aria-hidden/>{item.label}</Link>)}</div> : null;
+      })}
+    </section>;
+  }
+
 
   const podeVerRelatorios = temPermissao(userRole, "relatorios:visualizar");
   const podeVerCompras = temPermissao(userRole, "compras:visualizar");
@@ -263,23 +316,8 @@ function AppShellContent({
               </div>
             ) : (
               <div className="flex min-w-0 flex-col items-center gap-1">
-                <Image
-                  src="/logo-escura.png"
-                  alt="Trilink"
-                  width={256}
-                  height={72}
-                  style={{ width: "auto" }}
-                  className="h-9 w-auto block dark:hidden object-contain shrink-0"
-                />
-                <Image
-                  src="/logo-clara.png"
-                  alt="Trilink"
-                  width={256}
-                  height={73}
-                  style={{ width: "auto" }}
-                  className="h-9 w-auto hidden dark:block object-contain shrink-0"
-                />
-                <span className="text-xs font-medium text-muted-foreground">Syspro ERP</span>
+                <InstitutionalLogo eager className="h-9" />
+                <span className="text-xs font-medium text-muted-foreground">Syspro Reports</span>
               </div>
             )}
           </Link>
@@ -323,6 +361,7 @@ function AppShellContent({
         <div className="space-y-4 p-4" onClick={(event) => {
           if (event.target instanceof Element && event.target.closest("a")) setMobileOpen(false);
         }}>
+          {renderAtalhos()}
           {renderLinksGerais(true)}
           {renderRelatorios(true)}
           <div className="border-t border-linha pt-3">
@@ -334,12 +373,12 @@ function AppShellContent({
       {/* ========================================================= */}
       {/* 3. CONTEÚDO PRINCIPAL + TOPBAR EXECUTIVA ANTI-SOBREPOSIÇÃO */}
       {/* ========================================================= */}
-      <div className="app-shell-content flex flex-1 flex-col min-w-0 h-full overflow-hidden">
+      <div className="app-shell-content flex flex-1 flex-col min-w-0 min-h-0 h-full overflow-hidden">
         {/* Topbar Executiva com Layout Flex Protegido contra Colisões */}
-        <header className="shrink-0 flex min-h-14 lg:h-14 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background px-3 sm:px-6 z-40">
+        <header className="shrink-0 flex min-h-12 lg:h-14 pt-[env(safe-area-inset-top)] lg:pt-0 items-center justify-between gap-2 sm:gap-4 border-b border-border/60 bg-background px-3 sm:px-6 z-40">
           {/* Lado Esquerdo: Mobile Trigger + Breadcrumb + Status API */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
-            <Link href={criarLinkComEmpresa(destinoInicial)} prefetch={false} aria-label="Trilink — início, Syspro ERP" className="flex min-h-11 min-w-0 flex-col justify-center gap-0.5 lg:hidden"><Image src="/logo-escura.png" alt="Trilink" width={128} height={36} className="h-6 w-auto max-w-full object-contain dark:hidden"/><Image src="/logo-clara.png" alt="Trilink" width={128} height={36} className="hidden h-6 w-auto max-w-full object-contain dark:block"/><span className="truncate text-[10px] text-muted-foreground">Syspro ERP</span></Link>
+            <Link href={criarLinkComEmpresa(destinoInicial)} prefetch={false} aria-label="Trilink — início, Syspro Reports" className="flex min-h-11 min-w-0 flex-col justify-center gap-0.5 lg:hidden"><InstitutionalLogo eager className="h-6" /><span className="truncate text-[10px] text-muted-foreground">Syspro Reports</span></Link>
 
             {/* Breadcrumb Elegante com Truncate */}
             <div className="hidden lg:flex items-center gap-2 text-xs min-w-0 truncate">
@@ -376,8 +415,8 @@ function AppShellContent({
         <BuildUpdateNotice />
 
         {/* Área de Visualização do Conteúdo */}
-        <main className="app-shell-main min-h-0 flex-1 overflow-y-auto p-3 sm:p-5 lg:p-6 pb-4 lg:pb-6 flex flex-col justify-between">
-          <div className="w-full min-w-0 flex-1">
+        <main className="app-shell-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-3 sm:p-5 lg:p-6 pb-4 lg:pb-6 flex flex-col justify-between">
+          <div className="w-full min-w-0 max-w-full flex-1">
             {children}
           </div>
 
@@ -391,22 +430,22 @@ function AppShellContent({
         <nav aria-label="Navegação rápida" className="no-print flex shrink-0 items-stretch justify-around border-t border-linha bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
           {linksGerais.filter(item => ["/dashboard", "/vendas", "/estoque"].includes(item.href)).map(({href,label,icon:Icone}) => (
             <Link prefetch={false} key={href} href={criarLinkComEmpresa(href)} aria-current={pathname === href ? "page" : undefined}
-              className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname === href ? "font-semibold text-primary" : "text-muted-foreground"}`}>
+              className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs ${pathname === href ? "font-semibold text-primary" : "text-muted-foreground"}`}>
               <Icone aria-hidden className={`size-5 ${pathname === href ? corDominio(href) : ""}`} strokeWidth={pathname === href ? 2.5 : 1.75} />
               {href === "/dashboard" ? "Início" : label}
             </Link>
           ))}
           {podeVerRelatorios ? (
-            <Link prefetch={false} href={criarLinkComEmpresa("/financeiro/receber")} aria-current={pathname.startsWith("/financeiro") ? "location" : undefined} className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname.startsWith("/financeiro") ? "font-semibold text-primary" : "text-muted-foreground"}`}><Wallet aria-hidden className="size-5"/>Financeiro</Link>
+            <Link prefetch={false} href={criarLinkComEmpresa("/financeiro/receber")} aria-current={pathname.startsWith("/financeiro") ? "location" : undefined} className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs ${pathname.startsWith("/financeiro") ? "font-semibold text-primary" : "text-muted-foreground"}`}><Wallet aria-hidden className="size-5"/>Financeiro</Link>
           ) : podeVerAlgumRelatorio ? (
             <Link prefetch={false} href={criarLinkComEmpresa(destinoRelatorios)} aria-current={pathname.startsWith("/relatorios") ? "location" : undefined}
-              className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs ${pathname.startsWith("/relatorios") ? "font-semibold text-primary" : "text-muted-foreground"}`}>
+              className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs ${pathname.startsWith("/relatorios") ? "font-semibold text-primary" : "text-muted-foreground"}`}>
               <BarChart3 aria-hidden className="size-5" /> Análises
             </Link>
           ) : null}
           <button ref={abrirMenuRef} type="button" aria-expanded={mobileOpen} aria-haspopup="dialog"
             onClick={() => setMobileOpen(true)}
-            className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs text-muted-foreground">
+            className="flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs text-muted-foreground">
             <Ellipsis aria-hidden className="size-5" /> Mais
           </button>
         </nav>

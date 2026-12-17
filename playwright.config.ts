@@ -10,8 +10,8 @@ process.env.BETTER_AUTH_URL = baseURL;
 process.env.BETTER_AUTH_SECRET = "e2e-local-secret-with-at-least-32-characters";
 // E2E must never use a customer database, even when DATABASE_URL is inherited.
 process.env.DATABASE_URL = "file:./e2e.db";
-process.env.SEED_ADMIN_EMAIL ??= "e2e@trilink.local";
-process.env.SEED_ADMIN_PASSWORD ??= "e2e-senha-forte-123";
+process.env.SEED_ADMIN_EMAIL = "e2e@trilink.local";
+process.env.SEED_ADMIN_PASSWORD = "e2e-senha-forte-123";
 
 export default defineConfig({
   testDir: "./e2e",

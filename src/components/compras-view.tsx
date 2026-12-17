@@ -26,7 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import { formatarDataInputParaBR } from "@/lib/vendas";
-import { exportarParaCSV } from "@/lib/exportar-csv";
+import { prepararArquivoCsv } from "@/lib/exportar-csv";
 import { COLUNAS_EXPORTACAO_COMPRAS, montarLinhasExportacaoCompras } from "@/lib/exportar-compras";
 import {
   CRITERIOS_ORDENACAO_COMPRAS,
@@ -216,19 +216,19 @@ export function ComprasView({
     };
   }, [itensFiltrados, alvoDias]);
 
-  function exportarExcel() {
+  function prepararCsvCompras() {
     if (loading || erro || !periodoConsultado) return;
     if (itensFiltrados.length === 0) {
       toast.error("Nada para exportar com os filtros atuais.");
       return;
     }
     const periodo = `${periodoConsultado.inicial}_a_${periodoConsultado.final}`;
-    exportarParaCSV(
+    return prepararArquivoCsv(
       `analise-compras-${empresaNome.replace(/[^\w-]+/g, "-").toLowerCase()}-${periodo}`,
       [...COLUNAS_EXPORTACAO_COMPRAS],
       montarLinhasExportacaoCompras(itensFiltrados, alvoDias),
     );
-    toast.success(`${itensFiltrados.length} produto(s) exportado(s).`);
+
   }
 
   // paginação agora é responsabilidade do ReportTable
@@ -244,7 +244,7 @@ export function ComprasView({
             referenciaCorte ? `Projeção com dias encerrados até ${referenciaCorte.base} · totais incluem ${referenciaCorte.hoje}` : null,
           ].filter(Boolean).join(" · ")}
         />
-        <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
+        <SearchToolbar recolherMobile filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
       {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && (
@@ -432,7 +432,7 @@ export function ComprasView({
                   stickyFirst
                   acoesExtras={
                     <ExportDropdown
-                      onExportarCsv={exportarExcel}
+                      prepararCsv={async () => prepararCsvCompras()}
                       disabled={loading || !!erro || itensFiltrados.length === 0}
                       label="Exportar CSV"
                     />

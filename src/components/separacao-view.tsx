@@ -35,8 +35,9 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
   const resumo = useMemo(()=>resumirOperacaoSeparacao(base),[base]);
   const cobertura = useMemo(()=>coberturaPedidos(base),[base]);
   return <ReportContext.Provider value={{titulo:"Separação",preferenceScope:`separacao:${empresaId}`,contexto:{empresaNome,quantidadeEmpresas:1,periodo:periodoConsultado??periodo}}}><ReportVisaoProvider><div className="flex min-w-0 flex-col gap-3">
-    <PageHeader titulo="Separação" meta={empresaNome}/>
-    <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading}/>}/>
+    <PageHeader titulo="Separação" meta={periodoConsultado ? `${empresaNome} · ${periodoConsultado.inicial} a ${periodoConsultado.final}` : empresaNome}/>
+    <SearchToolbar recolherMobile filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading}/>}/>
+    {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Período alterado. Consulte para atualizar os resultados.</p>}
     {erro ? <FeedbackState variant="error" title={rotaNaoLiberada?"Rota ainda não liberada":"Falha na consulta"} description={erro} onRetry={()=>consultar()}/> : null}
     {loading ? <FeedbackState variant="loading" title="Consultando pedidos"/> : !erro && periodoConsultado ? <>
       <MetricsStrip itens={[
@@ -67,7 +68,7 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
         {id:"efetivo",header:"Efetivo (min)",kind:"number",value:p=>analisarSeparacao(p).efetivo,cell:p=>numero(analisarSeparacao(p).efetivo)},
         {id:"ciclo",header:"Venda → separado (min)",kind:"number",value:p=>analisarSeparacao(p).ciclo,cell:p=>numero(analisarSeparacao(p).ciclo)},
         {id:"complexidade",header:"Complexidade",kind:"name",value:p=>analisarSeparacao(p).complexidade,cell:p=>analisarSeparacao(p).complexidade}
-      ]}/> : <ReportTable caption="Separação — Sintético" exportObservacoes="Concluídos por separador. Tempos efetivos e produtividade exigem início e quantidades registrados; ausência não equivale a zero." unavailableColumnIds={ranking.some(p=>p.medidos>0)?[]:["medidos","itens","tempo","produtividade"]} preferenceId={`separacao-ranking:${empresaId}`} data={ranking} rowKey={p=>p.chave} columns={[
+      ]}/> : <ReportTable listaDisponivel caption="Separação — Sintético" exportObservacoes="Concluídos por separador. Tempos efetivos e produtividade exigem início e quantidades registrados; ausência não equivale a zero." unavailableColumnIds={ranking.some(p=>p.medidos>0)?[]:["medidos","itens","tempo","produtividade"]} preferenceId={`separacao-ranking:${empresaId}`} data={ranking} rowKey={p=>p.chave} columns={[
         {id:"separador",header:"Separador",kind:"name",value:p=>p.separador,cell:p=><button type="button" className="hover:underline" onClick={()=>{setResponsavel(p.chave);setSituacao("concluidos");setBusca("");setVisao("analitico");}}>{p.separador}</button>},
         {id:"pedidos",header:"Concluídos",kind:"number",value:p=>p.pedidos,cell:p=>numero(p.pedidos)},
         {id:"ciclo",header:"Venda → separado (min)",kind:"number",value:p=>p.mediaCiclo,cell:p=>formatarDuracaoMinutos(p.mediaCiclo)},

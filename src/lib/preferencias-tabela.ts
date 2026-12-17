@@ -6,6 +6,7 @@ export const chaveTabelaSchema = z.string().min(1).max(300);
 export const configuracaoTabelaSchema = z.object({
   sort: z.object({ id: idColuna, descending: z.boolean() }).nullable(),
   size: z.number().int().refine(n => OPCOES_PAGINACAO.some(v => v === n)),
+  modoVisualizacao: z.enum(["tabela", "lista"]).optional(),
   density: z.enum(["compacta", "confortavel"]),
   hiddenColumnIds: z.array(idColuna).max(200),
   ordemColunas: z.array(idColuna).max(200),

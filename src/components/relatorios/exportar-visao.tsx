@@ -1,7 +1,7 @@
 import { nomeArquivoRelatorio, projetarExportacaoEmpresa } from "@/lib/report-company-scope";
 import { toast } from "sonner";
 import { ExportDropdown } from "@/components/export-dropdown";
-import { exportarParaCSV } from "@/lib/exportar-csv";
+import { prepararArquivoCsv } from "@/lib/exportar-csv";
 import type { exportarPdfAnalitico } from "@/lib/pdf-export";
 
 export type ContextoExportacao = Parameters<
@@ -61,7 +61,7 @@ export function ExportarVisao({
     const campos = [...metadados, ...(incluirObservacoes && observacoes ? [["Observações", observacoes]] : [])];
     return { colunas: [...projecao.colunas, ...campos.map(c=>c[0])], linhas: projecao.linhas.map(l=>[...l,...campos.map(c=>c[1])]) };
   }
-  async function pdf(modo: "download" | "imprimir" | "arquivo") {
+  async function pdf(modo: "imprimir" | "arquivo") {
     try {
       const dados = projetar(coletar());
       const { exportarPdfAnalitico } = await import("@/lib/pdf-export");
@@ -81,21 +81,20 @@ export function ExportarVisao({
   async function excel() {
     try {
       const dados = tabular(obterLinhasExcel ? obterLinhasExcel() : coletar(), true);
-      const { exportarParaXlsx } = await import("@/lib/exportar-xlsx");
-      exportarParaXlsx(nomeArquivo, dados.colunas, dados.linhas);
-      toast.success("Excel gerado.");
+      const { prepararArquivoXlsx } = await import("@/lib/exportar-xlsx");
+      return prepararArquivoXlsx(nomeArquivo, dados.colunas, dados.linhas);
     } catch { toast.error("Falha ao gerar Excel."); }
   }
   return (
     <ExportDropdown
-      extras={[{id:"xlsx",titulo:"Excel (.xlsx)",descricao:"",onSelect:()=>void excel()}, ...(extras ?? [])]}
+      extras={extras}
+      prepararExcel={excel}
       label={rotulo}
       disabled={(quantidade ?? linhas?.length ?? 0) === 0}
-      onExportarCsv={() => {
+      prepararCsv={async () => {
         try {
           const dados = tabular(coletar());
-          exportarParaCSV(nomeArquivo, dados.colunas, dados.linhas);
-          toast.success("CSV gerado.");
+          return prepararArquivoCsv(nomeArquivo, dados.colunas, dados.linhas);
         } catch {
           toast.error("Não foi possível gerar o CSV. Tente novamente.");
         }

@@ -4,7 +4,7 @@ import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type Re
 import { useTable, type RowData, functionalUpdate } from "@tanstack/react-table";
 import { reportFeatures, reportColumnDefs } from "@/lib/report-table-model";
 import { createPortal } from "react-dom";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, LayoutList, Table2 } from "lucide-react";
 import {
   TableBody,
   TableCell,
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { TablePagination } from "@/components/table-pagination";
 import { calcularPaginacao, tamanhoPaginaValido } from "@/lib/pagination";
+import { FeedbackState } from "@/components/feedback-state";
 import { TableEmptyState } from "@/components/table-empty-state";
 import { authClient } from "@/lib/auth-client";
 import { useTablePreferences } from "@/hooks/use-table-preferences";
@@ -29,6 +30,8 @@ import { Button } from "@/components/ui/button";
 import { TableControls } from "./table-controls";
 
 import { MIN_LARGURA, MAX_LARGURA, limitarLargura } from "@/lib/table-engine";
+
+const COLUNAS_VAZIAS: string[] = [];
 
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -50,7 +53,7 @@ export function ReportTableFrame({
       tabIndex={0}
       role="region"
       aria-label={label}
-      className="w-full min-w-0 overflow-x-auto overscroll-x-contain border-b border-linha focus-visible:outline-2 focus-visible:outline-primary print:overflow-visible"
+      className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain border-b border-linha focus-visible:outline-2 focus-visible:outline-primary print:overflow-visible"
     >
       <table className="w-full border-separate border-spacing-0 text-xs">
         {children}
@@ -81,8 +84,8 @@ export function ReportTable<T extends RowData>({
   pagination = true,
   showExport = true,
   controlesTabela = false,
-  hiddenColumnIds = [],
-  unavailableColumnIds = [],
+  hiddenColumnIds = COLUNAS_VAZIAS,
+  unavailableColumnIds = COLUNAS_VAZIAS,
   ordenacaoInicial = null,
   exportObservacoes,
   exportExtras,
@@ -95,6 +98,7 @@ export function ReportTable<T extends RowData>({
   detalheEm = "linha",
   tituloDetalhe,
   metaDetalhe,
+  listaDisponivel = false,
 }: {
   data: T[];
   columns: ReportColumn<T>[];
@@ -136,6 +140,8 @@ export function ReportTable<T extends RowData>({
   tituloDetalhe?: (row: T) => React.ReactNode;
   /** Linha de contexto sob o título do drawer. */
   metaDetalhe?: (row: T) => React.ReactNode;
+  /** Opt-in: células da tabela devem ser adequadas à leitura em lista. */
+  listaDisponivel?: boolean;
 }) {
   const report = useReportContext();
   const quantidadeEmpresas = report?.contexto.quantidadeEmpresas;
@@ -157,6 +163,7 @@ export function ReportTable<T extends RowData>({
   const preferencias = useTablePreferences({ usuarioId, preferenceKey, identidade: identidadePreferencia, columns, hiddenColumnIds, ordenacaoInicial });
   const { sort, size, density, visibleColumnIds, ordemColunas, larguras } = preferencias.estado;
   const { chaveCarregada } = preferencias;
+  const modoLista = listaDisponivel && preferencias.pronto && preferencias.estado.modoVisualizacao === "lista";
   const setSort = (valor: typeof sort) => preferencias.atualizar("sort", valor);
   const setSize = (valor: number) => preferencias.atualizar("size", valor);
   const setLarguras = (valor: Record<string, number> | ((v: Record<string, number>) => Record<string, number>)) => preferencias.atualizar("larguras", valor);
@@ -227,7 +234,7 @@ export function ReportTable<T extends RowData>({
   }
   const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.every(column => column.value);
   const temControles = Boolean(report) || controlesTabela;
-  const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles);
+  const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles || listaDisponivel);
   const modeloOrdenado = table.getSortedRowModel();
   const sorted = useMemo(() => modeloOrdenado.rows.map(row => row.original), [modeloOrdenado]);
   const totais = useMemo(() => resumo && sorted.length ? resumo(sorted) : { label: `${sorted.length.toLocaleString("pt-BR")} ${label}`, itens: [] }, [sorted, resumo, label]);
@@ -272,7 +279,11 @@ export function ReportTable<T extends RowData>({
     <div className="flex min-w-0 flex-col gap-2">
       {caption && !barra && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
       {temBarra && (() => { const conteudo = (
-        <ReportToolbar acoes={acoes}>
+        <ReportToolbar acoes={acoes} compactarAcoes>
+          {listaDisponivel && <Button type="button" variant="outline" size="sm" className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9" aria-label={modoLista ? "Visualizar tabela" : "Visualizar lista"} title={modoLista ? "Visualizar tabela" : "Visualizar lista"} disabled={!preferenciasProntas} onClick={() => { preferencias.atualizar("modoVisualizacao", modoLista ? "tabela" : "lista"); setChaveDrawer(null); }}>
+            {modoLista ? <Table2 className="size-4" aria-hidden /> : <LayoutList className="size-4" aria-hidden />}
+            <span className="hidden sm:inline">{modoLista ? "Tabela" : "Lista"}</span>
+          </Button>}
           {podeExportar && report ? <ExportarVisao
               extras={exportExtras}
             titulo={`${report.titulo} - ${caption ?? headerText(columns[0]?.header)}`}
@@ -301,6 +312,29 @@ export function ReportTable<T extends RowData>({
           <Button type="button" variant="ghost" size="sm" onClick={preferencias.tentarNovamente}>Tentar novamente</Button>
         </div>
       )}
+      {listaDisponivel && modoLista && <section aria-label={caption ?? `Lista de ${label}`} className="min-w-0">
+        <div className="no-print flex flex-wrap items-center gap-2 pb-2">
+          <select disabled={!preferenciasProntas} aria-label="Ordenar lista por" className="min-h-11 min-w-0 max-w-full rounded-md border bg-background px-2 text-base sm:text-sm" value={sort && visibleColumns.some(c => c.id === sort.id && c.value) ? sort.id : ""} onChange={e => {setSort(e.target.value ? {id:e.target.value,descending:false} : null);setPage(1);}}>
+            <option value="">Ordem padrão</option>
+            {visibleColumns.filter(c => c.value).map(c => <option key={c.id} value={c.id}>{headerText(c.header)}</option>)}
+          </select>
+          {sort && visibleColumns.some(c => c.id === sort.id && c.value) && <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => {setSort({...sort,descending:!sort.descending});setPage(1);}}>{sort.descending ? "Decrescente" : "Crescente"}</Button>}
+        </div>
+        {rows.length ? <ul className="divide-y divide-linha">{rows.map((registro,rowIndex) => {
+          const row = registro.original;
+          const chave = rowKey(row,registro.index);
+          return <li key={chave} className="min-w-0 py-2">
+            <dl className="grid min-w-0 gap-x-3 gap-y-1.5 sm:grid-cols-2">
+              {visibleColumns.map(column => <div key={column.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-baseline gap-2 text-xs">
+                <dt className="text-muted-foreground [overflow-wrap:anywhere]">{headerText(column.header)}</dt>
+                <dd className="min-w-0 text-right [overflow-wrap:anywhere]">{column.cell(row,rowIndex)}</dd>
+              </div>)}
+            </dl>
+            {renderDetalhe && <Button type="button" variant="ghost" size="sm" className="no-print mt-1 min-h-11" aria-haspopup="dialog" onClick={() => setChaveDrawer(chave)}>Abrir detalhe</Button>}
+          </li>;
+        })}</ul> : <FeedbackState variant="empty" title="Nenhum resultado" description="Ajuste os filtros." compact />}
+      </section>}
+      {!modoLista && <div className="min-w-0">
       <ReportTableFrame label={caption ?? `Tabela de ${label}`}>
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         <TableHeader className="bg-[var(--superficie-baixa)]">
@@ -489,6 +523,7 @@ export function ReportTable<T extends RowData>({
           />}
         </TableBody>
       </ReportTableFrame>
+      </div>}
       {totais && (!pagination || (totais.itens?.length ?? 0) > 0) ? (
         (() => {
           const r = totais;
@@ -508,7 +543,7 @@ export function ReportTable<T extends RowData>({
           );
         })()
       ) : null}
-      {renderDetalhe && detalheEm === "drawer" ? (
+      {renderDetalhe && (detalheEm === "drawer" || (listaDisponivel && modoLista)) ? (
         <Drawer
           aberto={linhaDrawer !== undefined}
           onOpenChange={(aberto) => {

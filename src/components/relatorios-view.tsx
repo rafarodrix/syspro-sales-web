@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import { erroPeriodo } from "@/lib/periodo";
 import { REPORT_DEFINITIONS } from "./relatorios/report-definitions";
 import { Star } from "lucide-react";
+import { useReportFavorites } from "@/components/report-favorites";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import {
   consolidarProdutosVenda,
@@ -192,15 +193,8 @@ export function RelatoriosView({
     carregarComparacaoInicial && initialPeriodoAnterior && empresaId ? { empresaId, periodo: initialPeriodoAnterior } : undefined,
   );
   const [abaAtiva] = useState(abaInicial || "curva-abc");
-  const [visaoFavorita, setVisaoFavorita] = useState(false);
-  const favoriteKey = `syspro:favorite-report:${userId}:${abaAtiva}`;
-  useEffect(() => {
-    let ativo = true;
-    queueMicrotask(() => {
-      if (ativo) { try { setVisaoFavorita(localStorage.getItem(favoriteKey) === "1"); } catch { setVisaoFavorita(false); } }
-    });
-    return () => { ativo = false; };
-  }, [favoriteKey]);
+  const preferenciasFavoritos = useReportFavorites();
+  const visaoFavorita = preferenciasFavoritos?.favoritos.includes(abaAtiva) ?? false;
   const vendasClientes = useMemo(
     () => (abaAtiva === "clientes" ? normalizarClientes(vendas) : []),
     [vendas, abaAtiva],
@@ -1000,26 +994,17 @@ export function RelatoriosView({
           meta={<>{rotuloEmpresa} · {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}{consultadoEm ? ` · ${consultadoEm.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}` : ""}</>}
           acoes={
             <Button type="button" size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" aria-pressed={visaoFavorita} aria-label={visaoFavorita?"Remover favorito":"Favoritar visão"} title={visaoFavorita?"Remover favorito":"Favoritar visão"}
-              onClick={() => {
-                const proximo = !visaoFavorita;
-                try {
-                  if (proximo) localStorage.setItem(favoriteKey, "1");
-                  else localStorage.removeItem(favoriteKey);
-                  setVisaoFavorita(proximo);
-                } catch {
-                  toast.error("Não foi possível salvar a preferência neste navegador.");
-                }
-              }}>
+              disabled={!preferenciasFavoritos?.pronto} onClick={() => preferenciasFavoritos?.alternar(abaAtiva)}>
               <Star className={`size-4 ${visaoFavorita ? "fill-current text-atencao" : ""}`} aria-hidden="true" />
               
             </Button>
           }
         />
-        <SearchToolbar filtros={<>
+        <SearchToolbar recolherMobile filtros={<>
           <DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} compact persistirCookie={false} />
           {abaAtiva !== "margens" && <ComparacaoPeriodo periodo={periodo} modo={modoComparacao} personalizado={comparacaoPersonalizada} onModo={setModoComparacao} onPersonalizado={setComparacaoPersonalizada} loading={loading} />}
         </>}
-        acoes={<Button type="button" size="sm" className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>{loading ? "Consultando..." : "Consultar"}</Button>}
+        acoes={<Button type="button" size="sm" className="min-h-11 sm:min-h-9" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>{loading ? "Consultando..." : "Consultar"}</Button>}
         />
         <div className="space-y-1 empty:hidden">
             {periodo.inicial !== periodoConsultado.inicial ||

@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Syspro ERP | Trilink",
-    short_name: "Syspro ERP",
+    name: "Syspro Reports | Trilink",
+    short_name: "Syspro Reports",
     description: "Visão 360° e inteligência empresarial com dados do Syspro ERP",
     lang: "pt-BR",
     start_url: "/",
