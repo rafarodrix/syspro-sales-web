@@ -31,6 +31,8 @@ import { TableControls } from "./table-controls";
 
 import { MIN_LARGURA, MAX_LARGURA, limitarLargura } from "@/lib/table-engine";
 
+const COLUNAS_VAZIAS: string[] = [];
+
 function headerText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(headerText).join("");
@@ -82,8 +84,8 @@ export function ReportTable<T extends RowData>({
   pagination = true,
   showExport = true,
   controlesTabela = false,
-  hiddenColumnIds = [],
-  unavailableColumnIds = [],
+  hiddenColumnIds = COLUNAS_VAZIAS,
+  unavailableColumnIds = COLUNAS_VAZIAS,
   ordenacaoInicial = null,
   exportObservacoes,
   exportExtras,

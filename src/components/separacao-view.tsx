@@ -35,8 +35,9 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
   const resumo = useMemo(()=>resumirOperacaoSeparacao(base),[base]);
   const cobertura = useMemo(()=>coberturaPedidos(base),[base]);
   return <ReportContext.Provider value={{titulo:"Separação",preferenceScope:`separacao:${empresaId}`,contexto:{empresaNome,quantidadeEmpresas:1,periodo:periodoConsultado??periodo}}}><ReportVisaoProvider><div className="flex min-w-0 flex-col gap-3">
-    <PageHeader titulo="Separação" meta={empresaNome}/>
+    <PageHeader titulo="Separação" meta={periodoConsultado ? `${empresaNome} · ${periodoConsultado.inicial} a ${periodoConsultado.final}` : empresaNome}/>
     <SearchToolbar recolherMobile filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading}/>}/>
+    {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Período alterado. Consulte para atualizar os resultados.</p>}
     {erro ? <FeedbackState variant="error" title={rotaNaoLiberada?"Rota ainda não liberada":"Falha na consulta"} description={erro} onRetry={()=>consultar()}/> : null}
     {loading ? <FeedbackState variant="loading" title="Consultando pedidos"/> : !erro && periodoConsultado ? <>
       <MetricsStrip itens={[

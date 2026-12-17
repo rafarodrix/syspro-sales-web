@@ -106,3 +106,11 @@ Inventariar consumidores de SearchToolbar, DataFilterBar, ReportToolbar, ReportT
 - FINALCORE01: comparação 09d0402...adba0cb indica 22 commits à frente, 10 arquivos alterados, concentrados em ferramentas de adoção, verificação e qualidade. Pin e lockfile preservados até qualificação local. Não declarar sincronizado.
 - FINALUI06: identificar e unificar favoritos da tela de relatório e atalhos locais antes de persistência no servidor; não criar mais um armazenamento paralelo.
 - FINALUI08, FINALPWA01/03 e FINALPERF02 permanecem abertos para auditoria e implementação. Nenhuma homologação executada.
+
+### Fechamento — revisão após sincronização do Core
+- FINALCORE01: c39e4c6 atualizou pacote e lockfile para adba0cbf9ab63093b3ff82dd1cfe3fd6d98bbf3e; instalação local reportada sem vulnerabilidades. Qualificação integral ainda pendente.
+- FINALUI01–05: toolbars responsivas nos módulos operacionais; resumo do período efetivamente consultado em produção, financeiro, entregas e separação; lista opt-in para consumidores compatíveis.
+- FINALUI08/FINALPERF02: cache manual do cliente e diálogo PDF legado excluídos; callbacks de exportação substituídos; tabela/lista não montam simultaneamente; arrays vazios padrão estáveis. Cache do servidor preservado.
+- FINALUI06: favoritos persistidos no servidor; migração local e recentes separados. Concorrência entre dispositivos a homologar.
+- FINALPWA01–03/FINALPERF01: worker em espera, eventos de sessão entre abas, diálogo compartilhado e logo institucional único. Testes físicos e medições pendentes.
+- Revisão estática parcial por arquivos; não houve execução do compilador, auditoria integral de referências ou testes nesta rodada. Manter PR draft, sem merge/deploy; validar localmente em lote antes de aprovação.

@@ -91,11 +91,12 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo="Produção"
-          meta="Previsto x produzido por produto e operador (rota producao do Syspro)"
+          meta={dados ? `${dados.empresaNome} · ${formatarDataInputParaBR(dados.periodo.inicial)} a ${formatarDataInputParaBR(dados.periodo.final)}` : "Previsto x produzido por produto e operador"}
         />
         <SearchToolbar recolherMobile filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
+      {!loading && !erro && dados && (periodo.inicial !== dados.periodo.inicial || periodo.final !== dados.periodo.final) && <p role="status" className="text-xs text-muted-foreground">Período alterado. Consulte para atualizar os resultados.</p>}
       {erro ? (
         <FeedbackState
           variant={naoAutorizada ? "empty" : "error"}

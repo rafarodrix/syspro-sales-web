@@ -186,7 +186,7 @@ export function TitulosView({
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo={titulo}
-          meta="Títulos com vencimento no período consultado · valores do Syspro, sem recálculo"
+          meta={dados && consultado ? `${dados.empresaNome} · Vencimentos de ${formatarDataInputParaBR(consultado.inicial)} a ${formatarDataInputParaBR(consultado.final)}` : "Títulos por vencimento · valores do Syspro, sem recálculo"}
         />
 
         <SearchToolbar recolherMobile filtros={<>

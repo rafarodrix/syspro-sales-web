@@ -188,6 +188,7 @@ export function EntregasView({
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo="Entregas"
+          meta={periodoConsultado ? `${empresaNome} · ${periodoConsultado.inicial} a ${periodoConsultado.final}` : empresaNome}
         />
         <SearchToolbar recolherMobile filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
