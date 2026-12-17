@@ -16,6 +16,7 @@ import {
   KeyRound,
   LogOut,
 } from "lucide-react";
+import { ReportFavoritesProvider, useReportFavorites } from "@/components/report-favorites";
 import { salvarWorkspace } from "@/app/actions/workspace";
 import { PreferenceQueue } from "@/lib/preference-queue";
 import { toast } from "sonner";
@@ -86,7 +87,7 @@ function AuthenticatedShell(props: AppShellProps) {
     window.addEventListener("storage", revogar);
     return () => window.removeEventListener("storage", revogar);
   }, [client]);
-  return <QueryClientProvider client={client}><AppShellContent {...props}/></QueryClientProvider>;
+  return <QueryClientProvider client={client}><ReportFavoritesProvider userId={props.userId} role={props.userRole}><AppShellContent {...props}/></ReportFavoritesProvider></QueryClientProvider>;
 }
 
 function AppShellContent({
@@ -163,11 +164,12 @@ function AppShellContent({
     if (atalhos?.chave !== chaveAtalhos) return;
     try { localStorage.setItem(chaveAtalhos,JSON.stringify({favoritos:atalhos.favoritos,recentes:atalhos.recentes})); } catch { /* armazenamento indisponível */ }
   }, [atalhos,chaveAtalhos]);
-  const favoritos = atalhos?.chave === chaveAtalhos ? atalhos.favoritos : [];
+  const preferenciasFavoritos = useReportFavorites();
+  const favoritos = preferenciasFavoritos?.favoritos ?? [];
   const recentes = atalhos?.chave === chaveAtalhos ? atalhos.recentes : [];
   function renderAtalhos() {
     return <section aria-label="Atalhos de relatórios" className="space-y-2">
-      {atualId && atalhos?.chave === chaveAtalhos && <Button type="button" variant="outline" className="min-h-11 w-full justify-start" aria-pressed={favoritos.includes(atualId)} onClick={()=>setAtalhos(v=>v?.chave===chaveAtalhos?{...v,favoritos:v.favoritos.includes(atualId)?v.favoritos.filter(id=>id!==atualId):[atualId,...v.favoritos].slice(0,12)}:v)}><Star aria-hidden className={favoritos.includes(atualId)?"fill-current size-4":"size-4"}/>{favoritos.includes(atualId)?"Remover dos favoritos":"Favoritar relatório"}</Button>}
+      {atualId && preferenciasFavoritos?.pronto && <Button type="button" variant="outline" className="min-h-11 w-full justify-start" aria-pressed={favoritos.includes(atualId)} onClick={()=>preferenciasFavoritos.alternar(atualId)}><Star aria-hidden className={favoritos.includes(atualId)?"fill-current size-4":"size-4"}/>{favoritos.includes(atualId)?"Remover dos favoritos":"Favoritar relatório"}</Button>}
       {([["Favoritos",favoritos],["Recentes",recentes]] as const).map(([titulo,ids])=>{
         const links = ids.flatMap(id=>permitidos.filter(item=>item.id===id));
         return links.length ? <div key={titulo}><p className="text-xs font-medium text-muted-foreground">{titulo}</p>{links.map(item=><Link key={item.id} prefetch={false} href={criarLinkComEmpresa(item.href)} className="flex min-h-11 items-center gap-2 rounded-md px-2 text-xs hover:bg-muted"><item.icone className="size-4 shrink-0" aria-hidden/>{item.label}</Link>)}</div> : null;
