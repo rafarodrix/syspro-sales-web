@@ -1,3 +1,4 @@
+import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
 import { CreditCard, FileText } from "lucide-react";
@@ -139,6 +140,10 @@ export function AbaFinanceiro({ relatorioFinanceiro, vendas }: AbaFinanceiroProp
         {seletorVisao}
         </ReportBarraVisao>
 
+      {visao !== "mix" && itens.length > 0 && <MetricsStrip itens={[
+        {rotulo: exibePagamentos ? "Forma predominante" : "Modelo predominante", valor: itens[0].nome, detalhe: formatarPercentual(itens[0].percentual, 1), definicao: "Categoria com maior faturamento na dimensão selecionada."},
+        {rotulo: exibePagamentos ? "Formas utilizadas" : "Modelos utilizados", valor: formatarNumero(itens.filter(i => i.pedidos > 0).length, 0), definicao: "Categorias com documentos no período consultado."},
+      ]}/>}
       {visao === "mix" ? (
         <VisaoComposicaoVendas vendas={vendas} visao="financeiro" />
       ) : (
