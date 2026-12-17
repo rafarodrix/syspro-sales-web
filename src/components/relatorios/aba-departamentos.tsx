@@ -12,7 +12,15 @@ import {
 } from "@/lib/formatters";
 import { identidadeItem } from "@/lib/report-commercial-identity";
 import { analiseDepartamentos, consolidarProdutosVenda } from "@/lib/vendas";
-import type { ItemDepartamentoAnalise } from "@/lib/vendas";
+import type { ItemDepartamentoAnalise, ProdutoConsolidado } from "@/lib/vendas";
+import type { ItemDimensaoFaturamento } from "@/lib/comparativo-dimensao";
+
+function dimensaoComparavel(d: ItemDepartamentoAnalise): ItemDimensaoFaturamento {
+  return { nome:d.nome, faturamento:d.faturamento, metricas:{ pedidos:d.pedidos, ticket:d.pedidos > 0 ? d.ticketMedio : null, lucro:d.coberturaCusto > 0 ? d.lucroBruto : null, margem:d.coberturaCusto > 0 ? d.margemBruta : null } };
+}
+function produtoComparavel(p: ProdutoConsolidado): ItemDimensaoFaturamento & { busca:string } {
+  return { chave:p.chave, nome:[p.produto || "Sem descrição", p.codigo || p.id, p.empresaNome].filter(Boolean).join(" · "), busca:[p.codigo,p.id,p.produto,p.departamento,p.empresaNome].filter(Boolean).join(" "), faturamento:p.faturamento, metricas:{ quantidade:p.quantidade, lucro:p.coberturaCusto > 0 ? p.lucroBruto : null, margem:p.coberturaCusto > 0 ? p.margemBruta : null } };
+}
 import { DataBarPercent } from "./data-bar-percent";
 import { ReportViewSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
@@ -80,12 +88,12 @@ export function AbaDepartamentos({
   const dimensao = visao === "marcas" ? "Marca" : visao === "departamentos" ? "Departamento" : "Produto";
   const itensAnteriores = useMemo(() => {
     if (!comparar || !comparacaoDisponivel) return [];
-    if (visao === "departamentos") return deptosAnteriores.map(d => ({nome:d.nome,faturamento:d.faturamento}));
-    if (visao === "marcas") return analiseDepartamentos(vendasAnteriores, v => v.produto_marca?.trim() || "Sem marca informada").map(d => ({nome:d.nome,faturamento:d.faturamento}));
+    if (visao === "departamentos") return deptosAnteriores.map(dimensaoComparavel);
+    if (visao === "marcas") return analiseDepartamentos(vendasAnteriores, v => v.produto_marca?.trim() || "Sem marca informada").map(dimensaoComparavel);
     const escopo = selecionado ? vendasAnteriores.filter(v => (selecionado.tipo === "marca" ? (v.produto_marca?.trim() || "Sem marca informada") : (v.produto_departamento?.trim() || "Sem departamento")) === selecionado.nome) : vendasAnteriores;
-    return consolidarProdutosVenda(escopo).map(p => ({ chave:p.chave, nome:p.produto || "Sem descrição", busca:[p.codigo,p.id,p.produto,p.departamento,p.empresaNome].filter(Boolean).join(" "), faturamento:p.faturamento }));
+    return consolidarProdutosVenda(escopo).map(produtoComparavel);
   }, [comparar,comparacaoDisponivel,visao,deptosAnteriores,vendasAnteriores,selecionado]);
-  const itensAtuais = visao === "departamentos" ? deptosFiltrados.map(d => ({nome:d.nome,faturamento:d.faturamento})) : visao === "marcas" ? marcas.map(d => ({nome:d.nome,faturamento:d.faturamento})) : itensVisiveis.map(p => ({chave:p.chave,nome:p.produto || "Sem descrição",busca:[p.codigo,p.id,p.produto,p.departamento,p.empresaNome].filter(Boolean).join(" "),faturamento:p.faturamento}));
+  const itensAtuais = visao === "departamentos" ? deptosFiltrados.map(dimensaoComparavel) : visao === "marcas" ? marcas.map(dimensaoComparavel) : itensVisiveis.map(produtoComparavel);
   const seletorVisao = (
       <ReportViewSelector
         view={visao}
@@ -144,8 +152,9 @@ export function AbaDepartamentos({
       {comparar && <VisaoComparativoDimensao
           key={visao}
           rotuloDimensao={dimensao}
+          metricas={visao === "sintetico" ? ["quantidade","lucro","margem"] : ["pedidos","ticket","lucro","margem"]}
           itensAtuais={itensAtuais}
-          itensAnteriores={itensAnteriores.filter(item => !busca.trim() || (("busca" in item ? item.busca : item.nome) || "").toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR")))}
+          itensAnteriores={itensAnteriores.filter(item => !busca.trim() || (("busca" in item && typeof item.busca === "string" ? item.busca : item.nome) || "").toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR")))}
           comparacaoDisponivel={comparacaoDisponivel}
           rotuloPeriodoAnterior={rotuloPeriodoAnterior}
         />}
