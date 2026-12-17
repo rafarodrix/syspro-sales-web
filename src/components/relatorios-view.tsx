@@ -1102,6 +1102,8 @@ export function RelatoriosView({
                 {/* Visão de resultados */}
                 {abaAtiva === "curva-abc" && (
                   <AbaCurvaABC
+                    empresaId={empresaId}
+                    vendasAnteriores={vendasAnteriores}
                     relatorioABC={relatorioABC}
                     metrica={metricaCurvaABC}
                     onMetricaChange={setMetricaCurvaABC}
