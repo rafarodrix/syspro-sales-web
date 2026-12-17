@@ -150,7 +150,6 @@ export function ReportTable<T extends RowData>({
   const [detalhesAbertos, setDetalhesAbertos] = useState<Record<string, boolean>>({});
   const [chaveDrawer, setChaveDrawer] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [modoLista, setModoLista] = useState(false);
   const [arraste, setArraste] = useState<{ identidade: string; id: string; largura: number } | null>(null);
   const gesto = useRef<{ identidade: string; id: string; ponteiro: number; x: number; largura: number } | null>(null);
   const preferenceKey = report
@@ -162,13 +161,14 @@ export function ReportTable<T extends RowData>({
   const preferencias = useTablePreferences({ usuarioId, preferenceKey, identidade: identidadePreferencia, columns, hiddenColumnIds, ordenacaoInicial });
   const { sort, size, density, visibleColumnIds, ordemColunas, larguras } = preferencias.estado;
   const { chaveCarregada } = preferencias;
+  const modoLista = listaDisponivel && preferencias.pronto && preferencias.estado.modoVisualizacao === "lista";
   const setSort = (valor: typeof sort) => preferencias.atualizar("sort", valor);
   const setSize = (valor: number) => preferencias.atualizar("size", valor);
   const setLarguras = (valor: Record<string, number> | ((v: Record<string, number>) => Record<string, number>)) => preferencias.atualizar("larguras", valor);
   useEffect(() => {
     let vigente = true;
     queueMicrotask(() => {
-      if (vigente) { setPage(1); setChaveDrawer(null); setDetalhesAbertos({}); setModoLista(false); }
+      if (vigente) { setPage(1); setChaveDrawer(null); setDetalhesAbertos({}); }
     });
     return () => { vigente = false; };
   }, [identidadePreferencia, chaveCarregada]);
@@ -278,7 +278,7 @@ export function ReportTable<T extends RowData>({
       {caption && !barra && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
       {temBarra && (() => { const conteudo = (
         <ReportToolbar acoes={acoes}>
-          {listaDisponivel && <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9" aria-label={modoLista ? "Visualizar tabela" : "Visualizar lista"} title={modoLista ? "Visualizar tabela" : "Visualizar lista"} onClick={() => { setModoLista(v => !v); setChaveDrawer(null); }}>
+          {listaDisponivel && <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9" aria-label={modoLista ? "Visualizar tabela" : "Visualizar lista"} title={modoLista ? "Visualizar tabela" : "Visualizar lista"} disabled={!preferenciasProntas} onClick={() => { preferencias.atualizar("modoVisualizacao", modoLista ? "tabela" : "lista"); setChaveDrawer(null); }}>
             {modoLista ? <Table2 className="size-4" aria-hidden /> : <LayoutList className="size-4" aria-hidden />}
             <span className="hidden sm:inline">{modoLista ? "Tabela" : "Lista"}</span>
           </Button>}

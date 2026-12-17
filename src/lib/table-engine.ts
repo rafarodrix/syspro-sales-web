@@ -40,6 +40,7 @@ export function reconciliarPreferencias<T>(
   return {
     sort: saved?.sort === null ? null : saved?.sort && columns.some(c => c.id === saved.sort?.id && typeof c.value === "function") ? saved.sort : ordenacaoInicial,
     size: tamanhoPaginaValido(saved?.size),
+    modoVisualizacao: saved?.modoVisualizacao ?? "tabela" as const,
     density: saved?.density ?? "confortavel" as const,
     ordemColunas: [...new Set([...ordem, ...ids])],
     visibleColumnIds: visiveis.length ? visiveis : ids,

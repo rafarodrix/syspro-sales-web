@@ -23,7 +23,7 @@ export function VisaoAbcXyz({vendas,periodo,busca,classe}:{vendas:VendaComEmpres
  {!base.length?<p role="status" className="text-sm text-muted-foreground">Sem histórico suficiente ou produtos comparáveis.</p>:<>
  <div className="grid grid-cols-3 gap-2">{["A","B","C"].flatMap(a=>["X","Y","Z"].map(z=><button type="button" key={a+z} className="min-h-11 rounded-md border border-linha p-2 text-xs" aria-pressed={xyz===z} onClick={()=>setXyz(v=>v===z?"todos":z)}>{a}{z} · {base.filter(i=>i.abc===a&&i.xyz===z).length}</button>))}</div>
  <label className="text-xs">Variabilidade <select className="min-h-11 rounded-md border border-linha bg-background px-2" value={xyz} onChange={e=>setXyz(e.target.value)}><option value="todos">Todas</option>{["X","Y","Z"].map(z=><option key={z}>{z}</option>)}</select></label>
- <ReportTable caption="Matriz ABC/XYZ de vendas observadas" data={itens} rowKey={i=>i.chave} columns={[
+ <ReportTable listaDisponivel caption="Matriz ABC/XYZ de vendas observadas" data={itens} rowKey={i=>i.chave} columns={[
  {id:"produto",header:"Produto",value:i=>i.produto,cell:i=>i.produto},{id:"codigo",header:"Código",value:i=>i.codigo,cell:i=>i.codigo},{id:"empresa",header:"Empresa",value:i=>i.empresaNome,cell:i=>i.empresaNome},{id:"classe",header:"ABC/XYZ",value:i=>i.abc+i.xyz,cell:i=>i.abc+i.xyz},{id:"media",header:"Média semanal",kind:"number",value:i=>i.media,cell:i=>formatarNumero(i.media,2)},{id:"cv",header:"Coef. variação",kind:"number",value:i=>i.cv,cell:i=>formatarNumero(i.cv,2)}]}/></>}
  </section>;
 }
