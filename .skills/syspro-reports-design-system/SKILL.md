@@ -9,6 +9,8 @@ A Engineering Quality e o perfil analytics-reporting são a autoridade transvers
 
 ## Roteiro seletivo
 
+Para interação adaptativa, consultar [mobile e acessibilidade](references/mobile-accessibility.md); para custo de renderização, [performance local](../syspro-erp-reports/references/frontend-performance.md).
+
 - Antes de criar componente, consultar o catálogo local e inventariar consumidores reais; reutilizar a primitiva existente. Não criar componente concorrente.
 - Para página, formulário ou tabela, selecionar somente o contrato pertinente do Core: [página](../engineering-quality/templates/page.md), [formulário](../engineering-quality/templates/form.md), [tabela](../engineering-quality/templates/data-table.md) e [UX](../engineering-quality/references/ui.md). Aplicar os fundamentos obrigatórios da Quality.
 - Para relatórios, consultar o contrato local de indicadores, filtros, totais, exportação e glossário; preservar a semântica de negócio e a coleção filtrada completa, sem inventar paginação remota.

@@ -81,7 +81,7 @@ Skills versionadas no repo (formato SKILL.md), referenciadas pelo `AGENTS.md`:
 
 - `SysproERP Reports` — arquitetura, estrutura, comandos e armadilhas do app
 - `syspro-api-exporta` — API de exportação do Syspro (URLs com/sem IIS, datas, campos)
-- `web-code-quality` — fluxo de desenvolvimento (questionar → arquitetar → implementar → revisar)
+- Referências locais de arquitetura, performance, testes, cache e ergonomia: consultar o roteamento em `AGENTS.md`; não são skills independentes.
 - `syspro-erp-reports-deploy` — instalação e atualização do standalone no cliente
 
 ## Fluxo de segurança

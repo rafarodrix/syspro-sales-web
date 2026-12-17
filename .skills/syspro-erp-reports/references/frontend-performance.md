@@ -1,13 +1,8 @@
----
-name: frontend-performance
-description: Use quando alterar renderização, consultas ou bundle das telas analíticas do Reports; não para ajustes visuais isolados.
----
-
 # Performance de frontend
 
 Antes de alterar APIs do framework, leia o guia correspondente em `node_modules/next/dist/docs/`.
 
-Aplicar [frontend](../engineering-quality/references/frontend.md) e [Next.js](../engineering-quality/references/profiles/nextjs.md) como referências canônicas; abaixo ficam os limites do Reports.
+Aplicar [frontend](../../engineering-quality/references/frontend.md) e [Next.js](../../engineering-quality/references/profiles/nextjs.md) como referências canônicas; abaixo ficam os limites do Reports.
 
 ## Decisões do projeto
 

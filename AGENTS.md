@@ -17,14 +17,18 @@ Este repo versiona skills próprias em `.skills/` (formato SKILL.md). Consulte-a
 
 - **`.skills/syspro-erp-reports/SKILL.md`** — arquitetura, estrutura, comandos e **armadilhas** do app. Leia antes de QUALQUER mudança de código.
 - **`.skills/syspro-api-exporta/SKILL.md`** — API de exportação do Syspro: URLs (com/sem IIS), datas DD/MM/AAAA, rotas, campos. Consulte ao mexer em consultas.
-- **`.skills/web-code-quality/SKILL.md`** — fronteiras locais de rotas, autorização e persistência; não carregar para teste focal.
-- **`.skills/frontend-performance/SKILL.md`** — boundaries React/Next, bundle, renderização e consultas pesadas.
-- **`.skills/mobile-accessibility/SKILL.md`** — responsividade, toque, teclado e validação mobile.
-- **`.skills/testing-ci/SKILL.md`** — runners, fixtures, banco E2E e CI do Reports; evidência genérica pertence a Quality.
 - **`.skills/syspro-reports-design-system/SKILL.md`** — identidade e componentes locais em alterações de UI; consultar docs/design-system.md.
-- **`.skills/scalability-observability/SKILL.md`** — concorrência Syspro, cache, SQLite, logs e critérios para Postgres/Nest.
 - **`.skills/syspro-erp-reports-deploy/SKILL.md`** — instalar/atualizar o app no servidor do cliente (PM2 + standalone + .env de produção).
 - **`.skills/syspro-mcp/SKILL.md`** — conectar o MCP do Syspro (endpoint `/syspro` :3333, auth Bearer GUID) ao Hermes/Grok/ChatGPT; guia completo em `.skills/syspro-mcp/guia-configuracao.md`.
+
+## Referências técnicas locais — sob demanda
+- Alteração de rotas, persistência ou fronteiras: [arquitetura local](.skills/syspro-erp-reports/references/architecture-local.md).
+- Renderização, bundle ou consultas analíticas: [performance](.skills/syspro-erp-reports/references/frontend-performance.md).
+- Layout adaptativo e ergonomia: [mobile e acessibilidade](.skills/syspro-reports-design-system/references/mobile-accessibility.md).
+- Runners, fixtures, E2E e CI: [testes locais](.skills/syspro-erp-reports/references/testing-ci.md).
+- Cache, concorrência Syspro e operação: [escalabilidade e observabilidade](.skills/syspro-erp-reports/references/scalability-observability.md).
+
+Estas referências não são skills independentes. Carregue somente as pertinentes; preserve as duas skills gerenciadas e as cinco especializações locais.
 
 ## Regras rápidas
 - **Navegador nunca chama a API do Syspro** — sempre via backend (`app/api/*`), que filtra por `empresa_codigo`.

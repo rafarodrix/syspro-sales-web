@@ -9,6 +9,13 @@ Aplicação **web local** (roda no servidor do cliente, não em nuvem) para cons
 
 **Produto:** `SysproERP Reports` (dev em `npm run dev`, porta 3000)
 
+## Referências locais por tarefa
+- Rotas, autorização e persistência: [arquitetura local](references/architecture-local.md).
+- Renderização e bundle: [performance](references/frontend-performance.md).
+- Testes e CI: [testes locais](references/testing-ci.md).
+- Consultas, cache e operação: [escalabilidade](references/scalability-observability.md).
+Carregar somente a referência pertinente; as regras transversais pertencem à Governance e Quality.
+
 ## Stack
 
 | Camada | Tecnologia |
@@ -109,7 +116,7 @@ npm run roles:normalize # migra perfis legados para os valores canônicos
 - **Stack decidida:** Recharts e animações CSS com tw-animate-css; Motion removido. TanStack Table 9 sustenta ReportTable e TanStack Query 5 sustenta as consultas autenticadas; consolidar os wrappers existentes sem caches paralelos. Kibo UI como referência de bloco, não dependência.
 
 ## Cache de consulta cliente
-Aplicar [scalability-observability](../scalability-observability/SKILL.md) para as fronteiras QueryClient/servidor, chaves, cancelamento e atualização manual. Não recriar cache manual. Filtros de apresentação que não alteram a consulta remota ficam fora da chave; distinguir carregamento inicial de atualização com dados já disponíveis. O servidor não deve consultar o que a aba não usa: `/relatorios` aceita `semVendas` para margens com consulta própria (medição histórica: 8,7 MB / 5,5 s versus 79 KB / 2,2 s; revalidar no candidato).
+Aplicar [escalabilidade e observabilidade](references/scalability-observability.md) para as fronteiras QueryClient/servidor, chaves, cancelamento e atualização manual. Não recriar cache manual. Filtros de apresentação que não alteram a consulta remota ficam fora da chave; distinguir carregamento inicial de atualização com dados já disponíveis. O servidor não deve consultar o que a aba não usa: `/relatorios` aceita `semVendas` para margens com consulta própria (medição histórica: 8,7 MB / 5,5 s versus 79 KB / 2,2 s; revalidar no candidato).
 
 ## Autoatendimento do usuário (senha)
 - **O usuário troca a própria senha** pelo rodapé da sidebar (`AlterarSenhaDialog`, ícone de chave ao lado de "Sair"), com senha atual + nova + confirmação, mínimo de 8 e `revokeOtherSessions: true`.

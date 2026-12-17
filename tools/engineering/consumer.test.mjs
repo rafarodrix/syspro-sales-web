@@ -23,3 +23,15 @@ test("managed skills and isolated toolkit share the same immutable Core revision
  assert.equal(l.packages[""].devDependencies["@engineering-core/toolkit"],spec);
  assert.equal(l.packages["node_modules/@engineering-core/toolkit"].resolved.split("#").at(-1),target);
 });
+
+
+test("local specialization preserves seven entrypoints and five routed references",()=>{
+ const suite=read(".skills-evaluations.json"),config=read("engineering.config.json");
+ const expected=["engineering-governance","engineering-quality","syspro-api-exporta","syspro-erp-reports","syspro-erp-reports-deploy","syspro-mcp","syspro-reports-design-system"];
+ assert.deepEqual([...suite.requiredSkills].sort(),[...expected].sort());
+ const refs=[".skills/syspro-erp-reports/references/architecture-local.md",".skills/syspro-erp-reports/references/frontend-performance.md",".skills/syspro-reports-design-system/references/mobile-accessibility.md",".skills/syspro-erp-reports/references/testing-ci.md",".skills/syspro-erp-reports/references/scalability-observability.md"];
+ const routes=readFileSync(resolve(root,"AGENTS.md"),"utf8");
+ for(const ref of refs){assert.ok(readFileSync(resolve(root,ref),"utf8").startsWith("# "));assert.ok(routes.includes(ref),ref);}
+ assert.equal(suite.cases.length,6);
+ assert.deepEqual(config.managed.skills,["engineering-governance","engineering-quality"]);
+});

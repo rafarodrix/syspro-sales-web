@@ -1,11 +1,6 @@
----
-name: mobile-accessibility
-description: Use em alterações de interação, navegação ou layout adaptativo do Reports; não para consultas, contratos ou migrations sem efeito na UI.
----
-
 # Mobile e acessibilidade
 
-Consultar [UX central](../engineering-quality/references/ui.md) para metodologia transversal. Os limites e padrões abaixo são específicos do Reports.
+Consultar [UX central](../../engineering-quality/references/ui.md) para metodologia transversal. Os limites e padrões abaixo são específicos do Reports.
 
 ## Invariantes
 
