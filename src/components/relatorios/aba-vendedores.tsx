@@ -1,3 +1,5 @@
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
+import { analiseVendedores as calcularBaseComparativa } from "@/lib/vendas";
 import { VisaoComparativoDimensao, dimensaoComercial } from "./visao-comparativo-dimensao";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
@@ -60,6 +62,7 @@ export function AbaVendedores({
   vendedoresEmQueda = [],
 }: AbaVendedoresProps) {
   const [comparativo, setComparativo] = useState(false);
+  const pares = useMemo(()=>comparativo ? filtrarParesComparativos(calcularBaseComparativa(vendas),vendedoresAnteriores,i=>i.chave??i.nome,i=>correspondePesquisaComparativa(busca,i.nome,i.empresaNome,i.principalProduto)) : {atual:[],anterior:[]},[comparativo,vendas,vendedoresAnteriores,busca]);
   const [visao, setVisao] = useState<VisaoVendedores>("sintetico");
   const [vendedoresSelecionados, setVendedoresSelecionados] = useState<
     string[]
@@ -154,8 +157,8 @@ export function AbaVendedores({
 
       {visao === "sintetico" && comparativo ? <VisaoComparativoDimensao
           rotuloDimensao="Vendedor"
-          itensAtuais={vendedoresFiltrados.map(dimensaoComercial)}
-          itensAnteriores={vendedoresAnteriores.map(dimensaoComercial)}
+          itensAtuais={pares.atual.map(dimensaoComercial)}
+          itensAnteriores={pares.anterior.map(dimensaoComercial)}
           comparacaoDisponivel={comparacaoDisponivel}
           rotuloPeriodoAnterior={rotuloPeriodoAnterior}
           metricas={["pedidos","ticket","lucro","margem"]}
