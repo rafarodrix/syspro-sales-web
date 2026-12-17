@@ -1,10 +1,11 @@
+import { ComparativoToggle } from "./comparativo-toggle";
 import { VisaoParticipantes } from "./visao-participantes";
 import type { ContextoExportacao } from "./exportar-visao";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
-import { ArrowLeftRight, FileText, LayoutList, MousePointerClick } from "lucide-react";
+import { FileText, LayoutList, MousePointerClick } from "lucide-react";
 import {
   formatarMoeda,
   formatarNumero,
@@ -113,7 +114,7 @@ export function AbaDepartamentos({
   );
 
   const barraVisao = (
-    <ReportBarraVisao controlesDireita={comparavel ? <Button type="button" size="sm" variant={comparativo ? "secondary" : "outline"} className="min-h-11 sm:min-h-9" aria-pressed={comparativo} onClick={() => setComparativo(v => !v)}><ArrowLeftRight aria-hidden className="size-4"/> Comparativo</Button> : null}>
+    <ReportBarraVisao controlesDireita={comparavel ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>
       {seletorVisao}
     </ReportBarraVisao>
   );
