@@ -19,6 +19,7 @@ Carregue a referência correspondente antes de editar a fronteira:
 - Persistência: carregar [PostgreSQL](references/profiles/postgresql.md) quando for o banco e o perfil do ORM instalado: [Drizzle](references/profiles/drizzle.md) ou [Prisma](references/profiles/prisma.md).
 - Worker/webhook: [índice operação](references/operations.md), [integrações](references/operations/integrations.md) e [worker](templates/integration-worker.md).
 - Build/container/release: [índice operação](references/operations.md), [deploy/recuperação](references/operations/deployment-recovery.md), capítulos pertinentes e [Docker](references/profiles/docker.md), se aplicável; [template de atualização](templates/compose-upgrade.md) para upgrades automatizados.
+- Computação no cliente, exportações e Web Workers: [Client Computing](references/frontend.md#client-computing--engenharia-de-execução-no-dispositivo), com política de execução da governança e qualificação de build real.
 ## Gates
 Execute checks proporcionais localmente; agrupe em draft e preserve proteções remotas. Teste sucesso, falha, limites, regressão e autorização negativa. Integração real exige ambiente descartável. Separe código escrito, teste executado, homologação e deploy. Billing, skipped e revisão visual não equivalem a aprovação. Registre SHA, ambiente, comandos, resultados e bloqueios. Não instalar dependências, expor segredos ou executar produção sem autorização. Antes de concluir, revise consumidores, links, duplicações e riscos.
 
