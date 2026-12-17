@@ -1,6 +1,6 @@
 ---
 name: scalability-observability
-description: Use ao alterar consultas Syspro, cache, concorrência, SQLite, PM2, logs ou ao avaliar Postgres e serviços Nest.
+description: Use quando mudar consultas Syspro, cache, concorrência, SQLite ou operação PM2 do Reports; decisões transversais de arquitetura usam Governance.
 ---
 
 # Escalabilidade e observabilidade
@@ -9,7 +9,7 @@ description: Use ao alterar consultas Syspro, cache, concorrência, SQLite, PM2,
 
 O produto roda localmente em uma instância Next/PM2, perto do Syspro. Otimize primeiro esse modelo.
 
-- Consultas idênticas simultâneas compartilham a mesma Promise; cache tem chave empresa+período, TTL e limite de entradas.
+- Antes de alterar deduplicação/cache, verificar implementação vigente: a chave deve identificar consulta, empresa, período, parâmetros e fronteira de autorização aplicável; preservar TTL e limite de entradas. Compartilhar somente resultado equivalente autorizado, sem duplicar a autoridade de cache.
 - Toda fan-out para filiais tem concorrência explícita. Não use `Promise.all` sem limite para número variável de empresas.
 - Logue evento, duração, sucesso, rota e identificador interno da empresa. Não registre CNPJ, senha, token ou payload de vendas.
 - Cache e rate limit em `Map` são por processo. Não configure múltiplas instâncias PM2 supondo consistência compartilhada.
