@@ -13,8 +13,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EstoqueProduto360 } from "./estoque-produto-360";
 import { SimuladorPreco } from "./simulador-preco";
 import { Drawer } from "@/components/ui/drawer";
-import {
-} from "@/components/ui/select";
 import type { Periodo } from "@/lib/periodo";
 import {
   agregarMargens,
