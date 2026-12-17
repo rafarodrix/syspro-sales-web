@@ -7,6 +7,7 @@ import type { ReportExportColumn } from "./report-table-model";
 export function linhasExportacaoRelatorio<T>(rows: readonly T[], columns: readonly ReportExportColumn<T>[], excel = false) {
   return rows.map(row => columns.map(column => {
     const value = column.value?.(row);
+    if (typeof value === "number" && !Number.isFinite(value)) return "—";
     if (excel) return typeof value === "number" ? value : column.exportValue?.(row) ?? value ?? "—";
     if (column.exportValue) return column.exportValue(row);
     if (value == null) return "—";
