@@ -93,7 +93,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
           titulo="Produção"
           meta="Previsto x produzido por produto e operador (rota producao do Syspro)"
         />
-        <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
+        <SearchToolbar recolherMobile filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
       {erro ? (
@@ -142,7 +142,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
             ]}
           />
 
-          <ReportTable<ProducaoNormalizada>
+          <ReportTable<ProducaoNormalizada> listaDisponivel
             label="registros"
             caption="Produção no período"
             preferenceId={`producao:${empresaId}`}

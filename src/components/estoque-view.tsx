@@ -309,7 +309,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
             />
           }
         />
-        <SearchToolbar filtros={<>
+        <SearchToolbar recolherMobile filtros={<>
           <div className="w-full min-w-0 sm:w-48">
             <Label htmlFor="estoque-codigo-auxiliar" className="sr-only">Código auxiliar do produto</Label>
             <Input

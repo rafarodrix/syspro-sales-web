@@ -244,7 +244,7 @@ export function ComprasView({
             referenciaCorte ? `Projeção com dias encerrados até ${referenciaCorte.base} · totais incluem ${referenciaCorte.hoje}` : null,
           ].filter(Boolean).join(" · ")}
         />
-        <SearchToolbar filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
+        <SearchToolbar recolherMobile filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
       {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && (

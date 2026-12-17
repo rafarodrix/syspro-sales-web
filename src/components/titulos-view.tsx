@@ -189,7 +189,7 @@ export function TitulosView({
           meta="Títulos com vencimento no período consultado · valores do Syspro, sem recálculo"
         />
 
-        <SearchToolbar filtros={<>
+        <SearchToolbar recolherMobile filtros={<>
           <FiltroRelatorio
             rotulo="Situação dos títulos"
             valor={modo}
@@ -353,7 +353,7 @@ export function TitulosView({
               </Button>
           </DataFilterBar>
 
-          <ReportTable<TituloNormalizado>
+          <ReportTable<TituloNormalizado> listaDisponivel
             label="títulos"
             caption={`${titulo} por vencimento`}
             preferenceId={`titulos:${categoria}:${empresaId}`}

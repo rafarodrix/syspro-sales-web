@@ -318,7 +318,7 @@ export function VendasView({
         }
       />
 
-      <SearchToolbar
+      <SearchToolbar recolherMobile
         filtros={
           <DateRangeFilter
             value={periodo}
