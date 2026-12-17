@@ -1,3 +1,4 @@
+import { VisaoComparativoDimensao, dimensaoComercial } from "./visao-comparativo-dimensao";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
 import { ReportTable } from "./report-table";
@@ -37,6 +38,8 @@ interface AbaVendedoresProps {
   onBuscaChange: (valor: string) => void;
   comparacaoDisponivel?: boolean;
   vendedoresFiltrados: ItemVendedorAnalise[];
+  vendedoresAnteriores?: ItemVendedorAnalise[];
+  rotuloPeriodoAnterior?: string;
   produtosPorVendedor: ItemProdutoPorDimensao[];
   /** Notas do período (agrupadas por NF), usadas na visão analítica. */
   notasAgrupadas: VendaAgrupada[];
@@ -47,6 +50,8 @@ interface AbaVendedoresProps {
 export function AbaVendedores({
   vendas,
   vendedoresFiltrados,
+  vendedoresAnteriores = [],
+  rotuloPeriodoAnterior,
   busca,
   onBuscaChange,
   comparacaoDisponivel = false,
@@ -54,6 +59,7 @@ export function AbaVendedores({
   notasAgrupadas,
   vendedoresEmQueda = [],
 }: AbaVendedoresProps) {
+  const [comparativo, setComparativo] = useState(false);
   const [visao, setVisao] = useState<VisaoVendedores>("sintetico");
   const [vendedoresSelecionados, setVendedoresSelecionados] = useState<
     string[]
@@ -104,8 +110,7 @@ export function AbaVendedores({
   );
 
   const barraVisao = (
-    <ReportBarraVisao
-    >
+    <ReportBarraVisao controlesDireita={visao === "sintetico" ? <Button type="button" size="sm" className="min-h-11 sm:min-h-9" variant={comparativo ? "secondary" : "outline"} aria-pressed={comparativo} onClick={() => setComparativo(v => !v)}>Comparativo</Button> : null}>
       {seletorVisao}
     </ReportBarraVisao>
   );
@@ -115,7 +120,7 @@ export function AbaVendedores({
     <div className="space-y-4">
       {barraVisao}
       {(visao === "sintetico" || visao === "mix") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
-{visao === "sintetico" ? (
+{visao === "sintetico" && !comparativo ? (
         <>
       <FiltroRelatorio
         rotulo="Ordenar vendedores"
@@ -147,7 +152,14 @@ export function AbaVendedores({
       </DataFilterBar>}
 
 
-      {visao === "sintetico" ? (
+      {visao === "sintetico" && comparativo ? <VisaoComparativoDimensao
+          rotuloDimensao="Vendedor"
+          itensAtuais={vendedoresFiltrados.map(dimensaoComercial)}
+          itensAnteriores={vendedoresAnteriores.map(dimensaoComercial)}
+          comparacaoDisponivel={comparacaoDisponivel}
+          rotuloPeriodoAnterior={rotuloPeriodoAnterior}
+          metricas={["pedidos","ticket","lucro","margem"]}
+        /> : visao === "sintetico" ? (
         <>
           {/* Tabela de Ranking Sintético */}
           <ReportTable
