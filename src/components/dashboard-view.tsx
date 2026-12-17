@@ -483,7 +483,8 @@ export function DashboardView({
             onImprimir={() => handleExportarPdf("imprimir")}
             pdfDisabled={loading || comparando || !!erro || vendas.length === 0}
             printDisabled={loading || comparando || !!erro || vendas.length === 0}
-            disabled={loading || comparando || exportando360}
+            disabled={loading || comparando}
+            loading={exportando360}
             pdfLabel="PDF de vendas"
             label="Exportar dashboard"
             iconOnly
@@ -539,7 +540,7 @@ export function DashboardView({
       {/* Linha de KPIs Executivos */}
       {!erro && (loading || vendas.length > 0) && <section
         aria-busy={loading}
-        className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-2 sm:gap-x-3 sm:gap-y-4 md:grid-cols-3 2xl:grid-cols-6"
+        className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 sm:gap-y-4 md:grid-cols-3 2xl:grid-cols-6"
         aria-label="Indicadores principais"
       >
         {loading ? (
@@ -620,7 +621,7 @@ export function DashboardView({
               titulo="Produtos por pedido"
               rastreabilidade={rastrearIndicador("produtosPorPedido", resumo, contextoKpi, podeVerVendas)}
               valor={indicadores.produtosPorPedido.status === "observed" ? formatarNumero(indicadores.produtosPorPedido.value, 1) : "—"}
-              subtitulo="Média de produtos distintos por NF"
+              
               variacao={variacaoSkusPorNota?.texto}
               valorAnterior={
                 indicadoresAnteriores?.produtosPorPedido.status === "observed"

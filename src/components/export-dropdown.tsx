@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FileShareDialog } from "@/components/file-share-dialog";
-import { Download, FileText, Printer, ChevronDown, Table } from "lucide-react";
+import { Download, FileText, Printer, ChevronDown, Table, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -81,11 +81,12 @@ function ExportDropdownSession({
           variant="outline"
           size="sm"
           disabled={disabled || loading || gerando}
-          aria-label={gerando ? "Gerando arquivo..." : label}
+          aria-label={gerando || loading ? "Gerando arquivo..." : label}
+          aria-busy={gerando || loading}
           title={label}
           className="min-h-11 min-w-11 gap-1.5 text-xs font-medium sm:min-h-9 sm:min-w-9"
         >
-          <Download className="size-3.5 text-muted-foreground" aria-hidden />
+          {gerando || loading ? <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden/> : <Download className="size-3.5 text-muted-foreground" aria-hidden/>}
           <span className={iconOnly ? "sr-only" : gerando ? "inline" : "hidden sm:inline"}>{gerando ? "Gerando arquivo..." : label}</span>
           <ChevronDown aria-hidden className={iconOnly ? "hidden" : "hidden size-3 text-muted-foreground opacity-70 ml-0.5 sm:inline"} />
         </Button>
