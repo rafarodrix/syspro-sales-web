@@ -28,10 +28,8 @@ import type {
 import { VisaoProdutosPorDimensao } from "./visao-produtos-por-dimensao";
 import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
 import type { VendaProduto } from "@/lib/syspro-api";
-import { FiltroRelatorio } from "./filtro-relatorio";
 
 type VisaoVendedores = "sintetico" | "produtos" | "analitico" | "mix";
-type OrdenacaoVendedor = "faturamento" | "ticket" | "desconto" | "taxaDesconto" | "margem";
 
 interface AbaVendedoresProps {
   vendas: VendaProduto[];
@@ -63,24 +61,8 @@ export function AbaVendedores({
   const [vendedoresSelecionados, setVendedoresSelecionados] = useState<
     string[]
   >([]);
-  const [ordenacao, setOrdenacao] = useState<OrdenacaoVendedor>("faturamento");
 
-  const vendedoresExibidos = useMemo(() => {
-    const copia = [...vendedoresFiltrados];
-    switch (ordenacao) {
-      case "desconto":
-        return copia.sort((a, b) => b.descontoConcedido - a.descontoConcedido);
-      case "taxaDesconto":
-        return copia.sort((a, b) => b.taxaDesconto - a.taxaDesconto);
-      case "margem":
-        return copia.sort((a, b) => (a.margemBruta ?? 0) - (b.margemBruta ?? 0));
-      case "ticket":
-        return copia.sort((a, b) => b.ticketMedio - a.ticketMedio);
-      case "faturamento":
-      default:
-        return copia.sort((a, b) => b.faturamento - a.faturamento);
-    }
-  }, [ordenacao, vendedoresFiltrados]);
+
 
   function abrirAnaliticoDoVendedor(nome: string) {
     setVendedoresSelecionados([nome]);
@@ -114,23 +96,7 @@ export function AbaVendedores({
     <div className="space-y-4">
       {barraVisao}
       {(visao === "sintetico" || visao === "mix") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
-{visao === "sintetico" && !comparativo ? (
-        <>
-      <FiltroRelatorio
-        rotulo="Ordenar vendedores"
-        valor={ordenacao}
-        opcoes={[
-          { valor: "faturamento", rotulo: "Maior faturamento" },
-          { valor: "ticket", rotulo: "Maior ticket médio" },
-          { valor: "desconto", rotulo: "Maior desconto concedido" },
-          { valor: "taxaDesconto", rotulo: "Maior taxa de desconto" },
-          { valor: "margem", rotulo: "Menor margem" },
-        ]}
-        onChange={(valor) => setOrdenacao(valor as OrdenacaoVendedor)}
-      />
 
-        </>
-      ) : null}
       </DataFilterBar>}
 
 
@@ -147,7 +113,8 @@ export function AbaVendedores({
           <ReportTable
             caption="Resumo por vendedor"
               hiddenColumnIds={["produtosDistintos","taxaDesconto","lucroBruto","coberturaCusto","principalProduto"]}
-            data={vendedoresExibidos}
+            data={vendedoresFiltrados}
+             ordenacaoInicial={{id:"faturamento",descending:true}}
             rowKey={(vendedor) => vendedor.chave ?? vendedor.nome}
             columns={[
               { id: "empresa", header: "Empresa", kind: "name", value: vendedor => vendedor.empresaNome ?? "", cell: vendedor => vendedor.empresaNome ?? "—" },
