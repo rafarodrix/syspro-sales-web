@@ -1,5 +1,7 @@
 "use client";
 
+import { prepararPesquisa } from "@/lib/global-search";
+
 import { useEffect, useState, useMemo } from "react";
 import { ReportContext } from "./relatorios/report-context";
 import { useRouter } from "next/navigation";
@@ -181,7 +183,6 @@ export function RelatoriosView({
     vendasAnteriores,
     comparacaoDisponivel,
     comparando,
-    consultadoEm,
     erro,
     loading,
     consultar: consultarVendas,
@@ -475,55 +476,28 @@ export function RelatoriosView({
     });
   }, [relatorioABC.itens, filtroClasseAbc, busca]);
 
-  // Clientes filtrados
+  // A pesquisa utiliza o mesmo contrato nas visões sintéticas e comparativas.
   const clientesFiltrados = useMemo(() => {
-    return relatorioClientes.itens.filter((item) => {
-      if (filtroClasseCli !== "todas" && item.classe !== filtroClasseCli) {
-        return false;
-      }
-      if (busca.trim()) {
-        const termo = busca.toLowerCase().trim();
-        return (
-          item.nome.toLowerCase().includes(termo) ||
-          item.cidade.toLowerCase().includes(termo) ||
-          item.uf.toLowerCase().includes(termo)
-        );
-      }
-      return true;
-    });
+    const corresponde = prepararPesquisa(busca);
+    return relatorioClientes.itens.filter(item =>
+      (filtroClasseCli === "todas" || item.classe === filtroClasseCli) &&
+      corresponde([item.nome,item.cidade,item.uf,item.empresaNome].map(valor=>({valor}))));
   }, [relatorioClientes.itens, filtroClasseCli, busca]);
 
-  // Vendedores filtrados
   const vendedoresFiltrados = useMemo(() => {
-    if (!busca.trim()) return relatorioVendedores;
-    const termo = busca.toLowerCase().trim();
-    return relatorioVendedores.filter(
-      (v) =>
-        v.nome.toLowerCase().includes(termo) ||
-        v.empresaNome?.toLowerCase().includes(termo) ||
-        (v.principalProduto &&
-          v.principalProduto.toLowerCase().includes(termo)),
-    );
+    const corresponde = prepararPesquisa(busca);
+    return relatorioVendedores.filter(v => corresponde([v.nome,v.empresaNome,v.principalProduto].map(valor=>({valor}))));
   }, [relatorioVendedores, busca]);
 
-  // Departamentos filtrados
   const deptosFiltrados = useMemo(() => {
-    if (!busca.trim()) return relatorioDeptos;
-    const termo = busca.toLowerCase().trim();
-    return relatorioDeptos.filter((d) => d.nome.toLowerCase().includes(termo));
+    const corresponde = prepararPesquisa(busca);
+    return relatorioDeptos.filter(d => corresponde([{valor:d.nome}]));
   }, [relatorioDeptos, busca]);
 
-  // Cidades filtradas
   const cidadesFiltradas = useMemo(() => {
-    if (!busca.trim()) return relatorioGeografico;
-    const termo = busca.toLowerCase().trim();
-    return relatorioGeografico.filter(
-      (c) =>
-        c.cidade.toLowerCase().includes(termo) ||
-        c.uf.toLowerCase().includes(termo),
-    );
+    const corresponde = prepararPesquisa(busca);
+    return relatorioGeografico.filter(c => corresponde([{valor:c.cidade},{valor:c.uf}]));
   }, [relatorioGeografico, busca]);
-
 
   const clientesAnteriores = useMemo(() => abaAtiva === "clientes" && comparacaoDisponivel ? analiseClientes(vendasClientesAnteriores).itens : [], [abaAtiva,comparacaoDisponivel,vendasClientesAnteriores]);
   const vendedoresAnteriores = useMemo(() => abaAtiva === "vendedores" && comparacaoDisponivel ? analiseVendedores(vendasAnteriores) : [], [abaAtiva,comparacaoDisponivel,vendasAnteriores]);
@@ -572,33 +546,6 @@ export function RelatoriosView({
       ];
     }
 
-    if (abaAtiva === "departamentos") {
-      const ativos = relatorioDeptos.filter((item) => item.faturamento > 0);
-      const desconto = ativos.reduce((soma, item) => soma + item.descontoConcedido, 0);
-      const bruto = ativos.reduce((soma, item) => soma + item.faturamento + item.descontoConcedido, 0);
-      const top = [...ativos].sort((a, b) => b.faturamento - a.faturamento)[0];
-      return [
-        {
-          rotulo: "Departamentos ativos",
-          valor: formatarNumero(ativos.length, 0),
-          definicao: "Departamentos com faturamento no período consultado.",
-        },
-        {
-          rotulo: "Desconto concedido",
-          valor: formatarMoeda(desconto),
-          detalhe: bruto > 0 ? `taxa ${formatarPercentual((desconto / bruto) * 100, 1)}` : undefined,
-          definicao:
-            "Soma dos descontos dos itens. A taxa é o desconto dividido pelo valor antes do desconto (faturamento + desconto).",
-        },
-        {
-          rotulo: "Maior departamento",
-          valor: top?.nome ?? "—",
-          detalhe: top ? `${formatarMoeda(top.faturamento)} · ${formatarPercentual(top.percentual, 1)}` : undefined,
-          definicao: "Departamento com maior faturamento no período.",
-        },
-      ];
-    }
-
     if (abaAtiva === "geografico") {
       const cidades = relatorioGeografico.filter((item) => item.faturamento > 0);
       const ufs = relatorioUFs.filter((item) => item.faturamento > 0);
@@ -615,42 +562,6 @@ export function RelatoriosView({
           valor: top ? `${top.cidade} / ${top.uf}` : "—",
           detalhe: top ? `${formatarMoeda(top.faturamento)} · ${formatarPercentual(top.percentual, 1)}` : undefined,
           definicao: "Cidade com maior faturamento no período consultado.",
-        },
-      ];
-    }
-
-    if (abaAtiva === "financeiro") {
-      const principal = relatorioFinanceiro.formasPagamento[0];
-      const desconto = relatorioFinanceiro.formasPagamento.reduce(
-        (soma, item) => soma + item.descontoConcedido,
-        0,
-      );
-      const bruto = relatorioFinanceiro.formasPagamento.reduce(
-        (soma, item) => soma + item.total + item.descontoConcedido,
-        0,
-      );
-      const aPrazo = relatorioFinanceiro.formasPagamento
-        .filter((item) => /prazo|boleto|credi[aá]rio|30|60|90/i.test(item.nome))
-        .reduce((soma, item) => soma + item.percentual, 0);
-      return [
-        {
-          rotulo: "Forma predominante",
-          valor: principal?.nome ?? "—",
-          detalhe: principal ? formatarPercentual(principal.percentual, 1) : undefined,
-          definicao: "Forma de pagamento com maior faturamento no período consultado.",
-        },
-        {
-          rotulo: "Desconto concedido",
-          valor: formatarMoeda(desconto),
-          detalhe: bruto > 0 ? `taxa ${formatarPercentual((desconto / bruto) * 100, 1)}` : undefined,
-          definicao:
-            "Desconto aplicado nas vendas e sua taxa sobre o valor antes do desconto (faturamento + desconto).",
-        },
-        {
-          rotulo: "Participação a prazo",
-          valor: formatarPercentual(aPrazo, 1),
-          definicao:
-            "Soma da participação das formas de pagamento identificadas como a prazo (boleto, crediário, 30/60/90 dias).",
         },
       ];
     }
@@ -686,10 +597,8 @@ export function RelatoriosView({
   }, [
     abaAtiva,
     relatorioVendedores,
-    relatorioDeptos,
     relatorioGeografico,
     relatorioUFs,
-    relatorioFinanceiro,
     relatorioSazonalidade,
   ]);
 
@@ -702,7 +611,7 @@ export function RelatoriosView({
       const top10 = concentracaoTopN(clientesIdentificados, 10);
       return (
         <ReportDiagnostics
-          tema="saúde da carteira"
+          tema="Saúde da carteira · período completo, antes dos filtros locais"
           metricas={[
             ...(cicloClientes
               ? [
@@ -754,7 +663,7 @@ export function RelatoriosView({
       );
       return (
         <ReportDiagnostics
-          tema="da equipe"
+          tema="Equipe · período completo, antes dos filtros locais"
           metricas={[
             {
               label: "Concentração Top 3 / 5",
@@ -897,12 +806,12 @@ export function RelatoriosView({
         </label>
         <PageHeader
           titulo={relatorioAtivo?.label ?? "Relatórios"}
-          meta={<>{rotuloEmpresa} · {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}{consultadoEm ? ` · ${consultadoEm.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}` : ""}</>}
+
           acoes={
             <Button type="button" size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" aria-pressed={visaoFavorita} aria-label={visaoFavorita?"Remover favorito":"Favoritar visão"} title={visaoFavorita?"Remover favorito":"Favoritar visão"}
               disabled={!preferenciasFavoritos?.pronto} onClick={() => preferenciasFavoritos?.alternar(abaAtiva)}>
               <Star className={`size-4 ${visaoFavorita ? "fill-current text-atencao" : ""}`} aria-hidden="true" />
-              
+
             </Button>
           }
         />
@@ -920,7 +829,7 @@ export function RelatoriosView({
               (comparacaoPersonalizada.inicial !== periodoAnterior?.inicial ||
                 comparacaoPersonalizada.final !== periodoAnterior?.final)) ? (
               <p role="status" className="text-xs text-muted-foreground">
-                Filtros alterados. Consulte para atualizar.
+                Filtros alterados. Resultados de {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}. Consulte para atualizar.
               </p>
             ) : null}
             {abaAtiva !== "margens" && !comparacaoDisponivel && !comparando && !loading && !erro ? (
@@ -928,7 +837,7 @@ export function RelatoriosView({
                 Comparativo indisponível.
               </p>
             ) : null}
-            
+
         </div>
 
         {comparando && !loading && !erro && <p role="status" className="text-xs text-muted-foreground">Carregando comparativo…</p>}
@@ -959,7 +868,7 @@ export function RelatoriosView({
             ) : (
               <>
                 {/* Indicadores fora do bloco de resultados. */}
-                {abaAtiva !== "margens" && variacoesPeriodo && (
+                {abaAtiva !== "margens" && abaAtiva !== "curva-abc" && abaAtiva !== "fornecedores" && abaAtiva !== "financeiro" && variacoesPeriodo && (
                   <section aria-labelledby="indicadores-periodo" className="min-w-0 space-y-3">
                     <h2 id="indicadores-periodo" className="sr-only">Indicadores do período</h2>
                   <PanoramaPeriodo
@@ -968,6 +877,7 @@ export function RelatoriosView({
                     compacto
                     comparacaoDisponivel={comparacaoDisponivel}
                     mostrarClientes={abaAtiva === "clientes"}
+                    indicadores={abaAtiva === "clientes" ? ["clientesIdentificados", "ticket"] : abaAtiva === "vendedores" ? ["faturamento"] : abaAtiva === "departamentos" ? ["faturamento", "margemBruta"] : ["faturamento"]}
                     resumo={resumoRastreavel}
                     contexto={{empresaId, empresaNome: rotuloEmpresa, periodo: periodoConsultado, universo: "Período consultado, antes dos filtros locais da tabela"}}
                     itensExtra={indicadoresContextuais}

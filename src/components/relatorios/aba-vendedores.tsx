@@ -66,27 +66,44 @@ export function AbaVendedores({
 
   function abrirAnaliticoDoVendedor(nome: string) {
     setVendedoresSelecionados([nome]);
+    setComparativo(false);
     setVisao("analitico");
   }
 
+  const dimensaoAtiva = visao === "analitico" || visao === "sintetico" ? "vendedores" : visao;
   const seletorVisao = (
-      <ReportViewSelector
-        view={visao}
-        options={[
-          { value: "sintetico", label: "Sintético", icon: LayoutList },
-          { value: "produtos", label: "Itens", icon: PackageSearch },
-          { value: "mix", label: "Departamentos", icon: LayoutList },
-          { value: "analitico", label: "Analítico", icon: FileText },
-        ]}
-        onViewChange={(proximaVisao) => {
-          setVendedoresSelecionados([]);
-          setVisao(proximaVisao);
-        }}
-      />
+    <ReportViewSelector<"vendedores" | "produtos" | "mix">
+      view={dimensaoAtiva}
+      ariaLabel="Dimensão de vendedores"
+      options={[
+        { value: "vendedores", label: "Vendedores", icon: LayoutList },
+        { value: "produtos", label: "Itens", icon: PackageSearch },
+        { value: "mix", label: "Departamentos", icon: LayoutList },
+      ]}
+      onViewChange={nova => {
+        setComparativo(false);
+        setVisao(nova === "vendedores" ? "sintetico" : nova);
+      }}
+    />
   );
+  const seletorDetalhe = dimensaoAtiva === "vendedores" ? (
+    <ReportViewSelector<"sintetico" | "analitico">
+      view={visao === "analitico" ? "analitico" : "sintetico"}
+      ariaLabel="Detalhamento de vendedores"
+      options={[
+        { value: "sintetico", label: "Sintético", icon: LayoutList },
+        { value: "analitico", label: "Analítico", icon: FileText },
+      ]}
+      onViewChange={nova => {
+        setComparativo(false);
+        if (nova === "analitico") setVendedoresSelecionados([]);
+        setVisao(nova);
+      }}
+    />
+  ) : null;
 
   const barraVisao = (
-    <ReportBarraVisao controlesDireita={visao === "sintetico" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>
+    <ReportBarraVisao controlesDireita={<>{seletorDetalhe}{visao === "sintetico" && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>}>
       {seletorVisao}
     </ReportBarraVisao>
   );
@@ -95,7 +112,7 @@ export function AbaVendedores({
     <ReportVisaoProvider>
     <div className="space-y-4">
       {barraVisao}
-      {(visao === "sintetico" || visao === "mix") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+      {(visao === "sintetico" || visao === "mix" || visao === "produtos" || visao === "analitico") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
 
       </DataFilterBar>}
 
@@ -242,12 +259,14 @@ export function AbaVendedores({
       ) : visao === "produtos" ? (
         <VisaoProdutosPorDimensao
           itens={produtosPorVendedor}
+          busca={busca}
           dimensaoRotulo="Vendedor"
           dimensaoPlural="vendedores"
         />
       ) : (
         <VisaoAnaliticaNotas
           notas={notasAgrupadas}
+          busca={busca}
           dimensaoChave="vendedor"
           dimensaoRotulo="Vendedor"
           selecionados={vendedoresSelecionados}

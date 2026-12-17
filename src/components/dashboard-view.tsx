@@ -470,13 +470,26 @@ export function DashboardView({
             {ultimaAtualizacao ? <span>Atualizado às {ultimaAtualizacao}</span> : null}
           </span>
         }
-        acoes={<div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={loading||comparando||pendentes360>0||exportando360} onClick={()=>void exportar360()}>{exportando360?"Gerando...":"PDF executivo"}</Button><ExportDropdown
-          prepararPdf={()=>handleExportarPdf("arquivo")}
-          chaveExportacao={JSON.stringify([empresaId,periodoConsultado,periodoAnterior,comparacaoDisponivel,revisao360,metricaTopProdutos])}
-          onImprimir={() => handleExportarPdf("imprimir")}
-          disabled={loading || comparando || !!erro || vendas.length === 0}
-          label="Exportar vendas"
-        /></div>}
+        acoes={<>
+          <div className="md:hidden">
+            <Button variant="outline" size="sm" className="min-h-11" onClick={() => setFiltrosAbertos(true)} aria-haspopup="dialog">
+              Filtros e período
+            </Button>
+          </div>
+          <ExportDropdown
+            extras={[{id:"pdf-executivo",titulo:"PDF executivo",descricao:"Resumo completo da Visão 360°",onSelect:()=>void exportar360(),disabled:loading||comparando||pendentes360>0||exportando360}]}
+            prepararPdf={()=>handleExportarPdf("arquivo")}
+            chaveExportacao={JSON.stringify([empresaId,periodoConsultado,periodoAnterior,comparacaoDisponivel,revisao360,metricaTopProdutos])}
+            onImprimir={() => handleExportarPdf("imprimir")}
+            pdfDisabled={loading || comparando || !!erro || vendas.length === 0}
+            printDisabled={loading || comparando || !!erro || vendas.length === 0}
+            disabled={loading || comparando}
+            loading={exportando360}
+            pdfLabel="PDF de vendas"
+            label="Exportar dashboard"
+            iconOnly
+          />
+        </>}
       />
 
       <div className="hidden md:block">
@@ -486,12 +499,7 @@ export function DashboardView({
           </Button>
         } aviso={filtrosPendentes ? <span role="status">Alterações pendentes. Clique em Consultar.</span> : null} />
       </div>
-      <div className="flex items-center justify-between gap-2 md:hidden">
-        <Button variant="outline" className="min-h-11" onClick={() => setFiltrosAbertos(true)} aria-haspopup="dialog">
-          Filtros e período
-        </Button>
-        {filtrosPendentes && <span role="status" className="text-xs text-muted-foreground">Alterações pendentes</span>}
-      </div>
+      {filtrosPendentes && <span role="status" className="text-xs text-muted-foreground md:hidden">Alterações pendentes</span>}
       <Drawer aberto={filtrosAbertos} onOpenChange={setFiltrosAbertos} titulo="Filtros e período">
         <div className="space-y-4 p-4">
           {renderFiltros(true)}
@@ -532,7 +540,7 @@ export function DashboardView({
       {/* Linha de KPIs Executivos */}
       {!erro && (loading || vendas.length > 0) && <section
         aria-busy={loading}
-        className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-2 sm:gap-x-3 sm:gap-y-4 md:grid-cols-3 2xl:grid-cols-6"
+        className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 sm:gap-y-4 md:grid-cols-3 2xl:grid-cols-6"
         aria-label="Indicadores principais"
       >
         {loading ? (
@@ -613,7 +621,7 @@ export function DashboardView({
               titulo="Produtos por pedido"
               rastreabilidade={rastrearIndicador("produtosPorPedido", resumo, contextoKpi, podeVerVendas)}
               valor={indicadores.produtosPorPedido.status === "observed" ? formatarNumero(indicadores.produtosPorPedido.value, 1) : "—"}
-              subtitulo="Média de produtos distintos por NF"
+
               variacao={variacaoSkusPorNota?.texto}
               valorAnterior={
                 indicadoresAnteriores?.produtosPorPedido.status === "observed"

@@ -170,7 +170,7 @@ export function AbaFornecedores({
               { value: "itens", label: "Itens", icon: Boxes },
               { value: "mix", label: "Departamentos", icon: Factory },
             ]}
-            onViewChange={(proxima) => setVisao(proxima as VisaoFornecedor)}
+            onViewChange={(proxima) => { if (proxima !== visao) { setComparativo(false); setVisao(proxima as VisaoFornecedor); } }}
           />
         </ReportBarraVisao>
 

@@ -60,6 +60,7 @@ export function AbaGeografico({
   const paresCidade=useMemo(()=>comparativo && visao==="cidade"?filtrarParesComparativos(analiseGeografica(vendas).filter(i=>!uf||i.uf===uf),cidadesAnteriores.filter(i=>!uf||i.uf===uf),i=>JSON.stringify([i.cidade,i.uf]),i=>correspondePesquisaComparativa(busca,i.cidade,i.uf)):{atual:[],anterior:[]},[comparativo,visao,vendas,cidadesAnteriores,uf,busca]);
   const abrirCidade = (cidade: string, estado: string) => {
     setSelecionadas([JSON.stringify([cidade.trim(),estado.trim()])]);
+    setComparativo(false);
     setVisao("analitico");
   };
   const seletorVisao = (
@@ -72,6 +73,8 @@ export function AbaGeografico({
           { value: "analitico", label: "Analítico", icon: FileText },
         ]}
         onViewChange={(proximaVisao) => {
+          if (proximaVisao === visao) return;
+          setComparativo(false);
           if (proximaVisao === "uf") setUf(null);
           if (proximaVisao === "analitico") setSelecionadas([]);
           setVisao(proximaVisao);

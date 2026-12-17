@@ -234,7 +234,8 @@ export interface LinhaAgregadaMargem {
   vendaTotal: number;
   devolucoes: number;
   vendaLiquida: number;
-  lucro: number;
+  lucro: number | null;
+  vendaLiquidaComCusto: number;
   margem: number | null;
 }
 
@@ -258,7 +259,8 @@ export function agregarMargens(
       vendaTotal: 0,
       devolucoes: 0,
       vendaLiquida: 0,
-      lucro: 0,
+      lucro: null,
+      vendaLiquidaComCusto: 0,
       margem: null,
     };
     grupos.set(chave, novo);
@@ -277,7 +279,10 @@ export function agregarMargens(
     grupo.vendaTotal += item.valorVendido;
     grupo.devolucoes += item.valorDevolvido;
     grupo.vendaLiquida += item.valorVendaLiquida;
-    grupo.lucro += item.lucroDepoisEdv ?? 0;
+    if (item.lucroDepoisEdv !== null) {
+      grupo.lucro = (grupo.lucro ?? 0) + item.lucroDepoisEdv;
+      grupo.vendaLiquidaComCusto += item.valorVendaLiquida;
+    }
   }
 
   const ordemCurva = ["curva-A", "curva-B", "curva-C"];
@@ -286,7 +291,7 @@ export function agregarMargens(
   return [...grupos.values()]
     .map((grupo) => ({
       ...grupo,
-      margem: grupo.vendaLiquida > 0 ? (grupo.lucro / grupo.vendaLiquida) * 100 : null,
+      margem: grupo.lucro !== null && grupo.vendaLiquidaComCusto > 0 ? (grupo.lucro / grupo.vendaLiquidaComCusto) * 100 : null,
     }))
     .sort((a, b) => {
       const ordem = dimensao === "curva" ? ordemCurva : ordemFaixa;

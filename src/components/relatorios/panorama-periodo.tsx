@@ -15,6 +15,8 @@ interface PanoramaPeriodoProps {
   compacto?: boolean;
   comparacaoDisponivel?: boolean;
   mostrarClientes?: boolean;
+  /** Indicadores pertinentes à tela; ausência preserva consumidores existentes. */
+  indicadores?: readonly IndicadorComercialId[];
   /** Indicadores extras exibidos na mesma faixa (ex.: devoluções, descontos). */
   itensExtra?: MetricsStripItem[];
   metricaExtra?: ReactNode;
@@ -39,6 +41,7 @@ export function PanoramaPeriodo({
   compacto = false,
   comparacaoDisponivel = true,
   mostrarClientes = true,
+  indicadores,
   itensExtra,
   metricaExtra,
 }: PanoramaPeriodoProps) {
@@ -118,10 +121,19 @@ export function PanoramaPeriodo({
       if (trace.observation.status !== "observed") itens[i].detalhe = "Dados insuficientes para calcular.";
     });
   }
-  if (itensExtra?.length) itens.push(...itensExtra);
+  const idsBase: IndicadorComercialId[] = ["faturamento", "notas", "ticket", "margemBruta", ...(mostrarClientes ? ["clientesIdentificados" as const] : [])];
+  const selecionados = indicadores
+    ? [...new Set(indicadores)].flatMap(id => {
+        const indice = idsBase.indexOf(id);
+        return indice >= 0 ? [itens[indice]] : [];
+      })
+    : itens;
+  const visiveis = [...selecionados, ...(itensExtra ?? [])];
+
+  if (visiveis.length === 0 && !metricaExtra) return null;
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       {semComparativo && comparacaoDisponivel ? (
         <p className="text-xs text-muted-foreground">
           Sem vendas no período comparado{rotuloPeriodoAnterior ? ` (${rotuloPeriodoAnterior})` : ""}.
@@ -136,7 +148,7 @@ export function PanoramaPeriodo({
         </div>
       ) : null}
 
-      <MetricsStrip itens={itens} />
+      <MetricsStrip itens={visiveis} />
       {metricaExtra ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{metricaExtra}</div> : null}
     </div>
   );

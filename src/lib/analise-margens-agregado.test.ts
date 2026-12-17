@@ -81,5 +81,13 @@ describe("agrupamento de margens", () => {
 
     expect(linhas.map((linha) => linha.chave)).toEqual(["negativa", "20a30", "sem-custo"]);
     expect(linhas[0].margem).toBeCloseTo(-5, 5);
+    expect(linhas[2]).toMatchObject({ lucro: null, margem: null, vendaLiquidaComCusto: 0 });
+  });
+  it("não dilui a margem com receita sem custo conhecido", () => {
+    const [linha] = agregarMargens([
+      item({ curva: "A", valorVendaLiquida: 100, lucroDepoisEdv: 30 }),
+      item({ curva: "A", valorVendaLiquida: 100, lucroDepoisEdv: null }),
+    ], "curva");
+    expect(linha).toMatchObject({ vendaLiquida: 200, vendaLiquidaComCusto: 100, lucro: 30, margem: 30 });
   });
 });

@@ -1,5 +1,5 @@
 /* Network-only for every business request. Only this public offline document is cached. */
-const CACHE = "syspro-public-offline-v2";
+const CACHE = "syspro-public-offline-v3";
 const OFFLINE = "/offline.html";
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
