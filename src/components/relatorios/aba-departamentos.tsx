@@ -68,6 +68,7 @@ export function AbaDepartamentos({
     setSelecionado({tipo,nome});
     setItemSelecionado(null);
     onBuscaChange("");
+    setComparativo(false);
     setVisao("sintetico");
   };
   const comparavel = visao !== "analitico";
@@ -82,26 +83,44 @@ export function AbaDepartamentos({
   }, [comparar,comparacaoDisponivel,visao,deptosAnteriores,vendasAnteriores,selecionado]);
   const itensAtuais = visao === "departamentos" ? analiseDepartamentos(vendas).map(dimensaoComparavel) : visao === "marcas" ? marcasConsolidadas.map(dimensaoComparavel) : itensConsolidados.map(produtoComparavel);
   const pares = filtrarParesComparativos(itensAtuais,itensAnteriores,i=>i.chave??i.nome,i=>correspondePesquisaComparativa(busca,i.nome,"busca" in i && typeof i.busca==="string"?i.busca:undefined));
+  const dimensaoAtiva = visao === "analitico" || visao === "sintetico" ? "produtos" : visao;
   const seletorVisao = (
-      <ReportViewSelector
-        view={visao}
-        options={[
-          { value: "sintetico", label: "Sintético", icon: LayoutList },
-          { value: "analitico", label: "Analítico", icon: FileText },
-          { value: "departamentos", label: "Departamentos", icon: LayoutList },
-          { value: "marcas", label: "Marcas", icon: LayoutList },
-        ]}
-        onViewChange={(novaVisao) => {
-          setSelecionado(null);
-          setItemSelecionado(null);
-          onBuscaChange("");
-          setVisao(novaVisao);
-        }}
-      />
+    <ReportViewSelector<"produtos" | "departamentos" | "marcas">
+      view={dimensaoAtiva}
+      ariaLabel="Dimensão de itens vendidos"
+      options={[
+        { value: "produtos", label: "Produtos", icon: LayoutList },
+        { value: "departamentos", label: "Departamentos", icon: LayoutList },
+        { value: "marcas", label: "Marcas", icon: LayoutList },
+      ]}
+      onViewChange={nova => {
+        if (nova === dimensaoAtiva) return;
+        setSelecionado(null);
+        setItemSelecionado(null);
+        setComparativo(false);
+        onBuscaChange("");
+        setVisao(nova === "produtos" ? "sintetico" : nova);
+      }}
+    />
   );
-
   const barraVisao = (
-    <ReportBarraVisao controlesDireita={comparavel ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>
+    <ReportBarraVisao controlesDireita={<>
+      {dimensaoAtiva === "produtos" && <ReportViewSelector<"sintetico" | "analitico">
+        view={visao === "analitico" ? "analitico" : "sintetico"}
+        ariaLabel="Detalhamento dos produtos"
+        options={[
+          {value:"sintetico",label:"Sintético",icon:LayoutList},
+          {value:"analitico",label:"Analítico",icon:FileText},
+        ]}
+        onViewChange={nova => {
+          if (nova === visao) return;
+          setComparativo(false);
+          setItemSelecionado(null);
+          setVisao(nova);
+        }}
+      />}
+      {comparavel && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}
+    </>}>
       {seletorVisao}
     </ReportBarraVisao>
   );
@@ -137,7 +156,7 @@ export function AbaDepartamentos({
       {!comparar && visao === "sintetico" ? (
         <>
           <ReportTable
-            caption="Itens — Sintético"
+            caption="Produtos vendidos — Sintético"
             data={itensVisiveis}
             rowKey={(item) => item.chave}
             columns={[
@@ -161,7 +180,7 @@ export function AbaDepartamentos({
                 header: <>Produto</>,
                 kind: "name",
                 value: (item) => item.produto,
-                cell: (item) => <button type="button" className="hover:underline" onClick={()=>{setItemSelecionado(item.chave);onBuscaChange("");setVisao("analitico");}}>{item.produto || "Sem descrição"}</button>,
+                cell: (item) => <button type="button" className="hover:underline" onClick={()=>{setItemSelecionado(item.chave);onBuscaChange("");setComparativo(false);setVisao("analitico");}}>{item.produto || "Sem descrição"}</button>,
               },
               {
                 id: "quantidade",
