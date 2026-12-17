@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   consultarVendas: vi.fn(),
+  consultarDinamicaSyspro: vi.fn(),
   checkRateLimit: vi.fn(),
 }));
 
 vi.mock("@/lib/syspro-api", () => ({
   consultarVendas: mocks.consultarVendas,
+  consultarDinamicaSyspro: mocks.consultarDinamicaSyspro,
 }));
 
 vi.mock("@/lib/rate-limit", () => ({
@@ -59,6 +61,7 @@ beforeEach(() => {
   vi.stubEnv("SYSPRO_CREDENTIAL_KEY", CHAVE_TESTE);
   limparCacheVendas();
   mocks.consultarVendas.mockReset();
+  mocks.consultarDinamicaSyspro.mockReset().mockResolvedValue([]);
   mocks.checkRateLimit.mockReset().mockReturnValue({ success: true });
 });
 
