@@ -2,7 +2,7 @@
 
 import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTable, type RowData, functionalUpdate } from "@tanstack/react-table";
-import { reportFeatures, reportColumnDefs } from "@/lib/report-table-model";
+import { reportFeatures, reportColumnDefs, type ReportValueColumn } from "@/lib/report-table-model";
 import { createPortal } from "react-dom";
 import { ChevronDown, LayoutList, Table2 } from "lucide-react";
 import {
@@ -62,11 +62,9 @@ export function ReportTableFrame({
   );
 }
 
-export interface ReportColumn<T> {
-  id: string;
+export interface ReportColumn<T> extends ReportValueColumn<T> {
   header: ReactNode;
   cell: (row: T, index: number) => ReactNode;
-  value?: (row: T) => string | number | null | undefined;
   exportValue?: (row: T) => string | number;
   kind?: "name" | "number" | "currency" | "percent" | "date" | "month";
   className?: string;
