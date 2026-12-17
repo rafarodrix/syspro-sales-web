@@ -1,4 +1,6 @@
 "use client";
+import { ComparativoToggle } from "./comparativo-toggle";
+
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -158,7 +160,7 @@ export function AbaFornecedores({
   return (
     <ReportVisaoProvider>
       <div className="space-y-4">
-        <ReportBarraVisao controlesDireita={visao === "carteira" ? <Button size="sm" type="button" className="min-h-11 sm:min-h-9" variant={comparativo?"secondary":"outline"} aria-pressed={comparativo} onClick={()=>setComparativo(v=>!v)}>Comparativo</Button>:null}>
+        <ReportBarraVisao controlesDireita={visao === "carteira" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>:null}>
           <ReportViewSelector
             view={visao}
             options={[
