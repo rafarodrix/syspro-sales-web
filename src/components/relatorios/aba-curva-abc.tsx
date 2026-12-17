@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { VisaoAbcXyz } from "./visao-abc-xyz";
 import { useReportContext } from "./report-context";
 import { calcularCurvaABC } from "@/lib/vendas";
-import { Factory, Package, Grid3X3 } from "lucide-react";
+import { Factory, Package, Grid3X3, LayoutList, Layers } from "lucide-react";
 
 import { ReportTable } from "./report-table";
 import { ClasseBadge } from "./ui/classe-badge";
@@ -126,7 +126,7 @@ export function AbaCurvaABC({
   return (
     <ReportVisaoProvider>
       <div className="flex flex-col gap-4">
-        <ReportBarraVisao controlesDireita={visao!=="xyz"?<><ReportViewSelector view={sintetico ? "sintetico" : "analitico"} options={[{value:"analitico",label:"Analítico"},{value:"sintetico",label:"Sintético"}]} onViewChange={valor => { setSintetico(valor === "sintetico"); if (valor === "sintetico") setComparativo(false); }} ariaLabel="Detalhamento da curva ABC"/>{!sintetico && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>:null}>
+        <ReportBarraVisao controlesDireita={visao!=="xyz"?<><ReportViewSelector view={sintetico ? "sintetico" : "analitico"} options={[{value:"analitico",label:"Analítico",icon:LayoutList},{value:"sintetico",label:"Sintético",icon:Layers}]} onViewChange={valor => { setSintetico(valor === "sintetico"); if (valor === "sintetico") setComparativo(false); }} ariaLabel="Detalhamento da curva ABC"/>{!sintetico && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>:null}>
           <ReportViewSelector
             view={visao}
             options={[
