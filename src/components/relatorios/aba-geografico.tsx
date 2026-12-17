@@ -58,8 +58,8 @@ export function AbaGeografico({
   );
   const paresUF=useMemo(()=>comparativo && visao==="uf"?filtrarParesComparativos(analiseUFs(vendas),ufsAnteriores,i=>i.uf,i=>correspondePesquisaComparativa(busca,i.uf)):{atual:[],anterior:[]},[comparativo,visao,vendas,ufsAnteriores,busca]);
   const paresCidade=useMemo(()=>comparativo && visao==="cidade"?filtrarParesComparativos(analiseGeografica(vendas).filter(i=>!uf||i.uf===uf),cidadesAnteriores.filter(i=>!uf||i.uf===uf),i=>JSON.stringify([i.cidade,i.uf]),i=>correspondePesquisaComparativa(busca,i.cidade,i.uf)):{atual:[],anterior:[]},[comparativo,visao,vendas,cidadesAnteriores,uf,busca]);
-  const abrirCidade = (cidade: string) => {
-    setSelecionadas([cidade]);
+  const abrirCidade = (cidade: string, estado: string) => {
+    setSelecionadas([JSON.stringify([cidade.trim(),estado.trim()])]);
     setVisao("analitico");
   };
   const seletorVisao = (
@@ -102,13 +102,13 @@ export function AbaGeografico({
 
       {visao === "analitico" ? (
         <VisaoAnaliticaNotas
-          notas={notasAgrupadas}
+          notas={uf ? notasAgrupadas.filter(nota=>nota.uf===uf) : notasAgrupadas}
           dimensaoChave="cidade"
           dimensaoRotulo="Cidade"
           selecionados={selecionadas}
           onSelecionadosChange={setSelecionadas}
           nomeCsvBase="vendas-analitico-cidade"
-          onVoltar={() => setVisao(uf ? "cidade" : "uf")}
+          onVoltar={() => setVisao("cidade")}
         />
       ) : !comparativo && visao === "uf" ? (
         <ReportTable
@@ -234,7 +234,7 @@ export function AbaGeografico({
                 cell: (cidade) => (
                   <button
                     type="button"
-                    onClick={() => abrirCidade(cidade.cidade)}
+                    onClick={() => abrirCidade(cidade.cidade,cidade.uf)}
                     className="inline-flex items-center gap-1 text-left hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                   >
                     {cidade.cidade}
