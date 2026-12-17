@@ -1,5 +1,7 @@
 "use client";
 
+import { prepararPesquisa } from "@/lib/global-search";
+
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
@@ -117,7 +119,7 @@ export function TitulosView({
   }, [itens]);
 
   const itensVisiveis = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
+    const corresponde = prepararPesquisa(busca);
     return itens.filter((item) => {
       if (somenteVencidos && item.situacao !== "vencido") return false;
       if (faixa) {
@@ -132,9 +134,7 @@ export function TitulosView({
                     : dias > 90);
         if (!emFaixa) return false;
       }
-      if (!termo) return true;
-      return [item.participante, item.numero, item.formaPagto ?? ""]
-        .some((valor) => String(valor).toLowerCase().includes(termo));
+      return corresponde([{valor:item.participante},{valor:item.numero,tipo:"codigo"},{valor:item.formaPagto}]);
     });
   }, [busca, faixa, itens, somenteVencidos]);
 

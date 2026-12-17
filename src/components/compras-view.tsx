@@ -1,5 +1,7 @@
 "use client";
 
+import { prepararPesquisa } from "@/lib/global-search";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { erroPeriodo } from "@/lib/periodo";
@@ -175,16 +177,11 @@ export function ComprasView({
   }
 
   const itensFiltrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
+    const corresponde = prepararPesquisa(busca);
     const filtrados = relatorio.itens.filter((item) => {
       if (curva !== "todas" && item.curva !== curva) return false;
       if (situacao !== "todas" && situacaoEstoque(item, alvoDias) !== situacao) return false;
-      if (!termo) return true;
-      return (
-        item.codigo.toLowerCase().includes(termo) ||
-        item.produto.toLowerCase().includes(termo) ||
-        (item.marca ?? "").toLowerCase().includes(termo)
-      );
+      return corresponde([{valor:item.codigo,tipo:"codigo"},{valor:item.produto},{valor:item.marca}]);
     });
     return ordenarItensCompras(filtrados, ordenacao, alvoDias);
   }, [busca, curva, situacao, ordenacao, alvoDias, relatorio.itens]);

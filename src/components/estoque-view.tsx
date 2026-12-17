@@ -1,5 +1,7 @@
 "use client";
 
+import { prepararPesquisa } from "@/lib/global-search";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FeedbackState } from "@/components/feedback-state";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
@@ -224,15 +226,15 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
   );
 
   const movimentosFiltrados = useMemo(() => {
-    const termo = busca.trim().toLocaleLowerCase("pt-BR");
+    const corresponde = prepararPesquisa(busca);
     return movimentos.filter((item) => {
-      const textoBate = !termo || [
+      const textoBate = corresponde([
         item.documento,
         item.participante,
         item.grupoDocumento,
         item.descricaoGrupoDocumento,
         item.grupoEstoque,
-      ].some((campo) => campo.toLocaleLowerCase("pt-BR").includes(termo));
+      ].map(valor=>({valor})));
       return textoBate
         && (filtroDirecao === "todas" || item.direcao === filtroDirecao)
         && (filtroCategoria === "todas" || item.classificacao.categoria === filtroCategoria)

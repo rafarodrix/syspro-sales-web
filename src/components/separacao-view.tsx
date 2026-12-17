@@ -1,4 +1,6 @@
 "use client";
+
+import { prepararPesquisa } from "@/lib/global-search";
 import { FileText, LayoutList } from "lucide-react";
 import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
 import { ReportViewSelector } from "./relatorios/report-view-toggle";
@@ -25,12 +27,11 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
   const [responsavel,setResponsavel] = useState<string|null>(null);
   const [situacao,setSituacao] = useState("todas");
   const base = useMemo(()=>linhas.filter(p=>tipoDocumento(p)==="pedido" && !emLancamento(p) && p.status!=="CANCELADO" && p.status2!=="DESISTENCIA"),[linhas]);
-  const filtradas = useMemo(()=>base.filter(p=>{
+  const filtradas = useMemo(()=>{ const corresponde = prepararPesquisa(busca); return base.filter(p=>{
     if(situacao!=="todas" && situacaoSeparacao(p)!==situacao) return false;
     if(responsavel && chaveResponsavelPedido(p,"separacao")!==responsavel) return false;
-    const termo=busca.trim().toLocaleLowerCase("pt-BR");
-    return (visao==="sintetico"?[p.separador]:[p.numero,p.cliente,p.separador]).some(v=>(v??"").toLocaleLowerCase("pt-BR").includes(termo));
-  }),[base,busca,situacao,responsavel,visao]);
+    return corresponde(visao==="sintetico"?[{valor:p.separador}]:[{valor:p.numero,tipo:"codigo"},{valor:p.cliente},{valor:p.separador}]);
+  }); },[base,busca,situacao,responsavel,visao]);
   const ranking = useMemo(()=>visao==="sintetico"?resumirSeparadores(filtradas):[],[filtradas,visao]);
   const resumo = useMemo(()=>resumirOperacaoSeparacao(base),[base]);
   const cobertura = useMemo(()=>coberturaPedidos(base),[base]);
