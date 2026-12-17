@@ -593,7 +593,7 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
 export function consolidarProdutosVenda(vendas: readonly VendaProduto[]) {
   const produtos = new Map<string, {
     id: string; chave: string; empresaId: string; empresaNome: string; codigo: string; produto?: string; departamento?: string;
-    un: string; quantidade: number; rentabilidade: AcumuladorRentabilidade;
+    un: string; quantidade: number; rentabilidade: AcumuladorRentabilidade; documentos: Set<string>;
   }>();
   for (const venda of vendas) {
     const id = normalizarCodigoProduto(venda.produto_id);
@@ -606,15 +606,16 @@ export function consolidarProdutosVenda(vendas: readonly VendaProduto[]) {
         produto: venda.produto_descricao?.trim(),
         departamento: venda.produto_departamento?.trim(),
         un: venda.produto_un?.trim() || "UN",
-        quantidade: 0, rentabilidade: novoAcumuladorRentabilidade(),
+        quantidade: 0, rentabilidade: novoAcumuladorRentabilidade(), documentos: new Set<string>(),
       };
       produtos.set(chave, atual);
     }
     atual.quantidade += paraNumero(venda.produto_qtde);
+    atual.documentos.add(chaveDaNota(venda));
     acumularRentabilidade(atual.rentabilidade, venda);
   }
-  return [...produtos.values()].map(({ rentabilidade, ...produto }) => ({
-    ...produto, faturamento: rentabilidade.faturamento,
+  return [...produtos.values()].map(({ rentabilidade, documentos, ...produto }) => ({
+    ...produto, documentos: [...documentos], faturamento: rentabilidade.faturamento,
     ...finalizarRentabilidade(rentabilidade),
   }));
 }
