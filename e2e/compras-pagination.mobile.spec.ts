@@ -32,6 +32,7 @@ test("Compras: tamanho real, navegação, filtro e restauração da preferência
   // Resposta determinística somente no navegador do teste. Sem chamadas à API de clientes.
   await page.route("**/api/relatorios/compras", route => route.fulfill({ json: relatorio }));
   await page.goto("/relatorios/compras?empresa=" + encodeURIComponent(empresaId));
+  await page.getByRole("button", { name: "Filtros e período", exact: true }).click();
   await page.getByRole("button", { name: "Consultar", exact: true }).click();
   const tabela = page.getByRole("region", { name: "Produtos para análise de compra", exact: true });
   const paginacao = page.getByRole("navigation", { name: "Paginação de produtos" });
@@ -50,6 +51,7 @@ test("Compras: tamanho real, navegação, filtro e restauração da preferência
   await expect(linhas).toHaveCount(5);
   await expect(paginacao).toContainText("1–5 de 123 produtos");
   await page.reload();
+  await page.getByRole("button", { name: "Filtros e período", exact: true }).click();
   await page.getByRole("button", { name: "Consultar", exact: true }).click();
   await expect(tamanho).toHaveValue("5");
   await expect(linhas).toHaveCount(5);

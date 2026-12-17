@@ -11,6 +11,12 @@ for (const width of [320, 390, 768, 1440]) {
         document.documentElement.classList.toggle("dark", mode === "dark");
         document.documentElement.classList.toggle("light", mode === "light");
       }, theme);
+      if (width < 640) {
+        const filtros = page.getByRole("button", { name: "Filtros e período", exact: true });
+        await expect(filtros).toHaveAttribute("aria-expanded", "false");
+        await filtros.click();
+        await expect(filtros).toHaveAttribute("aria-expanded", "true");
+      }
       const seletor = page.getByRole("combobox", { name: "Atalhos de período", exact: true });
       const inicial = page.getByLabel("Data inicial", { exact: true });
       const final = page.getByLabel("Data final", { exact: true });

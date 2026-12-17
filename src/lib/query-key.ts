@@ -5,4 +5,3 @@ export function chaveConsulta(partes: Record<string, string | number | boolean |
     .map(([campo, valor]) => `${encodeURIComponent(campo)}=${encodeURIComponent(String(valor))}`)
     .join("&");
 }
-
