@@ -20,12 +20,13 @@ import {
   type OrdenacaoComparativo,
 } from "@/lib/comparativo-dimensao";
 
-export function dimensaoComercial(item: { nome:string; chave?:string; empresaNome?:string; faturamento:number; pedidos:number; ticketMedio:number; coberturaCusto:number; faturamentoComCusto?:number; lucroBruto:number; margemBruta:number }): ItemDimensaoFaturamento {
+export function dimensaoComercial(item: { nome:string; chave?:string; empresaNome?:string; faturamento:number; pedidos:number; ticketMedio:number; coberturaCusto:number; faturamentoComCusto?:number; documentos?:readonly string[]; lucroBruto:number; margemBruta:number }): ItemDimensaoFaturamento {
   return {
     chave:item.chave,
     nome:[item.nome,item.empresaNome].filter(Boolean).join(" · "),
     faturamento:item.faturamento,
     faturamentoComCusto:item.faturamentoComCusto,
+    documentos:item.documentos,
     metricas:{cobertura:item.coberturaCusto,pedidos:item.pedidos,ticket:item.pedidos>0?item.ticketMedio:null,lucro:item.coberturaCusto>0?item.lucroBruto:null,margem:item.coberturaCusto>0?item.margemBruta:null},
   };
 }
@@ -157,6 +158,7 @@ export function VisaoComparativoDimensao({
       </div>
 
       {(totalA.cobertura!==null || totalB.cobertura!==null) && <p className="text-xs text-muted-foreground">Cobertura de custos do recorte: atual {totalA.cobertura===null?"—":formatarPercentual(totalA.cobertura,1)} · anterior {totalB.cobertura===null?"—":formatarPercentual(totalB.cobertura,1)}. Margem ponderada: {totalA.margem===null?"—":formatarPercentual(totalA.margem,1)} / {totalB.margem===null?"—":formatarPercentual(totalB.margem,1)}.</p>}
+      {(totalA.pedidos!==null || totalB.pedidos!==null) && <p className="text-xs text-muted-foreground">Documentos distintos: atual {totalA.pedidos===null?"—":formatarNumero(totalA.pedidos,0)} · anterior {totalB.pedidos===null?"—":formatarNumero(totalB.pedidos,0)}. Ticket médio: {totalA.ticket===null?"—":formatarMoeda(totalA.ticket)} / {totalB.ticket===null?"—":formatarMoeda(totalB.ticket)}.</p>}
       <ReportTable listaDisponivel
         data={ordenadas}
         caption={`Comparativo — ${rotuloDimensao}`}
