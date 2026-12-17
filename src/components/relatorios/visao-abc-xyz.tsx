@@ -21,8 +21,8 @@ export function VisaoAbcXyz({empresaId,periodo:comercial,busca,classe,onClasseCh
   const [janela,setJanela] = useState(12);
   const cliente = useQueryClient();
   const contexto = useReportContext();
-  const chavePreferencia = contexto ? `syspro:xyz:janela:${contexto.preferenceScope}` : null;
-  useEffect(()=>{if(!chavePreferencia)return;try{const n=Number(localStorage.getItem(chavePreferencia));setJanela([8,12,26].includes(n)?n:12);}catch{setJanela(12);}},[chavePreferencia]);
+  const chavePreferencia = contexto ? `syspro:xyz:janela:v2:${JSON.stringify([contexto.preferenceScope,empresaId])}` : null;
+  useEffect(()=>{if(!chavePreferencia){setJanela(12);return;}try{const n=Number(localStorage.getItem(chavePreferencia));setJanela([8,12,26].includes(n)?n:12);}catch{setJanela(12);}},[chavePreferencia]);
   const historico = useMemo(()=>periodoHistoricoXyz(comercial.final,janela),[comercial.final,janela]);
   const periodo = historico ?? comercial;
   const consulta = useQuery({queryKey:["xyz-historico",contexto?.preferenceScope,empresaId,periodo.inicial,periodo.final],queryFn:({signal})=>buscarVendasApi(empresaId,periodo,{signal,queryClient:cliente}),enabled:Boolean(empresaId && historico),staleTime:300000,retry:false});
@@ -42,7 +42,7 @@ export function VisaoAbcXyz({empresaId,periodo:comercial,busca,classe,onClasseCh
   const termo=busca.trim().toLowerCase();
   const pesquisados=base.filter(i=>[i.produto,i.codigo,i.empresaNome].some(v=>v.toLowerCase().includes(termo)));
   const itens=pesquisados.filter(i=>(classe==="todas"||i.abc===classe)&&(xyz==="todos"||i.xyz===xyz));
-  const controles = <div className="flex flex-wrap items-center gap-3"><label className="text-xs">Histórico XYZ <select className="min-h-11 rounded-md border border-linha bg-background px-2" value={janela} onChange={e=>{const n=Number(e.target.value);setJanela(n);try{if(chavePreferencia)localStorage.setItem(chavePreferencia,String(n));}catch{/* storage unavailable */}}}>{[8,12,26].map(n=><option key={n} value={n}>{n} semanas</option>)}</select></label><span className="text-xs text-muted-foreground">{periodo.inicial.split("-").reverse().join("/")} a {periodo.final.split("-").reverse().join("/")} · independente do período comercial</span></div>;
+  const controles = <div className="flex min-w-0 flex-wrap items-center gap-3"><label className="text-xs">Histórico XYZ <select className="min-h-11 rounded-md border border-linha bg-background px-2" value={janela} onChange={e=>{const n=Number(e.target.value);setJanela(n);try{if(chavePreferencia)localStorage.setItem(chavePreferencia,String(n));}catch{/* storage unavailable */}}}>{[8,12,26].map(n=><option key={n} value={n}>{n} semanas</option>)}</select></label><span className="text-xs text-muted-foreground">{periodo.inicial.split("-").reverse().join("/")} a {periodo.final.split("-").reverse().join("/")} · independente do período comercial</span></div>;
   if(!historico || !empresaId) return <p role="status" className="text-sm text-muted-foreground">Selecione uma empresa e consulte um período com data final válida.</p>;
   if(consulta.isPending) return <section className="space-y-3">{controles}<p role="status">Consultando histórico XYZ…</p></section>;
   if(consulta.isError) return <section className="space-y-3">{controles}<p role="alert">Não foi possível consultar o histórico.</p><Button onClick={()=>void consulta.refetch()}>Tentar novamente</Button></section>;
@@ -60,7 +60,7 @@ export function VisaoAbcXyz({empresaId,periodo:comercial,busca,classe,onClasseCh
     </div>
     <div className="grid grid-cols-[auto_repeat(3,minmax(0,1fr))] gap-1.5" aria-label="Matriz de importância e regularidade">
       <span/>
-      {XYZ.map(z=><div key={z} className="text-center text-xs text-muted-foreground">{z} · {regularidade[z]}</div>)}
+      {XYZ.map(z=><div key={z} className="min-w-0 break-words text-center text-xs text-muted-foreground">{z} · {regularidade[z]}</div>)}
       {ABC.map(a=><div key={a} className="contents">
         <span className="self-center text-xs font-medium">{a}</span>
         {XYZ.map(z=>{const ativo=classe===a&&xyz===z;return <button type="button" key={z} aria-label={a+z} aria-pressed={ativo} className={"min-h-12 rounded-md border p-2 text-xs focus-visible:outline-2 focus-visible:outline-primary "+(ativo?"border-primary bg-primary/10":"border-linha hover:bg-muted")} onClick={()=>{onClasseChange(ativo?"todas":a);setXyz(ativo?"todos":z);}}><span className="block font-medium">{a}{z}</span><span className="block text-muted-foreground">{pesquisados.filter(i=>i.abc===a&&i.xyz===z).length}</span></button>})}
