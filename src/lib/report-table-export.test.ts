@@ -28,3 +28,10 @@ describe("exportação integral do ReportTable", () => {
     expect(linhasExportacaoRelatorio(rows.slice(0,1), [{value:()=>null}])).toEqual([["—"]]);
   });
 });
+
+it("não exporta NaN ou infinito como valores financeiros", () => {
+  const rows = [0, -2, NaN, Infinity, -Infinity];
+  const columns = [{value:(row:number)=>row,kind:"currency"}];
+  expect(linhasExportacaoRelatorio(rows,columns,true)).toEqual([[0],[-2],["—"],["—"],["—"]]);
+  expect(linhasExportacaoRelatorio(rows,columns)).toEqual([[formatarMoeda(0)],[formatarMoeda(-2)],["—"],["—"],["—"]]);
+});
