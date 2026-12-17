@@ -1719,6 +1719,7 @@ export function analiseGeografica(vendas: VendaProduto[]): ItemGeograficoAnalise
     .map((p) => ({
       cidade: p.cidade,
       uf: p.uf,
+      documentos: [...p.notas],
       faturamento: p.faturamento,
       frete: p.frete,
       percentual: faturamentoTotal > 0 ? (p.faturamento / faturamentoTotal) * 100 : 0,
