@@ -88,3 +88,12 @@ Inventariar consumidores de SearchToolbar, DataFilterBar, ReportToolbar, ReportT
 - a62fb81: identidade PWA, AppShell, manifest e teste de contrato público.
 - Lote seguinte: paginação, safe areas e avisos compactos; sem homologação executada.
 - MOB01–05, MOB08, MOB12–13, PWA01/03/05/06: progresso parcial, não encerrados; restantes conforme backlog. Arte quadrada oficial pendente. Sem alteração de worker/cache, sem merge ou deploy.
+
+### Ampliação da implementação
+- MOB25/26: lista opcional em Participantes, ABC/XYZ e RFM; preferência opcional persistida no contrato existente, sem migration.
+- MOB27/28/30: agrupamento inicial de ações, compactação de toolbar e gráficos de evolução/distribuição.
+- MOB16: favoritos/recentes locais por usuário, somente IDs de rotas permitidas; links reconstruídos pelo contexto corrente. Não sincroniza entre dispositivos.
+- MOB19/29: refinamentos de controles nativos e identificação. Auditoria visual geral pendente.
+- PWA04/07/11: verificação do worker ao retornar/online, contexto Query separado por empresa, compartilhamento XLSX analítico. Cache offline público preservado. Testes de duas abas e troca de sessão pendentes.
+- CORE01: toolkit fixado em 09d0402dd9de64b7ff2968612562ed9393af2bcf; main Core observada adba0cbf9ab63093b3ff82dd1cfe3fd6d98bbf3e. Não atualizar pin/lockfile antes de qualificar diferenças e consumidores.
+- Todos os itens ainda sujeitos a homologação; nenhum merge ou deploy.

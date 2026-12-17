@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Link from "next/link";
 import Image from "next/image";
@@ -20,7 +20,7 @@ import { PreferenceQueue } from "@/lib/preference-queue";
 import { toast } from "sonner";
 import { CompanyHealth } from "@/components/company-health";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
-import { Palette } from "lucide-react";
+import { Palette, Star } from "lucide-react";
 import { ThemeMenuItems } from "@/components/theme-menu-items";
 import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
 import { useLogout } from "@/components/logout-button";
@@ -29,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { BuildUpdateNotice, ConnectionStatus, InstallGuide, AppDiagnostics } from "@/components/pwa-status";
 import { Drawer } from "@/components/ui/drawer";
 import { CommandPalette } from "@/components/command-palette";
-import { itensGerais, itensAdministracao, criarLinkNavegacao, breadcrumbNavegacao, gruposRelatoriosPermitidos } from "@/lib/navigation";
+import { itensGerais, itensAdministracao, criarLinkNavegacao, breadcrumbNavegacao, gruposRelatoriosPermitidos, itensRelatorios, rotaAtiva } from "@/lib/navigation";
 import { nomesPerfis, temPermissao, rotaInicialPermitida } from "@/lib/role-permissions";
 
 interface Empresa {
@@ -122,6 +122,47 @@ function AppShellContent({
   }
 
   const breadcrumb = breadcrumbNavegacao(pathname, abaAtiva);
+  const chaveAtalhos = JSON.stringify(["syspro:report-shortcuts:v1", userId]);
+  const permitidos = itensRelatorios.filter(item => temPermissao(userRole, item.permissao));
+  const atual = permitidos.find(item => rotaAtiva(item.href, pathname, abaAtiva));
+  const atualId = atual?.id;
+  const [atalhos, setAtalhos] = useState<{ chave: string; favoritos: string[]; recentes: string[] } | null>(null);
+  useEffect(() => {
+    let ativo = true;
+    queueMicrotask(() => {
+      if (!ativo) return;
+      try {
+        const dados = JSON.parse(localStorage.getItem(chaveAtalhos) ?? "{}");
+        const ids = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))].slice(0,12) : [];
+        setAtalhos({chave:chaveAtalhos,favoritos:ids(dados.favoritos),recentes:ids(dados.recentes)});
+      } catch { setAtalhos({chave:chaveAtalhos,favoritos:[],recentes:[]}); }
+    });
+    return () => { ativo = false; };
+  }, [chaveAtalhos]);
+  useEffect(() => {
+    if (!atualId) return;
+    let ativo = true;
+    queueMicrotask(() => {
+      if (ativo) setAtalhos(v => v?.chave === chaveAtalhos && v.recentes[0] !== atualId ? {...v,recentes:[atualId,...v.recentes.filter(id=>id!==atualId)].slice(0,6)} : v);
+    });
+    return () => { ativo = false; };
+  }, [atualId,chaveAtalhos,atalhos?.chave]);
+  useEffect(() => {
+    if (atalhos?.chave !== chaveAtalhos) return;
+    try { localStorage.setItem(chaveAtalhos,JSON.stringify({favoritos:atalhos.favoritos,recentes:atalhos.recentes})); } catch { /* armazenamento indisponível */ }
+  }, [atalhos,chaveAtalhos]);
+  const favoritos = atalhos?.chave === chaveAtalhos ? atalhos.favoritos : [];
+  const recentes = atalhos?.chave === chaveAtalhos ? atalhos.recentes : [];
+  function renderAtalhos() {
+    return <section aria-label="Atalhos de relatórios" className="space-y-2">
+      {atualId && atalhos?.chave === chaveAtalhos && <Button type="button" variant="outline" className="min-h-11 w-full justify-start" aria-pressed={favoritos.includes(atualId)} onClick={()=>setAtalhos(v=>v?.chave===chaveAtalhos?{...v,favoritos:v.favoritos.includes(atualId)?v.favoritos.filter(id=>id!==atualId):[atualId,...v.favoritos].slice(0,12)}:v)}><Star aria-hidden className={favoritos.includes(atualId)?"fill-current size-4":"size-4"}/>{favoritos.includes(atualId)?"Remover dos favoritos":"Favoritar relatório"}</Button>}
+      {([["Favoritos",favoritos],["Recentes",recentes]] as const).map(([titulo,ids])=>{
+        const links = ids.flatMap(id=>permitidos.filter(item=>item.id===id));
+        return links.length ? <div key={titulo}><p className="text-xs font-medium text-muted-foreground">{titulo}</p>{links.map(item=><Link key={item.id} prefetch={false} href={criarLinkComEmpresa(item.href)} className="flex min-h-11 items-center gap-2 rounded-md px-2 text-xs hover:bg-muted"><item.icone className="size-4 shrink-0" aria-hidden/>{item.label}</Link>)}</div> : null;
+      })}
+    </section>;
+  }
+
 
   const podeVerRelatorios = temPermissao(userRole, "relatorios:visualizar");
   const podeVerCompras = temPermissao(userRole, "compras:visualizar");
@@ -323,6 +364,7 @@ function AppShellContent({
         <div className="space-y-4 p-4" onClick={(event) => {
           if (event.target instanceof Element && event.target.closest("a")) setMobileOpen(false);
         }}>
+          {renderAtalhos()}
           {renderLinksGerais(true)}
           {renderRelatorios(true)}
           <div className="border-t border-linha pt-3">
