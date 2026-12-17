@@ -100,7 +100,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 
 ## 3.3 Decisões de bibliotecas (Syspro Reports)
 
-Antes de instalar qualquer coisa: **o que já existe no `package.json` resolve?** Instalado hoje: Next 16.5.3, React 19.3.1, Tailwind 4, `@base-ui/react` 1.9.0 (Radix temporário até limpeza do lockfile), `lucide-react`, `recharts` 3, TanStack Query 5, TanStack Table 9, `clsx` + `tailwind-merge`, `sonner`, `zod`.
+Antes de instalar qualquer coisa: **o que já existe no `package.json` resolve?** Instalado hoje: Next 16.5.3, React 19.3.1, Tailwind 4, `@base-ui/react` 1.9.0 (Radix não consta como dependência direta no manifesto atual; verificar imports e lock transitivo), `lucide-react`, `recharts` 3, TanStack Query 5, TanStack Table 9, `clsx` + `tailwind-merge`, `sonner`, `zod`.
 
 | Biblioteca | Decisão | Motivo |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ Regra: nova dependência de UI exige justificativa escrita aqui e ganho que o co
 
 O PR #31 adota `@base-ui/react` 1.9.0 e `base-nova` no components.json. Badge, Button, Dialog, Drawer, Dropdown Menu, Select e TableControls foram migrados. Label e demais elementos nativos permanecem. Os wrappers preservam os contratos locais de composição, sem exigir alterações indiscriminadas nos consumidores.
 
-A presença temporária de Radix no manifesto não implica uso em produção. Antes da remoção, executar `npm run ui:check`, eliminar referências detectadas e regenerar o lockfile pelo npm. Não remover dependências transitivas utilizadas por outros pacotes.
+Radix não consta como dependência direta no manifesto atual. O registro histórico de retirada não autoriza reintrodução. Antes da remoção, executar `npm run ui:check`, eliminar referências detectadas e regenerar o lockfile pelo npm. Não remover dependências transitivas utilizadas por outros pacotes.
 
 Homologação pendente: foco, teclado, Escape, links compostos, valores e rótulos dos selects, menu de conta, exportações, preferências da tabela, mobile, temas, reduced motion, typecheck, testes e build. A auditoria de imports não substitui esses testes.
 
@@ -257,7 +257,7 @@ Medido em 2026-11-26 sobre `src/` (215 arquivos TS/TSX, 82 componentes):
 ## 6. Governança
 
 - Toda tela nova usa os componentes da seção 3. Componente que já existe **não** é recriado.
-- Alterou padrão? Atualiza este arquivo **e** a skill antes do commit.
+- Alterou padrão local? Atualize este documento canônico; ajuste a skill apenas se mudar seu gatilho, roteiro ou exceção específica.
 - `npm run engineering:validate:full` e `npm run test:e2e` antes de considerar pronto; deploy é uma decisão separada.
 - Comparação antes/depois obrigatória em mudança de layout (print + medida de altura/largura).
 
