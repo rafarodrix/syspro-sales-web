@@ -1,7 +1,8 @@
+import { ComparativoToggle } from "./comparativo-toggle";
 import { DataBarPercent } from "./data-bar-percent";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
-import { ArrowLeftRight, FileText, LayoutList, Map, MousePointerClick } from "lucide-react";
+import { FileText, LayoutList, Map, MousePointerClick } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -75,7 +76,7 @@ export function AbaGeografico({
   );
 
   const barraVisao = (
-    <ReportBarraVisao controlesDireita={visao === "uf" || visao === "cidade" ? <Button type="button" size="sm" className="min-h-11 sm:min-h-9" variant={comparativo ? "secondary" : "outline"} aria-pressed={comparativo} onClick={() => setComparativo(v => !v)}><ArrowLeftRight aria-hidden className="size-4"/> Comparativo</Button> : null}>{seletorVisao}</ReportBarraVisao>
+    <ReportBarraVisao controlesDireita={visao === "uf" || visao === "cidade" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>{seletorVisao}</ReportBarraVisao>
   );
 
   return (
