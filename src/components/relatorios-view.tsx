@@ -218,8 +218,8 @@ export function RelatoriosView({
   );
   const resumoRastreavel = abaAtiva === "margens" ? undefined : resumoAtualComparativo;
   const variacoesPeriodo = useMemo(
-    () => compararResumosVendas(resumoAtualComparativo, resumoAnteriorComparativo, comparacaoDisponivel && baseComparativaAnterior.length > 0),
-    [resumoAtualComparativo, resumoAnteriorComparativo, comparacaoDisponivel, baseComparativaAnterior.length],
+    () => compararResumosVendas(resumoAtualComparativo, resumoAnteriorComparativo, comparacaoDisponivel),
+    [resumoAtualComparativo, resumoAnteriorComparativo, comparacaoDisponivel],
   );
   const rotuloPeriodoAnterior = useMemo(() => {
     if (!periodoAnterior?.inicial || !periodoAnterior?.final) return undefined;
@@ -524,11 +524,10 @@ export function RelatoriosView({
     );
   }, [relatorioGeografico, busca]);
 
-  const vendedoresEmQueda = useMemo(() => {
-    if (abaAtiva !== "vendedores" || !comparacaoDisponivel) return [];
-    const anterior = new Map(analiseVendedores(vendasAnteriores).map(v => [v.chave ?? v.nome, v.faturamento]));
-    return relatorioVendedores.filter(v => anterior.has(v.chave ?? v.nome) && v.faturamento < anterior.get(v.chave ?? v.nome)!).map(v => v.chave ?? v.nome);
-  }, [abaAtiva, comparacaoDisponivel, vendasAnteriores, relatorioVendedores]);
+
+  const clientesAnteriores = useMemo(() => abaAtiva === "clientes" && comparacaoDisponivel ? analiseClientes(vendasClientesAnteriores).itens : [], [abaAtiva,comparacaoDisponivel,vendasClientesAnteriores]);
+  const vendedoresAnteriores = useMemo(() => abaAtiva === "vendedores" && comparacaoDisponivel ? analiseVendedores(vendasAnteriores) : [], [abaAtiva,comparacaoDisponivel,vendasAnteriores]);
+  const cidadesAnteriores = useMemo(() => abaAtiva === "geografico" && comparacaoDisponivel ? analiseGeografica(vendasAnteriores) : [], [abaAtiva,comparacaoDisponivel,vendasAnteriores]);
 
   const deptosAnteriores = useMemo(
     () => (abaAtiva === "departamentos" && comparacaoDisponivel ? analiseDepartamentos(vendasAnteriores) : []),
@@ -737,8 +736,6 @@ export function RelatoriosView({
               detail: "Participação na receita identificada",
             },
           ]}
-          crescimento={contribuicaoAtiva?.crescimento ?? []}
-          queda={contribuicaoAtiva?.queda ?? []}
         />
       );
     }
@@ -792,92 +789,6 @@ export function RelatoriosView({
                 ]
               : []),
           ]}
-          crescimento={contribuicaoAtiva?.crescimento ?? []}
-          queda={contribuicaoAtiva?.queda ?? []}
-        />
-      );
-    }
-
-    if (abaAtiva === "departamentos") {
-      const top3 = concentracaoTopN(relatorioDeptos, 3);
-      return (
-        <ReportDiagnostics
-          tema="mix por departamento"
-          metricas={[
-            {
-              label: "Concentração Top 3",
-              value: formatarPercentual(top3.percentualTop, 1),
-              detail: "Receita concentrada nos três maiores departamentos",
-            },
-            {
-              label: "Ticket do líder",
-              value: relatorioDeptos[0] ? formatarMoeda(relatorioDeptos[0].ticketMedio) : "—",
-              detail: "Média por pedido do maior departamento",
-            },
-          ]}
-          crescimento={contribuicaoAtiva?.crescimento ?? []}
-          queda={contribuicaoAtiva?.queda ?? []}
-        />
-      );
-    }
-
-    if (abaAtiva === "geografico") {
-      const top5 = concentracaoTopN(relatorioGeografico, 5);
-      return (
-        <ReportDiagnostics
-          tema="geografia"
-          metricas={[
-            {
-              label: "Concentração Top 5 cidades",
-              value: formatarPercentual(top5.percentualTop, 1),
-              detail: "Participação das cinco maiores praças",
-            },
-            {
-              label: "UF líder",
-              value: relatorioUFs[0]?.uf ?? "—",
-              detail: relatorioUFs[0]
-                ? `${formatarPercentual(relatorioUFs[0].percentual, 1)} do faturamento`
-                : "Sem UF identificada",
-            },
-          ]}
-          crescimento={contribuicaoAtiva?.crescimento ?? []}
-          queda={contribuicaoAtiva?.queda ?? []}
-        />
-      );
-    }
-
-    if (abaAtiva === "financeiro" && relatorioFinanceiro.formasPagamento.length) {
-      const lider = relatorioFinanceiro.formasPagamento[0];
-      const modeloLider = relatorioFinanceiro.modelosDocumento[0];
-      return (
-        <ReportDiagnostics
-          tema="recebimento"
-          metricas={[
-            {
-              label: `Líder: ${lider.nome}`,
-              value: formatarPercentual(lider.percentual, 1),
-              detail: `${formatarMoeda(lider.total)} em ${formatarNumero(lider.pedidos, 0)} pedidos`,
-            },
-            {
-              label: "Formas de pagamento",
-              value: formatarNumero(relatorioFinanceiro.formasPagamento.length, 0),
-              detail: "Distintas no período",
-            },
-            {
-              label: "Ticket médio (líder)",
-              value: formatarMoeda(lider.ticketMedio),
-              detail: "Média por pedido na forma líder",
-            },
-            ...(modeloLider
-              ? [
-                  {
-                    label: `Modelo: ${modeloLider.nome}`,
-                    value: formatarPercentual(modeloLider.percentual, 1),
-                    detail: `${formatarMoeda(modeloLider.total)} faturados`,
-                  },
-                ]
-              : []),
-          ]}
         />
       );
     }
@@ -887,14 +798,9 @@ export function RelatoriosView({
     abaAtiva,
     comparacaoDisponivel,
     cicloClientes,
-    contribuicaoAtiva,
     relatorioClientes,
     relatorioVendedores,
     driversVendedores,
-    relatorioDeptos,
-    relatorioGeografico,
-    relatorioUFs,
-    relatorioFinanceiro,
   ]);
 
   async function consultar(proximoPeriodo: Periodo = periodo) {
@@ -1002,7 +908,7 @@ export function RelatoriosView({
         />
         <SearchToolbar recolherMobile filtros={<>
           <DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} compact persistirCookie={false} />
-          {abaAtiva !== "margens" && <ComparacaoPeriodo periodo={periodo} modo={modoComparacao} personalizado={comparacaoPersonalizada} onModo={setModoComparacao} onPersonalizado={setComparacaoPersonalizada} loading={loading} />}
+          {<ComparacaoPeriodo periodo={periodo} modo={modoComparacao} personalizado={comparacaoPersonalizada} onModo={setModoComparacao} onPersonalizado={setComparacaoPersonalizada} loading={loading} />}
         </>}
         acoes={<Button type="button" size="sm" className="min-h-11 sm:min-h-9" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>{loading ? "Consultando..." : "Consultar"}</Button>}
         />
@@ -1039,7 +945,7 @@ export function RelatoriosView({
               <FeedbackState variant="loading" title="Consultando relatórios" />
             ) : erro ? null : abaAtiva !== "margens" && vendas.length === 0 &&
               !(
-                abaAtiva === "clientes" &&
+                ["clientes","vendedores","departamentos","geografico","curva-abc","fornecedores"].includes(abaAtiva) &&
                 comparacaoDisponivel &&
                 vendasAnteriores.length > 0
               ) ? (
@@ -1088,6 +994,8 @@ export function RelatoriosView({
                 {/* Visão de resultados */}
                 {abaAtiva === "curva-abc" && (
                   <AbaCurvaABC
+                    empresaId={empresaId}
+                    vendasAnteriores={vendasAnteriores}
                     relatorioABC={relatorioABC}
                     metrica={metricaCurvaABC}
                     onMetricaChange={setMetricaCurvaABC}
@@ -1119,6 +1027,9 @@ export function RelatoriosView({
                   <AbaFornecedores
                     key={`${periodoConsultado.inicial}-${periodoConsultado.final}`}
                     vendas={vendas}
+                    vendasAnteriores={vendasAnteriores}
+                    comparacaoDisponivel={comparacaoDisponivel}
+                    rotuloPeriodoAnterior={rotuloPeriodoAnterior}
                     periodo={periodoConsultado}
                   />
                 )}
@@ -1129,6 +1040,8 @@ export function RelatoriosView({
                     vendas={vendas}
                     empresaId={empresaId}
                     clientesFiltrados={clientesFiltrados}
+                    clientesAnteriores={clientesAnteriores}
+                    comparacaoDisponivel={comparacaoDisponivel}
                     notasAgrupadas={notasAgrupadasRelatorio}
                     notasAnteriores={notasClientesAnteriores}
                     intervaloAnterior={periodoAnterior}
@@ -1151,6 +1064,7 @@ export function RelatoriosView({
 
                 {abaAtiva === "margens" && (
                   <AbaMargens
+                    periodoAnterior={periodoAnterior}
                     empresaId={empresaId}
                     periodo={periodoConsultado}
                     busca={busca}
@@ -1171,6 +1085,7 @@ export function RelatoriosView({
                 {abaAtiva === "departamentos" && (
                   <AbaDepartamentos
                     vendas={vendas}
+                    vendasAnteriores={vendasAnteriores}
                     empresaId={empresaId}
                     contexto={{ empresaNome: rotuloEmpresa, quantidadeEmpresas: empresasSelecionadas.length, cnpj: modoConsolidado ? undefined : empresasSelecionadas[0]?.cnpj, periodo: periodoConsultado }}
                     deptosFiltrados={deptosFiltrados}
@@ -1186,12 +1101,13 @@ export function RelatoriosView({
                   <AbaVendedores
                     vendas={vendas}
                     vendedoresFiltrados={vendedoresFiltrados}
+                    vendedoresAnteriores={vendedoresAnteriores}
+                    rotuloPeriodoAnterior={rotuloPeriodoAnterior}
                     busca={busca}
                     onBuscaChange={setBusca}
                     comparacaoDisponivel={comparacaoDisponivel}
                     produtosPorVendedor={produtosPorVendedor}
                     notasAgrupadas={notasAgrupadasRelatorio}
-                    vendedoresEmQueda={vendedoresEmQueda}
                   />
                 )}
 
@@ -1209,6 +1125,7 @@ export function RelatoriosView({
                     )}
                     notasAgrupadas={notasAgrupadasRelatorio}
                     ufsAnteriores={ufsAnteriores}
+                    cidadesAnteriores={cidadesAnteriores}
                     comparacaoDisponivel={comparacaoDisponivel}
                     rotuloPeriodoAnterior={rotuloPeriodoAnterior}
                   />

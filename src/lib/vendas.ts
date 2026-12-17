@@ -148,6 +148,7 @@ export interface RelatorioCurvaABC {
 }
 
 export interface ItemDepartamentoAnalise extends IndicadoresRentabilidade {
+  documentos?: string[];
   nome: string;
   faturamento: number;
   percentual: number;
@@ -177,6 +178,7 @@ export interface ItemDepartamentoAnalise extends IndicadoresRentabilidade {
 }
 
 export interface ItemVendedorAnalise extends IndicadoresRentabilidade {
+  documentos?: string[];
   chave?: string;
   empresaNome?: string;
   nome: string;
@@ -193,6 +195,7 @@ export interface ItemVendedorAnalise extends IndicadoresRentabilidade {
 }
 
 export interface ItemClienteAnalise extends IndicadoresRentabilidade {
+  documentos?: string[];
   chave?: string;
   empresaNome?: string;
   nome: string;
@@ -308,6 +311,7 @@ export interface ItemEmpresaAnalise extends IndicadoresRentabilidade {
 }
 
 export interface ItemGeograficoAnalise extends IndicadoresRentabilidade {
+  documentos?: string[];
   cidade: string;
   uf: string;
   faturamento: number;
@@ -589,7 +593,7 @@ export function resumoVendas(vendas: VendaProduto[]): ResumoVendas {
 export function consolidarProdutosVenda(vendas: readonly VendaProduto[]) {
   const produtos = new Map<string, {
     id: string; chave: string; empresaId: string; empresaNome: string; codigo: string; produto?: string; departamento?: string;
-    un: string; quantidade: number; rentabilidade: AcumuladorRentabilidade;
+    un: string; quantidade: number; rentabilidade: AcumuladorRentabilidade; documentos: Set<string>;
   }>();
   for (const venda of vendas) {
     const id = normalizarCodigoProduto(venda.produto_id);
@@ -602,15 +606,16 @@ export function consolidarProdutosVenda(vendas: readonly VendaProduto[]) {
         produto: venda.produto_descricao?.trim(),
         departamento: venda.produto_departamento?.trim(),
         un: venda.produto_un?.trim() || "UN",
-        quantidade: 0, rentabilidade: novoAcumuladorRentabilidade(),
+        quantidade: 0, rentabilidade: novoAcumuladorRentabilidade(), documentos: new Set<string>(),
       };
       produtos.set(chave, atual);
     }
     atual.quantidade += paraNumero(venda.produto_qtde);
+    atual.documentos.add(chaveDaNota(venda));
     acumularRentabilidade(atual.rentabilidade, venda);
   }
-  return [...produtos.values()].map(({ rentabilidade, ...produto }) => ({
-    ...produto, faturamento: rentabilidade.faturamento,
+  return [...produtos.values()].map(({ rentabilidade, documentos, ...produto }) => ({
+    ...produto, documentos: [...documentos], faturamento: rentabilidade.faturamento,
     ...finalizarRentabilidade(rentabilidade),
   }));
 }
@@ -849,6 +854,7 @@ export function analiseDepartamentos(vendas: VendaProduto[], dimensao: (venda: V
         percentual: faturamentoTotal > 0 ? (d.faturamento / faturamentoTotal) * 100 : 0,
         quantidadeItens: d.quantidadeItens,
         quantidadeProdutosDistintos: produtos.length,
+        documentos: [...d.notas],
         pedidos: d.notas.size,
         ticketMedio: d.notas.size > 0 ? d.faturamento / d.notas.size : 0,
         descontoConcedido: d.desconto,
@@ -933,6 +939,7 @@ export function analiseVendedores(vendas: VendaProduto[]): ItemVendedorAnalise[]
         chave: v.chave,
         empresaNome: v.empresaNome,
         nome: v.nome,
+        documentos: [...v.notas],
         faturamento: v.faturamento,
         percentual: faturamentoTotal > 0 ? (v.faturamento / faturamentoTotal) * 100 : 0,
         pedidos,
@@ -1024,6 +1031,7 @@ export function analiseClientes(vendas: VendaProduto[]): RelatorioClientes {
       nome: c.nome,
       cidade: c.cidade,
       uf: c.uf,
+      documentos: [...c.notas],
       pedidos,
       quantidadeItens: c.quantidadeItens,
       produtosDistintos: c.produtos.size,
@@ -1712,6 +1720,7 @@ export function analiseGeografica(vendas: VendaProduto[]): ItemGeograficoAnalise
     .map((p) => ({
       cidade: p.cidade,
       uf: p.uf,
+      documentos: [...p.notas],
       faturamento: p.faturamento,
       frete: p.frete,
       percentual: faturamentoTotal > 0 ? (p.faturamento / faturamentoTotal) * 100 : 0,
@@ -2553,6 +2562,7 @@ export function maioresCrescimentosProdutos(
 // ==========================================
 
 export interface ItemUFVendas extends IndicadoresRentabilidade {
+  documentos?: string[];
   uf: string;
   faturamento: number;
   frete: number;
@@ -2612,6 +2622,7 @@ export function analiseUFs(vendas: VendaProduto[]): ItemUFVendas[] {
       const pedidos = dados.notas.size;
       return {
         uf: dados.uf,
+        documentos: [...dados.notas],
         faturamento: dados.faturamento,
         frete: dados.frete,
         percentual: faturamentoTotal > 0 ? (dados.faturamento / faturamentoTotal) * 100 : 0,

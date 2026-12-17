@@ -1,10 +1,12 @@
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
+import { ComparativoToggle } from "./comparativo-toggle";
 import { VisaoParticipantes } from "./visao-participantes";
 import type { ContextoExportacao } from "./exportar-visao";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
-import { ArrowLeftRight, FileText, LayoutList, MousePointerClick } from "lucide-react";
+import { FileText, LayoutList, MousePointerClick } from "lucide-react";
 import {
   formatarMoeda,
   formatarNumero,
@@ -12,16 +14,24 @@ import {
 } from "@/lib/formatters";
 import { identidadeItem } from "@/lib/report-commercial-identity";
 import { analiseDepartamentos, consolidarProdutosVenda } from "@/lib/vendas";
-import type { ItemDepartamentoAnalise } from "@/lib/vendas";
+import type { ItemDepartamentoAnalise, ProdutoConsolidado } from "@/lib/vendas";
+import type { ItemDimensaoFaturamento } from "@/lib/comparativo-dimensao";
+
+function dimensaoComparavel(d: ItemDepartamentoAnalise): ItemDimensaoFaturamento {
+  return { nome:d.nome, faturamento:d.faturamento, faturamentoComCusto:d.faturamentoComCusto, documentos:d.documentos, metricas:{ cobertura:d.coberturaCusto, pedidos:d.pedidos, ticket:d.pedidos > 0 ? d.ticketMedio : null, lucro:d.coberturaCusto > 0 ? d.lucroBruto : null, margem:d.coberturaCusto > 0 ? d.margemBruta : null } };
+}
+function produtoComparavel(p: ProdutoConsolidado): ItemDimensaoFaturamento & { busca:string } {
+  return { chave:p.chave, nome:[p.produto || "Sem descrição", p.codigo || p.id, p.un, p.empresaNome].filter(Boolean).join(" · "), busca:[p.codigo,p.id,p.produto,p.departamento,p.empresaNome].filter(Boolean).join(" "), faturamento:p.faturamento, faturamentoComCusto:p.faturamentoComCusto, documentos:p.documentos, metricas:{ pedidos:p.documentos.length, ticket:p.documentos.length?p.faturamento/p.documentos.length:null, cobertura:p.coberturaCusto, quantidade:p.quantidade, lucro:p.coberturaCusto > 0 ? p.lucroBruto : null, margem:p.coberturaCusto > 0 ? p.margemBruta : null } };
+}
 import { DataBarPercent } from "./data-bar-percent";
 import { ReportViewSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { VisaoComparativoDimensao } from "./visao-comparativo-dimensao";
 import type { VendaProduto } from "@/lib/syspro-api";
-import { FiltroRelatorio } from "./filtro-relatorio";
 
 export function AbaDepartamentos({
   vendas,
+  vendasAnteriores = [],
   empresaId,
   contexto,
   deptosFiltrados,
@@ -32,6 +42,7 @@ export function AbaDepartamentos({
   rotuloPeriodoAnterior,
 }: {
   vendas: VendaProduto[];
+  vendasAnteriores?: VendaProduto[];
   empresaId: string;
   contexto: ContextoExportacao;
   busca: string;
@@ -41,24 +52,11 @@ export function AbaDepartamentos({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao, setVisao] = useState<"departamentos" | "sintetico" | "comparativo" | "analitico" | "marcas">("sintetico");
+  const [visao, setVisao] = useState<"departamentos" | "sintetico" | "analitico" | "marcas">("sintetico");
+  const [comparativo, setComparativo] = useState(false);
   const [selecionado, setSelecionado] = useState<{tipo:"departamento"|"marca";nome:string} | null>(null);
   const [itemSelecionado,setItemSelecionado] = useState<string|null>(null);
-  const [ordenacao, setOrdenacao] = useState<"faturamento" | "desconto" | "margem" | "produtos">("faturamento");
-  const deptosOrdenados = useMemo(() => {
-    const copia = [...deptosFiltrados];
-    switch (ordenacao) {
-      case "desconto":
-        return copia.sort((a, b) => b.descontoConcedido - a.descontoConcedido);
-      case "margem":
-        return copia.sort((a, b) => (a.margemBruta ?? 0) - (b.margemBruta ?? 0));
-      case "produtos":
-        return copia.sort((a, b) => b.quantidadeProdutosDistintos - a.quantidadeProdutosDistintos);
-      case "faturamento":
-      default:
-        return copia.sort((a, b) => b.faturamento - a.faturamento);
-    }
-  }, [deptosFiltrados, ordenacao]);
+
 
   const marcasConsolidadas = useMemo(() => visao === "marcas" ? analiseDepartamentos(vendas, v => v.produto_marca?.trim() || "Sem marca informada") : [], [vendas,visao]);
   const marcas = useMemo(() => marcasConsolidadas.filter(m => !busca.trim() || m.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))), [marcasConsolidadas,busca]);
@@ -72,6 +70,18 @@ export function AbaDepartamentos({
     onBuscaChange("");
     setVisao("sintetico");
   };
+  const comparavel = visao !== "analitico";
+  const comparar = comparavel && comparativo;
+  const dimensao = visao === "marcas" ? "Marca" : visao === "departamentos" ? "Departamento" : "Produto";
+  const itensAnteriores = useMemo(() => {
+    if (!comparar || !comparacaoDisponivel) return [];
+    if (visao === "departamentos") return deptosAnteriores.map(dimensaoComparavel);
+    if (visao === "marcas") return analiseDepartamentos(vendasAnteriores, v => v.produto_marca?.trim() || "Sem marca informada").map(dimensaoComparavel);
+    const escopo = selecionado ? vendasAnteriores.filter(v => (selecionado.tipo === "marca" ? (v.produto_marca?.trim() || "Sem marca informada") : (v.produto_departamento?.trim() || "Sem departamento")) === selecionado.nome) : vendasAnteriores;
+    return consolidarProdutosVenda(escopo).map(produtoComparavel);
+  }, [comparar,comparacaoDisponivel,visao,deptosAnteriores,vendasAnteriores,selecionado]);
+  const itensAtuais = visao === "departamentos" ? analiseDepartamentos(vendas).map(dimensaoComparavel) : visao === "marcas" ? marcasConsolidadas.map(dimensaoComparavel) : itensConsolidados.map(produtoComparavel);
+  const pares = filtrarParesComparativos(itensAtuais,itensAnteriores,i=>i.chave??i.nome,i=>correspondePesquisaComparativa(busca,i.nome,"busca" in i && typeof i.busca==="string"?i.busca:undefined));
   const seletorVisao = (
       <ReportViewSelector
         view={visao}
@@ -80,7 +90,6 @@ export function AbaDepartamentos({
           { value: "analitico", label: "Analítico", icon: FileText },
           { value: "departamentos", label: "Departamentos", icon: LayoutList },
           { value: "marcas", label: "Marcas", icon: LayoutList },
-          { value: "comparativo", label: "Comparativo", icon: ArrowLeftRight },
         ]}
         onViewChange={(novaVisao) => {
           setSelecionado(null);
@@ -92,8 +101,7 @@ export function AbaDepartamentos({
   );
 
   const barraVisao = (
-    <ReportBarraVisao
-    >
+    <ReportBarraVisao controlesDireita={comparavel ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>
       {seletorVisao}
     </ReportBarraVisao>
   );
@@ -102,26 +110,12 @@ export function AbaDepartamentos({
     <ReportVisaoProvider>
     <div className="space-y-4">
       {barraVisao}
-      {visao !== "analitico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder={visao==="marcas"?"Marca":visao==="departamentos"||visao==="comparativo"?"Departamento":"Produto, código ou empresa"} temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
-{visao === "departamentos" ? (
-        <>
-      <FiltroRelatorio
-        rotulo="Ordenar departamentos"
-        valor={ordenacao}
-        opcoes={[
-          { valor: "faturamento", rotulo: "Maior faturamento" },
-          { valor: "desconto", rotulo: "Maior desconto" },
-          { valor: "margem", rotulo: "Menor margem" },
-          { valor: "produtos", rotulo: "Mais produtos" },
-        ]}
-        onChange={(valor) => setOrdenacao(valor as typeof ordenacao)}
-      />
-        </>
-      ) : null}
+      {visao !== "analitico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder={visao==="marcas"?"Marca":visao==="departamentos"?"Departamento":"Produto, código ou empresa"} temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+
       </DataFilterBar>}
 
       {visao === "analitico" && <>{itemSelecionado && <Button size="sm" variant="secondary" onClick={()=>setItemSelecionado(null)}>Produto selecionado ×</Button>}<VisaoParticipantes key={itemSelecionado??"todos"} detalhamentoDireto={Boolean(itemSelecionado)} vendas={vendasAnaliticas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/></>}
-      {visao === "marcas" && <ReportTable caption="Marcas" data={marcas} rowKey={m=>m.nome} columns={[
+      {visao === "marcas" && !comparar && <ReportTable caption="Marcas" data={marcas} rowKey={m=>m.nome} columns={[
         {id:"marca",header:"Marca",kind:"name",value:m=>m.nome,cell:m=><button type="button" className="hover:underline" onClick={()=>abrir(m.nome,"marca")}>{m.nome}</button>},
         {id:"produtos",header:"Produtos",kind:"number",value:m=>m.quantidadeProdutosDistintos,cell:m=>formatarNumero(m.quantidadeProdutosDistintos,0)},
         {id:"pedidos",header:"Pedidos / NF",kind:"number",value:m=>m.pedidos,cell:m=>formatarNumero(m.pedidos,0)},
@@ -129,27 +123,19 @@ export function AbaDepartamentos({
         {id:"margem",header:"Margem",kind:"percent",value:m=>m.coberturaCusto>0?m.margemBruta:null,cell:m=>m.coberturaCusto>0?formatarPercentual(m.margemBruta,1):"—"},
         {id:"participacao",header:"Participação",kind:"percent",value:m=>m.percentual,cell:m=>formatarPercentual(m.percentual,1)}
       ]}/>}
-      {visao === "comparativo" ? (
-        <VisaoComparativoDimensao
-          rotuloDimensao="Departamento"
-          itensAtuais={deptosFiltrados.map((dep) => ({ nome: dep.nome, faturamento: dep.faturamento }))}
-          itensAnteriores={deptosAnteriores.filter(dep => !busca.trim() || dep.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))).map((dep) => ({ nome: dep.nome, faturamento: dep.faturamento }))}
+      {visao==="sintetico" && selecionado && <Button size="sm" variant="secondary" onClick={()=>setSelecionado(null)}>{selecionado.nome} ×</Button>}
+      {comparar && <VisaoComparativoDimensao
+          key={visao}
+          rotuloDimensao={dimensao}
+          metricas={visao === "sintetico" ? ["quantidade","pedidos","ticket","lucro","margem"] : ["pedidos","ticket","lucro","margem"]}
+          itensAtuais={pares.atual}
+          itensAnteriores={pares.anterior}
           comparacaoDisponivel={comparacaoDisponivel}
           rotuloPeriodoAnterior={rotuloPeriodoAnterior}
-        />
-      ) : null}
+        />}
 
-      {visao === "sintetico" ? (
+      {!comparar && visao === "sintetico" ? (
         <>
-          {selecionado ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setSelecionado(null)}
-            >
-              {selecionado.nome} ×
-            </Button>
-          ) : null}
           <ReportTable
             caption="Itens — Sintético"
             data={itensVisiveis}
@@ -182,13 +168,13 @@ export function AbaDepartamentos({
                 header: <>Quantidade</>,
                 kind: "number",
                 value: (item) => item.quantidade,
-                exportValue: (item) => `${formatarNumero(item.quantidade, 2)} ${item.un}`,
                 cell: (item) => (
                   <>
-                    {formatarNumero(item.quantidade, 2)} {item.un}
+                    {formatarNumero(item.quantidade, 2)}
                   </>
                 ),
               },
+              {id:"unidade",header:"Unidade",value:item=>item.un,cell:item=>item.un},
               {
                 id: "precoMedio",
                 header: <>Preço médio</>,
@@ -206,11 +192,12 @@ export function AbaDepartamentos({
             ]}
           />
         </>
-      ) : visao === "departamentos" ? (
+      ) : !comparar && visao === "departamentos" ? (
         <ReportTable
           caption="Departamentos"
               hiddenColumnIds={["quantidadeProdutosDistintos","taxaDesconto","coberturaCusto"]}
-          data={deptosOrdenados}
+          data={deptosFiltrados}
+          ordenacaoInicial={{id:"faturamento",descending:true}}
           rowKey={(dep) => dep.nome}
           columns={[
             {

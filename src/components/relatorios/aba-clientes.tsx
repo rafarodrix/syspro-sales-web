@@ -1,3 +1,7 @@
+import { ComparativoToggle } from "./comparativo-toggle";
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
+import { analiseClientes as calcularBaseComparativa } from "@/lib/vendas";
+import { VisaoComparativoDimensao, dimensaoComercial } from "./visao-comparativo-dimensao";
 import { nomeArquivoRelatorio } from "@/lib/report-company-scope";
 import type { VendaComEmpresa } from "@/lib/syspro-api";
 import { identidadeCliente } from "@/lib/report-commercial-identity";
@@ -34,6 +38,8 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 
 interface AbaClientesProps {
   clientesFiltrados: ItemClienteAnalise[];
+  clientesAnteriores?: ItemClienteAnalise[];
+  comparacaoDisponivel?: boolean;
   /** Linhas de venda (item a item) do período: base do "Exportar itens". */
   vendas: VendaProduto[];
   empresaId: string;
@@ -52,6 +58,8 @@ interface AbaClientesProps {
 
 export function AbaClientes({
   clientesFiltrados,
+  clientesAnteriores = [],
+  comparacaoDisponivel = false,
   vendas,
   empresaId,
   notasAnteriores,
@@ -65,6 +73,8 @@ export function AbaClientes({
   contexto,
   periodoAnterior,
 }: AbaClientesProps) {
+  const [comparativo, setComparativo] = useState(false);
+  const pares = useMemo(()=>comparativo ? filtrarParesComparativos(calcularBaseComparativa(vendas).itens,clientesAnteriores,i=>i.chave??i.nome,i=>(classe==="todas"||i.classe===classe)&&correspondePesquisaComparativa(busca,i.nome,i.cidade,i.uf,i.empresaNome)) : {atual:[],anterior:[]},[comparativo,vendas,clientesAnteriores,busca,classe]);
   const [visao, setVisao] = useState<"sintetico" | "analitico" | "frequencia" | "rfm" | "mix">(
     "sintetico",
   );
@@ -73,30 +83,12 @@ export function AbaClientes({
   const [janelaDetalhe, setJanelaDetalhe] = useState<"atual" | "anterior">(
     "atual",
   );
-  const [ordem, setOrdem] = useState("faturamento");
   const [clientesSelecionados, setClientesSelecionados] = useState<string[]>(
     [],
   );
   const frequenciaPorNome = useMemo(
     () => new Map(frequencia.itens.map((item) => [item.chave ?? item.nome, item])),
     [frequencia],
-  );
-  const clientesOrdenados = useMemo(
-    () =>
-      [...clientesFiltrados].sort((a, b) => {
-        if (ordem === "ticket") return b.ticketMedio - a.ticketMedio;
-        if (ordem === "frequencia")
-          return (
-            (frequenciaPorNome.get(b.chave ?? b.nome)?.diasComCompra ?? -1) -
-            (frequenciaPorNome.get(a.chave ?? a.nome)?.diasComCompra ?? -1)
-          );
-        if (ordem === "ultima")
-          return (
-            frequenciaPorNome.get(b.chave ?? b.nome)?.ultimaCompra ?? ""
-          ).localeCompare(frequenciaPorNome.get(a.chave ?? a.nome)?.ultimaCompra ?? "");
-        return b.faturamento - a.faturamento;
-      }),
-    [clientesFiltrados, ordem, frequenciaPorNome],
   );
   const nomesFiltrados = useMemo(
     () => new Set(clientesFiltrados.map((item) => item.chave ?? item.nome)),
@@ -254,7 +246,7 @@ export function AbaClientes({
   }
 
   const barraVisao = (
-    <ReportBarraVisao>{seletorVisao}</ReportBarraVisao>
+    <ReportBarraVisao controlesDireita={visao === "sintetico" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>{seletorVisao}</ReportBarraVisao>
   );
 
   return (
@@ -263,30 +255,26 @@ export function AbaClientes({
       {barraVisao}
       {<DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar cliente..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
         {visao !== "rfm" && <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />}
-        {visao === "sintetico" && <FiltroRelatorio
-              rotulo="Ordenar clientes"
-              valor={ordem}
-              onChange={(valor) => {
-                setOrdem(valor);
-              }}
-              opcoes={[
-                { valor: "faturamento", rotulo: "Maior faturamento" },
-                { valor: "ticket", rotulo: "Maior ticket médio" },
-                { valor: "frequencia", rotulo: "Mais dias com compra" },
-                { valor: "ultima", rotulo: "Compra mais recente" },
-              ]}
-            />}
+
       </DataFilterBar>}
 
       {<p className="text-xs text-muted-foreground">Identificação estimada por empresa, nome e localização; consumidor genérico fora da frequência.</p>}
 
       {visao === "mix" && <VisaoComposicaoVendas vendas={notasFiltradas.flatMap(nota => nota.itens)} visao="clientes" />}
-      {visao === "sintetico" ? (<div>
+      {visao === "sintetico" && comparativo ? <VisaoComparativoDimensao
+          rotuloDimensao="Cliente"
+          itensAtuais={pares.atual.map(dimensaoComercial)}
+          itensAnteriores={pares.anterior.map(dimensaoComercial)}
+          comparacaoDisponivel={comparacaoDisponivel}
+          rotuloPeriodoAnterior={periodoAnterior}
+          metricas={["pedidos","ticket","lucro","margem"]}
+        /> : visao === "sintetico" ? (<div>
         <div className="flex flex-col gap-3">
           {/* Ranking de clientes no padrão único de relatórios */}
           <ReportTable
             exportExtras={exportExtras}
-            data={clientesOrdenados}
+            data={clientesFiltrados}
+            ordenacaoInicial={{id:"faturamento",descending:true}}
             rowKey={(cli) => cli.chave ?? cli.nome}
             label="clientes"
             caption="Ranking de clientes"

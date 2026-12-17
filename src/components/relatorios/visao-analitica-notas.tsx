@@ -16,6 +16,12 @@ import { ExportarVisao, type ContextoExportacao } from "./exportar-visao";
 
 type DimensaoNota = "vendedor" | "cliente" | "cidade";
 
+function chaveDimensaoNota(nota:VendaAgrupada,dimensao:DimensaoNota) {
+  if(dimensao==="vendedor") return identidadeVendedor(nota.itens[0]);
+  if(dimensao==="cidade") return JSON.stringify([nota.cidade.trim(),nota.uf.trim()]);
+  return String(nota[dimensao]).trim();
+}
+
 interface VisaoAnaliticaNotasProps {
   /** Notas do período agrupadas por NF. */
   notas: VendaAgrupada[];
@@ -86,14 +92,14 @@ export function VisaoAnaliticaNotas({
   const [itensPorPagina, setItensPorPagina] = useState(25);
 
   const rotulos = useMemo(() => new Map(notas.map(nota => [
-    dimensaoChave === "vendedor" ? identidadeVendedor(nota.itens[0]) : String(nota[dimensaoChave]).trim(),
-    dimensaoChave === "vendedor" && contextoExportacao?.quantidadeEmpresas !== 1 ? `${nota.vendedor} · ${nota.empresaNome ?? nota.itens[0].empresa_codigo}` : String(nota[dimensaoChave]).trim()
+    chaveDimensaoNota(nota,dimensaoChave),
+    dimensaoChave === "vendedor" && contextoExportacao?.quantidadeEmpresas !== 1 ? `${nota.vendedor} · ${nota.empresaNome ?? nota.itens[0].empresa_codigo}` : dimensaoChave==="cidade" ? `${nota.cidade} / ${nota.uf}` : String(nota[dimensaoChave]).trim()
   ])), [notas, dimensaoChave, contextoExportacao?.quantidadeEmpresas]);
   const valoresDisponiveis = useMemo(() => [...rotulos.keys()].sort((a,b)=>(rotulos.get(a)??a).localeCompare(rotulos.get(b)??b,"pt-BR")), [rotulos]);
   const notasFiltradas = useMemo(() => {
     if (!selecionados.length) return notas;
     const conjunto = new Set(selecionados);
-    return notas.filter(nota => conjunto.has(dimensaoChave === "vendedor" ? identidadeVendedor(nota.itens[0]) : String(nota[dimensaoChave]).trim()));
+    return notas.filter(nota => conjunto.has(chaveDimensaoNota(nota,dimensaoChave)));
   }, [notas, selecionados, dimensaoChave]);
 
   const totais = useMemo(() => {

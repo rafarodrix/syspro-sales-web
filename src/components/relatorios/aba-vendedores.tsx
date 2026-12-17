@@ -1,10 +1,12 @@
+import { ComparativoToggle } from "./comparativo-toggle";
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
+import { analiseVendedores as calcularBaseComparativa } from "@/lib/vendas";
+import { VisaoComparativoDimensao, dimensaoComercial } from "./visao-comparativo-dimensao";
 import { DataFilterBar } from "@/components/data-filter-bar";
-import { Button } from "@/components/ui/button";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
 import {
   FileText,
-  TrendingDown,
   LayoutList,
   MousePointerClick,
   PackageSearch,
@@ -26,10 +28,8 @@ import type {
 import { VisaoProdutosPorDimensao } from "./visao-produtos-por-dimensao";
 import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
 import type { VendaProduto } from "@/lib/syspro-api";
-import { FiltroRelatorio } from "./filtro-relatorio";
 
 type VisaoVendedores = "sintetico" | "produtos" | "analitico" | "mix";
-type OrdenacaoVendedor = "faturamento" | "ticket" | "desconto" | "taxaDesconto" | "margem";
 
 interface AbaVendedoresProps {
   vendas: VendaProduto[];
@@ -37,50 +37,32 @@ interface AbaVendedoresProps {
   onBuscaChange: (valor: string) => void;
   comparacaoDisponivel?: boolean;
   vendedoresFiltrados: ItemVendedorAnalise[];
+  vendedoresAnteriores?: ItemVendedorAnalise[];
+  rotuloPeriodoAnterior?: string;
   produtosPorVendedor: ItemProdutoPorDimensao[];
   /** Notas do período (agrupadas por NF), usadas na visão analítica. */
   notasAgrupadas: VendaAgrupada[];
-  /** Vendedores com faturamento menor que no período comparado. */
-  vendedoresEmQueda?: string[];
 }
 
 export function AbaVendedores({
   vendas,
   vendedoresFiltrados,
+  vendedoresAnteriores = [],
+  rotuloPeriodoAnterior,
   busca,
   onBuscaChange,
   comparacaoDisponivel = false,
   produtosPorVendedor,
   notasAgrupadas,
-  vendedoresEmQueda = [],
 }: AbaVendedoresProps) {
+  const [comparativo, setComparativo] = useState(false);
+  const pares = useMemo(()=>comparativo ? filtrarParesComparativos(calcularBaseComparativa(vendas),vendedoresAnteriores,i=>i.chave??i.nome,i=>correspondePesquisaComparativa(busca,i.nome,i.empresaNome,i.principalProduto)) : {atual:[],anterior:[]},[comparativo,vendas,vendedoresAnteriores,busca]);
   const [visao, setVisao] = useState<VisaoVendedores>("sintetico");
   const [vendedoresSelecionados, setVendedoresSelecionados] = useState<
     string[]
   >([]);
-  const [ordenacao, setOrdenacao] = useState<OrdenacaoVendedor>("faturamento");
-  const [somenteQueda, setSomenteQueda] = useState(false);
 
-  const vendedoresExibidos = useMemo(() => {
-    const emQueda = new Set(vendedoresEmQueda);
-    const base = somenteQueda && comparacaoDisponivel
-      ? vendedoresFiltrados.filter((item) => emQueda.has(item.chave ?? item.nome))
-      : vendedoresFiltrados;
-    const copia = [...base];
-    switch (ordenacao) {
-      case "desconto":
-        return copia.sort((a, b) => b.descontoConcedido - a.descontoConcedido);
-      case "taxaDesconto":
-        return copia.sort((a, b) => b.taxaDesconto - a.taxaDesconto);
-      case "margem":
-        return copia.sort((a, b) => (a.margemBruta ?? 0) - (b.margemBruta ?? 0));
-      case "ticket":
-        return copia.sort((a, b) => b.ticketMedio - a.ticketMedio);
-      case "faturamento":
-      default:
-        return copia.sort((a, b) => b.faturamento - a.faturamento);
-    }
-  }, [ordenacao, somenteQueda, comparacaoDisponivel, vendedoresEmQueda, vendedoresFiltrados]);
+
 
   function abrirAnaliticoDoVendedor(nome: string) {
     setVendedoresSelecionados([nome]);
@@ -104,8 +86,7 @@ export function AbaVendedores({
   );
 
   const barraVisao = (
-    <ReportBarraVisao
-    >
+    <ReportBarraVisao controlesDireita={visao === "sintetico" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>
       {seletorVisao}
     </ReportBarraVisao>
   );
@@ -115,45 +96,25 @@ export function AbaVendedores({
     <div className="space-y-4">
       {barraVisao}
       {(visao === "sintetico" || visao === "mix") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
-{visao === "sintetico" ? (
-        <>
-      <FiltroRelatorio
-        rotulo="Ordenar vendedores"
-        valor={ordenacao}
-        opcoes={[
-          { valor: "faturamento", rotulo: "Maior faturamento" },
-          { valor: "ticket", rotulo: "Maior ticket médio" },
-          { valor: "desconto", rotulo: "Maior desconto concedido" },
-          { valor: "taxaDesconto", rotulo: "Maior taxa de desconto" },
-          { valor: "margem", rotulo: "Menor margem" },
-        ]}
-        onChange={(valor) => setOrdenacao(valor as OrdenacaoVendedor)}
-      />
-      {comparacaoDisponivel && <Button
-        type="button"
-        size="sm"
-        variant={somenteQueda ? "default" : "outline"}
-        className="min-h-11 text-xs sm:min-h-9"
-        aria-pressed={somenteQueda}
-        aria-label="Queda no comparativo"
-        title="Mostrar apenas vendedores com queda de faturamento no comparativo"
-        onClick={() => setSomenteQueda((atual) => !atual)}
-      >
-        <span className="hidden xl:inline">Queda no comparativo</span>
-        <TrendingDown className="size-3.5 xl:hidden" />
-      </Button>}
-        </>
-      ) : null}
+
       </DataFilterBar>}
 
 
-      {visao === "sintetico" ? (
+      {visao === "sintetico" && comparativo ? <VisaoComparativoDimensao
+          rotuloDimensao="Vendedor"
+          itensAtuais={pares.atual.map(dimensaoComercial)}
+          itensAnteriores={pares.anterior.map(dimensaoComercial)}
+          comparacaoDisponivel={comparacaoDisponivel}
+          rotuloPeriodoAnterior={rotuloPeriodoAnterior}
+          metricas={["pedidos","ticket","lucro","margem"]}
+        /> : visao === "sintetico" ? (
         <>
           {/* Tabela de Ranking Sintético */}
           <ReportTable
             caption="Resumo por vendedor"
               hiddenColumnIds={["produtosDistintos","taxaDesconto","lucroBruto","coberturaCusto","principalProduto"]}
-            data={vendedoresExibidos}
+            data={vendedoresFiltrados}
+             ordenacaoInicial={{id:"faturamento",descending:true}}
             rowKey={(vendedor) => vendedor.chave ?? vendedor.nome}
             columns={[
               { id: "empresa", header: "Empresa", kind: "name", value: vendedor => vendedor.empresaNome ?? "", cell: vendedor => vendedor.empresaNome ?? "—" },

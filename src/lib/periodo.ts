@@ -43,3 +43,12 @@ export function diasPeriodoInclusivo(periodo: Periodo): number {
   const fim = parseDataInput(periodo.final);
   return inicio && fim && fim >= inicio ? (fim.getTime() - inicio.getTime()) / 86_400_000 + 1 : 0;
 }
+
+/** Janela histórica de semanas completas, inclusiva e independente do período comercial. */
+export function periodoHistoricoXyz(final:string,semanas:number):Periodo|null {
+  const fim=parseDataInput(final);
+  if(!fim || ![8,12,26].includes(semanas)) return null;
+  const inicial=new Date(fim.getTime()-(semanas*7-1)*86400000).toISOString().slice(0,10);
+  const periodo={inicial,final};
+  return erroPeriodo(periodo)?null:periodo;
+}

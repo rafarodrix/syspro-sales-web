@@ -11,7 +11,6 @@ export interface ReportViewOption<T extends string> {
 interface ReportViewSelectorProps<T extends string> {
   view: T;
   onViewChange: (view: T) => void;
-  description?: string;
   options: readonly ReportViewOption<T>[];
   ariaLabel?: string;
 }
@@ -24,7 +23,7 @@ export function ReportViewSelector<T extends string>({
   ariaLabel = "Visão do relatório",
 }: ReportViewSelectorProps<T>) {
   return (
-    <section className="flex flex-wrap items-center">
+    <section className="flex min-w-0 max-w-full flex-wrap items-center">
       <div
         className="flex w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted/50 p-0.5 sm:w-auto"
         role="group"
@@ -39,14 +38,14 @@ export function ReportViewSelector<T extends string>({
               aria-pressed={active}
               variant={active ? "secondary" : "ghost"}
               className={cn(
-                "h-8 flex-1 gap-1.5 text-xs sm:flex-none",
+                "min-h-11 min-w-0 flex-1 whitespace-normal gap-1.5 text-xs sm:min-h-8 sm:flex-none",
                 active
                   ? "bg-background font-semibold text-foreground shadow-2xs"
                   : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
               )}
               onClick={() => onViewChange(value)}
             >
-              <Icon className="size-3.5" />
+              <Icon className="size-3.5 shrink-0" aria-hidden />
               {label}
             </Button>
           );

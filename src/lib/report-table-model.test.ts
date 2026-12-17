@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { renderReportTableModel } from "./report-table-test-support";
 import { reportFeatures, reportColumnDefs } from "./report-table-model";
 import { ordenarRegistros } from "./table-engine";

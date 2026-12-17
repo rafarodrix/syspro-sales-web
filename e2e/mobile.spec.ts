@@ -39,6 +39,15 @@ for (const rota of rotas) {
     }));
     expect(dimensoes.conteudo).toBeLessThanOrEqual(dimensoes.largura + 1);
 
+    // The authenticated shell owns vertical scrolling; the document must not scroll.
+    await expect.poll(() => page.evaluate(() => {
+      const root = document.scrollingElement!;
+      const main = document.querySelector<HTMLElement>(".app-shell-main")!;
+      return root.scrollHeight <= root.clientHeight + 1
+        && getComputedStyle(main).overflowY === "auto"
+        && main.scrollWidth <= main.clientWidth + 1;
+    })).toBe(true);
+
     const menu = page.getByRole("button", { name: "Mais", exact: true });
     await expect(menu).toBeVisible();
     const caixa = await menu.boundingBox();

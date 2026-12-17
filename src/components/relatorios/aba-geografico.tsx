@@ -1,7 +1,10 @@
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
+import { analiseGeografica, analiseUFs } from "@/lib/vendas";
+import { ComparativoToggle } from "./comparativo-toggle";
 import { DataBarPercent } from "./data-bar-percent";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
-import { ArrowLeftRight, FileText, LayoutList, Map, MousePointerClick } from "lucide-react";
+import { FileText, LayoutList, Map, MousePointerClick } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +20,7 @@ import type {
 import { VisaoAnaliticaNotas } from "./visao-analitica-notas";
 import { ReportViewSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
-import { VisaoComparativoDimensao } from "./visao-comparativo-dimensao";
+import { VisaoComparativoDimensao, dimensaoComercial } from "./visao-comparativo-dimensao";
 import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
 import type { VendaProduto } from "@/lib/syspro-api";
 
@@ -28,6 +31,7 @@ export function AbaGeografico({
   ufsFiltradas,
   notasAgrupadas,
   ufsAnteriores = [],
+  cidadesAnteriores = [],
   comparacaoDisponivel = false,
   rotuloPeriodoAnterior,
 }: {
@@ -37,10 +41,12 @@ export function AbaGeografico({
   ufsFiltradas: ItemUFVendas[];
   notasAgrupadas: VendaAgrupada[];
   ufsAnteriores?: ItemUFVendas[];
+  cidadesAnteriores?: ItemGeograficoAnalise[];
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao, setVisao] = useState<"uf" | "cidade" | "comparativo" | "analitico" | "mix">("uf");
+  const [visao, setVisao] = useState<"uf" | "cidade" | "analitico" | "mix">("uf");
+  const [comparativo, setComparativo] = useState(false);
   const [uf, setUf] = useState<string | null>(null);
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
   const cidades = useMemo(
@@ -50,8 +56,10 @@ export function AbaGeografico({
         : cidadesFiltradas,
     [cidadesFiltradas, uf],
   );
-  const abrirCidade = (cidade: string) => {
-    setSelecionadas([cidade]);
+  const paresUF=useMemo(()=>comparativo && visao==="uf"?filtrarParesComparativos(analiseUFs(vendas),ufsAnteriores,i=>i.uf,i=>correspondePesquisaComparativa(busca,i.uf)):{atual:[],anterior:[]},[comparativo,visao,vendas,ufsAnteriores,busca]);
+  const paresCidade=useMemo(()=>comparativo && visao==="cidade"?filtrarParesComparativos(analiseGeografica(vendas).filter(i=>!uf||i.uf===uf),cidadesAnteriores.filter(i=>!uf||i.uf===uf),i=>JSON.stringify([i.cidade,i.uf]),i=>correspondePesquisaComparativa(busca,i.cidade,i.uf)):{atual:[],anterior:[]},[comparativo,visao,vendas,cidadesAnteriores,uf,busca]);
+  const abrirCidade = (cidade: string, estado: string) => {
+    setSelecionadas([JSON.stringify([cidade.trim(),estado.trim()])]);
     setVisao("analitico");
   };
   const seletorVisao = (
@@ -60,7 +68,6 @@ export function AbaGeografico({
         options={[
           { value: "uf", label: "Estados", icon: Map },
           { value: "cidade", label: "Cidades", icon: LayoutList },
-          { value: "comparativo", label: "Comparativo", icon: ArrowLeftRight },
           { value: "mix", label: "Vendedores", icon: LayoutList },
           { value: "analitico", label: "Analítico", icon: FileText },
         ]}
@@ -73,7 +80,7 @@ export function AbaGeografico({
   );
 
   const barraVisao = (
-    <ReportBarraVisao>{seletorVisao}</ReportBarraVisao>
+    <ReportBarraVisao controlesDireita={visao === "uf" || visao === "cidade" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>{seletorVisao}</ReportBarraVisao>
   );
 
   return (
@@ -82,27 +89,28 @@ export function AbaGeografico({
       {barraVisao}
 
       {visao === "mix" && <VisaoComposicaoVendas vendas={vendas} visao="geografico" busca={busca} />}
-      {visao === "comparativo" ? (
-        <VisaoComparativoDimensao
-          rotuloDimensao="UF"
-          itensAtuais={ufsFiltradas.map((item) => ({ nome: item.uf, faturamento: item.faturamento }))}
-          itensAnteriores={ufsAnteriores.map((item) => ({ nome: item.uf, faturamento: item.faturamento }))}
+      {comparativo && visao === "cidade" && uf && <Button size="sm" variant="secondary" aria-label="Remover filtro de estado" onClick={() => setUf(null)}>{uf} ×</Button>}
+      {comparativo && (visao === "uf" || visao === "cidade") && <VisaoComparativoDimensao
+          key={visao}
+          rotuloDimensao={visao === "uf" ? "UF" : "Cidade"}
+          itensAtuais={visao === "uf" ? paresUF.atual.map(item=>dimensaoComercial({...item,nome:item.uf,chave:item.uf})) : paresCidade.atual.map(item=>dimensaoComercial({...item,nome:item.cidade+" / "+item.uf,chave:JSON.stringify([item.cidade,item.uf])}))}
+          itensAnteriores={visao === "uf" ? paresUF.anterior.map(item=>dimensaoComercial({...item,nome:item.uf,chave:item.uf})) : paresCidade.anterior.map(item=>dimensaoComercial({...item,nome:item.cidade+" / "+item.uf,chave:JSON.stringify([item.cidade,item.uf])}))}
           comparacaoDisponivel={comparacaoDisponivel}
           rotuloPeriodoAnterior={rotuloPeriodoAnterior}
-        />
-      ) : null}
+          metricas={["pedidos","ticket","lucro","margem"]}
+        />}
 
       {visao === "analitico" ? (
         <VisaoAnaliticaNotas
-          notas={notasAgrupadas}
+          notas={uf ? notasAgrupadas.filter(nota=>nota.uf===uf) : notasAgrupadas}
           dimensaoChave="cidade"
           dimensaoRotulo="Cidade"
           selecionados={selecionadas}
           onSelecionadosChange={setSelecionadas}
           nomeCsvBase="vendas-analitico-cidade"
-          onVoltar={() => setVisao(uf ? "cidade" : "uf")}
+          onVoltar={() => setVisao("cidade")}
         />
-      ) : visao === "uf" ? (
+      ) : !comparativo && visao === "uf" ? (
         <ReportTable
           caption="Resumo por UF"
               hiddenColumnIds={["frete","lucroBruto"]}
@@ -200,7 +208,7 @@ export function AbaGeografico({
             },
           ]}
         />
-      ) : visao === "cidade" ? (
+      ) : !comparativo && visao === "cidade" ? (
         <>
           {uf ? (
             <Button
@@ -226,7 +234,7 @@ export function AbaGeografico({
                 cell: (cidade) => (
                   <button
                     type="button"
-                    onClick={() => abrirCidade(cidade.cidade)}
+                    onClick={() => abrirCidade(cidade.cidade,cidade.uf)}
                     className="inline-flex items-center gap-1 text-left hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                   >
                     {cidade.cidade}
