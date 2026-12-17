@@ -181,7 +181,6 @@ export function RelatoriosView({
     vendasAnteriores,
     comparacaoDisponivel,
     comparando,
-    consultadoEm,
     erro,
     loading,
     consultar: consultarVendas,
