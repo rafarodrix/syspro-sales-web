@@ -5,10 +5,18 @@ export const reportFeatures = tableFeatures({
   sortedRowModel: createSortedRowModel(), paginatedRowModel: createPaginatedRowModel(),
 });
 
+/** Shared value contract for sorting, preferences and exports. */
+export type ReportValue = string | number | null | undefined;
+export type ReportValueColumn<T> = { id: string; value?: (row: T) => ReportValue };
+export type ReportExportColumn<T> = Pick<ReportValueColumn<T>, "value"> & {
+  exportValue?: (row: T) => string | number;
+  kind?: string;
+};
+
 const collator = new Intl.Collator("pt-BR", { numeric: true });
 
 export function reportColumnDefs<T extends RowData>(
-  columns: readonly { id: string; value?: (row: T) => string | number | null | undefined }[],
+  columns: readonly ReportValueColumn<T>[],
   descending = false,
 ): ColumnDef<typeof reportFeatures, T>[] {
   return columns.map(column => ({
