@@ -31,7 +31,7 @@ import {
   formatarDataInputParaBR,
 } from "@/lib/vendas";
 import { buscarVendasApi } from "@/lib/vendas-client";
-import { PdfShareDialog } from "@/components/pdf-share-dialog";
+import { FileShareDialog } from "@/components/file-share-dialog";
 import { exportarPdfDashboard, exportarPdfAnalitico } from "@/lib/pdf-export";
 import { GraficoFaturamento, GraficoProdutos } from "@/components/sales-charts";
 import {
@@ -458,7 +458,7 @@ export function DashboardView({
 
   return (
     <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
-      {arquivo360&&!loading&&!comparando&&pendentes360===0&&<PdfShareDialog arquivo={arquivo360} onClose={()=>setArquivo360(null)}/>}
+      {arquivo360&&!loading&&!comparando&&pendentes360===0&&<FileShareDialog arquivo={arquivo360} onClose={()=>setArquivo360(null)}/>}
       <PageHeader
         titulo="Visão 360°"
         meta={

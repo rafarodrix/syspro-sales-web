@@ -12,7 +12,7 @@ import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { dataInputParaSyspro, formatarDataInputParaBR } from "@/lib/vendas";
 import { formatarNumero } from "@/lib/formatters";
-import { exportarParaCSV } from "@/lib/exportar-csv";
+import { prepararArquivoCsv } from "@/lib/exportar-csv";
 import type { ProducaoNormalizada, ResumoProducao } from "@/lib/producao";
 
 interface RespostaProducao {
@@ -70,7 +70,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
       toast.error("Nada para exportar.");
       return;
     }
-    exportarParaCSV(
+    return prepararArquivoCsv(
       `producao-${(dados?.empresaNome ?? "empresa").replace(/[^\w-]+/g, "-").toLowerCase()}-${dados?.periodo.inicial ?? ""}-a-${dados?.periodo.final ?? ""}`,
       ["Data", "Código", "Produto", "Quantidade", "Produzido", "Operador", "Observação"],
       itens.map((item) => [
@@ -83,7 +83,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
         item.observacao,
       ]),
     );
-    toast.success(`${itens.length} registro(s) exportado(s).`);
+
   }
 
   return (
@@ -151,7 +151,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
             rowKey={(item, indice) => `${item.data ?? "sd"}-${item.codigo}-${indice}`}
             showExport={false}
             acoesExtras={
-              <ExportDropdown onExportarCsv={exportar} disabled={!dados.itens.length} label="Exportar" />
+              <ExportDropdown prepararCsv={async () => exportar()} disabled={!dados.itens.length} label="Exportar" />
             }
             columns={[
               {
