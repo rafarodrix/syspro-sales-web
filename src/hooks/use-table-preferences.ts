@@ -6,8 +6,9 @@ import { reconciliarPreferencias } from "@/lib/table-engine";
 import type { ConfiguracaoTabela } from "@/lib/preferencias-tabela";
 import { PreferenceQueue } from "@/lib/preference-queue";
 
-const fila = new PreferenceQueue();
 import type { ReportValueColumn } from "@/lib/report-table-model";
+
+const fila = new PreferenceQueue();
 type Status = "carregando" | "local" | "pronto" | "salvando" | "erro-leitura" | "erro-gravacao";
 type Estado = ReturnType<typeof reconciliarPreferencias>;
 
@@ -81,6 +82,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
   }, [pronto, persistir, chaveFila, usuarioId, preferenceKey, identidade, sort, size, modoVisualizacao, density, ordemColunas, larguras, ids, visibleColumnIds]);
 
   function atualizar<K extends keyof Estado>(campo: K, valor: Estado[K] | ((anterior: Estado[K]) => Estado[K])) {
+    if (!pronto) return;
     setEstado(anterior => ({ ...anterior, [campo]: typeof valor === "function" ? (valor as (v: Estado[K]) => Estado[K])(anterior[campo]) : valor }));
   }
 
@@ -101,10 +103,12 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
     }
   }
   function aplicarVisualizacao(valor: Pick<Estado, "density" | "ordemColunas" | "visibleColumnIds">) {
+    if (!pronto) return;
     setEstado(anterior => ({ ...anterior, ...valor }));
   }
 
   function restaurarPadrao() {
+    if (!pronto) return;
     setEstado(reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null));
   }
 
