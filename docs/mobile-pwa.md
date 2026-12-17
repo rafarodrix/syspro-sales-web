@@ -25,3 +25,6 @@ Mantém identidade, start_url, scope, estratégia network-only e ativação segu
 
 ## Revisão técnica incremental
 Referências: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Best_practices ; https://web.dev/learn/pwa/service-workers ; https://web.dev/learn/pwa/update . Manter worker nativo, sem skipWaiting e sem cache autenticado. Navigation Preload não habilitado: exige validação do contrato no-store e medição em produção antes de alterar a navegação. Bloqueio síncrono da instalação e do compartilhamento evita reentrada; checagem de versão tem intervalo mínimo de 60 segundos entre tentativas, sem bloquear a pintura. Botões respeitam redução de movimento. Homologação ainda necessária.
+
+## Rodada premium — ciclo de vida e anúncios
+Registro inicial do SW pode falhar quando a conexão está indisponível. Reutilizar listeners online/visibilitychange para nova tentativa, sem concorrência e somente em contexto seguro de produção; não alterar política de cache ou ativação. Consulta de worker em espera limitada a páginas visíveis e sem sobreposição. Avisos de conexão e atualização mantêm regiões live montadas para anunciar transições, sem declarar recuperação do servidor a partir de navigator.onLine. Validação em navegador e dispositivos reais pendente. ECONNRESET do teste offline ainda sem causa comprovada; não suprimir mensagens.

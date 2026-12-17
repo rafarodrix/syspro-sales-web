@@ -21,7 +21,7 @@ export function ConnectionStatus() {
       window.removeEventListener("offline", update);
     };
   }, []);
-  return offline ? <p role="status" className="no-print shrink-0 bg-muted px-3 py-2 text-xs text-foreground">Sem conexão · Dados exibidos podem estar desatualizados.</p> : null;
+  return <div role="status" aria-live="polite" aria-atomic="true" className={offline ? "no-print shrink-0 bg-muted px-3 py-2 text-xs text-foreground" : "sr-only"}>{offline ? "Sem conexão · Dados exibidos podem estar desatualizados." : ""}</div>;
 }
 
 export function InstallGuide() {
@@ -75,8 +75,12 @@ export function BuildUpdateNotice() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     let ativo = true;
+    let consultando = false;
     async function verificarWorker() {
+      if (!ativo || consultando || document.visibilityState !== "visible") return;
+      consultando = true;
       try { const r = await navigator.serviceWorker.getRegistration(); if (ativo) setWorkerPendente(Boolean(r?.waiting)); } catch { /* indisponível */ }
+      finally { consultando = false; }
     }
     void verificarWorker();
     const timer = window.setInterval(verificarWorker, 30_000);
@@ -123,10 +127,9 @@ export function BuildUpdateNotice() {
     };
   }, [atual]);
 
-  if (!novaVersao && !workerPendente) return null;
   return (
-    <div className="no-print flex shrink-0 items-center justify-between gap-2 border-b border-linha bg-muted px-3 py-1">
-      <span role="status" className="text-xs">{novaVersao ? "Nova versão disponível." : "Atualização do aplicativo em espera. Feche todas as abas para concluir."}</span>
+    <div className={novaVersao || workerPendente ? "no-print flex shrink-0 items-center justify-between gap-2 border-b border-linha bg-muted px-3 py-1" : "sr-only"}>
+      <span role="status" aria-live="polite" aria-atomic="true" className="text-xs">{novaVersao ? "Nova versão disponível." : workerPendente ? "Atualização do aplicativo em espera. Feche todas as abas para concluir." : ""}</span>
       {novaVersao && <Button variant="outline" size="sm" className="min-h-11 shrink-0 sm:min-h-9" onClick={() => {
         if (window.confirm("Atualizar agora? Consultas e alterações ainda não salvas podem ser perdidas.")) window.location.reload();
       }}>Atualizar</Button>}

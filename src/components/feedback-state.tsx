@@ -23,16 +23,15 @@ export function FeedbackState({ variant, title, description, onRetry, retryLabel
   return (
     <div
       className={`flex min-w-0 flex-col items-center justify-center gap-2 px-3 text-center sm:px-4 ${compact ? "py-4" : "py-6 sm:py-8"}`}
-      aria-busy={isLoading}
     >
       {(isError || isLoading) && <Icon className={`size-5 ${isError ? "text-negativo" : "text-muted-foreground"} ${isLoading ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />}
-      <div className="space-y-1" role={isError ? "alert" : "status"}>
+      <div className="space-y-1" role={isError ? "alert" : "status"} aria-atomic="true">
         <p className={`text-sm font-semibold ${isError ? "text-negativo" : "text-foreground"}`}>{title}</p>
         {description ? <p className="max-w-md [overflow-wrap:anywhere] text-xs text-muted-foreground">{description}</p> : null}
       </div>
       {!isLoading && action}
       {!isLoading && onRetry ? (
-        <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1.5 text-xs sm:min-h-9" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1.5 text-xs sm:min-h-9 any-pointer-coarse:min-h-11" onClick={onRetry}>
           {retryLabel}
         </Button>
       ) : null}
