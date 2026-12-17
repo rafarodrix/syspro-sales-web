@@ -4,7 +4,7 @@
 
 Engineering Core (engineering-quality e analytics-reporting) define a arquitetura visual transversal, acessibilidade, padrões de composição e evidências. Este documento preserva identidade Trilink Reports, tokens executáveis, componentes locais e contratos analíticos. As decisões históricas abaixo são inventário de evolução, não uma autoridade concorrente. Não copiar CSS de outros produtos, não substituir componentes por estética, não impor a mesma tela a fluxos distintos. Resolver divergências explicitamente e registrar aprendizado central. Consulte docs/analytics-quality.md e docs/ui-consolidation.md.
 
-Documento oficial de UI/UX do **SysproERP Reports**. Referência de **arquitetura visual**: Design System do AutoCar (mesma stack: Next 16, React 19, Tailwind 4, shadcn/Radix, Recharts, Motion). **Identidade visual: Syspro** — copiamos padrões e disciplina, não cores nem CSS.
+Documento oficial de UI/UX do **SysproERP Reports**. Referência de **arquitetura visual**: Engineering Core; Brivel ERP (antigo AutoCar) como referência histórica, não fonte de CSS. **Identidade visual: Syspro** — copiamos padrões e disciplina, não cores nem CSS.
 
 > Regra de ouro: este documento manda. Componente novo que divergir daqui precisa atualizar este arquivo primeiro.
 
@@ -100,19 +100,20 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 
 ## 3.3 Decisões de bibliotecas (Syspro Reports)
 
-Antes de instalar qualquer coisa: **o que já existe no `package.json` resolve?** Instalado hoje: Next 16.3, React 19.2, Tailwind 4, `radix-ui`, `lucide-react`, `recharts` 3, `motion`, `clsx` + `tailwind-merge`, `sonner`, `zod`.
+Antes de instalar qualquer coisa: **o que já existe no `package.json` resolve?** Instalado hoje: Next 16.5.3, React 19.3.1, Tailwind 4, `radix-ui`, `lucide-react`, `recharts` 3, TanStack Query 5, TanStack Table 9, `clsx` + `tailwind-merge`, `sonner`, `zod`.
 
-| Biblioteca (referência AutoCar) | Decisão | Motivo |
+| Biblioteca | Decisão | Motivo |
 | --- | --- | --- |
 | Tailwind CSS 4 | **usar** (já instalado) | Fundação visual e tokens. |
 | Radix UI | **usar** (já instalado) | Menus, dialogs, selects acessíveis. |
-| React Aria Components | **não instalar** | Seria a terceira biblioteca de primitivas no projeto (Radix + shadcn). Sem ganho que justifique. |
+| React Aria Components | **não instalar** | Não duplicar primitives sem necessidade demonstrada. |
 | shadcn/ui | **usar como padrão** (já instalado) | Base dos componentes em `components/ui`. |
-| TanStack Table | **não instalar** | `ReportTable` já entrega ordenação, paginação, preferência de colunas, export e detalhe — e é usado em 15 telas. Migrar seria refactor sem ganho funcional. |
+| TanStack Table | **adotado** | Motor do ReportTable; consolidar estados, preferências e exportação. |
+| TanStack Query | **adotado** | Cache autenticado e consultas; simplificar wrappers existentes. |
 | TanStack Virtual | **avaliar depois** | Hoje paginamos (25/50/100). Só faz sentido quando alguma tela precisar renderizar > 1.000 linhas de uma vez. |
 | Recharts 3 | **usar** (já instalado) | Gráficos de dashboard. |
 | Apache ECharts | **não instalar** | Dois motores gráficos no bundle sem necessidade comprovada. |
-| Motion | **usar com parcimônia** | `motion` já instalado; animação é P2 — só feedback, nunca decoração. |
+| Motion | **removido** | Animações CSS e reduced motion; não reinstalar sem justificativa. |
 | Lucide | **usar** (já instalado) | Ícones. |
 | Kibo UI / Magic UI | **referência visual** | Padrões para consultar, não dependências. |
 
@@ -129,21 +130,21 @@ Correção importante: **o shadcn não "trocou" o Radix no nosso projeto.** O sh
 
 Estado real do Syspro Reports:
 - `components.json` → `"style": "radix-nova"`.
-- Após a Fase 1 da migração (3.3.2), **5 de 17** componentes importam `radix-ui`: `badge`, `button`, `dialog`, `dropdown-menu`, `select`.
-- Nenhum import de `@base-ui-components` no projeto.
+- Após a Fase 1, Radix permanece em wrappers como `badge`, `button`, `dialog`, `dropdown-menu`, `select` e `drawer`; inventariar todos os imports antes do piloto.
+- Base UI ainda não consta como dependência direta do manifesto.
 
 Decisão: **manter Radix agora.** Migrar para Base UI significa reescrever imports de 8 primitivas, revalidar acessibilidade/animação e re-gerar componentes — custo sem ganho funcional no curto prazo. Reavaliar quando:
 1. precisarmos de um componente que só exista na variante Base UI; ou
 2. uma atualização do CLI/estilo exigir a migração; ou
 3. formos criar um projeto Trilink novo — aí nasce em `base-nova`, e o padrão comum será decidido no Design System Trilink (não neste app).
 
-Regra prática: **não misturar** `radix-*` e `base-*` no mesmo app; import novo de primitiva segue o style já configurado.
+Regra prática: preservar Radix até o piloto aprovado; coexistência temporária somente durante migração controlada, sem misturar primitives no mesmo wrapper.
 
 ### 3.3.2 Migração para Base UI — plano e estado
 
 Posição oficial do shadcn (changelog de julho/2026): **Base UI é o default para projetos novos, mas o Radix não foi depreciado** — todo componente novo/atualizado sai para as duas bibliotecas, e a recomendação é "se seu app funciona, continue entregando". Ainda assim, migrar é possível de forma **progressiva**: um componente por vez, as duas bibliotecas convivem, e o projeto pode parar no meio sem quebrar.
 
-Custo medido no Syspro Reports:
+Inventário histórico do Syspro Reports (contagens anteriores à inclusão do Drawer; atualizar antes do piloto):
 
 | Item | Quantidade |
 | --- | --- |
@@ -159,12 +160,12 @@ Fases:
 | Fase | Escopo | Estado |
 | --- | --- | --- |
 | 1 | Ganhos sem risco: remover `separator` e `tabs` (nunca importados) e migrar `label` para `<label>` nativo | ✅ feito |
-| 2 | `dialog`, `dropdown-menu`, `select` — componentes com comportamento; validar foco, escape e animação | ⏳ |
+| 2 | `dialog`, `dropdown-menu`, `select` e `drawer` — componentes com comportamento; validar foco, escape e animação | ⏳ |
 | 3 | `button` e `badge` — `asChild` → `render`; manter `asChild` aceito no wrapper e traduzir internamente para não tocar nas 12 chamadas | ⏳ |
 
 Regras da migração:
 1. **Instalar `@base-ui/react` só quando a Fase 2 começar** — não antes; não serve para os componentes atuais.
-2. **Um componente por commit**, com `tsc`, testes, deploy e comparação visual.
+2. **Um componente por commit**, com revisão de contrato e evidências; homologação integrada e comparação visual antes do merge, sem deploy intermediário.
 3. **Nunca** dois imports de primitivas no mesmo componente; nenhum componente novo em Radix a partir da Fase 2.
 4. Gatilho para acelerar: quando um desses componentes for alterado por outro motivo, ou quando o padrão comum dos apps Trilink migrar.
 
