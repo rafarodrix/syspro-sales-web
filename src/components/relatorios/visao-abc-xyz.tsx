@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState } from "react";
+import { useLocalReportPreference } from "@/lib/use-local-report-preference";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { buscarVendasApi } from "@/lib/vendas-client";
 import { useReportContext } from "./report-context";
@@ -18,11 +19,12 @@ const XYZ = ["X","Y","Z"] as const;
 const regularidade = { X:"Regular", Y:"Variável", Z:"Irregular" } as const;
 
 export function VisaoAbcXyz({empresaId,periodo:comercial,busca,classe,onClasseChange}:{empresaId:string;periodo:Periodo;busca:string;classe:string;onClasseChange:(classe:"todas"|"A"|"B"|"C")=>void}) {
-  const [janela,setJanela] = useState(12);
   const cliente = useQueryClient();
   const contexto = useReportContext();
   const chavePreferencia = contexto ? `syspro:xyz:janela:v2:${JSON.stringify([contexto.preferenceScope,empresaId])}` : null;
-  useEffect(()=>{if(!chavePreferencia){setJanela(12);return;}try{const n=Number(localStorage.getItem(chavePreferencia));setJanela([8,12,26].includes(n)?n:12);}catch{setJanela(12);}},[chavePreferencia]);
+  const [janelaSalva, salvarJanela] = useLocalReportPreference(chavePreferencia);
+  const valorJanela = Number(janelaSalva);
+  const janela = [8,12,26].includes(valorJanela) ? valorJanela : 12;
   const historico = useMemo(()=>periodoHistoricoXyz(comercial.final,janela),[comercial.final,janela]);
   const periodo = historico ?? comercial;
   const consulta = useQuery({queryKey:["xyz-historico",contexto?.preferenceScope,empresaId,periodo.inicial,periodo.final],queryFn:({signal})=>buscarVendasApi(empresaId,periodo,{signal,queryClient:cliente}),enabled:Boolean(empresaId && historico),staleTime:300000,retry:false});
@@ -42,7 +44,7 @@ export function VisaoAbcXyz({empresaId,periodo:comercial,busca,classe,onClasseCh
   const termo=busca.trim().toLowerCase();
   const pesquisados=base.filter(i=>[i.produto,i.codigo,i.empresaNome].some(v=>v.toLowerCase().includes(termo)));
   const itens=pesquisados.filter(i=>(classe==="todas"||i.abc===classe)&&(xyz==="todos"||i.xyz===xyz));
-  const controles = <div className="flex min-w-0 flex-wrap items-center gap-3"><label className="text-xs">Histórico XYZ <select className="min-h-11 rounded-md border border-linha bg-background px-2" value={janela} onChange={e=>{const n=Number(e.target.value);setJanela(n);try{if(chavePreferencia)localStorage.setItem(chavePreferencia,String(n));}catch{/* storage unavailable */}}}>{[8,12,26].map(n=><option key={n} value={n}>{n} semanas</option>)}</select></label><span className="text-xs text-muted-foreground">{periodo.inicial.split("-").reverse().join("/")} a {periodo.final.split("-").reverse().join("/")} · independente do período comercial</span></div>;
+  const controles = <div className="flex min-w-0 flex-wrap items-center gap-3"><label className="text-xs">Histórico XYZ <select className="min-h-11 rounded-md border border-linha bg-background px-2" value={janela} onChange={e=>{const n=Number(e.target.value);salvarJanela(String(n));}}>{[8,12,26].map(n=><option key={n} value={n}>{n} semanas</option>)}</select></label><span className="text-xs text-muted-foreground">{periodo.inicial.split("-").reverse().join("/")} a {periodo.final.split("-").reverse().join("/")} · independente do período comercial</span></div>;
   if(!historico || !empresaId) return <p role="status" className="text-sm text-muted-foreground">Selecione uma empresa e consulte um período com data final válida.</p>;
   if(consulta.isPending) return <section className="space-y-3">{controles}<p role="status">Consultando histórico XYZ…</p></section>;
   if(consulta.isError) return <section className="space-y-3">{controles}<p role="alert">Não foi possível consultar o histórico.</p><Button onClick={()=>void consulta.refetch()}>Tentar novamente</Button></section>;
