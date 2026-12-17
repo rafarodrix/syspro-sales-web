@@ -121,3 +121,18 @@ describe("integridade dos indicadores comparativos",()=>{
     expect(resumirComparativo(queda).totalAtual).toBe(10);
   });
 });
+
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "./comparativo-dimensao";
+describe("filtros comparativos por identidade",()=>{
+ it("preserva faturamento anterior quando o nome ou classe muda",()=>{
+   const atual=[{id:"1",nome:"João Novo",classe:"A"},{id:"2",nome:"Maria",classe:"C"}];
+   const anterior=[{id:"1",nome:"João Antigo",classe:"B"},{id:"2",nome:"Maria",classe:"C"}];
+   const pares=filtrarParesComparativos(atual,anterior,i=>i.id,i=>i.classe==="A");
+   expect(pares.atual).toEqual([atual[0]]);
+   expect(pares.anterior).toEqual([anterior[0]]);
+ });
+ it("normaliza acentos e múltiplos termos sem depender da ordem",()=>{
+   expect(correspondePesquisaComparativa("mg sao","São João","MG")).toBe(true);
+   expect(correspondePesquisaComparativa("mg sao","São João","SP")).toBe(false);
+ });
+});
