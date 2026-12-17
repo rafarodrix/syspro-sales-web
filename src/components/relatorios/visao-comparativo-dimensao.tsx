@@ -14,17 +14,19 @@ import {
   type LinhaComparativoDimensao,
   ordenarComparativo,
   resumirComparativo,
+  resumirMetricasComparativas,
   ORDENACOES_COMPARATIVO,
   type ItemDimensaoFaturamento,
   type OrdenacaoComparativo,
 } from "@/lib/comparativo-dimensao";
 
-export function dimensaoComercial(item: { nome:string; chave?:string; empresaNome?:string; faturamento:number; pedidos:number; ticketMedio:number; coberturaCusto:number; lucroBruto:number; margemBruta:number }): ItemDimensaoFaturamento {
+export function dimensaoComercial(item: { nome:string; chave?:string; empresaNome?:string; faturamento:number; pedidos:number; ticketMedio:number; coberturaCusto:number; faturamentoComCusto?:number; lucroBruto:number; margemBruta:number }): ItemDimensaoFaturamento {
   return {
     chave:item.chave,
     nome:[item.nome,item.empresaNome].filter(Boolean).join(" · "),
     faturamento:item.faturamento,
-    metricas:{pedidos:item.pedidos,ticket:item.pedidos>0?item.ticketMedio:null,lucro:item.coberturaCusto>0?item.lucroBruto:null,margem:item.coberturaCusto>0?item.margemBruta:null},
+    faturamentoComCusto:item.faturamentoComCusto,
+    metricas:{cobertura:item.coberturaCusto,pedidos:item.pedidos,ticket:item.pedidos>0?item.ticketMedio:null,lucro:item.coberturaCusto>0?item.lucroBruto:null,margem:item.coberturaCusto>0?item.margemBruta:null},
   };
 }
 
@@ -67,18 +69,21 @@ export function VisaoComparativoDimensao({
   const [metrica, setMetrica] = useState<MetricaComparativa | "faturamento">("faturamento");
   const contexto = useReportContext();
   const chavePreferencia = contexto ? `syspro:comparativo:${contexto.preferenceScope}:${rotuloDimensao}` : null;
-  useEffect(()=>{if(!chavePreferencia)return;try{const p=JSON.parse(localStorage.getItem(chavePreferencia)??"{}");setOrdenacao(ORDENACOES_COMPARATIVO.some(i=>i.valor===p.ordenacao)?p.ordenacao:"impacto");setMetrica(["quantidade","pedidos","ticket","lucro","margem","faturamento"].includes(p.metrica)?p.metrica:"faturamento");}catch{setOrdenacao("impacto");setMetrica("faturamento");}},[chavePreferencia]);
+  useEffect(()=>{if(!chavePreferencia)return;try{const p=JSON.parse(localStorage.getItem(chavePreferencia)??"{}");setOrdenacao(ORDENACOES_COMPARATIVO.some(i=>i.valor===p.ordenacao)?p.ordenacao:"impacto");setMetrica(["quantidade","pedidos","ticket","lucro","margem","cobertura","faturamento"].includes(p.metrica)?p.metrica:"faturamento");}catch{setOrdenacao("impacto");setMetrica("faturamento");}},[chavePreferencia]);
   const salvar = (o:OrdenacaoComparativo,m:MetricaComparativa|"faturamento")=>{try{if(chavePreferencia)localStorage.setItem(chavePreferencia,JSON.stringify({ordenacao:o,metrica:m}));}catch{/* storage unavailable */}};
-  const ativa = metrica !== "faturamento" && metricas.includes(metrica) ? metrica : null;
-  const rotulos: Record<MetricaComparativa, string> = { quantidade:"Quantidade", pedidos:"Pedidos / NF", ticket:"Ticket médio", lucro:"Lucro bruto", margem:"Margem" };
+  const disponiveis = itensAtuais.some(i=>i.metricas?.cobertura!=null)||itensAnteriores.some(i=>i.metricas?.cobertura!=null) ? [...new Set<MetricaComparativa>([...metricas,"cobertura"])] : metricas;
+  const ativa = metrica !== "faturamento" && disponiveis.includes(metrica) ? metrica : null;
+  const totalA = useMemo(()=>resumirMetricasComparativas(ordenadas.flatMap(i=>i.baseAtual??[])),[ordenadas]);
+  const totalB = useMemo(()=>resumirMetricasComparativas(ordenadas.flatMap(i=>i.baseAnterior??[])),[ordenadas]);
+  const rotulos: Record<MetricaComparativa, string> = { quantidade:"Quantidade", pedidos:"Pedidos / NF", ticket:"Ticket médio", lucro:"Lucro bruto", margem:"Margem", cobertura:"Cobertura de custos" };
   const colunasExtras: ReportColumn<LinhaComparativoDimensao>[] = ativa ? (() => {
-    const tipo = ativa === "margem" ? "percent" : ativa === "quantidade" || ativa === "pedidos" ? "number" : "currency";
+    const tipo = ativa === "margem" || ativa === "cobertura" ? "percent" : ativa === "quantidade" || ativa === "pedidos" ? "number" : "currency";
     const formato = (v: number | null) => v === null ? "—" : tipo === "percent" ? formatarPercentual(v,1) : tipo === "number" ? formatarNumero(v, ativa === "pedidos" ? 0 : 2) : formatarMoeda(v);
     const valores = (l: LinhaComparativoDimensao) => compararMetrica(l.metricasAtuais?.[ativa] ?? null,l.metricasAnteriores?.[ativa] ?? null);
     return [
       {id:ativa+"Atual",header:rotulos[ativa]+" atual",kind:tipo,value:l=>valores(l).atual,cell:l=>formato(valores(l).atual)},
       {id:ativa+"Anterior",header:rotulos[ativa]+" anterior",kind:tipo,value:l=>valores(l).anterior,cell:l=>formato(valores(l).anterior)},
-      {id:ativa+"Delta",header:rotulos[ativa]+(ativa==="margem"?" Δ (p.p.)":" Δ"),kind:ativa==="margem"?"number":tipo,value:l=>valores(l).delta,cell:l=>ativa==="margem"&&valores(l).delta!==null?formatarNumero(valores(l).delta!,1)+" p.p.":formato(valores(l).delta)},
+      {id:ativa+"Delta",header:rotulos[ativa]+((ativa==="margem"||ativa==="cobertura")?" Δ (p.p.)":" Δ"),kind:(ativa==="margem"||ativa==="cobertura")?"number":tipo,value:l=>valores(l).delta,cell:l=>(ativa==="margem"||ativa==="cobertura")&&valores(l).delta!==null?formatarNumero(valores(l).delta!,1)+" p.p.":formato(valores(l).delta)},
     ];
   })() : [];
 
@@ -135,7 +140,7 @@ export function VisaoComparativoDimensao({
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        {metricas.length > 0 && <FiltroRelatorio rotulo="Métrica adicional" valor={ativa ?? "faturamento"} opcoes={[{valor:"faturamento",rotulo:"Somente faturamento"},...metricas.map(m=>({valor:m,rotulo:rotulos[m]}))]} onChange={v=>{const m=v as MetricaComparativa|"faturamento";setMetrica(m);salvar(ordenacao,m);}}/>}
+        {disponiveis.length > 0 && <FiltroRelatorio rotulo="Métrica adicional" valor={ativa ?? "faturamento"} opcoes={[{valor:"faturamento",rotulo:"Somente faturamento"},...disponiveis.map(m=>({valor:m,rotulo:rotulos[m]}))]} onChange={v=>{const m=v as MetricaComparativa|"faturamento";setMetrica(m);salvar(ordenacao,m);}}/>}
         <FiltroRelatorio
           rotulo="Ordenar por"
           valor={ordenacao}
@@ -151,6 +156,7 @@ export function VisaoComparativoDimensao({
         </span>
       </div>
 
+      {(totalA.cobertura!==null || totalB.cobertura!==null) && <p className="text-xs text-muted-foreground">Cobertura de custos do recorte: atual {totalA.cobertura===null?"—":formatarPercentual(totalA.cobertura,1)} · anterior {totalB.cobertura===null?"—":formatarPercentual(totalB.cobertura,1)}. Margem ponderada: {totalA.margem===null?"—":formatarPercentual(totalA.margem,1)} / {totalB.margem===null?"—":formatarPercentual(totalB.margem,1)}.</p>}
       <ReportTable listaDisponivel
         data={ordenadas}
         caption={`Comparativo — ${rotuloDimensao}`}
