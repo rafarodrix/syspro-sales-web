@@ -19,6 +19,15 @@ import {
   type OrdenacaoComparativo,
 } from "@/lib/comparativo-dimensao";
 
+export function dimensaoComercial(item: { nome:string; chave?:string; empresaNome?:string; faturamento:number; pedidos:number; ticketMedio:number; coberturaCusto:number; lucroBruto:number; margemBruta:number }): ItemDimensaoFaturamento {
+  return {
+    chave:item.chave,
+    nome:[item.nome,item.empresaNome].filter(Boolean).join(" · "),
+    faturamento:item.faturamento,
+    metricas:{pedidos:item.pedidos,ticket:item.pedidos>0?item.ticketMedio:null,lucro:item.coberturaCusto>0?item.lucroBruto:null,margem:item.coberturaCusto>0?item.margemBruta:null},
+  };
+}
+
 interface VisaoComparativoDimensaoProps {
   /** Rótulo da dimensão comparada (Departamento, UF, Forma de pagamento...). */
   rotuloDimensao: string;
