@@ -290,7 +290,7 @@ export function ReportTable<T extends RowData>({
             rotulo="Exportar"
             contexto={report.contexto}
             colunas={visibleColumns.map((column) => headerText(column.header))}
-            observacoes={exportObservacoes}
+            observacoes={[exportObservacoes, resumo ? [totais.label,...(totais.itens??[]).map(item=>`${item.rotulo}: ${item.valor}`)].join(" · ") : undefined].filter(Boolean).join("\n")}
             quantidade={sorted.length}
             obterLinhasExcel={() => linhasExportacaoRelatorio(sorted, visibleColumns, true)}
             obterLinhas={() => linhasExportacaoRelatorio(sorted, visibleColumns)}
