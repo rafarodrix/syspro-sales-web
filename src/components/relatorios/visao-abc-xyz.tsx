@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { buscarVendasApi } from "@/lib/vendas-client";
+import { useReportContext } from "./report-context";
 import { classificarXyz } from "@/lib/inteligencia-estoque";
 import { calcularCurvaABC } from "@/lib/vendas";
 import type { VendaComEmpresa } from "@/lib/syspro-api";
@@ -14,7 +17,13 @@ const ABC = ["A","B","C"] as const;
 const XYZ = ["X","Y","Z"] as const;
 const regularidade = { X:"Regular", Y:"Variável", Z:"Irregular" } as const;
 
-export function VisaoAbcXyz({vendas,periodo,busca,classe,onClasseChange}:{vendas:VendaComEmpresa[];periodo:Periodo;busca:string;classe:string;onClasseChange:(classe:"todas"|"A"|"B"|"C")=>void}) {
+export function VisaoAbcXyz({empresaId,periodo:comercial,busca,classe,onClasseChange}:{empresaId:string;periodo:Periodo;busca:string;classe:string;onClasseChange:(classe:"todas"|"A"|"B"|"C")=>void}) {
+  const [janela,setJanela] = useState(12);
+  const cliente = useQueryClient();
+  const contexto = useReportContext();
+  const periodo = useMemo(() => ({final:comercial.final,inicial:new Date(Date.parse(comercial.final)-(janela*7-1)*86400000).toISOString().slice(0,10)}),[comercial.final,janela]);
+  const consulta = useQuery({queryKey:["xyz-historico",contexto?.preferenceScope,empresaId,periodo.inicial,periodo.final],queryFn:({signal})=>buscarVendasApi(empresaId,periodo,{signal,queryClient:cliente}),enabled:Boolean(empresaId),staleTime:300000,retry:false});
+  const vendas = useMemo(()=>consulta.data ?? [],[consulta.data]);
   const [xyz,setXyz] = useState<"todos"|"X"|"Y"|"Z">("todos");
   const semanas = Math.max(0,Math.floor(((Date.parse(periodo.final)-Date.parse(periodo.inicial))/86400000+1)/7));
   const base = useMemo(()=>{
@@ -29,13 +38,17 @@ export function VisaoAbcXyz({vendas,periodo,busca,classe,onClasseChange}:{vendas
   const termo=busca.trim().toLowerCase();
   const pesquisados=base.filter(i=>[i.produto,i.codigo,i.empresaNome].some(v=>v.toLowerCase().includes(termo)));
   const itens=pesquisados.filter(i=>(classe==="todas"||i.abc===classe)&&(xyz==="todos"||i.xyz===xyz));
+  const controles = <div className="flex flex-wrap items-center gap-3"><label className="text-xs">Histórico XYZ <select className="min-h-11 rounded-md border border-linha bg-background px-2" value={janela} onChange={e=>setJanela(Number(e.target.value))}>{[8,12,26].map(n=><option key={n} value={n}>{n} semanas</option>)}</select></label><span className="text-xs text-muted-foreground">{periodo.inicial.split("-").reverse().join("/")} a {periodo.final.split("-").reverse().join("/")} · independente do período comercial</span></div>;
+  if(consulta.isPending) return <section className="space-y-3">{controles}<p role="status">Consultando histórico XYZ…</p></section>;
+  if(consulta.isError) return <section className="space-y-3">{controles}<p role="alert">Não foi possível consultar o histórico.</p><Button onClick={()=>void consulta.refetch()}>Tentar novamente</Button></section>;
   if(semanas<8) return <section className="rounded-lg border border-linha p-4 space-y-2" role="status">
     <h3 className="text-sm font-medium">Amplie o período para analisar a regularidade</h3>
     <p className="text-sm text-muted-foreground">O intervalo consultado contém {semanas} de 8 semanas necessárias. Selecione pelo menos 56 dias no filtro superior e consulte novamente. Para uma leitura mais estável, prefira 12 semanas.</p>
     <p className="text-xs text-muted-foreground">ABC: relevância por quantidade vendida. XYZ: regularidade semanal das vendas observadas.</p>
   </section>;
-  if(!base.length) return <p role="status" className="text-sm text-muted-foreground">Nenhum produto com vendas positivas, identificação e unidade válidas nas semanas completas consultadas.</p>;
+  if(!base.length) return <section className="space-y-3">{controles}<p role="status" className="text-sm text-muted-foreground">Nenhum produto com vendas positivas, identificação e unidade válidas nas semanas completas consultadas.</p></section>;
   return <section className="min-w-0 space-y-3">
+    {controles}
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-xs text-muted-foreground">{semanas} semanas completas · {base.length} produtos/unidades classificados · ABC por quantidade</p>
       <Button size="sm" variant="ghost" onClick={()=>{setXyz("todos");onClasseChange("todas");}}>Limpar classificação</Button>
@@ -52,7 +65,7 @@ export function VisaoAbcXyz({vendas,periodo,busca,classe,onClasseChange}:{vendas
       <label>Regularidade <select className="min-h-11 rounded-md border border-linha bg-background px-2" value={xyz} onChange={e=>setXyz(e.target.value as typeof xyz)}><option value="todos">Todas</option>{XYZ.map(z=><option key={z} value={z}>{z} — {regularidade[z]}</option>)}</select></label>
       <span className="text-muted-foreground">{itens.length} registros no recorte</span>
     </div>
-    <ReportTable listaDisponivel stickyFirst caption="Matriz ABC/XYZ de vendas observadas" data={itens} rowKey={i=>i.chave} exportObservacoes="ABC por quantidade vendida por empresa. XYZ calculado sobre semanas completas, incluindo semanas sem venda; não corrige ruptura nem devoluções externas." columns={[
+    <ReportTable listaDisponivel stickyFirst caption="Matriz ABC/XYZ de vendas observadas" data={itens} rowKey={i=>i.chave} exportObservacoes={`Histórico ABC/XYZ: ${periodo.inicial} a ${periodo.final}. ABC por quantidade vendida por empresa. XYZ inclui semanas sem venda; não corrige ruptura nem devoluções externas.`} detalheEm="drawer" detalhePrimeiraColuna tituloDetalhe={i=>i.produto} renderDetalhe={i=><div className="space-y-2"><p className="text-sm">Quantidade por semana · {i.unidade}</p>{i.semanas.map((q,n)=>{const inicio=new Date(Date.parse(periodo.inicial)+n*604800000).toISOString().slice(0,10);return <div key={inicio} className="grid grid-cols-[7rem_1fr_5rem] items-center gap-2 text-xs"><span>{inicio.split("-").reverse().join("/")}</span><div className="h-2 rounded bg-muted"><div className="h-full rounded bg-primary" style={{width:(q/Math.max(...i.semanas,1)*100)+"%"}}/></div><span className="text-right">{formatarNumero(q,2)}</span></div>})}</div>} columns={[
       {id:"produto",header:"Produto",kind:"name",value:i=>i.produto,cell:i=>i.produto},
       {id:"codigo",header:"Código",value:i=>i.codigo,cell:i=>i.codigo},
       {id:"empresa",header:"Empresa",value:i=>i.empresaNome,cell:i=>i.empresaNome},
