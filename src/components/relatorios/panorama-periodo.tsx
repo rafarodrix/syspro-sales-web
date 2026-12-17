@@ -122,11 +122,18 @@ export function PanoramaPeriodo({
     });
   }
   const idsBase: IndicadorComercialId[] = ["faturamento", "notas", "ticket", "margemBruta", ...(mostrarClientes ? ["clientesIdentificados" as const] : [])];
-  const selecionados = indicadores ? itens.filter((_, i) => indicadores.includes(idsBase[i])) : itens;
+  const selecionados = indicadores
+    ? [...new Set(indicadores)].flatMap(id => {
+        const indice = idsBase.indexOf(id);
+        return indice >= 0 ? [itens[indice]] : [];
+      })
+    : itens;
   const visiveis = [...selecionados, ...(itensExtra ?? [])];
 
+  if (visiveis.length === 0 && !metricaExtra) return null;
+
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       {semComparativo && comparacaoDisponivel ? (
         <p className="text-xs text-muted-foreground">
           Sem vendas no período comparado{rotuloPeriodoAnterior ? ` (${rotuloPeriodoAnterior})` : ""}.

@@ -42,15 +42,17 @@ export function ReportBarraVisao({
   className,
 }: {
   children: ReactNode;
-  /** Filtros/ordenação da visão: ficam à direita, junto das ações da tabela. */
+  /** Controles de análise: permanecem junto do seletor de visão. */
   controlesDireita?: ReactNode;
   className?: string;
 }) {
   const contexto = useBarraRelatorio();
 
   return (
-    <SearchToolbar rotulo="Controles da visão" className={className} filtros={children} acoes={<>
+    <SearchToolbar rotulo="Controles da visão" className={className} filtros={<>
+      {children}
       {controlesDireita}
+    </>} acoes={<>
       <div ref={contexto?.definirSlot} className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 empty:hidden sm:gap-2" />
     </>} />
   );
