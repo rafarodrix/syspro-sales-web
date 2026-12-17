@@ -28,6 +28,16 @@ export function ReportFavoritesProvider({userId, role, children}:{userId:string;
         favoritos=favoritos.filter(permitido);
         if(!await salvarFavoritos(userId,favoritos)) throw Error("Migração não confirmada");
       }
+      if(ativo){
+        try {
+          const antiga=JSON.stringify(["syspro:report-shortcuts:v1",userId]);
+          const nova=JSON.stringify(["syspro:report-recents:v1",userId]);
+          const local=JSON.parse(localStorage.getItem(antiga)??"{}");
+          if(!localStorage.getItem(nova)&&Array.isArray(local.recentes)) localStorage.setItem(nova,JSON.stringify({recentes:local.recentes.slice(0,6)}));
+          localStorage.removeItem(antiga);
+          for(const item of itensRelatorios) localStorage.removeItem("syspro:favorite-report:"+userId+":"+item.id);
+        } catch { /* mantém a origem se a migração local falhar */ }
+      }
       if(ativo){atual.current=favoritos.filter(permitido);setEstado({favoritos:atual.current,pronto:true});}
     }).catch(()=>{if(ativo)toast.error("Não foi possível carregar os favoritos.");});
     return()=>{ativo=false;};

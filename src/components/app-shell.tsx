@@ -133,23 +133,23 @@ function AppShellContent({
   }
 
   const breadcrumb = breadcrumbNavegacao(pathname, abaAtiva);
-  const chaveAtalhos = JSON.stringify(["syspro:report-shortcuts:v1", userId]);
+  const chaveAtalhos = JSON.stringify(["syspro:report-recents:v1", userId]);
   const permitidos = itensRelatorios.filter(item => temPermissao(userRole, item.permissao));
   const atual = permitidos.find(item => rotaAtiva(item.href, pathname, abaAtiva));
   const atualId = atual?.id;
-  const [atalhos, setAtalhos] = useState<{ chave: string; favoritos: string[]; recentes: string[] } | null>(null);
+  const [atalhos, setAtalhos] = useState<{ chave: string; recentes: string[] } | null>(null);
   useEffect(() => {
     let ativo = true;
     queueMicrotask(() => {
       if (!ativo) return;
       try {
-        const dados = JSON.parse(localStorage.getItem(chaveAtalhos) ?? "{}");
+        const dados = JSON.parse(localStorage.getItem(chaveAtalhos) ?? localStorage.getItem(JSON.stringify(["syspro:report-shortcuts:v1", userId])) ?? "{}");
         const ids = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))].slice(0,12) : [];
-        setAtalhos({chave:chaveAtalhos,favoritos:ids(dados.favoritos),recentes:ids(dados.recentes)});
-      } catch { setAtalhos({chave:chaveAtalhos,favoritos:[],recentes:[]}); }
+        setAtalhos({chave:chaveAtalhos,recentes:ids(dados.recentes)});
+      } catch { setAtalhos({chave:chaveAtalhos,recentes:[]}); }
     });
     return () => { ativo = false; };
-  }, [chaveAtalhos]);
+  }, [chaveAtalhos,userId]);
   useEffect(() => {
     if (!atualId) return;
     let ativo = true;
@@ -160,7 +160,7 @@ function AppShellContent({
   }, [atualId,chaveAtalhos,atalhos?.chave]);
   useEffect(() => {
     if (atalhos?.chave !== chaveAtalhos) return;
-    try { localStorage.setItem(chaveAtalhos,JSON.stringify({favoritos:atalhos.favoritos,recentes:atalhos.recentes})); } catch { /* armazenamento indisponível */ }
+    try { localStorage.setItem(chaveAtalhos,JSON.stringify({recentes:atalhos.recentes})); } catch { /* armazenamento indisponível */ }
   }, [atalhos,chaveAtalhos]);
   const preferenciasFavoritos = useReportFavorites();
   const favoritos = preferenciasFavoritos?.favoritos ?? [];

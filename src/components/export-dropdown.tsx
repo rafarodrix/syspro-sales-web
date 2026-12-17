@@ -74,7 +74,7 @@ function ExportDropdownSession({
           disabled={disabled || loading || gerando}
           aria-label={gerando ? "Gerando arquivo..." : label}
           title={label}
-          className="min-h-11 gap-1.5 text-xs font-medium sm:min-h-9"
+          className="min-h-11 min-w-11 gap-1.5 text-xs font-medium sm:min-h-9 sm:min-w-9"
         >
           <Download className="size-3.5 text-muted-foreground" aria-hidden />
           <span className={gerando ? "inline" : "hidden sm:inline"}>{gerando ? "Gerando arquivo..." : label}</span>
