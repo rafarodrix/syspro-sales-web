@@ -524,11 +524,6 @@ export function RelatoriosView({
     );
   }, [relatorioGeografico, busca]);
 
-  const vendedoresEmQueda = useMemo(() => {
-    if (abaAtiva !== "vendedores" || !comparacaoDisponivel) return [];
-    const anterior = new Map(analiseVendedores(vendasAnteriores).map(v => [v.chave ?? v.nome, v.faturamento]));
-    return relatorioVendedores.filter(v => anterior.has(v.chave ?? v.nome) && v.faturamento < anterior.get(v.chave ?? v.nome)!).map(v => v.chave ?? v.nome);
-  }, [abaAtiva, comparacaoDisponivel, vendasAnteriores, relatorioVendedores]);
 
   const clientesAnteriores = useMemo(() => abaAtiva === "clientes" && comparacaoDisponivel ? analiseClientes(vendasClientesAnteriores).itens : [], [abaAtiva,comparacaoDisponivel,vendasClientesAnteriores]);
   const vendedoresAnteriores = useMemo(() => abaAtiva === "vendedores" && comparacaoDisponivel ? analiseVendedores(vendasAnteriores) : [], [abaAtiva,comparacaoDisponivel,vendasAnteriores]);
@@ -1113,7 +1108,6 @@ export function RelatoriosView({
                     comparacaoDisponivel={comparacaoDisponivel}
                     produtosPorVendedor={produtosPorVendedor}
                     notasAgrupadas={notasAgrupadasRelatorio}
-                    vendedoresEmQueda={vendedoresEmQueda}
                   />
                 )}
 
