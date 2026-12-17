@@ -1,3 +1,4 @@
+import { ComparativoToggle } from "./comparativo-toggle";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 import { analiseClientes as calcularBaseComparativa } from "@/lib/vendas";
 import { VisaoComparativoDimensao, dimensaoComercial } from "./visao-comparativo-dimensao";
@@ -263,7 +264,7 @@ export function AbaClientes({
   }
 
   const barraVisao = (
-    <ReportBarraVisao controlesDireita={visao === "sintetico" ? <Button type="button" size="sm" className="min-h-11 sm:min-h-9" variant={comparativo ? "secondary" : "outline"} aria-pressed={comparativo} onClick={() => setComparativo(v => !v)}>Comparativo</Button> : null}>{seletorVisao}</ReportBarraVisao>
+    <ReportBarraVisao controlesDireita={visao === "sintetico" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>{seletorVisao}</ReportBarraVisao>
   );
 
   return (
