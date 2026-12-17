@@ -35,3 +35,11 @@ it("não exporta NaN ou infinito como valores financeiros", () => {
   expect(linhasExportacaoRelatorio(rows,columns,true)).toEqual([[0],[-2],["—"],["—"],["—"]]);
   expect(linhasExportacaoRelatorio(rows,columns)).toEqual([[formatarMoeda(0)],[formatarMoeda(-2)],["—"],["—"],["—"]]);
 });
+
+it("valida valores derivados pelo formatador de exportação", () => {
+  for (const excel of [true, false]) {
+    expect(linhasExportacaoRelatorio([1], [{value:()=>null,exportValue:()=>Infinity}], excel)).toEqual([["—"]]);
+    expect(linhasExportacaoRelatorio([1], [{value:()=>null,exportValue:()=>NaN}], excel)).toEqual([["—"]]);
+    expect(linhasExportacaoRelatorio([1], [{value:()=>null,exportValue:()=>"0001"}], excel)).toEqual([["0001"]]);
+  }
+});

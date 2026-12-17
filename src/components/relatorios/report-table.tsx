@@ -403,6 +403,7 @@ export function ReportTable<T extends RowData>({
                     aria-valuemin={MIN_LARGURA}
                     aria-valuemax={MAX_LARGURA}
                     aria-valuenow={larguraColuna(column.id)}
+                    aria-valuetext={larguraColuna(column.id) === undefined ? "Largura automática" : `${larguraColuna(column.id)} pixels`}
                     tabIndex={0}
                     title="Arraste ou use as setas para ajustar a largura"
                     className="no-print absolute inset-y-0 right-0 z-30 w-3 cursor-col-resize touch-none select-none hover:bg-primary/15 focus-visible:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
@@ -435,8 +436,9 @@ export function ReportTable<T extends RowData>({
                     onKeyDown={event => {
                       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                       event.preventDefault();
-                      const largura = event.currentTarget.parentElement!.getBoundingClientRect().width;
-                      const proxima = event.key === "Home" ? MIN_LARGURA : event.key === "End" ? MAX_LARGURA : largura + (event.key === "ArrowRight" ? 16 : -16);
+                      const largura = larguras[column.id] ?? event.currentTarget.parentElement!.getBoundingClientRect().width;
+                      const passo = event.shiftKey ? 32 : 16;
+                      const proxima = event.key === "Home" ? MIN_LARGURA : event.key === "End" ? MAX_LARGURA : largura + (event.key === "ArrowRight" ? passo : -passo);
                       setLarguras(atual => ({ ...atual, [column.id]: limitarLargura(proxima) }));
                     }}
                   />
