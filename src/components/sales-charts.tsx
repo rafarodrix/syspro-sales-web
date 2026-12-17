@@ -106,21 +106,21 @@ export function GraficoFaturamento({
 
   return (
     <div
-      className="flex flex-col gap-3.5"
+      className="flex min-w-0 flex-col gap-2 sm:gap-3.5"
       aria-label={rotuloMetrica ?? "Evolução diária de vendas"}
     >
-      <div className="relative flex h-72 w-full pt-2">
+      <div className="relative flex h-48 min-w-0 w-full pt-2 sm:h-72">
         {/* Y Axis Labels */}
-        <div className="relative w-16 shrink-0 pr-3 text-right text-[11px] font-mono font-semibold text-muted-foreground select-none">
+        <div className="relative w-12 shrink-0 pr-2 sm:w-16 sm:pr-3 text-right text-[11px] font-mono font-semibold text-muted-foreground select-none">
           {yLabels.map((val, index) => (
-            <span key={`${val}-${index}`} className="absolute right-3 -translate-y-1/2 leading-none" style={{ top: `${88 - index * 19}%` }}>
+            <span key={`${val}-${index}`} className="absolute right-2 -translate-y-1/2 sm:right-3 leading-none" style={{ top: `${88 - index * 19}%` }}>
               {formato === "moeda" ? formatarK(val) : val}
             </span>
           ))}
         </div>
 
         {/* SVG Chart Area */}
-        <div className="relative flex-1 overflow-visible">
+        <div className="relative min-w-0 flex-1 overflow-visible">
           <svg
             className="size-full overflow-visible select-none"
             viewBox="0 0 100 100"
@@ -291,14 +291,14 @@ export function GraficoFaturamento({
 
       <ChartDataTable titulo={rotuloMetrica ?? "Evolução de vendas"} colunas={temComparacao ? ["Data","Atual","Anterior"] : ["Data","Atual"]} linhas={dados.map(item=>({id:item.data,cells:[formatarDataVisual(item.data),formatarValorGrafico(item.total,formato),...(temComparacao?[formatarValorGrafico(item.totalAnterior,formato)]:[])]}))}/>
       {/* X Axis Ticks */}
-      <div className="flex justify-between gap-1 pl-16 pr-1 text-xs num text-muted-foreground">
+      <div className="flex justify-between gap-1 pl-12 pr-1 text-[10px] sm:pl-16 sm:text-xs num text-muted-foreground">
         {dateTicks.map((tick) => (
           <span key={tick.data}>{formatarDataVisual(tick.data)}</span>
         ))}
       </div>
 
       {/* Legenda Executiva Estilo Bklit UI */}
-      <div className="flex flex-wrap items-center justify-center gap-6 pt-1 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:gap-6 text-xs text-muted-foreground">
         <div className="flex items-center gap-2">
           <span className="size-2 rounded-full bg-primary shadow-xs" />
           <span className="font-semibold text-foreground">
