@@ -1,4 +1,6 @@
 "use client";
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
+
 import { ComparativoToggle } from "./comparativo-toggle";
 
 
@@ -124,21 +126,18 @@ export function AbaMargens({
   }, [situacao]);
 
   const filtrar = useCallback((base: ItemAnaliseMargem[]) => {
-    const termo = busca.trim().toLocaleLowerCase("pt-BR");
     const filtrados = base.filter((item) => {
       if (curva !== "todas" && item.curva !== curva) return false;
       if (situacao === "sem-custo" && item.custoReposicaoMedio !== null) return false;
       if (situacao === "negativa" && !(item.margemDepoisEdv !== null && item.margemDepoisEdv < 0)) return false;
       if (situacao === "baixa" && !(item.margemDepoisEdv !== null && item.margemDepoisEdv >= 0 && item.margemDepoisEdv < 20)) return false;
       if (situacao === "saudavel" && !(item.margemDepoisEdv !== null && item.margemDepoisEdv >= 20)) return false;
-      if (!termo) return true;
-      return [item.codigo, item.produto, item.marca, item.empresaNome]
-        .some((valor) => String(valor ?? "").toLocaleLowerCase("pt-BR").includes(termo));
+      return correspondePesquisaComparativa(busca,item.codigo,item.produto,item.marca,item.empresaNome);
     });
     return ordenarItensMargem(filtrados, ordenacao);
   }, [busca, curva, ordenacao, situacao]);
   const itens = useMemo(()=>filtrar(dados?.itens ?? []),[filtrar,dados?.itens]);
-  const itensAnteriores = useMemo(()=>filtrar(anterior.dados?.itens ?? []),[filtrar,anterior.dados?.itens]);
+  const pares = useMemo(()=>filtrarParesComparativos(dados?.itens??[],anterior.dados?.itens??[],i=>JSON.stringify([i.empresaId,i.produtoId??i.codigo,i.unidade]),i=>filtrar([i]).length>0),[dados?.itens,anterior.dados?.itens,filtrar]);
   const projetar = (item:ItemAnaliseMargem) => ({chave:JSON.stringify([item.empresaId,item.produtoId ?? item.codigo,item.unidade]),nome:[item.produto,item.codigo,item.empresaNome,item.unidade].filter(Boolean).join(" · "),faturamento:item.valorVendaLiquida,faturamentoComCusto:item.lucroDepoisEdv===null?0:item.valorVendaLiquida,metricas:{cobertura:item.valorVendaLiquida>0?(item.lucroDepoisEdv===null?0:100):null,lucro:item.lucroDepoisEdv,margem:item.margemDepoisEdv}});
 
   const agregado = useMemo(
@@ -273,7 +272,7 @@ export function AbaMargens({
         />
       </DataFilterBar>
 
-      {visao === "produto" && comparativo ? (anterior.erro ? <FeedbackState variant="error" title="Falha no comparativo de margens" description={anterior.erro} onRetry={anterior.atualizar}/> : anterior.carregando || anterior.atualizando ? <p role="status">Consultando margens do período anterior…</p> : <VisaoComparativoDimensao rotuloDimensao="Produto" itensAtuais={itens.map(projetar)} itensAnteriores={itensAnteriores.map(projetar)} comparacaoDisponivel={Boolean(anterior.dados && periodoAnterior)} rotuloPeriodoAnterior={periodoAnterior ? `${periodoAnterior.inicial} a ${periodoAnterior.final}` : undefined} metricas={["lucro","margem"]}/>) : visao === "produto" ? (
+      {visao === "produto" && comparativo ? (anterior.erro ? <FeedbackState variant="error" title="Falha no comparativo de margens" description={anterior.erro} onRetry={anterior.atualizar}/> : anterior.carregando || anterior.atualizando ? <p role="status">Consultando margens do período anterior…</p> : <VisaoComparativoDimensao rotuloDimensao="Produto" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={Boolean(anterior.dados && periodoAnterior)} rotuloPeriodoAnterior={periodoAnterior ? `${periodoAnterior.inicial} a ${periodoAnterior.final}` : undefined} metricas={["lucro","margem"]}/>) : visao === "produto" ? (
         <ReportTable<ItemAnaliseMargem>
           caption="Margem por produto antes e depois das devoluções"
               hiddenColumnIds={["impacto"]}
