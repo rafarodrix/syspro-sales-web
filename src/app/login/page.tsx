@@ -2,7 +2,7 @@
 
 import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import Image from "next/image";
+import { InstitutionalLogo } from "@/components/institutional-logo";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { limparCacheSessao } from "@/lib/cache-consulta";
 import { authClient } from "@/lib/auth-client";
@@ -48,8 +48,7 @@ function LoginForm() {
   return (
     <section aria-labelledby="login-title" className="w-full max-w-sm min-w-0">
       <div className="mb-8 space-y-3">
-        <Image src="/logo-escura.png" alt="Trilink Software" width={256} height={72} loading="eager" className="block mx-auto h-11 w-auto object-contain dark:hidden" />
-        <Image src="/logo-clara.png" alt="Trilink Software" width={256} height={73} loading="eager" className="hidden mx-auto h-11 w-auto object-contain dark:block" />
+        <InstitutionalLogo className="mx-auto h-11" eager />
         <p className="text-center text-sm font-medium text-muted-foreground">Syspro Reports</p>
         <h1 id="login-title" className="text-2xl font-semibold tracking-tight">Entrar</h1>
         <p className="text-sm text-muted-foreground">Acesse seus indicadores e relatórios.</p>
