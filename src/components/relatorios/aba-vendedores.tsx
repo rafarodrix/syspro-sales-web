@@ -66,6 +66,7 @@ export function AbaVendedores({
 
   function abrirAnaliticoDoVendedor(nome: string) {
     setVendedoresSelecionados([nome]);
+    setComparativo(false);
     setVisao("analitico");
   }
 
@@ -79,6 +80,8 @@ export function AbaVendedores({
           { value: "analitico", label: "Analítico", icon: FileText },
         ]}
         onViewChange={(proximaVisao) => {
+          if (proximaVisao === visao) return;
+          setComparativo(false);
           setVendedoresSelecionados([]);
           setVisao(proximaVisao);
         }}
