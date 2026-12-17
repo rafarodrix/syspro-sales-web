@@ -5,3 +5,16 @@ export function chaveConsulta(partes: Record<string, string | number | boolean |
     .map(([campo, valor]) => `${encodeURIComponent(campo)}=${encodeURIComponent(String(valor))}`)
     .join("&");
 }
+
+/** Preserve existing cache identity; QueryClient is scoped to the authenticated session. */
+export const reportQueryKeys = {
+  consulta: (usuarioId: string | null, chave: string) => ["consulta", usuarioId, chave] as const,
+  vendas: (empresaId: string, periodo: { inicial: string; final: string }) =>
+    ["vendas", JSON.stringify([empresaId, periodo.inicial, periodo.final])] as const,
+};
+
+export const REPORT_QUERY_TTL_MS = 5 * 60_000;
+
+export function reportQueryPolicy(staleTime = REPORT_QUERY_TTL_MS) {
+  return { staleTime, gcTime: REPORT_QUERY_TTL_MS, retry: false as const };
+}
