@@ -1,3 +1,4 @@
+import { valorizarSaldoSyspro } from "@/lib/custos-syspro";
 import { movimentoCompoeSaldo, type MovimentoKardex } from "@/lib/kardex";
 import {
   calcularCoberturaEstoque,
@@ -51,6 +52,7 @@ export interface ResumoSaudeEstoque {
   semGiro: number;
   saldosNegativos: number;
   capitalExcesso: number;
+  excessoComCustoReposicao: number;
   taxaDevolucaoQuantidade: number;
   taxaDevolucaoValor: number;
   devolucoesVendaQuantidade: number;
@@ -211,7 +213,6 @@ export function montarSaudeEstoque(
     const custoReposicaoMedio = item.quantidadeComCustoReposicao > 0
       ? item.totalCustoReposicao / item.quantidadeComCustoReposicao
       : null;
-    const estoqueValorizavel = Math.max(0, item.estoqueAtual);
     const taxaDevolucaoQuantidade = calcularPercentual(item.quantidadeDevolvida, item.quantidadeVendida);
     const taxaDevolucaoValor = calcularPercentual(item.devolucoesVendaValor, item.valorVendido);
 
@@ -231,8 +232,8 @@ export function montarSaudeEstoque(
       coberturaDias,
       custoAquisicaoMedio,
       custoReposicaoMedio,
-      valorAquisicao: custoAquisicaoMedio === null ? null : estoqueValorizavel * custoAquisicaoMedio,
-      valorReposicao: custoReposicaoMedio === null ? null : estoqueValorizavel * custoReposicaoMedio,
+      valorAquisicao: valorizarSaldoSyspro(item.estoqueAtual, custoAquisicaoMedio),
+      valorReposicao: valorizarSaldoSyspro(item.estoqueAtual, custoReposicaoMedio),
       ultimaEntrada: item.ultimaEntrada,
       ultimaSaida: item.ultimaSaida,
       ultimoMovimento: item.ultimoMovimento,
@@ -265,6 +266,7 @@ export function montarSaudeEstoque(
       excesso: posicoes.filter((item) => item.situacao === "excesso").length,
       semGiro: posicoes.filter((item) => item.situacao === "sem_giro").length,
       saldosNegativos: posicoes.filter((item) => item.estoqueAtual < 0).length,
+      excessoComCustoReposicao: posicoes.filter(item => item.situacao === "excesso" && item.valorReposicao !== null).length,
       capitalExcesso: posicoes
         .filter((item) => item.situacao === "excesso")
         .reduce((total, item) => total + (item.valorReposicao ?? 0), 0),

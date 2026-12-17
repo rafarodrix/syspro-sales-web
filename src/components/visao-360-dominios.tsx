@@ -42,8 +42,8 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot}
   const rel=await post<RelatorioCompras>("/api/relatorios/compras",corpo,signal);
   if(!Array.isArray(rel.itens))throw new Error("Resposta inválida");
   const r=resumoCompras360(rel,alvoDias);
-  return {estado:"ok",distribuicao:{titulo:"Classificação de cobertura",dados:cobertura360(rel.itens,alvoDias),formato:"numero"},nota:`Produtos movimentados no recorte; saldo consultado conforme análise de compras. ${r.avaliados} de ${r.produtos} com base de estoque; ${r.valorizados} com custo de aquisição. Não representa o estoque total.`,itens:[
-   {rotulo:"Estoque valorizado no recorte",valor:r.capital===null?"—":formatarMoeda(r.capital)},
+  return {estado:"ok",distribuicao:{titulo:"Classificação de cobertura",dados:cobertura360(rel.itens,alvoDias),formato:"numero"},nota:`Produtos movimentados no recorte; saldo consultado conforme análise de compras. ${r.avaliados} de ${r.produtos} com base de estoque; ${r.valorizados} com custo de reposição. Estimativa pelo custo médio do período; não representa o estoque total.`,itens:[
+   {rotulo:"Estoque a custo de reposição",valor:r.capital===null?"—":formatarMoeda(r.capital)},
    {rotulo:"Rupturas",valor:r.avaliados?n(r.rupturas):"—",attention:r.rupturas>0},
    {rotulo:"Reposição prioritária",valor:r.avaliados?n(r.rupturas+r.criticos+r.abaixo):"—",detalhe:`Alvo de ${alvoDias} dias`},
    {rotulo:"Produtos em excesso",valor:r.avaliados?n(r.excesso):"—"},

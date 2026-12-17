@@ -28,9 +28,9 @@ export interface LinhaFornecedor {
   acrescimos: number;
   valorLiquido: number;
   /** Custo de aquisição dos itens vendidos (custo × quantidade). */
-  custoAquisicao: number;
-  /** Custo de reposição dos itens vendidos (custo × quantidade). */
-  custoReposicao: number;
+  custoAquisicao: number | null;
+  /** CMV de reposição dos itens com custo convertido válido, mesma base do lucro. */
+  custoReposicao: number | null;
   lucro: number;
   /** false quando nenhum item do fornecedor tem custo informado — lucro/margem não valem. */
   temCusto: boolean;
@@ -81,8 +81,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       descontos: number;
       acrescimos: number;
       valorLiquido: number;
-      custoAquisicao: number;
-      custoReposicao: number;
+      custoAquisicao: number | null;
+      custoReposicao: number | null;
       lucro: number;
       itensComCusto: number;
       faturamentoComCusto: number;
@@ -107,8 +107,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       descontos: 0,
       acrescimos: 0,
       valorLiquido: 0,
-      custoAquisicao: 0,
-      custoReposicao: 0,
+      custoAquisicao: null,
+      custoReposicao: null,
       lucro: 0,
       itensComCusto: 0,
       faturamentoComCusto: 0,
@@ -128,9 +128,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
     atual.lucro += margem.lucro ?? 0;
     const quantidade = paraNumero(venda.produto_qtde);
     const custoAquisicaoUnitario = valorNumericoOpcional(venda.produto_vlr_custo_aquisicao);
-    const custoReposicaoUnitario = valorNumericoOpcional(venda.produto_vlr_custo_reposicao);
-    if (custoAquisicaoUnitario !== null) atual.custoAquisicao += custoAquisicaoUnitario * quantidade;
-    if (custoReposicaoUnitario !== null) atual.custoReposicao += custoReposicaoUnitario * quantidade;
+    if (custoAquisicaoUnitario !== null && custoAquisicaoUnitario > 0 && quantidade > 0) atual.custoAquisicao = (atual.custoAquisicao ?? 0) + custoAquisicaoUnitario * quantidade;
+    if (margem.custoTotal !== null) atual.custoReposicao = (atual.custoReposicao ?? 0) + margem.custoTotal;
     if (margem.lucro !== null) { atual.itensComCusto += 1; atual.faturamentoComCusto += margem.receita; }
     atual.documentos.add(chaveDaNota(venda));
     atual.itens += 1;
@@ -258,9 +257,10 @@ export interface ProdutoDoFornecedor {
   quantidade: number;
   venda: number;
   devolvido: number;
-  custoAquisicao: number;
-  custoReposicao: number;
-  lucro: number;
+  custoAquisicao: number | null;
+  custoReposicao: number | null;
+  lucro: number | null;
+  faturamentoComCusto: number;
   margem: number | null;
 }
 
@@ -281,9 +281,10 @@ export function produtosPorFornecedor(vendas: VendaProduto[]): Map<string, Produ
       quantidade: 0,
       venda: 0,
       devolvido: 0,
-      custoAquisicao: 0,
-      custoReposicao: 0,
-      lucro: 0,
+      custoAquisicao: null,
+      custoReposicao: null,
+      lucro: null,
+      faturamentoComCusto: 0,
       margem: null,
     };
 
@@ -292,12 +293,14 @@ export function produtosPorFornecedor(vendas: VendaProduto[]): Map<string, Produ
     atual.quantidade += paraNumero(venda.produto_qtde);
     atual.venda += liquido;
     atual.devolvido += Math.max(0, paraNumero(venda.produto_vlr_total_item) - liquido);
-    atual.lucro += margemItem.lucro ?? 0;
+    if (margemItem.lucro !== null) {
+      atual.lucro = (atual.lucro ?? 0) + margemItem.lucro;
+      atual.faturamentoComCusto += margemItem.receita;
+    }
     const quantidadeItem = paraNumero(venda.produto_qtde);
     const aquisicao = valorNumericoOpcional(venda.produto_vlr_custo_aquisicao);
-    const reposicao = valorNumericoOpcional(venda.produto_vlr_custo_reposicao);
-    if (aquisicao !== null) atual.custoAquisicao += aquisicao * quantidadeItem;
-    if (reposicao !== null) atual.custoReposicao += reposicao * quantidadeItem;
+    if (aquisicao !== null && aquisicao > 0 && quantidadeItem > 0) atual.custoAquisicao = (atual.custoAquisicao ?? 0) + aquisicao * quantidadeItem;
+    if (margemItem.custoTotal !== null) atual.custoReposicao = (atual.custoReposicao ?? 0) + margemItem.custoTotal;
     produtos.set(chave, atual);
     mapa.set(chaveFornecedor, produtos);
   }
@@ -309,7 +312,7 @@ export function produtosPorFornecedor(vendas: VendaProduto[]): Map<string, Produ
       [...produtos.values()]
         .map((produto) => ({
           ...produto,
-          margem: produto.venda > 0 ? (produto.lucro / produto.venda) * 100 : null,
+          margem: produto.lucro !== null && produto.faturamentoComCusto > 0 ? (produto.lucro / produto.faturamentoComCusto) * 100 : null,
         }))
         .sort((a, b) => b.venda - a.venda),
     );

@@ -4,9 +4,10 @@ import type { ItemRelatorioCompras } from "./relatorio-compras";
 import { resumirGestao } from "./oportunidades-gestao";
 import { simularPreco } from "./simulador-preco";
 import { calcularGmroi,sugerirTransferencia } from "./inteligencia-estoque";
-const item={produtoId:"1",unidade:"UN",estoqueAtual:10,coberturaDias:5,mediaDiaria:2,diasComEstoque:20,diasEmRuptura:3,semBaseEstoque:false,custoEstoqueAquisicao:100,dataUltimoMovimento:"2026-11-30"} as ItemRelatorioCompras;
+const item={produtoId:"1",unidade:"UN",estoqueAtual:10,coberturaDias:5,mediaDiaria:2,diasComEstoque:20,diasEmRuptura:3,semBaseEstoque:false,custoEstoqueAquisicao:100,custoEstoqueReposicao:150,dataUltimoMovimento:"2026-11-30"} as ItemRelatorioCompras;
 describe("produto 360",()=>{
  it("usa identidade interna e unidade, preservando saldo",()=>expect(selecionarEstoqueProduto([item],"1","un")?.estoqueAtual).toBe(10));
+ it("exibe somente a reposição como capital gerencial",()=>{expect(selecionarEstoqueProduto([item],"1","UN")?.custoEstoqueReposicao).toBe(150);expect(selecionarEstoqueProduto([{...item,custoEstoqueReposicao:null}],"1","UN")?.custoEstoqueReposicao).toBeNull();});
  it("rejeita unidade incompatível e identidade duplicada",()=>{expect(selecionarEstoqueProduto([item],"1","CX")).toBeNull();expect(selecionarEstoqueProduto([item,item],"1","UN")).toBeNull();});
 });
 describe("gestão",()=>{

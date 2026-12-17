@@ -42,6 +42,7 @@ import {
   type CriterioOrdenacaoCompras,
   type SituacaoCompra,
 } from "@/lib/compras-compra";
+import { resumirCustosCompras } from "@/lib/custos-syspro";
 import type { ClasseCurvaCompras, RelatorioCompras } from "@/lib/relatorio-compras";
 
 const RELATORIO_VAZIO: RelatorioCompras = {
@@ -60,11 +61,16 @@ const RELATORIO_VAZIO: RelatorioCompras = {
     produtosSemSaldo: 0,
     produtosSemSaldoLocalizado: 0,
     custoTotalMercadorias: 0,
+    receitaLiquidaComCustoReposicao: 0,
+    produtosComCMV: 0,
     margemBruta: 0,
     margemBrutaPercentual: 0,
     coberturaCusto: 0,
     custoEstoqueAquisicao: 0,
     custoEstoqueReposicao: 0,
+    produtosValorizadosAquisicao: 0,
+    produtosValorizadosReposicao: 0,
+    produtosComSaldo: 0,
   },
 };
 
@@ -191,25 +197,17 @@ export function ComprasView({
     [itensFiltrados, alvoDias],
   );
 
+  const custosPeriodo = useMemo(() => resumirCustosCompras(relatorio.itens), [relatorio.itens]);
   const totais = useMemo(() => {
     const somar = (valor: (item: (typeof itensFiltrados)[number]) => number | null | undefined) =>
       itensFiltrados.reduce((total, item) => total + (valor(item) ?? 0), 0);
-    const valorVendaLiquida = somar((item) => item.valorVendaLiquida);
-    const custoMercadorias = somar((item) => item.custoTotalMercadorias);
     return {
       quantidadeVendida: somar((item) => item.quantidadeVendida),
       quantidadeDevolvida: somar((item) => item.quantidadeDevolvida),
       demandaLiquida: somar((item) => item.demandaLiquida),
       estoqueAtual: somar((item) => item.estoqueAtual),
-      custoEstoqueAquisicao: somar((item) => item.custoEstoqueAquisicao),
-      custoEstoqueReposicao: somar((item) => item.custoEstoqueReposicao),
-      valorVendido: somar((item) => item.valorVendido),
-      valorDevolvido: somar((item) => item.valorDevolvido),
-      valorVendaLiquida,
       sugestaoUnidades: somar((item) => sugestaoCompra(item, alvoDias)),
-      margemPercentual: itensFiltrados.length > 0 && itensFiltrados.every(item => item.margemBrutaPercentual != null) && valorVendaLiquida > 0
-        ? ((valorVendaLiquida - custoMercadorias) / valorVendaLiquida) * 100
-        : null,
+      custos: resumirCustosCompras(itensFiltrados),
     };
   }, [itensFiltrados, alvoDias]);
 
@@ -267,9 +265,10 @@ export function ComprasView({
           <MetricsStrip
             itens={[
               {
-                rotulo: "Sugestão de compra",
-                valor: formatarMoeda(resumoDecisao.custoSugestao),
-                detalhe: `${formatarNumero(resumoDecisao.unidadesSugeridas, 0)} un para ${alvoDias} dias`,
+                rotulo: "Investimento sugerido (reposição)",
+                valor: resumoDecisao.produtosComSugestao === 0 || resumoDecisao.sugestoesComCustoReposicao > 0 ? formatarMoeda(resumoDecisao.custoSugestao) : "—",
+                detalhe: `${formatarNumero(resumoDecisao.unidadesSugeridas, 0)} un para ${alvoDias} dias · ${resumoDecisao.sugestoesComCustoReposicao}/${resumoDecisao.produtosComSugestao} produtos com custo`,
+                definicao: "Quantidade sugerida × custo médio de reposição informado pelo Syspro; estimativa gerencial, não cotação do fornecedor.",
               },
               {
                 rotulo: "Rupturas",
@@ -292,9 +291,10 @@ export function ComprasView({
                 detalhe: "100% a 200% do alvo",
               },
               {
-                rotulo: "Excesso / sem demanda",
-                valor: formatarMoeda(resumoDecisao.excessoCapital + resumoDecisao.semDemandaCapital),
-                detalhe: `${resumoDecisao.excessoProdutos} excesso + ${resumoDecisao.semDemandaProdutos} sem demanda`,
+                rotulo: "Capital parado (reposição)",
+                valor: resumoDecisao.excessoProdutos + resumoDecisao.semDemandaProdutos === 0 || resumoDecisao.capitalParadoComCustoReposicao > 0 ? formatarMoeda(resumoDecisao.excessoCapital + resumoDecisao.semDemandaCapital) : "—",
+                detalhe: `${resumoDecisao.capitalParadoComCustoReposicao}/${resumoDecisao.excessoProdutos + resumoDecisao.semDemandaProdutos} produtos com valor conhecido · excesso/sem demanda`,
+                definicao: "Saldo não negativo × custo de reposição médio; soma dos produtos em excesso e sem demanda, não apenas unidades excedentes.",
               },
             ]}
           />
@@ -325,19 +325,22 @@ export function ComprasView({
                 detalhe: `${formatarNumero(relatorio.resumo.quantidadeLiquidaReal, 0)} un líquidas`,
               },
               {
-                rotulo: "Margem bruta",
-                valor: relatorio.resumo.coberturaCusto > 0 ? formatarMoeda(relatorio.resumo.margemBruta) : "—",
-                detalhe: relatorio.resumo.coberturaCusto > 0 ? `Margem ${formatarPercentual(relatorio.resumo.margemBrutaPercentual, 1)} · cobertura ${formatarPercentual(relatorio.resumo.coberturaCusto, 1)}` : "Custos não informados",
+                rotulo: "Lucro bruto estimado",
+                valor: custosPeriodo.produtosComCMV > 0 ? formatarMoeda(custosPeriodo.margemBruta) : "—",
+                detalhe: custosPeriodo.produtosComCMV > 0 ? `Margem ${custosPeriodo.receitaLiquidaComCustoReposicao > 0 ? formatarPercentual(custosPeriodo.margemBrutaPercentual, 1) : "—"} · ${formatarPercentual(custosPeriodo.coberturaCusto, 1)} da demanda com estimativa` : "Custo de reposição não informado",
+                definicao: "Receita líquida dos produtos com estimativa de CMV menos o CMV de reposição; exclui receita de produtos sem custo.",
               },
               {
-                rotulo: "Estoque a custo aquisição",
-                valor: formatarMoeda(relatorio.resumo.custoEstoqueAquisicao),
-                detalhe: `${relatorio.resumo.produtosSemSaldo} sem saldo`,
+                rotulo: "Capital em estoque (reposição)",
+                valor: custosPeriodo.produtosValorizadosReposicao > 0 ? formatarMoeda(custosPeriodo.custoEstoqueReposicao) : "—",
+                detalhe: `${custosPeriodo.produtosValorizadosReposicao}/${custosPeriodo.produtosComSaldo} produtos com saldo e valor conhecido`,
+                definicao: "Saldo não negativo × custo histórico médio de reposição informado pelo Syspro, sem adicionar impostos novamente.",
               },
               {
-                rotulo: "Estoque a custo reposição",
-                valor: formatarMoeda(relatorio.resumo.custoEstoqueReposicao),
-                detalhe: `${relatorio.resumo.produtosSemSaldoLocalizado} sem saldo localizado`,
+                rotulo: "Referência de aquisição do saldo",
+                valor: custosPeriodo.produtosValorizadosAquisicao > 0 ? formatarMoeda(custosPeriodo.custoEstoqueAquisicao) : "—",
+                detalhe: `${custosPeriodo.produtosValorizadosAquisicao}/${custosPeriodo.produtosComSaldo} produtos com saldo e valor conhecido`,
+                definicao: "Visão complementar para análise de compras; não representa o capital gerencial em estoque.",
               },
             ]}
           />
@@ -558,7 +561,7 @@ export function ComprasView({
                     },
                     {
                       id: "custoSugestao",
-                      header: <span title="Sugestão de compra × custo de reposição médio">Custo sugestão</span>,
+                      header: <span title="Sugestão de compra × custo de reposição médio">Invest. (repos.)</span>,
                       kind: "currency",
                       value: (item) => custoSugestaoCompra(item, alvoDias),
                       cell: (item) => (
@@ -567,28 +570,28 @@ export function ComprasView({
                     },
                     {
                       id: "custoAquisicao",
-                      header: <>Custo aquisição</>,
+                      header: <span title="Custo médio do fornecedor informado nas vendas do período; referência de compras">Custo aquisição (médio)</span>,
                       kind: "currency",
                       value: (item) => item.custoAquisicaoMedio,
                       cell: (item) => <>{item.custoAquisicaoMedio == null ? "-" : formatarMoeda(item.custoAquisicaoMedio)}</>,
                     },
                     {
                       id: "custoReposicao",
-                      header: <>Custo reposição</>,
+                      header: <span title="Custo efetivo médio informado pelo Syspro; inclui impostos e despesas incorporados">Custo reposição (médio)</span>,
                       kind: "currency",
                       value: (item) => item.custoReposicaoMedio,
                       cell: (item) => <>{item.custoReposicaoMedio == null ? "-" : formatarMoeda(item.custoReposicaoMedio)}</>,
                     },
                     {
                       id: "estoqueAquisicao",
-                      header: <span title="Custo de aquisição médio × estoque atual">Estoque (aquis.)</span>,
+                      header: <span title="Custo de aquisição médio × saldo não negativo; referência complementar">Saldo ref. aquisição</span>,
                       kind: "currency",
                       value: (item) => item.custoEstoqueAquisicao,
                       cell: (item) => <>{item.custoEstoqueAquisicao == null ? "-" : formatarMoeda(item.custoEstoqueAquisicao)}</>,
                     },
                     {
                       id: "estoqueReposicao",
-                      header: <span title="Custo de reposição médio × estoque atual">Estoque (repos.)</span>,
+                      header: <span title="Custo de reposição médio × saldo não negativo; capital gerencial">Capital (repos.)</span>,
                       kind: "currency",
                       value: (item) => item.custoEstoqueReposicao,
                       cell: (item) => (
@@ -628,6 +631,13 @@ export function ComprasView({
                       ),
                     },
                     {
+                      id: "cmvReposicao",
+                      header: <span title="Custo médio de reposição × quantidade líquida real">CMV (repos.)</span>,
+                      kind: "currency",
+                      value: (item) => item.custoTotalMercadorias,
+                      cell: (item) => item.custoTotalMercadorias == null ? "—" : formatarMoeda(item.custoTotalMercadorias),
+                    },
+                    {
                       id: "margem",
                       header: (
                         <span title="(venda líquida real − custo de reposição das unidades líquidas) ÷ venda líquida real">
@@ -659,6 +669,8 @@ export function ComprasView({
                       { rotulo: "Demanda", valor: formatarNumero(totais.demandaLiquida, 0) },
                       { rotulo: "Estoque", valor: formatarNumero(totais.estoqueAtual, 0) },
                       { rotulo: "Sugestão", valor: formatarNumero(totais.sugestaoUnidades, 0) },
+                      { rotulo: "Capital (repos.)", valor: totais.custos.produtosValorizadosReposicao ? formatarMoeda(totais.custos.custoEstoqueReposicao) : "—" },
+                      { rotulo: "CMV (repos., estimado)", valor: totais.custos.produtosComCMV ? formatarMoeda(totais.custos.custoTotalMercadorias) : "—" },
                     ],
                   })}
                 />

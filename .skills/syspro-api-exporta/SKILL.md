@@ -50,3 +50,6 @@ Devoluções de venda são movimentos `EDV` do Kardex e devem reduzir quantidade
 1. `appcmd list sites` (Windows/IIS) mostra o site (ex.: site "Syspro", porta 1234, physicalPath `C:\Syspro\Server` com `SysproServer.exe`/`SysproServerISAPI.dll`).
 2. Testar os dois prefixos e ver qual responde 200.
 3. Hostname pode resolver para IPv6 (`fe80::`) — `curl`/PowerShell `Invoke-WebRequest` funcionam; testar também por IP/localhost.
+
+## Semântica local dos custos (Syspro)
+`produto_vlr_custo_aquisicao` é valor da mercadoria junto ao fornecedor; `produto_vlr_custo_reposicao` é o custo efetivo com impostos e despesas incorporados. Preserve os campos e a unidade de origem. Não preencher um com o outro, não recalcular impostos/despesas incorporados e não converter ausência em zero. A média obtida de vendas é referência daquele período, não cotação atual nem compra efetivamente realizada. Consultar [contrato local de custos](../../docs/custos-syspro.md) para cálculo gerencial e rótulos. Essa regra pertence ao Syspro, não ao Engineering Core.

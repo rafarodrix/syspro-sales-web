@@ -110,6 +110,15 @@ describe("decisao de compra", () => {
     expect(sugestaoCompra(emRuptura, 90)).toBe(30);
   });
 
+  it("mede cobertura da estimativa sem substituir reposição por aquisição", () => {
+    const resumo = resumirDecisaoCompra([
+      item({ estoqueAtual: 0, custoReposicaoMedio: 8, custoAquisicaoMedio: 3 }),
+      item({ estoqueAtual: 0, custoReposicaoMedio: null, custoAquisicaoMedio: 3 }),
+      item({ estoqueAtual: 700, custoEstoqueReposicao: null, custoEstoqueAquisicao: 2100 }),
+    ], 30);
+    expect(resumo).toMatchObject({ custoSugestao: 2400, produtosComSugestao: 2, sugestoesComCustoReposicao: 1, excessoProdutos: 1, excessoCapital: 0, capitalParadoComCustoReposicao: 0 });
+  });
+
   it("resume sugestao, rupturas e capital parado", () => {
     const itens = [
       item({ codigo: "A", estoqueAtual: 0, custoEstoqueReposicao: 0 }),

@@ -26,6 +26,12 @@ export const METRICAS = {
   demandaLiquida: {"id":"demandaLiquida","unit":"unidade do produto","grain":"produto","formulaVersion":"1","definition":"Máximo entre zero e quantidade vendida menos devolvida.","source":"metricas-negocio.ts:calcularDemandaLiquida"},
   estoqueAtual: {"id":"estoqueAtual","unit":"unidade do produto","grain":"produto","formulaVersion":"1","definition":"Último saldo de cada depósito no grupo configurado, somado.","source":"relatorio-compras.ts:montarRelatorioCompras"},
   coberturaDias: {"id":"coberturaDias","unit":"dias","grain":"produto","formulaVersion":"1","definition":"Saldo não negativo dividido pela demanda média diária sobre dias base.","source":"metricas-negocio.ts:calcularCoberturaEstoque"},
+  custoAquisicaoMedio: {id:"custoAquisicaoMedio", unit:"BRL/unidade informada", grain:"produto", formulaVersion:"1", definition:"Média ponderada dos custos de aquisição positivos informados na venda; referência de fornecedor, não preço atual de compra.", source:"comercial-core.ts:calcularIndicadoresComerciais"},
+  custoReposicaoMedio: {id:"custoReposicaoMedio", unit:"BRL/unidade informada", grain:"produto", formulaVersion:"1", definition:"Média ponderada do custo efetivo de reposição informado pelo Syspro, sem somar novamente impostos e despesas incorporados.", source:"comercial-core.ts:calcularIndicadoresComerciais"},
+  capitalEstoqueReposicao: {id:"capitalEstoqueReposicao", unit:"BRL", grain:"recorte", formulaVersion:"1", definition:"Soma estimada do saldo não negativo × custo médio de reposição conhecido; não usa aquisição como fallback.", source:"custos-syspro.ts:resumirCustosCompras"},
+  cmvReposicaoEstimado: {id:"cmvReposicaoEstimado", unit:"BRL", grain:"recorte", formulaVersion:"1", definition:"Soma do custo médio de reposição × quantidade líquida real (inclusive EDV), apenas nos produtos com estimativa válida; não CMV contábil.", source:"custos-syspro.ts:resumirCustosCompras"},
+  lucroComprasReposicaoEstimado: {id:"lucroComprasReposicaoEstimado", unit:"BRL", grain:"recorte", formulaVersion:"1", definition:"Receita líquida dos produtos com estimativa válida menos CMV de reposição da mesma base.", source:"custos-syspro.ts:resumirCustosCompras"},
+  margemComprasReposicaoEstimada: {id:"margemComprasReposicaoEstimada", unit:"%", grain:"recorte", formulaVersion:"1", definition:"Lucro estimado dividido pela receita líquida positiva dos produtos com CMV de reposição; não inclui produtos sem custo.", source:"custos-syspro.ts:resumirCustosCompras"},
   valorVendaLiquida: {"id":"valorVendaLiquida","unit":"BRL","grain":"produto","formulaVersion":"1","definition":"Valor vendido menos valor devolvido.","source":"relatorio-compras.ts:montarRelatorioCompras"},
 } as const;
 export function observacao(valor: number | null | undefined): Observacao {
@@ -112,6 +118,12 @@ export const TOLERANCIA_METRICA: Record<keyof typeof METRICAS, number> = {
   estoqueAtual: 0.000001,
   coberturaDias: 0.01,
   valorVendaLiquida: 0.01,
+  custoAquisicaoMedio: 0.01,
+  custoReposicaoMedio: 0.01,
+  capitalEstoqueReposicao: 0.01,
+  cmvReposicaoEstimado: 0.01,
+  lucroComprasReposicaoEstimado: 0.01,
+  margemComprasReposicaoEstimada: 0.01,
 };
 
 /** Presentation adapter: the existing sales engine remains the formula owner. */

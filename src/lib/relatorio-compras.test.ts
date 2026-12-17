@@ -183,6 +183,28 @@ describe("relatorio de compras", () => {
     });
   });
 
+  it("exclui receita sem reposição da margem consolidada e mantém os dois custos distintos", () => {
+    const relatorio = montarRelatorioCompras([
+      { ...venda("COM", 10), produto_vlr_total_liquido: 200, produto_vlr_custo_aquisicao: 10, produto_vlr_custo_reposicao: 15 },
+      { ...venda("SEM", 10), produto_vlr_total_liquido: 300, produto_vlr_custo_aquisicao: 7 },
+    ], [movimento("COM", "2026-10-10", "EVP", -5, 5), movimento("SEM", "2026-10-10", "EVP", -5, 5)], { inicial: "2026-10-01", final: "2026-10-31" });
+    expect(relatorio.resumo).toMatchObject({
+      valorVendaLiquida: 500, receitaLiquidaComCustoReposicao: 200, custoTotalMercadorias: 150,
+      margemBruta: 50, margemBrutaPercentual: 25, coberturaCusto: 50, produtosComCMV: 1,
+      custoEstoqueAquisicao: 85, custoEstoqueReposicao: 75,
+      produtosValorizadosAquisicao: 2, produtosValorizadosReposicao: 1, produtosComSaldo: 2,
+    });
+    expect(relatorio.itens.find(i => i.codigo === "SEM")?.custoEstoqueReposicao).toBeNull();
+  });
+
+  it("saldo negativo não reduz capital de outros produtos, sem ocultar ruptura", () => {
+    const relatorio = montarRelatorioCompras([
+      { ...venda("NEG", 2), produto_vlr_custo_aquisicao: 4, produto_vlr_custo_reposicao: 6 },
+    ], [movimento("NEG", "2026-10-10", "EVP", -5, -3)], { inicial: "2026-10-01", final: "2026-10-31" });
+    expect(relatorio.itens[0]).toMatchObject({ estoqueAtual: -3, custoEstoqueAquisicao: 0, custoEstoqueReposicao: 0 });
+    expect(relatorio.resumo.custoEstoqueReposicao).toBe(0);
+  });
+
   it("mantém custo total e margem nulos quando a API não informa custo", () => {
     const relatorio = montarRelatorioCompras(
       [{
@@ -197,6 +219,7 @@ describe("relatorio de compras", () => {
     expect(relatorio.itens[0].custoTotalMercadorias).toBeNull();
     expect(relatorio.itens[0].margemBrutaPercentual).toBeNull();
     expect(relatorio.resumo.coberturaCusto).toBe(0);
+    expect(relatorio.resumo).toMatchObject({ produtosComCMV: 0, receitaLiquidaComCustoReposicao: 0, margemBruta: 0 });
   });
 
   it("não usa custo de aquisição como fallback da margem", () => {

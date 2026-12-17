@@ -1,4 +1,5 @@
 import type { RelatorioCompras } from "@/lib/relatorio-compras";
+import { resumirCustosCompras } from "@/lib/custos-syspro";
 import { resumirDecisaoCompra, situacaoEstoque } from "@/lib/compras-compra";
 import { montarLinhasPedido, passaFiltroDocumento, passaFiltroAtendimento, resumirPedidos, type PedidoSyspro } from "@/lib/pedidos";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
@@ -10,12 +11,12 @@ export function filtrarTitulosEmpresa(brutos: unknown[], codigo: string) {
 export function resumoCompras360(relatorio: RelatorioCompras, alvo: number) {
   const itens = relatorio.itens;
   const avaliados = itens.filter(i => !["sem-saldo","sem-base"].includes(situacaoEstoque(i, alvo)));
-  const valorizados = itens.filter(i => i.estoqueAtual !== null && i.custoEstoqueAquisicao != null && Number.isFinite(i.custoEstoqueAquisicao));
+  const custos = resumirCustosCompras(itens);
   const decisao = resumirDecisaoCompra(avaliados, alvo);
-  return { produtos: itens.length, avaliados: avaliados.length, valorizados: valorizados.length,
+  return { produtos: itens.length, avaliados: avaliados.length, valorizados: custos.produtosValorizadosReposicao,
     semBase: itens.length - avaliados.length, rupturas: decisao.rupturas, criticos: decisao.criticos,
     abaixo: decisao.abaixo, excesso: decisao.excessoProdutos,
-    capital: valorizados.length ? valorizados.reduce((s,i)=>s+(i.custoEstoqueAquisicao ?? 0),0) : null };
+    capital: custos.produtosValorizadosReposicao ? custos.custoEstoqueReposicao : null };
 }
 
 export function resumoEntregas360(pedidos: PedidoSyspro[], agora = new Date()) {

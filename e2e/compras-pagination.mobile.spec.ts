@@ -19,8 +19,10 @@ const relatorio: RelatorioCompras = {
     quantidadeLiquidaReal: 1230, demandaLiquida: 1230, taxaDevolucao: 0,
     valorVendido: 12300, valorDevolvido: 0, valorVendaLiquida: 12300,
     taxaDevolucaoValor: 0, produtosSemSaldo: 0, produtosSemSaldoLocalizado: 0,
+    receitaLiquidaComCustoReposicao: 12300, produtosComCMV: 123,
     custoTotalMercadorias: 7380, margemBruta: 4920, margemBrutaPercentual: 40,
     coberturaCusto: 100, custoEstoqueAquisicao: 3075, custoEstoqueReposicao: 3690,
+    produtosValorizadosAquisicao: 123, produtosValorizadosReposicao: 123, produtosComSaldo: 123,
   },
 };
 

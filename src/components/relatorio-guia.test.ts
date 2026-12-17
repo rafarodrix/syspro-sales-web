@@ -16,6 +16,7 @@ describe("guias dos relatorios", () => {
       "Custo sugestão",
       "Estoque a custo aquisição / reposição",
       "Margem",
+      "CMV gerencial (reposição)",
       "Capital parado",
     ]) {
       expect(nomes).toContain(esperado);

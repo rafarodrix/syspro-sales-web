@@ -269,7 +269,17 @@ describe("custos por fornecedor", () => {
     ]);
     expect(linhas[0].temCusto).toBe(false);
     expect(linhas[0].margem).toBeNull();
-    expect(linhas[0].custoReposicao).toBe(0);
+    expect(linhas[0].custoReposicao).toBeNull();
+  });
+
+  it("margem por produto usa a mesma receita coberta e não usa aquisição no lucro", () => {
+    const vendas = [v(), v({produto_vlr_custo_reposicao:null})];
+    const linha = analisarFornecedores(vendas).linhas[0];
+    const produto = produtosPorFornecedor(vendas).get(identidadeFornecedor(vendas[0]))![0];
+    expect(linha).toMatchObject({custoAquisicao:160,custoReposicao:100,lucro:100,margem:50});
+    expect(produto).toMatchObject({venda:400,faturamentoComCusto:200,lucro:100,margem:50,custoReposicao:100});
+    const ausente = produtosPorFornecedor([vendas[1]]).get(identidadeFornecedor(vendas[1]))![0];
+    expect(ausente).toMatchObject({custoAquisicao:80,custoReposicao:null,lucro:null,margem:null});
   });
 
   it("leva os custos para o detalhamento por produto", () => {

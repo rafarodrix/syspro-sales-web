@@ -44,8 +44,8 @@ const valor = (linha: (string | number)[], coluna: string) => linha[colunas.inde
 describe("exportacao do relatorio de compras", () => {
   it("coloca codigo e unidade em colunas proprias", () => {
     expect(colunas.slice(0, 3)).toEqual(["Código", "Descrição", "Unidade"]);
-    expect(colunas).toContain("Estoque a custo aquisição");
-    expect(colunas).toContain("Estoque a custo reposição");
+    expect(colunas).toContain("Saldo referência aquisição");
+    expect(colunas).toContain("Capital em estoque (reposição)");
   });
 
   it("mantem estoque atual ao lado da demanda para compras", () => {
@@ -55,11 +55,12 @@ describe("exportacao do relatorio de compras", () => {
 
   it("exporta numeros com virgula decimal no padrao pt-BR", () => {
     const [linha] = montarLinhasExportacaoCompras([item], 30);
-    expect(valor(linha, "Custo reposição")).toBe("2,61");
-    expect(valor(linha, "Estoque a custo aquisição")).toBe("132,60");
-    expect(valor(linha, "Estoque a custo reposição")).toBe("156,31");
+    expect(valor(linha, "Custo reposição (médio)")).toBe("2,61");
+    expect(valor(linha, "Saldo referência aquisição")).toBe("132,60");
+    expect(valor(linha, "Capital em estoque (reposição)")).toBe("156,31");
     expect(valor(linha, "Venda líquida real")).toBe("1844,28");
-    expect(valor(linha, "Margem %")).toBe("47,17");
+    expect(valor(linha, "Margem % (reposição)")).toBe("47,17");
+    expect(valor(linha, "CMV gerencial (reposição)")).toBe("974,31");
     expect(valor(linha, "Cobertura (dias)")).toBe("3");
   });
 
@@ -73,8 +74,8 @@ describe("exportacao do relatorio de compras", () => {
       30,
     );
     expect(valor(semValor, "Estoque atual")).toBe("");
-    expect(valor(semValor, "Estoque a custo aquisição")).toBe("");
-    expect(valor(semValor, "Margem %")).toBe("");
+    expect(valor(semValor, "Saldo referência aquisição")).toBe("");
+    expect(valor(semValor, "Margem % (reposição)")).toBe("");
     expect(valor(semValor, "Situação")).toBe("Sem saldo localizado");
   });
 
@@ -82,11 +83,17 @@ describe("exportacao do relatorio de compras", () => {
     const [linha30] = montarLinhasExportacaoCompras([item], 30);
     expect(valor(linha30, "Situação")).toBe("Crítica");
     expect(valor(linha30, "Sugestão de compra")).toBe("534");
-    expect(valor(linha30, "Custo sugestão")).toBe("1391,12");
+    expect(valor(linha30, "Investimento sugerido (reposição)")).toBe("1391,12");
 
     const [linha90] = montarLinhasExportacaoCompras([item], 90);
     expect(valor(linha90, "Situação")).toBe("Crítica");
     expect(valor(linha90, "Sugestão de compra")).toBe("1722");
+  });
+
+  it("exporta aquisição conhecida sem inventar reposição, CMV ou margem", () => {
+    const [linha] = montarLinhasExportacaoCompras([{ ...item, custoReposicaoMedio: null, custoEstoqueReposicao: null, custoTotalMercadorias: null, margemBrutaPercentual: null }], 30);
+    expect(valor(linha, "Saldo referência aquisição")).toBe("132,60");
+    for (const coluna of ["Custo reposição (médio)", "Capital em estoque (reposição)", "CMV gerencial (reposição)", "Margem % (reposição)", "Investimento sugerido (reposição)"]) expect(valor(linha, coluna)).toBe("");
   });
 
   it("mantem a mesma quantidade de colunas e valores por linha", () => {
