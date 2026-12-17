@@ -25,6 +25,7 @@ export function useLogout() {
         await queryClient.cancelQueries();
         queryClient.clear();
       }
+      try { localStorage.setItem("syspro:session-revoked", crypto.randomUUID()); } catch { /* storage unavailable */ }
       document.cookie = "syspro_empresa_ativa=; path=/; max-age=0; SameSite=Lax";
       window.location.replace("/login");
     } catch {

@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Link from "next/link";
 import Image from "next/image";
+import { limparCacheSessao } from "@/lib/cache-consulta";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   BarChart3,
@@ -74,6 +75,17 @@ export function AppShell(props: AppShellProps) {
 
 function AuthenticatedShell(props: AppShellProps) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }));
+  useEffect(() => {
+    const revogar = (event: StorageEvent) => {
+      if (event.key !== "syspro:session-revoked" || !event.newValue) return;
+      limparCacheSessao();
+      void client.cancelQueries();
+      client.clear();
+      window.location.replace("/login");
+    };
+    window.addEventListener("storage", revogar);
+    return () => window.removeEventListener("storage", revogar);
+  }, [client]);
   return <QueryClientProvider client={client}><AppShellContent {...props}/></QueryClientProvider>;
 }
 
