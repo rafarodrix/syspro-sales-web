@@ -49,7 +49,7 @@ function Drawer({
           aria-describedby={undefined}
           style={{ "--drawer-width": largura } as React.CSSProperties}
           className={cn(
-            "fixed inset-x-0 bottom-0 z-50 flex max-h-[95dvh] min-w-0 w-full flex-col rounded-t-2xl bg-card pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[var(--drawer-width)] sm:max-w-full sm:rounded-none sm:border-l sm:border-border sm:pb-0",
+            "fixed inset-x-0 bottom-0 z-50 flex max-h-[95dvh] min-w-0 w-full flex-col rounded-t-2xl bg-card pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[var(--drawer-width)] sm:max-w-full sm:rounded-none sm:border-l sm:border-border sm:pb-0 sm:pl-0",
             "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom sm:data-[state=open]:slide-in-from-right sm:data-[state=closed]:slide-out-to-right duration-150 ease-out motion-reduce:animate-none"
           )}
         >

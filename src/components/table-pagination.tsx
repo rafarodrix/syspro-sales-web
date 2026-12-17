@@ -39,11 +39,11 @@ export function TablePagination({
     <div
       role="navigation"
       aria-label={`Paginação de ${labelItens}`}
-      className={`no-print flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-1 text-xs text-muted-foreground ${className}`}
+      className={`no-print flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1 text-xs text-muted-foreground ${className}`}
     >
       {/* Controles de Itens por Página & Total */}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="text-muted-foreground">Por página</span>
+        <span className="hidden text-muted-foreground sm:inline">Por página</span>
         <select
           disabled={disabled}
           value={tamanho}
@@ -69,7 +69,7 @@ export function TablePagination({
       </div>
 
       {/* Navegação de Páginas */}
-      {totalPaginas > 1 ? <div className="flex w-full min-w-0 items-center justify-center gap-1 sm:ml-auto sm:w-auto sm:justify-end">
+      {totalPaginas > 1 ? <div className="ml-auto flex min-w-0 items-center justify-end gap-0 sm:gap-1">
         <Button
           type="button"
           variant="ghost"
@@ -95,7 +95,7 @@ export function TablePagination({
           <ChevronLeft className="size-3.5" aria-hidden />
         </Button>
 
-        <span aria-live="polite" aria-atomic="true" aria-label={`Página ${pagina} de ${totalPaginas}`} className="px-2 num font-medium text-foreground text-xs select-none">
+        <span aria-live="polite" aria-atomic="true" aria-label={`Página ${pagina} de ${totalPaginas}`} className="px-1 sm:px-2 num font-medium text-foreground text-xs select-none">
           {formatarNumero(pagina, 0)} / {formatarNumero(totalPaginas, 0)}
         </span>
 

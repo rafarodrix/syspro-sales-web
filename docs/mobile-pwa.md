@@ -1,5 +1,5 @@
-# Mobile e PWA — Syspro ERP
-- Identidade no manifesto: Syspro ERP | Trilink. Mantém id e start_url anteriores para não criar outra instalação. Ícone instalado ainda é o gráfico existente: substituição por símbolo oficial depende de arte quadrada aprovada.
+# Mobile e PWA — Syspro Reports
+- Identidade no manifesto: Syspro Reports | Trilink. Mantém id e start_url anteriores para não criar outra instalação. Ícone instalado ainda é o gráfico existente: substituição por símbolo oficial depende de arte quadrada aprovada.
 - Service worker registra somente em contexto seguro de produção. CacheStorage contém exclusivamente /offline.html, público, sem sessão; navegação usa rede e cai na contingência apenas por falha de transporte. Não intercepta APIs, POST, RSC, downloads nem imagens. Não usar skipWaiting ou reload automático. Atualização do app permanece por confirmação.
 - Navegação rápida respeita permissões; Financeiro abre recebíveis, demais rotas no menu. Preserva período aplicado entre dashboard/vendas/relatórios, não parâmetros de busca. Preferência de sidebar isolada por usuário. Safe area lateral e grade compacta.
 - Testar dispositivos físicos iOS/Android, modo standalone, atualização com duas abas, offline, retorno de conexão, troca de conta, cache inspecionado, teclado e orientação. Não considerar modo offline como acesso a dados.
@@ -16,3 +16,6 @@ Menu ExportDropdown pode preparar File e exibir diálogo explícito. Integrado a
 
 ## Revisão de invalidação
 Menu de exportação remonta sessão ao alterar chave, loading ou disabled; resultados de instância desmontada são ignorados. Bloqueio síncrono evita geração duplicada. PDF executivo descartado quando snapshot de domínio muda; painel só abre sem consultas pendentes. Tooltip de contribuição aceita payload ausente. Domínios 360 já independentes do resultado de vendas. CI e dispositivos físicos ainda precisam confirmar comportamento.
+
+## Refinamento de dezembro — primeira entrega
+Filtros de visão em Drawer responsivo, busca e ações compactas; agrupamento de Participantes no painel. Gatilhos de exportação e visualização mantêm nome acessível. Manifest e metadata preservam identidade técnica (id, scope, start_url). Navegação e paginação compactadas, avisos reduzidos e safe areas do Drawer revisadas. Worker e política de cache não alterados. Homologação pendente, inclusive consumidores que dependiam de filtros inline e dispositivos reais.

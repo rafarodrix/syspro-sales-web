@@ -82,3 +82,9 @@ Reutilizar Radix, Tailwind, Lucide e TanStack existentes. Sem nova biblioteca de
 
 ### Gate de homologação
 Inventariar consumidores de SearchToolbar, DataFilterBar, ReportToolbar, ReportTable, TableControls, dashboard, app shell e exportadores. Piloto Participantes, depois migrar todos os relatórios e telas comerciais/financeiras aplicáveis. Testar 320/360/390/430px, tablet e desktop, temas e zoom, teclado e leitores de tela; filtros mantidos ao mudar viewport e cancelar sem alterar consulta. Testar exportação, isolamento, troca de sessão/empresa, offline/cache, atualização com duas abas, instalação e share em dispositivos físicos iOS/Android. Medir LCP <=2,5s, INP <=200ms, CLS <=0,1 como metas p75 em ambiente representativo, não como resultados já obtidos. Executar engineering:validate:full e E2E local com ambiente autorizado no fechamento do lote. Registrar evidências por SHA. Não fazer merge/deploy nem habilitar CI remoto nesta etapa.
+
+### Progresso do lote funcional
+- 33792f8: filtros responsivos, busca, agrupamento Participantes e gatilhos compactos.
+- a62fb81: identidade PWA, AppShell, manifest e teste de contrato público.
+- Lote seguinte: paginação, safe areas e avisos compactos; sem homologação executada.
+- MOB01–05, MOB08, MOB12–13, PWA01/03/05/06: progresso parcial, não encerrados; restantes conforme backlog. Arte quadrada oficial pendente. Sem alteração de worker/cache, sem merge ou deploy.

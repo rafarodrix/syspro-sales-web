@@ -21,7 +21,7 @@ export function ConnectionStatus() {
       window.removeEventListener("offline", update);
     };
   }, []);
-  return offline ? <p role="status" className="no-print shrink-0 bg-muted px-3 py-2 text-xs text-foreground">Sem conexão. Os dados exibidos podem estar desatualizados. Consulte novamente quando a conexão voltar.</p> : null;
+  return offline ? <p role="status" className="no-print shrink-0 bg-muted px-3 py-2 text-xs text-foreground">Sem conexão · Dados podem estar desatualizados.</p> : null;
 }
 
 export function InstallGuide() {
@@ -103,9 +103,9 @@ export function BuildUpdateNotice() {
 
   if (!novaVersao) return null;
   return (
-    <div className="no-print flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-linha bg-muted px-3 py-2">
-      <span role="status" className="text-xs">Nova versão disponível. Atualize após concluir seu trabalho.</span>
-      <Button variant="outline" size="sm" onClick={() => {
+    <div className="no-print flex shrink-0 items-center justify-between gap-2 border-b border-linha bg-muted px-3 py-1">
+      <span role="status" className="text-xs">Nova versão disponível.</span>
+      <Button variant="outline" size="sm" className="min-h-11 shrink-0 sm:min-h-9" onClick={() => {
         if (window.confirm("Atualizar agora? Consultas e alterações ainda não salvas podem ser perdidas.")) window.location.reload();
       }}>Atualizar</Button>
     </div>
