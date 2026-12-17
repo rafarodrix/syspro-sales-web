@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { aguardarConsulta } from "@/lib/consulta-compartilhada";
+import { aguardarConsulta, invalidarConsulta } from "@/lib/consulta-compartilhada";
 import { QueryClient } from "@tanstack/react-query";
 import { chaveConsulta, reportQueryKeys, reportQueryPolicy } from "@/lib/query-key";
 
@@ -66,5 +66,32 @@ describe("isolamento de pedidos e cancelamento compartilhado", () => {
     resolver(42);
     await verificacao;
     await expect(outra).resolves.toBe(42);
+  });
+});
+
+describe("invalidação por escopo", () => {
+  it("não invalida chaves de outras empresas ou visões", async () => {
+    const client = new QueryClient();
+    try {
+      const periodo = { inicial: "2026-12-01", final: "2026-12-17" };
+      const alvo = reportQueryKeys.pedidos("a", "entregas", periodo);
+      const outras = [reportQueryKeys.pedidos("b", "entregas", periodo), reportQueryKeys.pedidos("a", "separacao", periodo)];
+      client.setQueryData(alvo, 1);
+      outras.forEach(key => client.setQueryData(key, 2));
+      await invalidarConsulta(client, alvo);
+      expect(client.getQueryState(alvo)?.isInvalidated).toBe(true);
+      outras.forEach(key => expect(client.getQueryState(key)?.isInvalidated).toBe(false));
+    } finally { client.clear(); }
+  });
+  it("não invalida uma consulta cujo consumidor já foi cancelado", async () => {
+    const client = new QueryClient();
+    const controller = new AbortController();
+    const key = reportQueryKeys.consulta("a", "vendas");
+    try {
+      client.setQueryData(key, 42);
+      controller.abort();
+      await expect(invalidarConsulta(client, key, controller.signal)).rejects.toMatchObject({name:"AbortError"});
+      expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+    } finally { client.clear(); }
   });
 });
