@@ -530,6 +530,20 @@ export function RelatoriosView({
     return relatorioVendedores.filter(v => anterior.has(v.chave ?? v.nome) && v.faturamento < anterior.get(v.chave ?? v.nome)!).map(v => v.chave ?? v.nome);
   }, [abaAtiva, comparacaoDisponivel, vendasAnteriores, relatorioVendedores]);
 
+  const clientesAnteriores = useMemo(() => {
+    if (abaAtiva !== "clientes" || !comparacaoDisponivel) return [];
+    const termo = busca.trim().toLowerCase();
+    return analiseClientes(vendasClientesAnteriores).itens.filter(item =>
+      (filtroClasseCli === "todas" || item.classe === filtroClasseCli) &&
+      (!termo || [item.nome,item.cidade,item.uf].some(v => v.toLowerCase().includes(termo))));
+  }, [abaAtiva,comparacaoDisponivel,vendasClientesAnteriores,busca,filtroClasseCli]);
+  const vendedoresAnteriores = useMemo(() => {
+    if (abaAtiva !== "vendedores" || !comparacaoDisponivel) return [];
+    const termo = busca.trim().toLowerCase();
+    return analiseVendedores(vendasAnteriores).filter(item => !termo || [item.nome,item.empresaNome,item.principalProduto].some(v => v?.toLowerCase().includes(termo)));
+  }, [abaAtiva,comparacaoDisponivel,vendasAnteriores,busca]);
+  const cidadesAnteriores = useMemo(() => abaAtiva === "geografico" && comparacaoDisponivel ? analiseGeografica(vendasAnteriores) : [], [abaAtiva,comparacaoDisponivel,vendasAnteriores]);
+
   const deptosAnteriores = useMemo(
     () => (abaAtiva === "departamentos" && comparacaoDisponivel ? analiseDepartamentos(vendasAnteriores) : []),
     [abaAtiva, comparacaoDisponivel, vendasAnteriores],
@@ -1129,6 +1143,8 @@ export function RelatoriosView({
                     vendas={vendas}
                     empresaId={empresaId}
                     clientesFiltrados={clientesFiltrados}
+                    clientesAnteriores={clientesAnteriores}
+                    comparacaoDisponivel={comparacaoDisponivel}
                     notasAgrupadas={notasAgrupadasRelatorio}
                     notasAnteriores={notasClientesAnteriores}
                     intervaloAnterior={periodoAnterior}
@@ -1187,6 +1203,8 @@ export function RelatoriosView({
                   <AbaVendedores
                     vendas={vendas}
                     vendedoresFiltrados={vendedoresFiltrados}
+                    vendedoresAnteriores={vendedoresAnteriores}
+                    rotuloPeriodoAnterior={rotuloPeriodoAnterior}
                     busca={busca}
                     onBuscaChange={setBusca}
                     comparacaoDisponivel={comparacaoDisponivel}
@@ -1210,6 +1228,7 @@ export function RelatoriosView({
                     )}
                     notasAgrupadas={notasAgrupadasRelatorio}
                     ufsAnteriores={ufsAnteriores}
+                    cidadesAnteriores={cidadesAnteriores}
                     comparacaoDisponivel={comparacaoDisponivel}
                     rotuloPeriodoAnterior={rotuloPeriodoAnterior}
                   />
