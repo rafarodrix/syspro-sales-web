@@ -1,9 +1,10 @@
 "use client";
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
+
 import { ComparativoToggle } from "./comparativo-toggle";
 
 
 import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { VisaoComparativoDimensao } from "./visao-comparativo-dimensao";
 import { Boxes, Factory } from "lucide-react";
 import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
@@ -70,6 +71,7 @@ export function AbaFornecedores({
   const { linhas, resumo } = useMemo(() => analisarFornecedores(vendas), [vendas]);
   const anterior = useMemo(() => analisarFornecedores(vendasAnteriores), [vendasAnteriores]);
   const projetar = (l: LinhaFornecedor) => ({chave:l.chave,nome:[l.fornecedor,l.empresaNome].filter(Boolean).join(" · "),faturamento:l.valorLiquido,faturamentoComCusto:l.faturamentoComCusto,documentos:l.documentos,metricas:{pedidos:l.documentos?.length??null,ticket:l.documentos?.length?l.valorLiquido/l.documentos.length:null,cobertura:l.valorLiquido>0&&l.faturamentoComCusto!==undefined?l.faturamentoComCusto/l.valorLiquido*100:null,lucro:l.temCusto?l.lucro:null,margem:l.temCusto?l.margem:null}});
+  const pares = filtrarParesComparativos(linhas,anterior.linhas,i=>i.chave??i.fornecedor,i=>correspondePesquisaComparativa(busca,i.fornecedor,i.empresaNome));
   const produtos = useMemo(() => produtosPorFornecedor(vendas), [vendas]);
 
   // Base cujo SysproServer ainda não devolve fornecedor: nada a analisar.
@@ -181,7 +183,7 @@ export function AbaFornecedores({
             <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
               {null}
             </DataFilterBar>
-            {comparativo ? <VisaoComparativoDimensao rotuloDimensao="Fornecedor" itensAtuais={filtradas.map(projetar)} itensAnteriores={anterior.linhas.filter(l=>l.fornecedor.toLowerCase().includes(busca.trim().toLowerCase())).map(projetar)} comparacaoDisponivel={comparacaoDisponivel && !(vendasAnteriores.length>0 && anterior.resumo.fornecedoresAtivos===0)} rotuloPeriodoAnterior={rotuloPeriodoAnterior} metricas={["pedidos","ticket","lucro","margem"]}/> : <ReportTable
+            {comparativo ? <VisaoComparativoDimensao rotuloDimensao="Fornecedor" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={comparacaoDisponivel && !(vendasAnteriores.length>0 && anterior.resumo.fornecedoresAtivos===0)} rotuloPeriodoAnterior={rotuloPeriodoAnterior} metricas={["pedidos","ticket","lucro","margem"]}/> : <ReportTable
               label="carteira de fornecedores"
               caption="Carteira completa de fornecedores"
               hiddenColumnIds={["custoAquisicao","vendaBruta","descontos","acrescimos","clientes"]}
