@@ -897,7 +897,7 @@ export function RelatoriosView({
         </label>
         <PageHeader
           titulo={relatorioAtivo?.label ?? "Relatórios"}
-          meta={<>{rotuloEmpresa} · {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}{consultadoEm ? ` · ${consultadoEm.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}` : ""}</>}
+          
           acoes={
             <Button type="button" size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" aria-pressed={visaoFavorita} aria-label={visaoFavorita?"Remover favorito":"Favoritar visão"} title={visaoFavorita?"Remover favorito":"Favoritar visão"}
               disabled={!preferenciasFavoritos?.pronto} onClick={() => preferenciasFavoritos?.alternar(abaAtiva)}>
@@ -920,7 +920,7 @@ export function RelatoriosView({
               (comparacaoPersonalizada.inicial !== periodoAnterior?.inicial ||
                 comparacaoPersonalizada.final !== periodoAnterior?.final)) ? (
               <p role="status" className="text-xs text-muted-foreground">
-                Filtros alterados. Consulte para atualizar.
+                Filtros alterados. Resultados de {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}. Consulte para atualizar.
               </p>
             ) : null}
             {abaAtiva !== "margens" && !comparacaoDisponivel && !comparando && !loading && !erro ? (
