@@ -119,29 +119,43 @@ export function AbaClientes({
     setVisao("analitico");
   }
 
+  const dimensaoAtiva = visao === "analitico" || visao === "sintetico" ? "clientes" : visao;
   const seletorVisao = (
-    <ReportViewSelector
-      view={visao}
+    <ReportViewSelector<"clientes" | "frequencia" | "rfm" | "mix">
+      view={dimensaoAtiva}
+      ariaLabel="Dimensão de clientes"
       options={[
-        { value: "sintetico", label: "Sintético", icon: LayoutList },
-        {
-          value: "frequencia",
-          label: "Frequência",
-          icon: CalendarDays,
-        },
-        { value: "analitico", label: "Analítico", icon: FileText },
-        { value: "rfm", label: "RFM", icon: Users },
+        { value: "clientes", label: "Clientes", icon: Users },
+        { value: "frequencia", label: "Frequência", icon: CalendarDays },
+        { value: "rfm", label: "RFM", icon: LayoutList },
         { value: "mix", label: "Pagamentos", icon: FileText },
       ]}
-      onViewChange={(proximaVisao) => {
-          if (proximaVisao === visao) return;
-          setComparativo(false);
-        if (proximaVisao === "analitico" && visao !== "analitico")
-          setOrigem(visao === "frequencia" ? "frequencia" : "sintetico");
-        setVisao(proximaVisao);
+      onViewChange={nova => {
+        setComparativo(false);
+        setVisao(nova === "clientes" ? "sintetico" : nova);
       }}
     />
   );
+  const seletorDetalhe = dimensaoAtiva === "clientes" ? (
+    <ReportViewSelector<"sintetico" | "analitico">
+      view={visao === "analitico" ? "analitico" : "sintetico"}
+      ariaLabel="Detalhamento de clientes"
+      options={[
+        { value: "sintetico", label: "Sintético", icon: LayoutList },
+        { value: "analitico", label: "Analítico", icon: FileText },
+      ]}
+      onViewChange={nova => {
+        setComparativo(false);
+        if (nova === "analitico") {
+          setOrigem("sintetico");
+          setClientesSelecionados([]);
+          setMesDetalhe("");
+          setJanelaDetalhe("atual");
+        }
+        setVisao(nova);
+      }}
+    />
+  ) : null;
 
   const [exportandoItens, setExportandoItens] = useState(false);
 
@@ -249,7 +263,7 @@ export function AbaClientes({
   }
 
   const barraVisao = (
-    <ReportBarraVisao controlesDireita={visao === "sintetico" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>{seletorVisao}</ReportBarraVisao>
+    <ReportBarraVisao controlesDireita={<>{seletorDetalhe}{visao === "sintetico" && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>}>{seletorVisao}</ReportBarraVisao>
   );
 
   return (

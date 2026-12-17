@@ -70,26 +70,40 @@ export function AbaVendedores({
     setVisao("analitico");
   }
 
+  const dimensaoAtiva = visao === "analitico" || visao === "sintetico" ? "vendedores" : visao;
   const seletorVisao = (
-      <ReportViewSelector
-        view={visao}
-        options={[
-          { value: "sintetico", label: "Sintético", icon: LayoutList },
-          { value: "produtos", label: "Itens", icon: PackageSearch },
-          { value: "mix", label: "Departamentos", icon: LayoutList },
-          { value: "analitico", label: "Analítico", icon: FileText },
-        ]}
-        onViewChange={(proximaVisao) => {
-          if (proximaVisao === visao) return;
-          setComparativo(false);
-          setVendedoresSelecionados([]);
-          setVisao(proximaVisao);
-        }}
-      />
+    <ReportViewSelector<"vendedores" | "produtos" | "mix">
+      view={dimensaoAtiva}
+      ariaLabel="Dimensão de vendedores"
+      options={[
+        { value: "vendedores", label: "Vendedores", icon: LayoutList },
+        { value: "produtos", label: "Itens", icon: PackageSearch },
+        { value: "mix", label: "Departamentos", icon: LayoutList },
+      ]}
+      onViewChange={nova => {
+        setComparativo(false);
+        setVisao(nova === "vendedores" ? "sintetico" : nova);
+      }}
+    />
   );
+  const seletorDetalhe = dimensaoAtiva === "vendedores" ? (
+    <ReportViewSelector<"sintetico" | "analitico">
+      view={visao === "analitico" ? "analitico" : "sintetico"}
+      ariaLabel="Detalhamento de vendedores"
+      options={[
+        { value: "sintetico", label: "Sintético", icon: LayoutList },
+        { value: "analitico", label: "Analítico", icon: FileText },
+      ]}
+      onViewChange={nova => {
+        setComparativo(false);
+        if (nova === "analitico") setVendedoresSelecionados([]);
+        setVisao(nova);
+      }}
+    />
+  ) : null;
 
   const barraVisao = (
-    <ReportBarraVisao controlesDireita={visao === "sintetico" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>
+    <ReportBarraVisao controlesDireita={<>{seletorDetalhe}{visao === "sintetico" && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>}>
       {seletorVisao}
     </ReportBarraVisao>
   );

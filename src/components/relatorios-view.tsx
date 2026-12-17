@@ -618,42 +618,6 @@ export function RelatoriosView({
       ];
     }
 
-    if (abaAtiva === "financeiro") {
-      const principal = relatorioFinanceiro.formasPagamento[0];
-      const desconto = relatorioFinanceiro.formasPagamento.reduce(
-        (soma, item) => soma + item.descontoConcedido,
-        0,
-      );
-      const bruto = relatorioFinanceiro.formasPagamento.reduce(
-        (soma, item) => soma + item.total + item.descontoConcedido,
-        0,
-      );
-      const aPrazo = relatorioFinanceiro.formasPagamento
-        .filter((item) => /prazo|boleto|credi[aá]rio|30|60|90/i.test(item.nome))
-        .reduce((soma, item) => soma + item.percentual, 0);
-      return [
-        {
-          rotulo: "Forma predominante",
-          valor: principal?.nome ?? "—",
-          detalhe: principal ? formatarPercentual(principal.percentual, 1) : undefined,
-          definicao: "Forma de pagamento com maior faturamento no período consultado.",
-        },
-        {
-          rotulo: "Desconto concedido",
-          valor: formatarMoeda(desconto),
-          detalhe: bruto > 0 ? `taxa ${formatarPercentual((desconto / bruto) * 100, 1)}` : undefined,
-          definicao:
-            "Desconto aplicado nas vendas e sua taxa sobre o valor antes do desconto (faturamento + desconto).",
-        },
-        {
-          rotulo: "Participação a prazo",
-          valor: formatarPercentual(aPrazo, 1),
-          definicao:
-            "Soma da participação das formas de pagamento identificadas como a prazo (boleto, crediário, 30/60/90 dias).",
-        },
-      ];
-    }
-
     if (abaAtiva === "sazonalidade") {
       const melhorDia = [...relatorioSazonalidade.porDiaSemana].sort(
         (a, b) => b.faturamentoMedioPorOcorrencia - a.faturamentoMedioPorOcorrencia,
@@ -688,7 +652,6 @@ export function RelatoriosView({
     relatorioDeptos,
     relatorioGeografico,
     relatorioUFs,
-    relatorioFinanceiro,
     relatorioSazonalidade,
   ]);
 
@@ -958,7 +921,7 @@ export function RelatoriosView({
             ) : (
               <>
                 {/* Indicadores fora do bloco de resultados. */}
-                {abaAtiva !== "margens" && abaAtiva !== "curva-abc" && abaAtiva !== "fornecedores" && variacoesPeriodo && (
+                {abaAtiva !== "margens" && abaAtiva !== "curva-abc" && abaAtiva !== "fornecedores" && abaAtiva !== "financeiro" && variacoesPeriodo && (
                   <section aria-labelledby="indicadores-periodo" className="min-w-0 space-y-3">
                     <h2 id="indicadores-periodo" className="sr-only">Indicadores do período</h2>
                   <PanoramaPeriodo
@@ -967,7 +930,7 @@ export function RelatoriosView({
                     compacto
                     comparacaoDisponivel={comparacaoDisponivel}
                     mostrarClientes={abaAtiva === "clientes"}
-                    indicadores={abaAtiva === "clientes" ? ["clientesIdentificados", "ticket"] : abaAtiva === "vendedores" ? ["faturamento", "ticket"] : abaAtiva === "departamentos" ? ["faturamento", "margemBruta"] : ["faturamento"]}
+                    indicadores={abaAtiva === "clientes" ? ["clientesIdentificados", "ticket"] : abaAtiva === "vendedores" ? ["faturamento"] : abaAtiva === "departamentos" ? ["faturamento", "margemBruta"] : ["faturamento"]}
                     resumo={resumoRastreavel}
                     contexto={{empresaId, empresaNome: rotuloEmpresa, periodo: periodoConsultado, universo: "Período consultado, antes dos filtros locais da tabela"}}
                     itensExtra={indicadoresContextuais}
