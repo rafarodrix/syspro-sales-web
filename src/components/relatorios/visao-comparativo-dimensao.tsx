@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { ReportTable, type ReportColumn } from "./report-table";
 import { FiltroRelatorio } from "./filtro-relatorio";
 import { Badge } from "@/components/ui/badge";
-import { Tendencia } from "./ui/tendencia";
+import { useReportContext } from "./report-context";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import {
@@ -65,6 +65,10 @@ export function VisaoComparativoDimensao({
   const resumo = useMemo(() => resumirComparativo(ordenadas), [ordenadas]);
 
   const [metrica, setMetrica] = useState<MetricaComparativa | "faturamento">("faturamento");
+  const contexto = useReportContext();
+  const chavePreferencia = contexto ? `syspro:comparativo:${contexto.preferenceScope}:${rotuloDimensao}` : null;
+  useEffect(()=>{if(!chavePreferencia)return;try{const p=JSON.parse(localStorage.getItem(chavePreferencia)??"{}");setOrdenacao(ORDENACOES_COMPARATIVO.some(i=>i.valor===p.ordenacao)?p.ordenacao:"impacto");setMetrica(["quantidade","pedidos","ticket","lucro","margem","faturamento"].includes(p.metrica)?p.metrica:"faturamento");}catch{setOrdenacao("impacto");setMetrica("faturamento");}},[chavePreferencia]);
+  const salvar = (o:OrdenacaoComparativo,m:MetricaComparativa|"faturamento")=>{try{if(chavePreferencia)localStorage.setItem(chavePreferencia,JSON.stringify({ordenacao:o,metrica:m}));}catch{/* storage unavailable */}};
   const ativa = metrica !== "faturamento" && metricas.includes(metrica) ? metrica : null;
   const rotulos: Record<MetricaComparativa, string> = { quantidade:"Quantidade", pedidos:"Pedidos / NF", ticket:"Ticket médio", lucro:"Lucro bruto", margem:"Margem" };
   const colunasExtras: ReportColumn<LinhaComparativoDimensao>[] = ativa ? (() => {
@@ -131,7 +135,7 @@ export function VisaoComparativoDimensao({
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        {metricas.length > 0 && <FiltroRelatorio rotulo="Métrica adicional" valor={ativa ?? "faturamento"} opcoes={[{valor:"faturamento",rotulo:"Somente faturamento"},...metricas.map(m=>({valor:m,rotulo:rotulos[m]}))]} onChange={v=>setMetrica(v as MetricaComparativa | "faturamento")}/>}
+        {metricas.length > 0 && <FiltroRelatorio rotulo="Métrica adicional" valor={ativa ?? "faturamento"} opcoes={[{valor:"faturamento",rotulo:"Somente faturamento"},...metricas.map(m=>({valor:m,rotulo:rotulos[m]}))]} onChange={v=>{const m=v as MetricaComparativa|"faturamento";setMetrica(m);salvar(ordenacao,m);}}/>}
         <FiltroRelatorio
           rotulo="Ordenar por"
           valor={ordenacao}
@@ -139,7 +143,7 @@ export function VisaoComparativoDimensao({
             valor: item.valor,
             rotulo: item.rotulo,
           }))}
-          onChange={(valor) => setOrdenacao(valor as OrdenacaoComparativo)}
+          onChange={(valor) => {const o=valor as OrdenacaoComparativo;setOrdenacao(o);salvar(o,metrica);}}
         />
         <span className="text-xs text-muted-foreground">
           {ordenadas.length} {rotuloDimensao.toLowerCase()}(s)
@@ -168,6 +172,7 @@ export function VisaoComparativoDimensao({
               </span>
             ),
           },
+          {id:"situacao",header:"Situação",value:l=>l.novo?"Só no atual":l.semMovimentoAtual?"Só no anterior":"Nos dois períodos",cell:l=>l.novo?"Só no atual":l.semMovimentoAtual?"Só no anterior":"Nos dois períodos"},
           {
             id: "atual",
             header: <>Faturamento atual</>,
@@ -188,11 +193,7 @@ export function VisaoComparativoDimensao({
             kind: "currency",
             value: (linha) => linha.variacaoValor,
             cell: (linha) => (
-              <Tendencia
-                valor={linha.variacaoValor}
-                percentual={linha.variacaoPercentual}
-                novo={linha.novo}
-              />
+              <span className={linha.variacaoValor<0?"text-negativo":linha.variacaoValor>0?"text-positivo":""}>{formatarMoeda(linha.variacaoValor)}</span>
             ),
           },
           { id: "variacaoPercentual", header: "Variação (%)", kind: "percent", value: linha => linha.variacaoPercentual, cell: linha => linha.variacaoPercentual === null ? "—" : formatarPercentual(linha.variacaoPercentual, 1) },
