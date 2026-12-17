@@ -7,6 +7,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 /**
  * Guia "Como ler este relatório" — camada de explicação da Central de
@@ -28,16 +29,16 @@ export interface GuiaRelatorio {
 export const GUIAS_RELATORIOS: Record<string, GuiaRelatorio> = {
   "curva-abc": {
     resumo:
-      "Ordena os produtos pelo faturamento do período e os divide em classes A, B e C (Pareto). Classe A = poucos produtos que geram a maior parte da receita.",
+      "Classifica produtos ou fornecedores em A, B e C conforme a métrica selecionada. ABC/XYZ combina quantidade vendida e regularidade semanal.",
     comoLer: [
-      "Classe A (≈80% do faturamento): são os produtos que sustentam a operação — falta deles no estoque derruba a venda do dia.",
-      "Classe C (≈5%): muitos itens com baixíssima participação — avalie se vale manter todos em estoque ou se há itens parados.",
-      "Compare quantidade somente dentro do mesmo produto/unidade. O diagnóstico mostra renovação do Top 10 e quais produtos classe A estão perdendo participação de receita.",
+      "Classe A: itens que concentram aproximadamente os primeiros 80% da métrica selecionada.",
+      "Classe C: faixa final após 95% do acumulado; baixa participação não comprova estoque parado.",
+      "Compare quantidades somente entre unidades equivalentes. ABC/XYZ exige ao menos oito semanas completas.",
       "A contribuição para a variação mostra quais produtos adicionaram ou retiraram mais receita entre os períodos.",
     ],
     dica: "Use a classe A como base para reposição prioritária e para negociar com fornecedores (são os itens que mais movimentam).",
     glossario: [
-      { termo: "Curva ABC / Pareto", definicao: "Método 80/20: uma minoria dos produtos concentra a maior parte do faturamento. Fórmula: produtos em ordem decrescente de faturamento; olhando o percentual acumulado antes do item, < 80% = classe A, < 95% = classe B, restante = classe C." },
+      { termo: "Curva ABC / Pareto", definicao: "Ordenação decrescente pela métrica escolhida. Classe A: acumulado anterior abaixo de 80%; B: abaixo de 95%; C: restante." },
       { termo: "Faturamento líquido", definicao: "Valor final da venda já com desconto abatido (e frete/outros somados)." },
       { termo: "Dependência do portfólio (Top 10/20)", definicao: "% da receita concentrada nos 10 e nos 20 produtos mais vendidos. Acima de 80% no Top 20, o resultado depende de poucos itens." },
       { termo: "Produtos em alta", definicao: "Produtos que venderam nos dois períodos (atual e anterior) e tiveram o maior crescimento de receita em R$ no atual." },
@@ -301,19 +302,26 @@ export function GlossarioRelatorio({
   relatorioLabel: string;
 }) {
   return (
-    <details className="group min-w-0 border-t border-linha">
-      <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 py-2 text-xs font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary marker:hidden">
-        <HelpCircle className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="min-w-0 flex-1 break-words">Ajuda e definições<span className="sr-only"> · {relatorioLabel}</span></span>
-        <span aria-hidden="true" className="shrink-0 text-muted-foreground motion-safe:transition-transform group-open:rotate-180">⌄</span>
-      </summary>
-      <div className="space-y-3 border-t border-linha py-3">
+    <Dialog>
+      <div className="no-print mt-auto flex min-w-0 items-center border-t border-linha pt-1">
+        <DialogTrigger asChild>
+          <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8">
+            <HelpCircle className="size-4 shrink-0" aria-hidden="true" />
+            Ajuda e definições<span className="sr-only"> · {relatorioLabel}</span>
+          </button>
+        </DialogTrigger>
+      </div>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Ajuda · {relatorioLabel}</DialogTitle>
+          <DialogDescription>{guia.resumo}</DialogDescription>
+        </DialogHeader>
+        <div className="min-w-0 space-y-4">
         <section className="space-y-2">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Lightbulb className="size-3.5" />
             Como interpretar este relatório
           </h3>
-          <p className="text-xs leading-relaxed text-muted-foreground">{guia.resumo}</p>
           <ul className="space-y-1">
             {guia.comoLer.map((item) => (
               <li key={item} className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
@@ -342,6 +350,7 @@ export function GlossarioRelatorio({
           </section>
         ) : null}
       </div>
-    </details>
+      </DialogContent>
+    </Dialog>
   );
 }
