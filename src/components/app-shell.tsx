@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { ReportFooterContext } from "./report-footer-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Link from "next/link";
 import { InstitutionalLogo } from "@/components/institutional-logo";
@@ -102,6 +103,7 @@ function AppShellContent({
   const abaAtiva = searchParams.get("aba") || "curva-abc";
 
   const [senhaAberta, setSenhaAberta] = useState(false);
+  const [reportFooter, setReportFooter] = useState<HTMLElement | null>(null);
   const { loading: saindo, sair } = useLogout();
   const [collapsed, setCollapsed] = useState(workspaceInicial.workspaceSidebarCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -291,7 +293,7 @@ function AppShellContent({
   }
 
   return (
-    <div className="app-shell flex h-dvh w-full overflow-hidden bg-background text-foreground pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:pl-0 lg:pr-0">
+    <div className="app-shell flex h-dvh max-h-dvh min-h-0 w-full min-w-0 overflow-hidden bg-background text-foreground pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:pl-0 lg:pr-0">
       <AlterarSenhaDialog aberto={senhaAberta} onOpenChange={setSenhaAberta} semGatilho />
       {/* ========================================================= */}
       {/* 1. SIDEBAR DESKTOP RETRÁTIL (Fixa na Viewport com Scroll Interno) */}
@@ -324,7 +326,7 @@ function AppShellContent({
         </div>
 
         {/* Links de Navegação */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-3">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-3">
           {renderLinksGerais()}
 
           {renderRelatorios()}
@@ -416,14 +418,15 @@ function AppShellContent({
 
         {/* Área de Visualização do Conteúdo */}
         <main className="app-shell-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-3 sm:p-5 lg:p-6 pb-4 lg:pb-6 flex flex-col justify-between">
-          <div className="w-full min-w-0 max-w-full flex-1">
-            {children}
+          <div className="w-full min-w-0 max-w-full flex-1 shrink-0">
+            <ReportFooterContext.Provider value={reportFooter}>{children}</ReportFooterContext.Provider>
           </div>
 
           {/* Rodapé discreto de contexto */}
-          <footer className="mt-8 border-t border-linha pt-3 text-xs text-muted-foreground">
-            <div className="flex justify-end">
-              <span className="text-[11px]">Trilink Software{process.env.NEXT_PUBLIC_REPORTS_BUILD_ID && process.env.NEXT_PUBLIC_REPORTS_BUILD_ID !== "development" ? ` · Build ${process.env.NEXT_PUBLIC_REPORTS_BUILD_ID.slice(0, 8)}` : ""}</span>
+          <footer className="mt-8 shrink-0 border-t border-linha pt-3 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div ref={setReportFooter} id="report-footer-help" className="no-print flex min-w-0 flex-wrap items-center gap-2 empty:hidden" />
+              <span className="ml-auto text-[11px]">Trilink Software{process.env.NEXT_PUBLIC_REPORTS_BUILD_ID && process.env.NEXT_PUBLIC_REPORTS_BUILD_ID !== "development" ? ` · Build ${process.env.NEXT_PUBLIC_REPORTS_BUILD_ID.slice(0, 8)}` : ""}</span>
             </div>
           </footer>
         </main>

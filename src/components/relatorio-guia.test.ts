@@ -28,7 +28,9 @@ describe("guias dos relatorios", () => {
   it("descreve a formula da curva ABC do relatorio de faturamento", () => {
     const curva = (GUIAS_RELATORIOS["curva-abc"].glossario ?? [])
       .find((item) => item.termo === "Curva ABC / Pareto");
-    expect(curva?.definicao).toContain("80% = classe A");
+    expect(curva?.definicao).toContain("Classe A: acumulado anterior abaixo de 80%");
+    expect(curva?.definicao).toContain("B: abaixo de 95%");
+    expect(curva?.definicao).toContain("C: restante");
   });
 
   it("explica a formula dos campos calculados de vendas e margem", () => {

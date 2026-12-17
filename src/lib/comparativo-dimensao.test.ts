@@ -3,6 +3,8 @@ import {
   compararDimensao,
   ordenarComparativo,
   resumirComparativo,
+  resumirMetricasComparativas,
+  compararMetrica,
 } from "@/lib/comparativo-dimensao";
 
 describe("comparativo por dimensão", () => {
@@ -76,4 +78,61 @@ describe("comparativo por dimensão", () => {
     expect(linhas[0].participacaoAtual).toBe(0);
     expect(linhas[0].variacaoPercentual).toBeNull();
   });
+  it("preserva produtos homônimos por identidade comercial e distingue ausência de faturamento zero", () => {
+    const linhas = compararDimensao(
+      [{ chave: "empresa1:produto1", nome: "Produto", faturamento: 0 }, { chave: "empresa2:produto1", nome: "Produto", faturamento: 50 }],
+      [{ chave: "empresa1:produto1", nome: "Produto", faturamento: 0 }, { chave: "empresa3:produto1", nome: "Produto", faturamento: 30 }],
+    );
+    expect(linhas).toHaveLength(3);
+    expect(linhas.find(l => l.chave === "empresa1:produto1")?.novo).toBe(false);
+    expect(linhas.find(l => l.chave === "empresa2:produto1")?.novo).toBe(true);
+    expect(linhas.find(l => l.chave === "empresa3:produto1")?.semMovimentoAtual).toBe(true);
+  });
+});
+
+describe("integridade dos indicadores comparativos",()=>{
+  it("pondera margem sobre receita coberta e não sobre média dos percentuais",()=>{
+    const resultado=resumirMetricasComparativas([
+      {nome:"A",faturamento:10000,faturamentoComCusto:10000,metricas:{lucro:2000,margem:20},documentos:["empresa:55:1","empresa:55:2"]},
+      {nome:"B",faturamento:1000,faturamentoComCusto:1000,metricas:{lucro:500,margem:50},documentos:["empresa:55:2"]},
+      {nome:"C",faturamento:1000,faturamentoComCusto:0,metricas:{lucro:null},documentos:["empresa:55:3"]},
+    ]);
+    expect(resultado.margem).toBeCloseTo(2500/11000*100);
+    expect(resultado.cobertura).toBeCloseTo(11000/12000*100);
+    expect(resultado.pedidos).toBe(3);
+    expect(resultado.ticket).toBe(4000);
+  });
+  it("não inventa bases de custo ou identidades documentais",()=>{
+    const resultado=resumirMetricasComparativas([{nome:"A",faturamento:100,metricas:{margem:20,pedidos:2}}]);
+    expect(resultado.margem).toBeNull();
+    expect(resultado.cobertura).toBeNull();
+    expect(resultado.pedidos).toBeNull();
+    expect(resultado.ticket).toBeNull();
+  });
+  it("preserva ausência de custo e distingue zero de ausência",()=>{
+    expect(compararMetrica(null,20).delta).toBeNull();
+    expect(compararMetrica(0,20).delta).toBe(-20);
+    expect(compararMetrica(10,0).percentual).toBeNull();
+  });
+  it("mantém as bases originais após filtrar somente quedas",()=>{
+    const linhas=compararDimensao([{nome:"A",faturamento:10,faturamentoComCusto:10,metricas:{lucro:2}},{nome:"B",faturamento:30}], [{nome:"A",faturamento:20},{nome:"B",faturamento:10}]);
+    const queda=ordenarComparativo(linhas,"queda");
+    expect(resumirMetricasComparativas(queda.flatMap(i=>i.baseAtual??[])).margem).toBe(20);
+    expect(resumirComparativo(queda).totalAtual).toBe(10);
+  });
+});
+
+import { filtrarParesComparativos, correspondePesquisaComparativa } from "./comparativo-dimensao";
+describe("filtros comparativos por identidade",()=>{
+ it("preserva faturamento anterior quando o nome ou classe muda",()=>{
+   const atual=[{id:"1",nome:"João Novo",classe:"A"},{id:"2",nome:"Maria",classe:"C"}];
+   const anterior=[{id:"1",nome:"João Antigo",classe:"B"},{id:"2",nome:"Maria",classe:"C"}];
+   const pares=filtrarParesComparativos(atual,anterior,i=>i.id,i=>i.classe==="A");
+   expect(pares.atual).toEqual([atual[0]]);
+   expect(pares.anterior).toEqual([anterior[0]]);
+ });
+ it("normaliza acentos e múltiplos termos sem depender da ordem",()=>{
+   expect(correspondePesquisaComparativa("mg sao","São João","MG")).toBe(true);
+   expect(correspondePesquisaComparativa("mg sao","São João","SP")).toBe(false);
+ });
 });

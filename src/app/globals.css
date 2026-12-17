@@ -282,6 +282,21 @@ html.dark, [data-preview-mode="dark"] {
   }
 }
 
+/* The authenticated shell owns viewport scrolling; public pages retain document scrolling. */
+@media screen {
+  html:has(.app-shell),
+  body:has(.app-shell) {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .app-shell-main {
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+  }
+}
+
 @media print {
   .app-shell,
   .app-shell-content,

@@ -183,10 +183,10 @@ describe("curva ABC por fornecedor", () => {
   }
 
   const vendas = [
-    v({ fornecedor_nome: "Grande", produto_codigo_auxiliar: "G1", produto_vlr_total_liquido: 80 }),
-    v({ fornecedor_nome: "Medio", produto_codigo_auxiliar: "M1", produto_vlr_total_liquido: 15 }),
-    v({ fornecedor_nome: "Pequeno", produto_codigo_auxiliar: "P1", produto_vlr_total_liquido: 5 }),
-    v({ fornecedor_nome: "Grande", produto_codigo_auxiliar: "G2", produto_vlr_total_liquido: 0.01 }),
+    v({ fornecedor_nome: "Grande", produto_id: "G1", produto_codigo_auxiliar: "G1", produto_vlr_total_liquido: 80 }),
+    v({ fornecedor_nome: "Medio", produto_id: "M1", produto_codigo_auxiliar: "M1", produto_vlr_total_liquido: 15 }),
+    v({ fornecedor_nome: "Pequeno", produto_id: "P1", produto_codigo_auxiliar: "P1", produto_vlr_total_liquido: 5 }),
+    v({ fornecedor_nome: "Grande", produto_id: "G2", produto_codigo_auxiliar: "G2", produto_vlr_total_liquido: 0.01 }),
   ];
 
   it("classifica fornecedores por faturamento com as mesmas faixas da curva de produtos", () => {
@@ -199,6 +199,15 @@ describe("curva ABC por fornecedor", () => {
     expect(curva.itens[0].skus).toBe(2);
     expect(curva.itens[0].percentualAcumulado).toBeCloseTo(curva.itens[0].percentual, 5);
     expect(curva.concentracaoTop10.percentualTop).toBeCloseTo(100, 0);
+  });
+
+  it("não duplica SKU quando muda apenas o código auxiliar", () => {
+    const curva = curvaAbcPorFornecedor([
+      v({ fornecedor_nome: "Grande", produto_id: "G1", produto_codigo_auxiliar: "ANTIGO" }),
+      v({ fornecedor_nome: "Grande", produto_id: "G1", produto_codigo_auxiliar: "NOVO" }),
+    ]);
+    expect(curva.itens).toHaveLength(1);
+    expect(curva.itens[0].skus).toBe(1);
   });
 
   it("reordena quando a métrica é quantidade", () => {

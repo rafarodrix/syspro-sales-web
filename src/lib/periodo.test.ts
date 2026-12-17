@@ -34,3 +34,16 @@ describe("dias civis inclusivos", () => {
     expect(diasPeriodoInclusivo({ inicial, final })).toBe(dias);
   });
 });
+
+import { periodoHistoricoXyz as gerarHistoricoXyz, diasPeriodoInclusivo as contarDiasXyz } from "./periodo";
+
+describe("histórico XYZ",()=>{
+  it.each([8,12,26])("mantém %i semanas completas inclusivas",(semanas)=>{
+    const periodo=gerarHistoricoXyz("2026-03-01",semanas);
+    expect(periodo).not.toBeNull();
+    expect(contarDiasXyz(periodo!)).toBe(semanas*7);
+    expect(periodo?.final).toBe("2026-03-01");
+  });
+  it.each(["","2026-02-30","2026-13-01","2026-01-01T10:00:00","texto"])("rejeita data inválida %s",final=>expect(gerarHistoricoXyz(final,12)).toBeNull());
+  it("rejeita janela fora das opções",()=>expect(gerarHistoricoXyz("2026-03-01",7)).toBeNull());
+});
