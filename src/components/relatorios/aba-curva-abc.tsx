@@ -80,6 +80,7 @@ export function AbaCurvaABC({
   vendas = [],
 }: AbaCurvaABCProps) {
   const [comparativo,setComparativo] = useState(false);
+  const [sintetico, setSintetico] = useState(false);
   const [visao, setVisao] = useState<"produto" | "fornecedor" | "xyz">("produto");
 
   const contexto = useReportContext();
@@ -104,6 +105,11 @@ export function AbaCurvaABC({
     return {chave,nome:a?.nome??b?.nome??"",atual:a?.classe??null,anterior:b?.classe??null,valorAtual:a?.valor??0,valorAnterior:b?.valor??0,deltaParticipacao:(a?.participacao??0)-(b?.participacao??0),movimento:!b?"Só no atual":!a?"Só no anterior":a.classe===b.classe?"Manteve":a.classe<b.classe?"Subiu":"Caiu"};
   });
   const produto = visao === "produto";
+  const linhasSinteticas = (["A", "B", "C"] as const).map(classeABC => {
+    const base = produto ? itensFiltrados : fornecedoresFiltrados;
+    const membros = base.filter(item => item.classe === classeABC);
+    return { classe: classeABC, quantidade: membros.length, valor: membros.reduce((soma, item) => soma + item.valorClassificacao, 0), participacao: membros.reduce((soma, item) => soma + item.percentual, 0), percentualItens: atual.length ? membros.length / atual.length * 100 : 0 };
+  }).filter(linha => classe === "todas" || linha.classe === classe);
   const top10 = produto ? concentracaoTop10 : curvaFornecedor.concentracaoTop10;
   const top20 = produto ? concentracaoTop20 : curvaFornecedor.concentracaoTop20;
   const metricas: DiagnosticoMetrica[] = [
@@ -120,7 +126,7 @@ export function AbaCurvaABC({
   return (
     <ReportVisaoProvider>
       <div className="flex flex-col gap-4">
-        <ReportBarraVisao controlesDireita={visao!=="xyz"?<ComparativoToggle ativo={comparativo} onChange={setComparativo}/>:null}>
+        <ReportBarraVisao controlesDireita={visao!=="xyz"?<><ReportViewSelector view={sintetico ? "sintetico" : "analitico"} options={[{value:"analitico",label:"Analítico"},{value:"sintetico",label:"Sintético"}]} onViewChange={valor => { setSintetico(valor === "sintetico"); if (valor === "sintetico") setComparativo(false); }} ariaLabel="Detalhamento da curva ABC"/>{!sintetico && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>:null}>
           <ReportViewSelector
             view={visao}
             options={[
@@ -152,7 +158,15 @@ export function AbaCurvaABC({
 {id:"valorAnterior",header:"Valor anterior",kind:metrica==="quantidade"?"number":"currency",value:i=>i.valorAnterior,cell:i=>metrica==="quantidade"?formatarNumero(i.valorAnterior,2):formatarMoeda(i.valorAnterior)},
 {id:"valorAtual",header:"Valor atual",kind:metrica==="quantidade"?"number":"currency",value:i=>i.valorAtual,cell:i=>metrica==="quantidade"?formatarNumero(i.valorAtual,2):formatarMoeda(i.valorAtual)},
 {id:"participacao",header:"Δ participação (p.p.)",kind:"number",value:i=>i.deltaParticipacao,cell:i=>formatarNumero(i.deltaParticipacao,1)}
-]}/> : <p role="status">Consulte um período comparativo para visualizar a evolução das classes.</p>) : visao === "produto" ? (
+]}/> : <p role="status">Consulte um período comparativo para visualizar a evolução das classes.</p>) : sintetico ? (
+          <ReportTable caption={`Curva ABC sintética · ${ROTULOS_METRICA[metrica]}`} preferenceId={`abc-sintetico-${visao}-${metrica}`} data={linhasSinteticas} rowKey={linha=>linha.classe} label="classes" exportObservacoes="Classes e participações calculadas sobre o período completo; os filtros selecionam registros sem reclassificá-los." columns={[
+            {id:"classe",header:"Classe",value:linha=>linha.classe,cell:linha=><ClasseBadge classe={linha.classe}/>},
+            {id:"quantidade",header:produto?"Itens":"Fornecedores",kind:"number",value:linha=>linha.quantidade,cell:linha=>formatarNumero(linha.quantidade,0)},
+            {id:"percentualItens",header:"% do universo",kind:"percent",value:linha=>linha.percentualItens,cell:linha=>formatarPercentual(linha.percentualItens,2)},
+            {id:"valor",header:ROTULOS_METRICA[metrica],kind:metrica==="quantidade"?"number":"currency",value:linha=>linha.valor,cell:linha=>metrica==="quantidade"?formatarNumero(linha.valor,2):formatarMoeda(linha.valor)},
+            {id:"participacao",header:"Participação no universo",kind:"percent",value:linha=>linha.participacao,cell:linha=>formatarPercentual(linha.participacao,2)},
+          ]}/>
+        ) : visao === "produto" ? (
           <>
             <ReportTable
               caption="Curva ABC de produtos"
