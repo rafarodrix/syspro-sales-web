@@ -100,12 +100,13 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 
 ## 3.3 Decisões de bibliotecas (Syspro Reports)
 
-Antes de instalar qualquer coisa: **o que já existe no `package.json` resolve?** Instalado hoje: Next 16.5.3, React 19.3.1, Tailwind 4, `radix-ui`, `lucide-react`, `recharts` 3, TanStack Query 5, TanStack Table 9, `clsx` + `tailwind-merge`, `sonner`, `zod`.
+Antes de instalar qualquer coisa: **o que já existe no `package.json` resolve?** Instalado hoje: Next 16.5.3, React 19.3.1, Tailwind 4, `@base-ui/react` 1.9.0 (Radix temporário até limpeza do lockfile), `lucide-react`, `recharts` 3, TanStack Query 5, TanStack Table 9, `clsx` + `tailwind-merge`, `sonner`, `zod`.
 
 | Biblioteca | Decisão | Motivo |
 | --- | --- | --- |
 | Tailwind CSS 4 | **usar** (já instalado) | Fundação visual e tokens. |
-| Radix UI | **usar** (já instalado) | Menus, dialogs, selects acessíveis. |
+| Base UI | **adotado** | Primitives de composição, menus, diálogos, seletores e popover. |
+| Radix UI | **em retirada** | Remover após auditoria dos consumidores e regeneração do lockfile. |
 | React Aria Components | **não instalar** | Não duplicar primitives sem necessidade demonstrada. |
 | shadcn/ui | **usar como padrão** (já instalado) | Base dos componentes em `components/ui`. |
 | TanStack Table | **adotado** | Motor do ReportTable; consolidar estados, preferências e exportação. |
@@ -119,55 +120,13 @@ Antes de instalar qualquer coisa: **o que já existe no `package.json` resolve?*
 
 Regra: nova dependência de UI exige justificativa escrita aqui e ganho que o componente existente não entrega.
 
-### 3.3.1 Primitivas: Radix hoje, Base UI como default do shadcn
+### 3.3.1 Primitives — Base UI
 
-Correção importante: **o shadcn não "trocou" o Radix no nosso projeto.** O shadcn é uma coleção de componentes (código nosso, em `components/ui`), e as primitivas por baixo são escolhidas pelo `style` do `components.json`:
+O PR #31 adota `@base-ui/react` 1.9.0 e `base-nova` no components.json. Badge, Button, Dialog, Drawer, Dropdown Menu, Select e TableControls foram migrados. Label e demais elementos nativos permanecem. Os wrappers preservam os contratos locais de composição, sem exigir alterações indiscriminadas nos consumidores.
 
-| Style no `components.json` | Primitivas |
-| --- | --- |
-| `radix-nova` | **Radix UI** ← é o nosso caso |
-| `base-nova` | Base UI (default de projetos novos criados pelo CLI hoje) |
+A presença temporária de Radix no manifesto não implica uso em produção. Antes da remoção, executar `npm run ui:check`, eliminar referências detectadas e regenerar o lockfile pelo npm. Não remover dependências transitivas utilizadas por outros pacotes.
 
-Estado real do Syspro Reports:
-- `components.json` → `"style": "radix-nova"`.
-- Após a Fase 1, Radix permanece em wrappers como `badge`, `button`, `dialog`, `dropdown-menu`, `select` e `drawer`; inventariar todos os imports antes do piloto.
-- Base UI ainda não consta como dependência direta do manifesto.
-
-Decisão: **manter Radix agora.** Migrar para Base UI significa reescrever imports de 8 primitivas, revalidar acessibilidade/animação e re-gerar componentes — custo sem ganho funcional no curto prazo. Reavaliar quando:
-1. precisarmos de um componente que só exista na variante Base UI; ou
-2. uma atualização do CLI/estilo exigir a migração; ou
-3. formos criar um projeto Trilink novo — aí nasce em `base-nova`, e o padrão comum será decidido no Design System Trilink (não neste app).
-
-Regra prática: preservar Radix até o piloto aprovado; coexistência temporária somente durante migração controlada, sem misturar primitives no mesmo wrapper.
-
-### 3.3.2 Migração para Base UI — plano e estado
-
-Posição oficial do shadcn (changelog de julho/2026): **Base UI é o default para projetos novos, mas o Radix não foi depreciado** — todo componente novo/atualizado sai para as duas bibliotecas, e a recomendação é "se seu app funciona, continue entregando". Ainda assim, migrar é possível de forma **progressiva**: um componente por vez, as duas bibliotecas convivem, e o projeto pode parar no meio sem quebrar.
-
-Inventário histórico do Syspro Reports (contagens anteriores à inclusão do Drawer; atualizar antes do piloto):
-
-| Item | Quantidade |
-| --- | --- |
-| Componentes em `components/ui` | 17 |
-| Arquivos importando `radix-ui` (antes) | 8 |
-| Arquivos importando `radix-ui` (hoje) | **5** |
-| Usos de `asChild` (vira `render` no Base UI) | 12 em 7 arquivos |
-| Usos de `Separator` / `Tabs` | 0 (componentes mortos) |
-| Usos de `Button` / `Badge` / `Label` / `Select` / `Dialog` | 67 / 37 / 28 / 14 / 7 |
-
-Fases:
-
-| Fase | Escopo | Estado |
-| --- | --- | --- |
-| 1 | Ganhos sem risco: remover `separator` e `tabs` (nunca importados) e migrar `label` para `<label>` nativo | ✅ feito |
-| 2 | `dialog`, `dropdown-menu`, `select` e `drawer` — componentes com comportamento; validar foco, escape e animação | ⏳ |
-| 3 | `button` e `badge` — `asChild` → `render`; manter `asChild` aceito no wrapper e traduzir internamente para não tocar nas 12 chamadas | ⏳ |
-
-Regras da migração:
-1. **Instalar `@base-ui/react` só quando a Fase 2 começar** — não antes; não serve para os componentes atuais.
-2. **Um componente por commit**, com revisão de contrato e evidências; homologação integrada e comparação visual antes do merge, sem deploy intermediário.
-3. **Nunca** dois imports de primitivas no mesmo componente; nenhum componente novo em Radix a partir da Fase 2.
-4. Gatilho para acelerar: quando um desses componentes for alterado por outro motivo, ou quando o padrão comum dos apps Trilink migrar.
+Homologação pendente: foco, teclado, Escape, links compostos, valores e rótulos dos selects, menu de conta, exportações, preferências da tabela, mobile, temas, reduced motion, typecheck, testes e build. A auditoria de imports não substitui esses testes.
 
 ### 3.4 Pass enterprise (aparência sóbria)
 
@@ -207,7 +166,7 @@ Antes → depois medido:
 
 **Sem repetição de contexto.** O topo não repete empresa nem quantidade de itens (essas informações estão no seletor de empresa e no rodapé). Título de página vem do `PageHeader`; o `AnalysisQueryCard` foi removido.
 
-**Consulta compartilhada.** `buscarVendasApi` grava em `cache-consulta` com chave `recurso=vendas|empresa|inicial|final` (TTL 5 min, dedupe por chave). Navegar entre Vendas, Relatórios e Fornecedores com o mesmo recorte **não** rebate no Syspro. "Forçar atualização" invalida só aquela chave.
+**Consulta compartilhada.** `buscarVendasApi` usa o QueryClient autenticado com chaves de `reportQueryKeys` por empresa e período (TTL 5 min, dedupe por chave). Navegar entre Vendas, Relatórios e Fornecedores com o mesmo recorte **não** rebate no Syspro. "Forçar atualização" invalida só aquela chave.
 
 ---
 
@@ -299,7 +258,7 @@ Medido em 2026-11-26 sobre `src/` (215 arquivos TS/TSX, 82 componentes):
 
 - Toda tela nova usa os componentes da seção 3. Componente que já existe **não** é recriado.
 - Alterou padrão? Atualiza este arquivo **e** a skill antes do commit.
-- `npx tsc --noEmit` + `npm test` + `bash scripts/deploy-local.sh --no-pull` antes de considerar pronto.
+- `npm run engineering:validate:full` e `npm run test:e2e` antes de considerar pronto; deploy é uma decisão separada.
 - Comparação antes/depois obrigatória em mudança de layout (print + medida de altura/largura).
 
 ## 7. Contrato de qualidade analítica
@@ -313,7 +272,7 @@ O CSS global é a referência executável dos valores de tokens; não copiar val
 ## Web-first e troca de contexto
 
 - AppShell: sidebar desktop, navegação inferior mobile, Menu Mais via Drawer e catálogo central de navegação. Links analíticos não antecipam consultas pesadas.
-- Drawer: painel lateral no desktop e gaveta inferior no celular; reutilizar Radix, preservar foco e áreas seguras. Controles primários por toque de 44px.
+- Drawer: painel lateral no desktop e gaveta inferior no celular; reutilizar Base UI Dialog, preservar foco e áreas seguras. Controles primários por toque de 44px.
 - Dashboard: faturamento prioritário, valores e unidades separados, filtros explícitos em gaveta mobile; não duplicar métricas ou bordas decorativas.
 - Tokens de domínio em globals.css são distintos de sucesso/erro/alerta. Sua aplicação e contraste real ainda precisam de homologação.
 - EmpresaNavSelect: busca, seleção simples/múltipla, feedback de transição, persistência do contexto confirmado. O cliente recebe apenas id, cnpj e razaoSocial; credenciais ficam no servidor.
