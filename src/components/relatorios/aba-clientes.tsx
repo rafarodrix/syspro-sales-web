@@ -83,30 +83,12 @@ export function AbaClientes({
   const [janelaDetalhe, setJanelaDetalhe] = useState<"atual" | "anterior">(
     "atual",
   );
-  const [ordem, setOrdem] = useState("faturamento");
   const [clientesSelecionados, setClientesSelecionados] = useState<string[]>(
     [],
   );
   const frequenciaPorNome = useMemo(
     () => new Map(frequencia.itens.map((item) => [item.chave ?? item.nome, item])),
     [frequencia],
-  );
-  const clientesOrdenados = useMemo(
-    () =>
-      [...clientesFiltrados].sort((a, b) => {
-        if (ordem === "ticket") return b.ticketMedio - a.ticketMedio;
-        if (ordem === "frequencia")
-          return (
-            (frequenciaPorNome.get(b.chave ?? b.nome)?.diasComCompra ?? -1) -
-            (frequenciaPorNome.get(a.chave ?? a.nome)?.diasComCompra ?? -1)
-          );
-        if (ordem === "ultima")
-          return (
-            frequenciaPorNome.get(b.chave ?? b.nome)?.ultimaCompra ?? ""
-          ).localeCompare(frequenciaPorNome.get(a.chave ?? a.nome)?.ultimaCompra ?? "");
-        return b.faturamento - a.faturamento;
-      }),
-    [clientesFiltrados, ordem, frequenciaPorNome],
   );
   const nomesFiltrados = useMemo(
     () => new Set(clientesFiltrados.map((item) => item.chave ?? item.nome)),
@@ -273,19 +255,7 @@ export function AbaClientes({
       {barraVisao}
       {<DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar cliente..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
         {visao !== "rfm" && <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />}
-        {visao === "sintetico" && !comparativo && <FiltroRelatorio
-              rotulo="Ordenar clientes"
-              valor={ordem}
-              onChange={(valor) => {
-                setOrdem(valor);
-              }}
-              opcoes={[
-                { valor: "faturamento", rotulo: "Maior faturamento" },
-                { valor: "ticket", rotulo: "Maior ticket médio" },
-                { valor: "frequencia", rotulo: "Mais dias com compra" },
-                { valor: "ultima", rotulo: "Compra mais recente" },
-              ]}
-            />}
+        
       </DataFilterBar>}
 
       {<p className="text-xs text-muted-foreground">Identificação estimada por empresa, nome e localização; consumidor genérico fora da frequência.</p>}
@@ -303,7 +273,8 @@ export function AbaClientes({
           {/* Ranking de clientes no padrão único de relatórios */}
           <ReportTable
             exportExtras={exportExtras}
-            data={clientesOrdenados}
+            data={clientesFiltrados}
+            ordenacaoInicial={{id:"faturamento",descending:true}}
             rowKey={(cli) => cli.chave ?? cli.nome}
             label="clientes"
             caption="Ranking de clientes"
