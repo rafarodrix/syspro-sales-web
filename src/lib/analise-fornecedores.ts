@@ -8,11 +8,13 @@ import {
 import { identidadeFornecedor, identidadeItem, identidadeCliente, unidadeComercial } from "./report-commercial-identity";
 import type { VendaComEmpresa, VendaProduto } from "@/lib/syspro-api";
 import { normalizarDataIso } from "@/lib/periodo";
-import { valorItem } from "@/lib/vendas";
+import { valorItem, chaveDaNota } from "@/lib/vendas";
 
 export type ClasseFornecedor = "A" | "B" | "C";
 
 export interface LinhaFornecedor {
+  documentos?: string[];
+  faturamentoComCusto?: number;
   chave?: string;
   empresaNome?: string;
   fornecedor: string;
@@ -83,6 +85,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       custoReposicao: number;
       lucro: number;
       itensComCusto: number;
+      faturamentoComCusto: number;
+      documentos: Set<string>;
       itens: number;
       skus: Set<string>;
       clientes: Set<string>;
@@ -107,6 +111,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       custoReposicao: 0,
       lucro: 0,
       itensComCusto: 0,
+      faturamentoComCusto: 0,
+      documentos: new Set<string>(),
       itens: 0,
       skus: new Set<string>(),
       clientes: new Set<string>(),
@@ -125,7 +131,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
     const custoReposicaoUnitario = valorNumericoOpcional(venda.produto_vlr_custo_reposicao);
     if (custoAquisicaoUnitario !== null) atual.custoAquisicao += custoAquisicaoUnitario * quantidade;
     if (custoReposicaoUnitario !== null) atual.custoReposicao += custoReposicaoUnitario * quantidade;
-    if (margem.lucro !== null) atual.itensComCusto += 1;
+    if (margem.lucro !== null) { atual.itensComCusto += 1; atual.faturamentoComCusto += margem.receita; }
+    atual.documentos.add(chaveDaNota(venda));
     atual.itens += 1;
     atual.skus.add(identidadeItem(venda));
     atual.clientes.add(identidadeCliente(venda));
@@ -152,10 +159,12 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       custoAquisicao: dados.custoAquisicao,
       custoReposicao: dados.custoReposicao,
       lucro: dados.lucro,
+      documentos: [...dados.documentos],
+      faturamentoComCusto: dados.faturamentoComCusto,
       temCusto: dados.itensComCusto > 0,
       margem:
-        dados.itensComCusto > 0 && dados.valorLiquido > 0
-          ? (dados.lucro / dados.valorLiquido) * 100
+        dados.itensComCusto > 0 && dados.faturamentoComCusto > 0
+          ? (dados.lucro / dados.faturamentoComCusto) * 100
           : null,
       itens: dados.itens,
       skus: dados.skus.size,
@@ -182,6 +191,7 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
 
   const comFornecedor = linhas.filter((linha) => linha.fornecedor.toUpperCase() !== SEM_FORNECEDOR.toUpperCase());
   const itensSemFornecedor = linhas.filter(linha => linha.fornecedor.toUpperCase() === SEM_FORNECEDOR.toUpperCase()).reduce((s,l)=>s+l.itens,0);
+  const receitaCoberta = linhas.reduce((s,l)=>s+(l.faturamentoComCusto??0),0);
   const lucroGeral = linhas.reduce((total, linha) => total + linha.lucro, 0);
 
   return {
@@ -191,7 +201,7 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       fornecedoresAtivos: comFornecedor.length,
       participacaoTop5: comFornecedor.slice(0, 5).reduce((total, linha) => total + linha.participacao, 0),
       concentracaoHhi: concentracaoHhi(comFornecedor.map((linha) => linha.participacao)),
-      margemGeral: vendaTotal > 0 ? (lucroGeral / vendaTotal) * 100 : null,
+      margemGeral: receitaCoberta > 0 ? (lucroGeral / receitaCoberta) * 100 : null,
       itensSemFornecedor,
     },
   };
