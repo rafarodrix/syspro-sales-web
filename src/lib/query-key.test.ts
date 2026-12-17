@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { aguardarConsulta } from "@/lib/consulta-compartilhada";
 import { QueryClient } from "@tanstack/react-query";
 import { chaveConsulta, reportQueryKeys, reportQueryPolicy } from "@/lib/query-key";
 
@@ -32,7 +33,7 @@ describe("consultas autenticadas",()=>{
   });
 });
 
- describe("contratos de chaves de relatórios",()=>{
+describe("contratos de chaves de relatórios",()=>{
   it("preserva identidade legada e distingue empresa e período",()=>{
     const periodo={inicial:"2026-12-01",final:"2026-12-17"};
     expect(reportQueryKeys.vendas("a",periodo)).toEqual(["vendas",JSON.stringify(["a",periodo.inicial,periodo.final])]);
@@ -43,5 +44,27 @@ describe("consultas autenticadas",()=>{
   it("preserva TTL e não introduz retries automáticos",()=>{
     expect(reportQueryPolicy()).toEqual({staleTime:300000,gcTime:300000,retry:false});
     expect(reportQueryPolicy(1000)).toEqual({staleTime:1000,gcTime:300000,retry:false});
+  });
+});
+
+describe("isolamento de pedidos e cancelamento compartilhado", () => {
+  it("distingue empresa, visão e período", () => {
+    const periodo = { inicial: "2026-12-01", final: "2026-12-17" };
+    const chave = reportQueryKeys.pedidos("a", "entregas", periodo);
+    expect(chave).not.toEqual(reportQueryKeys.pedidos("b", "entregas", periodo));
+    expect(chave).not.toEqual(reportQueryKeys.pedidos("a", "separacao", periodo));
+    expect(chave).not.toEqual(reportQueryKeys.pedidos("a", "entregas", {...periodo, final: "2026-12-18"}));
+  });
+  it("cancelar uma espera não cancela outro consumidor", async () => {
+    const controller = new AbortController();
+    let resolver!: (value: number) => void;
+    const compartilhada = new Promise<number>(resolve => { resolver = resolve; });
+    const cancelada = aguardarConsulta(compartilhada, controller.signal);
+    const outra = aguardarConsulta(compartilhada);
+    const verificacao = expect(cancelada).rejects.toMatchObject({ name: "AbortError" });
+    controller.abort();
+    resolver(42);
+    await verificacao;
+    await expect(outra).resolves.toBe(42);
   });
 });
