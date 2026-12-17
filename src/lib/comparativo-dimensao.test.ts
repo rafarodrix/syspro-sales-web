@@ -76,4 +76,14 @@ describe("comparativo por dimensão", () => {
     expect(linhas[0].participacaoAtual).toBe(0);
     expect(linhas[0].variacaoPercentual).toBeNull();
   });
+  it("preserva produtos homônimos por identidade comercial e distingue ausência de faturamento zero", () => {
+    const linhas = compararDimensao(
+      [{ chave: "empresa1:produto1", nome: "Produto", faturamento: 0 }, { chave: "empresa2:produto1", nome: "Produto", faturamento: 50 }],
+      [{ chave: "empresa1:produto1", nome: "Produto", faturamento: 0 }, { chave: "empresa3:produto1", nome: "Produto", faturamento: 30 }],
+    );
+    expect(linhas).toHaveLength(3);
+    expect(linhas.find(l => l.chave === "empresa1:produto1")?.novo).toBe(false);
+    expect(linhas.find(l => l.chave === "empresa2:produto1")?.novo).toBe(true);
+    expect(linhas.find(l => l.chave === "empresa3:produto1")?.semMovimentoAtual).toBe(true);
+  });
 });
