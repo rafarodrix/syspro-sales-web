@@ -7,10 +7,18 @@
  * 2) quem ganhou ou perdeu participação dentro do total (mix).
  */
 
+export type MetricaComparativa = "quantidade" | "pedidos" | "ticket" | "lucro" | "margem";
+export type MetricasComparativas = Partial<Record<MetricaComparativa, number | null>>;
+export function compararMetrica(atual: number | null, anterior: number | null) {
+  const delta = atual === null || anterior === null ? null : atual - anterior;
+  return { atual, anterior, delta, percentual: delta !== null && anterior !== null && anterior > 0 ? delta / anterior * 100 : null };
+}
+
 export interface ItemDimensaoFaturamento {
   nome: string;
   chave?: string;
   faturamento: number;
+  metricas?: MetricasComparativas;
 }
 
 export interface LinhaComparativoDimensao {
@@ -27,6 +35,8 @@ export interface LinhaComparativoDimensao {
   variacaoParticipacao: number;
   novo: boolean;
   semMovimentoAtual: boolean;
+  metricasAtuais?: MetricasComparativas;
+  metricasAnteriores?: MetricasComparativas;
 }
 
 export type OrdenacaoComparativo =
@@ -55,12 +65,13 @@ export function compararDimensao(
   const totalAtual = atual.reduce((soma, item) => soma + item.faturamento, 0);
   const totalAnterior = anterior.reduce((soma, item) => soma + item.faturamento, 0);
 
-  const mapa = new Map<string, { chave: string; nome: string; atual: number; anterior: number; presenteAtual: boolean; presenteAnterior: boolean }>();
+  const mapa = new Map<string, { chave: string; nome: string; atual: number; anterior: number; presenteAtual: boolean; presenteAnterior: boolean; metricasAtuais?: MetricasComparativas; metricasAnteriores?: MetricasComparativas }>();
 
   for (const item of atual) {
     const chave = item.chave ?? normalizarChave(item.nome);
     if (!chave) continue;
-    const registro = mapa.get(chave) ?? { chave, nome: item.nome, atual: 0, anterior: 0, presenteAtual: false, presenteAnterior: false };
+    const registro = mapa.get(chave) ?? { chave, nome: item.nome, atual: 0, anterior: 0, presenteAtual: false, presenteAnterior: false, metricasAtuais: undefined, metricasAnteriores: undefined };
+    registro.metricasAtuais = registro.presenteAtual ? undefined : item.metricas;
     registro.atual += item.faturamento;
     registro.presenteAtual = true;
     mapa.set(chave, registro);
@@ -69,7 +80,8 @@ export function compararDimensao(
   for (const item of anterior) {
     const chave = item.chave ?? normalizarChave(item.nome);
     if (!chave) continue;
-    const registro = mapa.get(chave) ?? { chave, nome: item.nome, atual: 0, anterior: 0, presenteAtual: false, presenteAnterior: false };
+    const registro = mapa.get(chave) ?? { chave, nome: item.nome, atual: 0, anterior: 0, presenteAtual: false, presenteAnterior: false, metricasAtuais: undefined, metricasAnteriores: undefined };
+    registro.metricasAnteriores = registro.presenteAnterior ? undefined : item.metricas;
     registro.anterior += item.faturamento;
     registro.presenteAnterior = true;
     mapa.set(chave, registro);
@@ -80,6 +92,8 @@ export function compararDimensao(
     const participacaoAtual = totalAtual > 0 ? (registro.atual / totalAtual) * 100 : 0;
     const participacaoAnterior = totalAnterior > 0 ? (registro.anterior / totalAnterior) * 100 : 0;
     return {
+      metricasAtuais: registro.metricasAtuais,
+      metricasAnteriores: registro.metricasAnteriores,
       chave: registro.chave,
       nome: registro.nome,
       atual: registro.atual,
