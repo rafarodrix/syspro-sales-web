@@ -61,8 +61,8 @@ export function VisaoComparativoDimensao({
     () => compararDimensao(itensAtuais, itensAnteriores),
     [itensAtuais, itensAnteriores],
   );
-  const resumo = useMemo(() => resumirComparativo(linhas), [linhas]);
   const ordenadas = useMemo(() => ordenarComparativo(linhas, ordenacao), [linhas, ordenacao]);
+  const resumo = useMemo(() => resumirComparativo(ordenadas), [ordenadas]);
 
   const [metrica, setMetrica] = useState<MetricaComparativa | "faturamento">("faturamento");
   const ativa = metrica !== "faturamento" && metricas.includes(metrica) ? metrica : null;
@@ -92,10 +92,10 @@ export function VisaoComparativoDimensao({
       <MetricsStrip
         itens={[
           {
-            rotulo: "Faturamento atual",
+            rotulo: "Faturamento do recorte",
             valor: formatarMoeda(resumo.totalAtual),
             detalhe: `anterior: ${formatarMoeda(resumo.totalAnterior)}`,
-            definicao: "Faturamento total do período consultado e do período de comparação.",
+            definicao: "Faturamento das linhas exibidas, após os filtros comparativos.",
           },
           {
             rotulo: "Variação total",
@@ -150,6 +150,9 @@ export function VisaoComparativoDimensao({
       <ReportTable listaDisponivel
         data={ordenadas}
         caption={`Comparativo — ${rotuloDimensao}`}
+        preferenceId={`comparativo-${rotuloDimensao}-${ativa ?? "faturamento"}`}
+        exportObservacoes={`Período anterior: ${rotuloPeriodoAnterior ?? "ver cabeçalho"}. Totais do recorte filtrado. Participação calculada antes da seleção de quedas. Margens e tickets não são somados; ausência de custo ou base é indicada por traço.`}
+        resumo={lista=>{const t=resumirComparativo(lista);return {label:`${lista.length} registros`,itens:[{rotulo:"Atual",valor:formatarMoeda(t.totalAtual)},{rotulo:"Anterior",valor:formatarMoeda(t.totalAnterior)},{rotulo:"Variação",valor:formatarMoeda(t.variacaoTotal)}]};}}
         rowKey={(linha) => linha.chave}
         label={rotuloDimensao.toLowerCase()}
         columns={[
@@ -211,7 +214,7 @@ export function VisaoComparativoDimensao({
           {
             id: "variacaoParticipacao",
             header: <>Δ participação</>,
-            kind: "percent",
+            kind: "number",
             value: (linha) => linha.variacaoParticipacao,
             cell: (linha) => (
               <span
