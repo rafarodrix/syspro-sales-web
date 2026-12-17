@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { aguardarConsulta } from "@/lib/consulta-compartilhada";
+import { reportQueryKeys, reportQueryPolicy } from "@/lib/query-key";
+import { aguardarConsulta, invalidarConsulta } from "@/lib/consulta-compartilhada";
 import { ResumoVendas } from "@/lib/vendas";
 import type { Periodo } from "@/components/date-range-filter";
 import type { VendaProduto } from "@/lib/syspro-api";
@@ -10,11 +11,8 @@ export interface RespostaVendasApi {
   cached?: boolean;
 }
 
-/** TTL do cache compartilhado entre telas (vendas, relatórios, fornecedores). */
-const TTL_VENDAS_MS = 5 * 60_000;
-
 export function chaveVendas(empresaId: string, periodo: Periodo): string {
-  return JSON.stringify([empresaId, periodo.inicial, periodo.final]);
+  return reportQueryKeys.vendas(empresaId, periodo)[1];
 }
 
 async function requisitarVendas(
@@ -61,21 +59,17 @@ export async function buscarVendasApi(
   }
 
   opcoes?.signal?.throwIfAborted();
-  const chave = chaveVendas(empresaId, periodo);
   {
     const client = opcoes.queryClient;
-    const queryKey = ["vendas", chave] as const;
+    const queryKey = reportQueryKeys.vendas(empresaId, periodo);
     if (opcoes.forcarAtualizacao) {
-      await client.cancelQueries({ queryKey, exact: true });
-      await client.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
+      await invalidarConsulta(client, queryKey, opcoes.signal);
     }
     opcoes.signal?.throwIfAborted();
     const voo = client.fetchQuery({
       queryKey,
       queryFn: ({ signal }) => requisitarVendas(empresaId, periodo, { forcarAtualizacao: opcoes.forcarAtualizacao, signal }),
-      staleTime: TTL_VENDAS_MS,
-      gcTime: TTL_VENDAS_MS,
-      retry: false,
+      ...reportQueryPolicy(),
     });
     return aguardarConsulta(voo, opcoes.signal);
   }

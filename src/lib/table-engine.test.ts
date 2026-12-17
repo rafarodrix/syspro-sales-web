@@ -71,3 +71,10 @@ describe("contrato de paridade DataTable", () => {
     expect(visiveis).toHaveLength(1);
   });
 });
+
+it("preserva zero e negativos e mantém valores não finitos no final", () => {
+  const rows = [NaN, 0, Infinity, -2, 5, -Infinity, null];
+  const cols = [{ id: "valor", value: (row: number | null) => row }];
+  expect(ordenarRegistros(rows, cols, {id:"valor",descending:false})).toEqual([-2,0,5,NaN,Infinity,-Infinity,null]);
+  expect(ordenarRegistros(rows, cols, {id:"valor",descending:true})).toEqual([5,0,-2,NaN,Infinity,-Infinity,null]);
+});

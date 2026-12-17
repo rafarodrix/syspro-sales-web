@@ -6,8 +6,9 @@ import { reconciliarPreferencias } from "@/lib/table-engine";
 import type { ConfiguracaoTabela } from "@/lib/preferencias-tabela";
 import { PreferenceQueue } from "@/lib/preference-queue";
 
+import type { ReportValueColumn } from "@/lib/report-table-model";
+
 const fila = new PreferenceQueue();
-type Coluna<T> = { id: string; value?: (row: T) => string | number | null | undefined };
 type Status = "carregando" | "local" | "pronto" | "salvando" | "erro-leitura" | "erro-gravacao";
 type Estado = ReturnType<typeof reconciliarPreferencias>;
 
@@ -15,7 +16,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
   usuarioId?: string;
   preferenceKey: string | null;
   identidade: string;
-  columns: readonly Coluna<T>[];
+  columns: readonly ReportValueColumn<T>[];
   hiddenColumnIds: readonly string[];
   ordenacaoInicial: ConfiguracaoTabela["sort"];
 }) {
@@ -81,6 +82,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
   }, [pronto, persistir, chaveFila, usuarioId, preferenceKey, identidade, sort, size, modoVisualizacao, density, ordemColunas, larguras, ids, visibleColumnIds]);
 
   function atualizar<K extends keyof Estado>(campo: K, valor: Estado[K] | ((anterior: Estado[K]) => Estado[K])) {
+    if (!pronto) return;
     setEstado(anterior => ({ ...anterior, [campo]: typeof valor === "function" ? (valor as (v: Estado[K]) => Estado[K])(anterior[campo]) : valor }));
   }
 
@@ -101,12 +103,14 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
     }
   }
   function aplicarVisualizacao(valor: Pick<Estado, "density" | "ordemColunas" | "visibleColumnIds">) {
+    if (!pronto) return;
     setEstado(anterior => ({ ...anterior, ...valor }));
   }
 
   function restaurarPadrao() {
+    if (!pronto) return;
     setEstado(reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null));
   }
 
-  return { estado, atualizar, aplicarVisualizacao, restaurarPadrao, pronto, chaveCarregada, status: pronto ? status : "carregando" as const, tentarNovamente };
+  return { estado: pronto ? estado : reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null), atualizar, aplicarVisualizacao, restaurarPadrao, pronto, chaveCarregada, status: pronto ? status : "carregando" as const, tentarNovamente };
 }

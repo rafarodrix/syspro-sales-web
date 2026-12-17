@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-const TTL_CONSULTA_PADRAO = 5 * 60_000;
+import { invalidarConsulta } from "@/lib/consulta-compartilhada";
+import { reportQueryKeys, reportQueryPolicy, REPORT_QUERY_TTL_MS } from "@/lib/query-key";
 
 export interface ResultadoConsulta<T> {
   dados: T | null;
@@ -15,7 +16,7 @@ export interface ResultadoConsulta<T> {
 }
 
 /** Cache exclusivamente no QueryClient autenticado do AppShell. */
-export function useConsulta<T>({ chave, buscar, ttlMs = TTL_CONSULTA_PADRAO, habilitado = true, usuarioId }: {
+export function useConsulta<T>({ chave, buscar, ttlMs = REPORT_QUERY_TTL_MS, habilitado = true, usuarioId }: {
   chave: string;
   buscar: (forcarAtualizacao: boolean, signal?: AbortSignal) => Promise<T>;
   ttlMs?: number;
@@ -24,30 +25,41 @@ export function useConsulta<T>({ chave, buscar, ttlMs = TTL_CONSULTA_PADRAO, hab
 }): ResultadoConsulta<T> {
   const client = useQueryClient();
   const usuario = usuarioId ?? null;
-  const queryKey = ["consulta", usuario, chave] as const;
-  const atualizando = useRef(false);
+  const queryKey = reportQueryKeys.consulta(usuario, chave);
+  const identidade = JSON.stringify(queryKey);
+  const ativo = useRef<{ identidade: string; token: symbol; controller: AbortController } | null>(null);
+  const atualizando = useRef<symbol | null>(null);
+  useEffect(() => {
+    const contexto = { identidade, token: Symbol(), controller: new AbortController() };
+    ativo.current = contexto;
+    return () => {
+      contexto.controller.abort();
+      if (ativo.current === contexto) ativo.current = null;
+      if (atualizando.current === contexto.token) atualizando.current = null;
+    };
+  }, [client, identidade, habilitado]);
   const consulta = useQuery({
     queryKey,
     queryFn: ({signal}) => buscar(false, signal),
     enabled: habilitado,
-    staleTime: ttlMs,
-    gcTime: TTL_CONSULTA_PADRAO,
-    retry: false,
+    ...reportQueryPolicy(ttlMs),
     refetchOnWindowFocus: false,
   });
   const atualizar = useCallback(() => {
-    if (!habilitado || atualizando.current) return;
-    atualizando.current = true;
-    const key = ["consulta", usuario, chave] as const;
+    const contexto = ativo.current;
+    if (!habilitado || !contexto || contexto.identidade !== identidade || atualizando.current === contexto.token) return;
+    atualizando.current = contexto.token;
+    const vigente = () => ativo.current === contexto;
+    const key = reportQueryKeys.consulta(usuario, chave);
     void (async () => {
       try {
-        await client.cancelQueries({queryKey:key,exact:true});
-        await client.invalidateQueries({queryKey:key,exact:true,refetchType:"none"});
-        await client.fetchQuery({queryKey:key,queryFn:({signal})=>buscar(true,signal),staleTime:ttlMs,gcTime:TTL_CONSULTA_PADRAO,retry:false});
+        await invalidarConsulta(client, key, contexto.controller.signal);
+        if (!vigente()) return;
+        await client.fetchQuery({queryKey:key,queryFn:({signal})=>buscar(true,signal),...reportQueryPolicy(ttlMs)});
       } catch { /* erro publicado pelo QueryClient */ }
-      finally { atualizando.current = false; }
+      finally { if (atualizando.current === contexto.token) atualizando.current = null; }
     })();
-  }, [client,usuario,chave,buscar,habilitado,ttlMs]);
+  }, [client,usuario,chave,buscar,habilitado,ttlMs,identidade]);
   return {
     dados: consulta.data ?? null,
     erro: consulta.isError ? (consulta.error instanceof Error ? consulta.error.message : "Não foi possível consultar os dados.") : null,

@@ -54,9 +54,9 @@ Regras técnicas: `CartesianGrid` só horizontal em `var(--linha)`; sem eixo Y d
 | --- | --- | --- |
 | Componentes | shadcn/ui (radix) | mantém — base de botão, dialog, select, tabela |
 | Gráficos | SVG escrito à mão (1.089 linhas em 4 arquivos) | **Recharts** (adotado): tooltip, eixo, responsivo e drill-down sem manter matemática de coordenadas |
-| Animação | tw-animate-css | **Motion** instalado, uso pontual (entrada de painel, transição de número). Respeitar `prefers-reduced-motion` |
-| Tabela | `ReportTable` próprio (ordenação, paginação, export, linha expansível, exportação pt-BR) | **TanStack Table: postergado.** Migrar agora custa regressão em 5 telas para ganhar recurso que já existe. Reavaliar quando precisarmos de agrupamento/coluna virtualizada |
-| Dados no cliente | `useConsulta` (cache + dedupe + TTL) | **TanStack Query: postergado.** Uma única consulta pesada no cliente hoje. Quando houver 3+, trocar a implementação do hook (mesma API) |
+| Animação | tw-animate-css | Motion removido; preservar feedback e `prefers-reduced-motion` |
+| Tabela | `ReportTable` com TanStack Table 9 | Consolidar estados, preferências e paridade das exportações; virtualização somente após medição |
+| Dados no cliente | `useConsulta` com TanStack Query 5 | QueryClient autenticado, cache, cancelamento e invalidação; preservar filtros submetidos |
 | Blocos prontos | — | **Kibo UI: referência, não dependência.** Copiar bloco quando resolver, em vez de arrastar registro inteiro |
 
 ## Contraste e acessibilidade

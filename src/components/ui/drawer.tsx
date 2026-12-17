@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -33,24 +33,22 @@ function Drawer({
   return (
     <DialogPrimitive.Root open={aberto} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-150" />
-        <DialogPrimitive.Content
-          onOpenAutoFocus={() => {
+        <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/30 data-open:animate-in data-ending-style:animate-out data-open:fade-in-0 data-ending-style:fade-out-0 duration-150" />
+        <DialogPrimitive.Popup
+          initialFocus={() => {
             const ativo = document.activeElement;
             focoAnterior.current = ativo instanceof HTMLElement ? ativo : null;
+            return true;
           }}
-          onCloseAutoFocus={(event) => {
+          finalFocus={() => {
             const alvo = focoAnterior.current;
-            if (alvo?.isConnected && !alvo.matches(":disabled")) {
-              event.preventDefault();
-              alvo.focus({ preventScroll: true });
-            }
+            return alvo?.isConnected && !alvo.matches(":disabled") ? alvo : true;
           }}
           aria-describedby={undefined}
           style={{ "--drawer-width": largura } as React.CSSProperties}
           className={cn(
             "fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.5rem)] min-w-0 w-full flex-col rounded-t-2xl bg-card pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] shadow-xl outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[var(--drawer-width)] sm:max-w-full sm:rounded-none sm:border-l sm:border-border sm:pb-0 sm:pl-0",
-            "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom sm:data-[state=open]:slide-in-from-right sm:data-[state=closed]:slide-out-to-right duration-150 ease-out motion-reduce:animate-none"
+            "data-open:animate-in data-ending-style:animate-out data-open:slide-in-from-bottom data-ending-style:slide-out-to-bottom sm:data-open:slide-in-from-right sm:data-ending-style:slide-out-to-right duration-150 ease-out motion-reduce:animate-none"
           )}
         >
           <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border px-4 py-2.5">
@@ -73,7 +71,7 @@ function Drawer({
             </div>
           </div>
           <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain scroll-pb-6 [scrollbar-gutter:stable]">{children}</div>
-        </DialogPrimitive.Content>
+        </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );

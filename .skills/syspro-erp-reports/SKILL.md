@@ -105,7 +105,7 @@ npm run roles:normalize # migra perfis legados para os valores canônicos
 - **Cor só com significado:** `text-positivo` / `text-negativo` / `text-atencao` (tokens `--positivo/--negativo/--atencao`); sparkline é forma → sempre neutra; delta sempre com seta + valor do período anterior (`vs. X`).
 - **Gráficos só no Dashboard.** Relatório é tabular (Margem e Sazonalidade ficaram sem gráfico a pedido). Novo visual de tendência vira aba de Dashboard, não gráfico em relatório.
 - **Gráficos:** Recharts via `src/components/analytics/grafico.tsx` (`Sparkline`, `GraficoLinha` e `GraficoBarras` com drill-down por clique; barras com `LabelList` no valor e rótulo de categoria em 190px). `isAnimationActive={false}` para não piscar em atualização; grade só horizontal em `var(--linha)`.
-- **Stack decidida:** Recharts + Motion adotados; TanStack Table/Query postergados (ReportTable e `useConsulta` já cobrem); Kibo UI como referência de bloco, não dependência.
+- **Stack decidida:** Recharts e animações CSS com tw-animate-css; Motion removido. TanStack Table 9 sustenta ReportTable e TanStack Query 5 sustenta as consultas autenticadas; consolidar os wrappers existentes sem caches paralelos. Kibo UI como referência de bloco, não dependência.
 
 ## Cache de consulta cliente (`cache-consulta.ts` + `useConsulta`)
 - **Toda consulta pesada feita no cliente passa por `useConsulta`** (`src/lib/use-consulta.ts`): cache com TTL, dedupe de requisições simultâneas, `atualizar()` manual e chave por usuário/empresa/período. Não escreva `Map` local no componente nem `useEffect` + `fetch` solto.

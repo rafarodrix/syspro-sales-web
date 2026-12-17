@@ -26,11 +26,13 @@
     "skills:sync": "node tools/engineering/node_modules/@engineering-core/toolkit/bin/engineering.mjs sync",
     "skills:test": "node --test tools/engineering/consumer.test.mjs",
     "engineering:validate": "npm run skills:check && npm run skills:test",
-    "engineering:validate:full": "npm run engineering:validate && npm run check && npm run test:coverage:critical && npm run build && npm audit --omit=dev --audit-level=high",
+    "engineering:validate:full": "npm run engineering:validate && npm run ui:check && npm run check && npm run test:coverage:critical && npm run build && npm audit --omit=dev --audit-level=high",
     "groups:preflight": "tsx prisma/migrar-grupos.ts",
-    "groups:migrate": "tsx prisma/migrar-grupos.ts --apply"
+    "groups:migrate": "tsx prisma/migrar-grupos.ts --apply",
+    "ui:check": "node scripts/check-ui-legacy.mjs"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "@tanstack/react-query": "5.108.8",
@@ -44,7 +46,6 @@
     "lucide-react": "1.94.0",
     "next": "16.5.3",
     "next-themes": "^0.4.6",
-    "radix-ui": "1.9.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "recharts": "3.11.3",
@@ -75,7 +76,8 @@
     "esbuild@0.28.2": true,
     "unrs-resolver@1.12.2": true,
     "prisma@7.10.1": true,
-    "@prisma/engines@7.10.1": true
+    "@prisma/engines@7.10.1": true,
+    "core-js": false
   },
   "engines": {
     "node": ">=26.15.0 <27",

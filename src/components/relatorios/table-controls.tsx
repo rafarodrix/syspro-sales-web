@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Settings2 } from "lucide-react";
-import { Popover } from "radix-ui";
+import { Popover } from "@base-ui/react/popover";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { alternarColuna, moverColuna } from "@/lib/table-engine";
@@ -34,13 +34,12 @@ export function TableControls({ pronto, density, columns, visibleIds, onApply, o
 
   return (
     <Popover.Root open={open} onOpenChange={abrir}>
-      <Popover.Trigger asChild>
-        <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Preferências da tabela" disabled={!pronto}>
+      <Popover.Trigger render={<Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Preferências da tabela" disabled={!pronto}>
           <Settings2 className="size-3.5" aria-hidden /> <span className="hidden sm:inline">Visualização</span>
-        </Button>
-      </Popover.Trigger>
+        </Button>} />
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} collisionPadding={12} className="z-50 w-80 max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-md" aria-label="Preferências da tabela">
+        <Popover.Positioner align="end" sideOffset={6} collisionPadding={12} className="z-50">
+        <Popover.Popup className="z-50 w-80 max-w-[calc(100vw-2rem)] max-h-[var(--available-height)] overflow-y-auto rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-md" aria-label="Preferências da tabela">
           {draft && <div className="flex flex-col gap-3">
             <fieldset className="space-y-1">
               <legend className="text-xs text-muted-foreground">Densidade</legend>
@@ -74,7 +73,8 @@ export function TableControls({ pronto, density, columns, visibleIds, onApply, o
               <Button type="button" size="sm" disabled={!valido} onClick={()=>{if(valido&&draft){onApply(draft);abrir(false);}}}>Aplicar</Button>
             </div>
           </div>}
-        </Popover.Content>
+        </Popover.Popup>
+        </Popover.Positioner>
       </Popover.Portal>
     </Popover.Root>
   );

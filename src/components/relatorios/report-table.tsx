@@ -2,7 +2,7 @@
 
 import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTable, type RowData, functionalUpdate } from "@tanstack/react-table";
-import { reportFeatures, reportColumnDefs } from "@/lib/report-table-model";
+import { reportFeatures, reportColumnDefs, type ReportValueColumn } from "@/lib/report-table-model";
 import { createPortal } from "react-dom";
 import { ChevronDown, LayoutList, Table2 } from "lucide-react";
 import {
@@ -62,11 +62,9 @@ export function ReportTableFrame({
   );
 }
 
-export interface ReportColumn<T> {
-  id: string;
+export interface ReportColumn<T> extends ReportValueColumn<T> {
   header: ReactNode;
   cell: (row: T, index: number) => ReactNode;
-  value?: (row: T) => string | number | null | undefined;
   exportValue?: (row: T) => string | number;
   kind?: "name" | "number" | "currency" | "percent" | "date" | "month";
   className?: string;
@@ -164,8 +162,14 @@ export function ReportTable<T extends RowData>({
   const { sort, size, density, visibleColumnIds, ordemColunas, larguras } = preferencias.estado;
   const { chaveCarregada } = preferencias;
   const modoLista = listaDisponivel && preferencias.pronto && preferencias.estado.modoVisualizacao === "lista";
-  const setSort = (valor: typeof sort) => preferencias.atualizar("sort", valor);
-  const setSize = (valor: number) => preferencias.atualizar("size", valor);
+  const setSort = (valor: typeof sort) => {
+    preferencias.atualizar("sort", valor);
+    setPage(1);
+  };
+  const setSize = (valor: number) => {
+    preferencias.atualizar("size", tamanhoPaginaValido(valor));
+    setPage(1);
+  };
   const setLarguras = (valor: Record<string, number> | ((v: Record<string, number>) => Record<string, number>)) => preferencias.atualizar("larguras", valor);
   useEffect(() => {
     let vigente = true;
@@ -195,12 +199,11 @@ export function ReportTable<T extends RowData>({
     onSortingChange: updater => {
       const next = functionalUpdate(updater, sorting);
       setSort(next[0] ? { id: next[0].id, descending: next[0].desc } : null);
-      setPage(1);
     },
     onPaginationChange: updater => {
       const next = functionalUpdate(updater, paginationState);
-      setSize(tamanhoPaginaValido(next.pageSize));
-      setPage(next.pageSize !== recorte.tamanho ? 1 : next.pageIndex + 1);
+      if (next.pageSize !== recorte.tamanho) setSize(next.pageSize);
+      else setPage(next.pageIndex + 1);
     },
     onColumnOrderChange: updater => {
       preferencias.atualizar("ordemColunas", functionalUpdate(updater, ordemAtual));
@@ -314,11 +317,11 @@ export function ReportTable<T extends RowData>({
       )}
       {listaDisponivel && modoLista && <section aria-label={caption ?? `Lista de ${label}`} className="min-w-0">
         <div className="no-print flex flex-wrap items-center gap-2 pb-2">
-          <select disabled={!preferenciasProntas} aria-label="Ordenar lista por" className="min-h-11 min-w-0 max-w-full rounded-md border bg-background px-2 text-base sm:text-sm" value={sort && visibleColumns.some(c => c.id === sort.id && c.value) ? sort.id : ""} onChange={e => {setSort(e.target.value ? {id:e.target.value,descending:false} : null);setPage(1);}}>
+          <select disabled={!preferenciasProntas} aria-label="Ordenar lista por" className="min-h-11 min-w-0 max-w-full rounded-md border bg-background px-2 text-base sm:text-sm" value={sort && visibleColumns.some(c => c.id === sort.id && c.value) ? sort.id : ""} onChange={e => {setSort(e.target.value ? {id:e.target.value,descending:false} : null);}}>
             <option value="">Ordem padrão</option>
             {visibleColumns.filter(c => c.value).map(c => <option key={c.id} value={c.id}>{headerText(c.header)}</option>)}
           </select>
-          {sort && visibleColumns.some(c => c.id === sort.id && c.value) && <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => {setSort({...sort,descending:!sort.descending});setPage(1);}}>{sort.descending ? "Decrescente" : "Crescente"}</Button>}
+          {sort && visibleColumns.some(c => c.id === sort.id && c.value) && <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => {setSort({...sort,descending:!sort.descending});}}>{sort.descending ? "Decrescente" : "Crescente"}</Button>}
         </div>
         {rows.length ? <ul className="divide-y divide-linha">{rows.map((registro,rowIndex) => {
           const row = registro.original;
@@ -373,7 +376,6 @@ export function ReportTable<T extends RowData>({
                         descending:
                           sort?.id === column.id ? !sort.descending : false,
                       });
-                      setPage(1);
                     }}
                   >
                     {column.header}
@@ -562,10 +564,7 @@ export function ReportTable<T extends RowData>({
           itensPorPagina={size}
           onPaginaChange={setPage}
           disabled={chaveCarregada !== identidadePreferencia}
-          onItensPorPaginaChange={(value) => {
-            setSize(tamanhoPaginaValido(value));
-            setPage(1);
-          }}
+          onItensPorPaginaChange={setSize}
           labelItens={label}
         />
       ) : null}

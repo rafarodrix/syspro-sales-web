@@ -84,7 +84,10 @@ function AuthenticatedShell(props: AppShellProps) {
       window.location.replace(event.key === "syspro:session-revoked" ? "/login" : "/");
     };
     window.addEventListener("storage", revogar);
-    return () => window.removeEventListener("storage", revogar);
+    return () => {
+      window.removeEventListener("storage", revogar);
+      void client.cancelQueries();
+    };
   }, [client]);
   return <QueryClientProvider client={client}><ReportFavoritesProvider userId={props.userId} role={props.userRole}><AppShellContent {...props}/></ReportFavoritesProvider></QueryClientProvider>;
 }
