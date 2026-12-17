@@ -1,4 +1,6 @@
 "use client";
+
+import { prepararPesquisa } from "@/lib/global-search";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 
 import { ComparativoToggle } from "./comparativo-toggle";
@@ -78,9 +80,8 @@ export function AbaFornecedores({
   const somenteSemFornecedor = vendas.length > 0 && resumo.fornecedoresAtivos === 0;
 
   const filtradas = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    if (!termo) return linhas;
-    return linhas.filter((linha) => linha.fornecedor.toLowerCase().includes(termo));
+    const corresponde = prepararPesquisa(busca);
+    return linhas.filter(linha => corresponde([{valor:linha.fornecedor},{valor:linha.empresaNome}]));
   }, [linhas, busca]);
 
   const itensLista = useMemo(() => {
@@ -92,14 +93,8 @@ export function AbaFornecedores({
   }, [produtos]);
 
   const itensFiltrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    if (!termo) return itensLista;
-    return itensLista.filter(
-      (item) =>
-        item.produto.toLowerCase().includes(termo) ||
-        item.fornecedor.toLowerCase().includes(termo) ||
-        item.codigo.toLowerCase().includes(termo),
-    );
+    const corresponde = prepararPesquisa(busca);
+    return itensLista.filter(item => corresponde([{valor:item.produto},{valor:item.fornecedor},{valor:item.codigo,tipo:"codigo"}]));
   }, [itensLista, busca]);
 
   const fornecedoresClasseA = useMemo(

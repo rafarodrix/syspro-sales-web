@@ -61,10 +61,10 @@ export function AbaDepartamentos({
 
 
   const marcasConsolidadas = useMemo(() => visao === "marcas" ? analiseDepartamentos(vendas, v => v.produto_marca?.trim() || "Sem marca informada") : [], [vendas,visao]);
-  const marcas = useMemo(() => marcasConsolidadas.filter(m => prepararPesquisa(busca)([{valor:m.nome}])), [marcasConsolidadas,busca]);
+  const marcas = useMemo(() => { const corresponde = prepararPesquisa(busca); return marcasConsolidadas.filter(m => corresponde([{valor:m.nome}])); }, [marcasConsolidadas,busca]);
   const vendasEscopo = useMemo(()=> selecionado ? vendas.filter(v=> (selecionado.tipo==="marca" ? (v.produto_marca?.trim() || "Sem marca informada") : (v.produto_departamento?.trim() || "Sem departamento"))===selecionado.nome) : vendas,[vendas,selecionado]);
   const itensConsolidados = useMemo(()=>visao==="sintetico" ? consolidarProdutosVenda(vendasEscopo).sort((a,b)=>b.faturamento-a.faturamento) : [],[vendasEscopo,visao]);
-  const itensVisiveis = useMemo(()=> itensConsolidados.filter(p=>prepararPesquisa(busca)([p.codigo,p.id,p.produto,p.departamento,p.empresaNome,p.un].map(valor=>({valor})))),[itensConsolidados,busca]);
+  const itensVisiveis = useMemo(()=> { const corresponde = prepararPesquisa(busca); return itensConsolidados.filter(p=>corresponde([{valor:p.codigo,tipo:"codigo"},{valor:p.produto},{valor:p.departamento},{valor:p.empresaNome},{valor:p.un}])); },[itensConsolidados,busca]);
   const vendasAnaliticas = useMemo(()=>itemSelecionado ? vendasEscopo.filter(v=>identidadeItem(v)===itemSelecionado) : vendasEscopo,[vendasEscopo,itemSelecionado]);
   const abrir = (nome:string,tipo:"departamento"|"marca"="departamento") => {
     setSelecionado({tipo,nome});

@@ -1,4 +1,6 @@
 "use client";
+
+import { prepararPesquisa } from "@/lib/global-search";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 
 import { ComparativoToggle } from "./comparativo-toggle";
@@ -86,8 +88,8 @@ export function AbaCurvaABC({
   const contexto = useReportContext();
   const curvaFornecedor = useMemo(() => curvaAbcPorFornecedor(vendas, metrica), [vendas, metrica]);
   const fornecedoresFiltrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    return curvaFornecedor.itens.filter(item => (classe === "todas" || item.classe === classe) && (!termo || item.fornecedor.toLowerCase().includes(termo)));
+    const corresponde = prepararPesquisa(busca);
+    return curvaFornecedor.itens.filter(item => (classe === "todas" || item.classe === classe) && corresponde([{valor:item.fornecedor}]));
   }, [curvaFornecedor.itens, busca, classe]);
 
   const anteriorABC = useMemo(()=>comparacaoDisponivel && comparativo ? calcularCurvaABC(vendasAnteriores,metrica) : null,[comparacaoDisponivel,comparativo,vendasAnteriores,metrica]);
