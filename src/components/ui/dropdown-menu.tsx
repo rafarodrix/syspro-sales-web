@@ -60,6 +60,7 @@ function DropdownMenuItem({
   children,
   onSelect,
   onClick,
+  render,
   ...props
 }: Omit<React.ComponentProps<typeof DropdownMenuPrimitive.Item>, "onSelect"> & {
   inset?: boolean
@@ -69,7 +70,7 @@ function DropdownMenuItem({
 }) {
   return (
     <DropdownMenuPrimitive.Item
-      render={asChild ? React.Children.only(children) as React.ReactElement : props.render}
+      render={asChild ? React.Children.only(children) as React.ReactElement : render}
       onClick={event => { onClick?.(event); if (!event.defaultPrevented) onSelect?.() }}
       data-slot="dropdown-menu-item"
       data-inset={inset}
@@ -165,11 +166,11 @@ function DropdownMenuLabel({
   className,
   inset,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.GroupLabel> & {
+}: React.ComponentProps<"div"> & {
   inset?: boolean
 }) {
   return (
-    <DropdownMenuPrimitive.GroupLabel
+    <div
       data-slot="dropdown-menu-label"
       data-inset={inset}
       className={cn(
@@ -202,7 +203,7 @@ function DropdownMenuShortcut({
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "ml-auto text-xs tracking-widest text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground",
+        "ml-auto text-xs tracking-widest text-muted-foreground group-data-highlighted/dropdown-menu-item:text-accent-foreground",
         className
       )}
       {...props}
