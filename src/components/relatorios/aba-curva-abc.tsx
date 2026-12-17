@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { VisaoAbcXyz } from "./visao-abc-xyz";
 import { useReportContext } from "./report-context";
+import { Button } from "@/components/ui/button";
+import { calcularCurvaABC } from "@/lib/vendas";
 import { Factory, Package, Grid3X3 } from "lucide-react";
 
 import { ReportTable } from "./report-table";
@@ -28,6 +30,8 @@ import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { ReportViewSelector } from "./report-view-toggle";
 
 interface AbaCurvaABCProps {
+  empresaId: string;
+  vendasAnteriores?: VendaProduto[];
   relatorioABC: RelatorioCurvaABC;
   itensFiltrados: ItemCurvaABC[];
   busca: string;
@@ -54,6 +58,8 @@ const ROTULOS_METRICA: Record<MetricaCurvaABC, string> = {
 };
 
 export function AbaCurvaABC({
+  empresaId,
+  vendasAnteriores = [],
   relatorioABC,
   itensFiltrados,
   busca,
@@ -70,6 +76,7 @@ export function AbaCurvaABC({
   onMetricaChange,
   vendas = [],
 }: AbaCurvaABCProps) {
+  const [comparativo,setComparativo] = useState(false);
   const [visao, setVisao] = useState<"produto" | "fornecedor" | "xyz">("produto");
 
   const contexto = useReportContext();
@@ -79,6 +86,19 @@ export function AbaCurvaABC({
     return curvaFornecedor.itens.filter(item => (classe === "todas" || item.classe === classe) && (!termo || item.fornecedor.toLowerCase().includes(termo)));
   }, [curvaFornecedor.itens, busca, classe]);
 
+  const anteriorABC = useMemo(()=>comparacaoDisponivel && comparativo ? calcularCurvaABC(vendasAnteriores,metrica) : null,[comparacaoDisponivel,comparativo,vendasAnteriores,metrica]);
+  const anteriorFornecedor = useMemo(()=>comparacaoDisponivel && comparativo ? curvaAbcPorFornecedor(vendasAnteriores,metrica) : null,[comparacaoDisponivel,comparativo,vendasAnteriores,metrica]);
+  type LinhaClasse = { chave:string; nome:string; classe:string; valor:number; participacao:number };
+  const projetarProduto = (i:ItemCurvaABC):LinhaClasse => ({chave:i.chave ?? JSON.stringify([i.empresaId,i.id,i.un]),nome:[i.produto,i.codigoReferencia,i.empresaNome].filter(Boolean).join(" · "),classe:i.classe,valor:i.valorClassificacao,participacao:i.percentual});
+  const projetarFornecedor = (i:typeof curvaFornecedor.itens[number]):LinhaClasse => ({chave:i.fornecedor,nome:i.fornecedor,classe:i.classe,valor:i.valorClassificacao,participacao:i.percentual});
+  const atual = visao==="produto"?relatorioABC.itens.map(projetarProduto):curvaFornecedor.itens.map(projetarFornecedor);
+  const anterior = visao==="produto"?(anteriorABC?.itens??[]).map(projetarProduto):(anteriorFornecedor?.itens??[]).map(projetarFornecedor);
+  const mapaAtual=new Map(atual.map(i=>[i.chave,i]));
+  const mapaAnterior=new Map(anterior.map(i=>[i.chave,i]));
+  const linhasComparativas = [...new Set([...mapaAtual.keys(),...mapaAnterior.keys()])].map(chave=>{
+    const a=mapaAtual.get(chave),b=mapaAnterior.get(chave);
+    return {chave,nome:a?.nome??b?.nome??"",atual:a?.classe??null,anterior:b?.classe??null,valorAtual:a?.valor??0,valorAnterior:b?.valor??0,deltaParticipacao:(a?.participacao??0)-(b?.participacao??0),movimento:!b?"Só no atual":!a?"Só no anterior":a.classe===b.classe?"Manteve":a.classe<b.classe?"Subiu":"Caiu"};
+  }).filter(i=>(classe==="todas"||(i.atual??i.anterior)===classe)&&i.nome.toLowerCase().includes(busca.trim().toLowerCase()));
   const produto = visao === "produto";
   const top10 = produto ? concentracaoTop10 : curvaFornecedor.concentracaoTop10;
   const top20 = produto ? concentracaoTop20 : curvaFornecedor.concentracaoTop20;
@@ -96,7 +116,7 @@ export function AbaCurvaABC({
   return (
     <ReportVisaoProvider>
       <div className="flex flex-col gap-4">
-        <ReportBarraVisao>
+        <ReportBarraVisao controlesDireita={visao!=="xyz"?<Button size="sm" variant={comparativo?"secondary":"outline"} aria-pressed={comparativo} onClick={()=>setComparativo(v=>!v)}>Comparativo</Button>:null}>
           <ReportViewSelector
             view={visao}
             options={[
@@ -120,7 +140,15 @@ export function AbaCurvaABC({
           />}
         </DataFilterBar>
 
-        {visao === "xyz" ? (contexto ? <VisaoAbcXyz vendas={vendas} periodo={contexto.contexto.periodo} busca={busca} classe={classe} onClasseChange={onClasseChange}/> : <p>Período indisponível.</p>) : visao === "produto" ? (
+        {visao === "xyz" ? (contexto ? <VisaoAbcXyz empresaId={empresaId} periodo={contexto.contexto.periodo} busca={busca} classe={classe} onClasseChange={onClasseChange}/> : <p>Período indisponível.</p>) : comparativo ? (comparacaoDisponivel ? <ReportTable caption="Evolução das classes ABC" preferenceId={`abc-comparativo-${visao}-${metrica}`} data={linhasComparativas} rowKey={i=>i.chave} exportObservacoes={`Classificação por ${ROTULOS_METRICA[metrica]} em cada período completo, antes dos filtros. Classe filtrada pela atual ou anterior quando ausente.`} columns={[
+{id:"nome",header:"Item",kind:"name",value:i=>i.nome,cell:i=>i.nome},
+{id:"anterior",header:"Classe anterior",value:i=>i.anterior,cell:i=>i.anterior??"—"},
+{id:"atual",header:"Classe atual",value:i=>i.atual,cell:i=>i.atual??"—"},
+{id:"movimento",header:"Evolução",value:i=>i.movimento,cell:i=>i.movimento},
+{id:"valorAnterior",header:"Valor anterior",kind:metrica==="quantidade"?"number":"currency",value:i=>i.valorAnterior,cell:i=>metrica==="quantidade"?formatarNumero(i.valorAnterior,2):formatarMoeda(i.valorAnterior)},
+{id:"valorAtual",header:"Valor atual",kind:metrica==="quantidade"?"number":"currency",value:i=>i.valorAtual,cell:i=>metrica==="quantidade"?formatarNumero(i.valorAtual,2):formatarMoeda(i.valorAtual)},
+{id:"participacao",header:"Δ participação (p.p.)",kind:"number",value:i=>i.deltaParticipacao,cell:i=>formatarNumero(i.deltaParticipacao,1)}
+]}/> : <p role="status">Consulte um período comparativo para visualizar a evolução das classes.</p>) : visao === "produto" ? (
           <>
             <ReportTable
               caption="Curva ABC de produtos"
@@ -301,7 +329,7 @@ export function AbaCurvaABC({
 
           </>
         )}
-        {visao !== "xyz" && <ReportDiagnostics tema="Período completo · classificação selecionada" metricas={metricas} crescimento={produto ? contribuicao?.crescimento : undefined} queda={produto ? contribuicao?.queda : undefined} />}
+        {visao !== "xyz" && !comparativo && <ReportDiagnostics tema="Período completo · classificação selecionada" metricas={metricas} crescimento={produto ? contribuicao?.crescimento : undefined} queda={produto ? contribuicao?.queda : undefined} />}
       </div>
     </ReportVisaoProvider>
   );
