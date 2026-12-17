@@ -16,7 +16,7 @@ import type { ItemDepartamentoAnalise, ProdutoConsolidado } from "@/lib/vendas";
 import type { ItemDimensaoFaturamento } from "@/lib/comparativo-dimensao";
 
 function dimensaoComparavel(d: ItemDepartamentoAnalise): ItemDimensaoFaturamento {
-  return { nome:d.nome, faturamento:d.faturamento, faturamentoComCusto:d.faturamentoComCusto, metricas:{ cobertura:d.coberturaCusto, pedidos:d.pedidos, ticket:d.pedidos > 0 ? d.ticketMedio : null, lucro:d.coberturaCusto > 0 ? d.lucroBruto : null, margem:d.coberturaCusto > 0 ? d.margemBruta : null } };
+  return { nome:d.nome, faturamento:d.faturamento, faturamentoComCusto:d.faturamentoComCusto, documentos:d.documentos, metricas:{ cobertura:d.coberturaCusto, pedidos:d.pedidos, ticket:d.pedidos > 0 ? d.ticketMedio : null, lucro:d.coberturaCusto > 0 ? d.lucroBruto : null, margem:d.coberturaCusto > 0 ? d.margemBruta : null } };
 }
 function produtoComparavel(p: ProdutoConsolidado): ItemDimensaoFaturamento & { busca:string } {
   return { chave:p.chave, nome:[p.produto || "Sem descrição", p.codigo || p.id, p.un, p.empresaNome].filter(Boolean).join(" · "), busca:[p.codigo,p.id,p.produto,p.departamento,p.empresaNome].filter(Boolean).join(" "), faturamento:p.faturamento, faturamentoComCusto:p.faturamentoComCusto, metricas:{ cobertura:p.coberturaCusto, quantidade:p.quantidade, lucro:p.coberturaCusto > 0 ? p.lucroBruto : null, margem:p.coberturaCusto > 0 ? p.margemBruta : null } };
