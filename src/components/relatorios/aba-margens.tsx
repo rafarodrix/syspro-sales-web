@@ -8,7 +8,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FeedbackState } from "@/components/feedback-state";
-import { ActionMetricCard } from "@/components/analytics/action-metric-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EstoqueProduto360 } from "./estoque-produto-360";
 import { SimuladorPreco } from "./simulador-preco";
@@ -31,9 +30,9 @@ import { FiltroRelatorio } from "./filtro-relatorio";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { ReportMetricStrip } from "./report-toolbar";
 import { ReportViewSelector } from "./report-view-toggle";
-import { LayoutList, Layers, PieChart } from "lucide-react";
+import { LayoutList, PieChart } from "lucide-react";
 
-type VisaoMargem = "produto" | "curva" | "faixa";
+type VisaoMargem = "produto" | "faixa";
 
 type SituacaoMargem = "todas" | "negativa" | "baixa" | "saudavel" | "sem-custo";
 
@@ -167,7 +166,6 @@ export function AbaMargens({
       view={visao}
       options={[
         { value: "produto", label: "Itens", icon: LayoutList },
-        { value: "curva", label: "Curva ABC", icon: Layers },
         { value: "faixa", label: "Faixas de margem", icon: PieChart },
       ]}
       onViewChange={(proxima) => setVisao(proxima as VisaoMargem)}
@@ -179,34 +177,14 @@ export function AbaMargens({
     <div className="space-y-4">
       <ReportBarraVisao controlesDireita={visao==="produto"?<ComparativoToggle ativo={comparativo} onChange={setComparativo}/>:null}>{seletorVisao}</ReportBarraVisao>
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <ActionMetricCard
-          titulo="Venda total"
-          valor={formatarMoeda(resumo.faturamentoAntesEdv)}
-        />
-        <ActionMetricCard
-          titulo="Devoluções de venda"
-          valor={formatarMoeda(resumo.devolucoesEdv)}
-        />
-        <ActionMetricCard
-          titulo="Vendas líquidas"
-          valor={formatarMoeda(resumo.faturamentoDepoisEdv)}
-          descricao="Venda total − devoluções."
-        />
-        <ActionMetricCard
-          titulo="Lucro após devoluções"
-          valor={temCusto ? formatarMoeda(resumo.lucroDepoisEdv) : "—"}
-          descricao={temCusto ? `Cobertura de custo: ${formatarPercentual(resumo.coberturaCusto, 1)}` : "Custos não informados."}
-        />
-      </div>
-
       <ReportMetricStrip items={[
+        { label: "Vendas líquidas", value: formatarMoeda(resumo.faturamentoDepoisEdv) },
+        { label: "Lucro após devoluções", value: temCusto ? formatarMoeda(resumo.lucroDepoisEdv) : "—" },
         { label: "Margem após devoluções", rastreabilidade: rastrearMargemEdv("margemAposEdv", resumo, temCusto, contextoTrace), value: resumo.faturamentoComCustoDepoisEdv > 0 ? formatarPercentual(resumo.margemDepoisEdv, 1) : "—" },
-        { label: "Impacto no lucro", rastreabilidade: rastrearMargemEdv("impactoLucroEdv", resumo, temCusto, contextoTrace), value: temCusto ? formatarMoeda(resumo.impactoLucroEdv) : "—", attention: resumo.impactoLucroEdv < 0 },
-        { label: "Margem negativa", value: `${formatarNumero(resumo.produtosMargemNegativa, 0)} produto(s)` },
-        { label: "Sem custo informado", value: formatarMoeda(resumo.faturamentoSemCusto) },
+        { label: "Devoluções de venda", value: formatarMoeda(resumo.devolucoesEdv) },
       ]} />
-
+      {dados.itens.some(item => item.lucroDepoisEdv === null) && <p role="status" className="text-xs text-muted-foreground">Há produtos sem custo de reposição; lucro e margem consideram somente os produtos com custo conhecido.</p>}
+      {resumo.produtosMargemNegativa > 0 && <p className="text-xs text-negativo">{formatarNumero(resumo.produtosMargemNegativa, 0)} produto(s) com margem negativa.</p>}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <p>{itens.length} de {dados.itens.length} produto(s) no universo analisado.</p>
         <p className="flex items-center gap-2">
@@ -245,13 +223,13 @@ export function AbaMargens({
           onChange={(valor) => setSituacao(valor as SituacaoMargem)}
         />
         <FiltroRelatorio
-          rotulo="Curva ABC"
+          rotulo="Curva ABC por demanda líquida"
           valor={curva}
           opcoes={[
-            { valor: "todas", rotulo: "Todas as curvas" },
-            { valor: "A", rotulo: "Curva A" },
-            { valor: "B", rotulo: "Curva B" },
-            { valor: "C", rotulo: "Curva C" },
+            { valor: "todas", rotulo: "Demanda: todas as classes" },
+            { valor: "A", rotulo: "Demanda: A" },
+            { valor: "B", rotulo: "Demanda: B" },
+            { valor: "C", rotulo: "Demanda: C" },
           ]}
           onChange={(valor) => setCurva(valor as "todas" | "A" | "B" | "C")}
         />
@@ -281,22 +259,22 @@ export function AbaMargens({
         />
       ) : (
       <ReportTable<LinhaAgregadaMargem>
-        caption={visao === "curva" ? "Margem por curva ABC" : "Margem por faixa de margem"}
+        caption="Margem por faixa de margem"
         label="faixas"
         data={agregado}
         rowKey={(linha) => linha.chave}
         stickyFirst
         columns={[
-          { id: "grupo", header: <>{visao === "curva" ? "Curva" : "Faixa"}</>, kind: "name", value: (linha) => linha.rotulo, cell: (linha) => <span className="font-medium">{linha.rotulo}</span> },
+          { id: "grupo", header: <>Faixa</>, kind: "name", value: (linha) => linha.rotulo, cell: (linha) => <span className="font-medium">{linha.rotulo}</span> },
           { id: "produtos", header: <>Produtos</>, kind: "number", value: (linha) => linha.produtos, cell: (linha) => <>{formatarNumero(linha.produtos, 0)}</> },
           { id: "vendaTotal", header: <>Venda total</>, kind: "currency", value: (linha) => linha.vendaTotal, cell: (linha) => <>{formatarMoeda(linha.vendaTotal)}</> },
           { id: "devolucoes", header: <>Devoluções de venda</>, kind: "currency", value: (linha) => linha.devolucoes, cell: (linha) => <>{formatarMoeda(linha.devolucoes)}</> },
           { id: "vendaLiquida", header: <>Vendas líquidas</>, kind: "currency", value: (linha) => linha.vendaLiquida, cell: (linha) => <>{formatarMoeda(linha.vendaLiquida)}</> },
-          { id: "lucro", header: <span title="Lucro bruto após as devoluções">Lucro líq.</span>, kind: "currency", value: (linha) => linha.lucro, cell: (linha) => <span className={linha.lucro < 0 ? "font-semibold text-negativo" : ""}>{formatarMoeda(linha.lucro)}</span> },
+          { id: "lucro", header: <span title="Lucro bruto após as devoluções">Lucro líq.</span>, kind: "currency", value: (linha) => linha.lucro, cell: (linha) => <span className={linha.lucro !== null && linha.lucro < 0 ? "font-semibold text-negativo" : ""}>{linha.lucro === null ? "—" : formatarMoeda(linha.lucro)}</span> },
           { id: "margem", header: <>Margem</>, kind: "percent", value: (linha) => linha.margem, cell: (linha) => <span className={linha.margem !== null && linha.margem < 0 ? "font-semibold text-negativo" : ""}>{linha.margem === null ? "—" : formatarPercentual(linha.margem, 1)}</span> },
         ]}
         resumo={(linhas) => ({
-          label: `${formatarNumero(linhas.length, 0)} ${visao === "curva" ? "curvas" : "faixas"}`,
+          label: `${formatarNumero(linhas.length, 0)} faixas`,
           itens: [
             { rotulo: "Venda total", valor: formatarMoeda(linhas.reduce((t, l) => t + l.vendaTotal, 0)) },
             { rotulo: "Vendas líquidas", valor: formatarMoeda(linhas.reduce((t, l) => t + l.vendaLiquida, 0)) },
