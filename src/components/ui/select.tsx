@@ -8,8 +8,6 @@ import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
 function Select({ onValueChange, ...props }: Omit<SelectPrimitive.Root.Props<string, false>, "onValueChange"> & { onValueChange?: (value: string) => void }) {
   return <SelectPrimitive.Root {...props} onValueChange={value => { if (value !== null) onValueChange?.(value) }} />
-}: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
 }
 
 function SelectGroup({
