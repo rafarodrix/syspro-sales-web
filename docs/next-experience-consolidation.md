@@ -97,3 +97,12 @@ Inventariar consumidores de SearchToolbar, DataFilterBar, ReportToolbar, ReportT
 - PWA04/07/11: verificação do worker ao retornar/online, contexto Query separado por empresa, compartilhamento XLSX analítico. Cache offline público preservado. Testes de duas abas e troca de sessão pendentes.
 - CORE01: toolkit fixado em 09d0402dd9de64b7ff2968612562ed9393af2bcf; main Core observada adba0cbf9ab63093b3ff82dd1cfe3fd6d98bbf3e. Não atualizar pin/lockfile antes de qualificar diferenças e consumidores.
 - Todos os itens ainda sujeitos a homologação; nenhum merge ou deploy.
+
+### Fechamento ampliado — revisão 17/12
+- FINALUI01–05: disclosure responsivo da consulta principal em Relatórios; ações agrupadas no ReportTable; lista também em composição e comparativo. Resumo aplicado existente preservado; auditoria das demais telas pendente.
+- FINALUI07: compactação dos gráficos avançados 360 e contenção das tabelas de apoio, sem alterações nas métricas.
+- FINALPWA02: sinal de logout entre abas e limpeza de cache; exige testes de múltiplas abas e sessão expirada.
+- FINALPERF01: carregamento eager dos logos no login; medir LCP e revisar duplicação por tema antes de fechar.
+- FINALCORE01: comparação 09d0402...adba0cb indica 22 commits à frente, 10 arquivos alterados, concentrados em ferramentas de adoção, verificação e qualidade. Pin e lockfile preservados até qualificação local. Não declarar sincronizado.
+- FINALUI06: identificar e unificar favoritos da tela de relatório e atalhos locais antes de persistência no servidor; não criar mais um armazenamento paralelo.
+- FINALUI08, FINALPWA01/03 e FINALPERF02 permanecem abertos para auditoria e implementação. Nenhuma homologação executada.
