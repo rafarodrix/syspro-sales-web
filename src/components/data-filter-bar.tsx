@@ -25,7 +25,7 @@ export function DataFilterBar({
 }: DataFilterBarProps) {
   return (
     <SearchToolbar rotulo="Busca e filtros dos resultados" filtros={<>
-      <div className="relative min-w-0 flex-1 basis-full sm:basis-56">
+      <div className="relative min-w-0 flex-1 basis-32 sm:basis-56">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
           type="search"
@@ -50,7 +50,7 @@ export function DataFilterBar({
       {children}
       {temFiltrosAtivos && onLimpar && (
         <Button type="button" variant="ghost" size="sm" className="min-h-11 text-sm text-muted-foreground hover:text-foreground sm:min-h-9" onClick={onLimpar} aria-label="Limpar filtros" title="Limpar filtros">
-          Limpar
+          <X className="size-4 sm:hidden" aria-hidden /><span className="hidden sm:inline">Limpar</span>
         </Button>
       )}
     </>} />

@@ -68,11 +68,13 @@ function ExportDropdownSession({
           variant="outline"
           size="sm"
           disabled={disabled || loading || gerando}
+          aria-label={gerando ? "Gerando PDF..." : label}
+          title={label}
           className="min-h-11 gap-1.5 text-xs font-medium sm:min-h-9"
         >
           <Download className="size-3.5 text-muted-foreground" aria-hidden />
-          <span>{gerando ? "Gerando PDF..." : label}</span>
-          <ChevronDown className="size-3 text-muted-foreground opacity-70 ml-0.5" />
+          <span className={gerando ? "inline" : "hidden sm:inline"}>{gerando ? "Gerando PDF..." : label}</span>
+          <ChevronDown aria-hidden className="hidden size-3 text-muted-foreground opacity-70 ml-0.5 sm:inline" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56 max-w-[calc(100vw_-_2rem)]">

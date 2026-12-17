@@ -36,7 +36,7 @@ export function TableControls({ pronto, density, columns, visibleIds, onApply, o
     <Popover.Root open={open} onOpenChange={abrir}>
       <Popover.Trigger asChild>
         <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 text-xs" aria-label="Preferências da tabela" disabled={!pronto}>
-          <Settings2 className="size-3.5" aria-hidden /> Visualização
+          <Settings2 className="size-3.5" aria-hidden /> <span className="hidden sm:inline">Visualização</span>
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
