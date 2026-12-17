@@ -1133,6 +1133,9 @@ export function RelatoriosView({
                   <AbaFornecedores
                     key={`${periodoConsultado.inicial}-${periodoConsultado.final}`}
                     vendas={vendas}
+                    vendasAnteriores={vendasAnteriores}
+                    comparacaoDisponivel={comparacaoDisponivel}
+                    rotuloPeriodoAnterior={rotuloPeriodoAnterior}
                     periodo={periodoConsultado}
                   />
                 )}
