@@ -26,6 +26,7 @@ import { useReportContext } from "./report-context";
 import { chaveConsulta } from "@/lib/query-key";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import { useConsulta } from "@/lib/use-consulta";
+import { VisaoComparativoDimensao } from "./visao-comparativo-dimensao";
 import { ReportTable } from "./report-table";
 import { FiltroRelatorio } from "./filtro-relatorio";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
@@ -40,6 +41,7 @@ type SituacaoMargem = "todas" | "negativa" | "baixa" | "saudavel" | "sem-custo";
 export function AbaMargens({
   empresaId,
   periodo,
+  periodoAnterior,
   busca,
   onBuscaChange,
   situacaoInicial,
@@ -47,6 +49,7 @@ export function AbaMargens({
 }: {
   empresaId: string;
   periodo: Periodo;
+  periodoAnterior?: Periodo | null;
   busca: string;
   onBuscaChange: (valor: string) => void;
   situacaoInicial?: string;
@@ -90,6 +93,16 @@ export function AbaMargens({
     usuarioId,
   });
 
+  const [comparativo,setComparativo] = useState(false);
+  const inicioAnterior = periodoAnterior?.inicial;
+  const fimAnterior = periodoAnterior?.final;
+  const buscarAnterior = useCallback(async (forcarAtualizacao: boolean, signal?: AbortSignal) => {
+    const resposta = await fetch("/api/relatorios/margens", {method:"POST",cache:"no-store",signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({empresaId,dtInicial:inicioAnterior,dtFinal:fimAnterior,forcarAtualizacao})});
+    const json = await resposta.json() as AnaliseMargens & {error?:string};
+    if(!resposta.ok || !Array.isArray(json.itens) || !json.resumo || !Number.isFinite(json.resumo.faturamentoDepoisEdv) || !Number.isFinite(Date.parse(json.consultadoEm))) throw new Error(json.error || "Falha na consulta de margens anterior.");
+    return json;
+  },[empresaId,inicioAnterior,fimAnterior]);
+  const anterior = useConsulta<AnaliseMargens>({chave:chaveConsulta({relatorio:"margens",usuario:usuarioId,empresa:empresaId,inicial:inicioAnterior ?? "",final:fimAnterior ?? ""}),buscar:buscarAnterior,habilitado:Boolean(comparativo && empresaId && inicioAnterior && fimAnterior),usuarioId});
   const [visao, setVisao] = useState<VisaoMargem>("produto");
   const [produtoChave, setProdutoChave] = useState<string | null>(null);
   const produtoSelecionado = dados?.itens.find(item => JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]) === produtoChave);
@@ -108,9 +121,9 @@ export function AbaMargens({
     window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
   }, [situacao]);
 
-  const itens = useMemo(() => {
+  const filtrar = useCallback((base: ItemAnaliseMargem[]) => {
     const termo = busca.trim().toLocaleLowerCase("pt-BR");
-    const filtrados = (dados?.itens ?? []).filter((item) => {
+    const filtrados = base.filter((item) => {
       if (curva !== "todas" && item.curva !== curva) return false;
       if (situacao === "sem-custo" && item.custoReposicaoMedio !== null) return false;
       if (situacao === "negativa" && !(item.margemDepoisEdv !== null && item.margemDepoisEdv < 0)) return false;
@@ -121,7 +134,10 @@ export function AbaMargens({
         .some((valor) => String(valor ?? "").toLocaleLowerCase("pt-BR").includes(termo));
     });
     return ordenarItensMargem(filtrados, ordenacao);
-  }, [busca, curva, dados?.itens, ordenacao, situacao]);
+  }, [busca, curva, ordenacao, situacao]);
+  const itens = useMemo(()=>filtrar(dados?.itens ?? []),[filtrar,dados?.itens]);
+  const itensAnteriores = useMemo(()=>filtrar(anterior.dados?.itens ?? []),[filtrar,anterior.dados?.itens]);
+  const projetar = (item:ItemAnaliseMargem) => ({chave:JSON.stringify([item.empresaId,item.produtoId ?? item.codigo,item.unidade]),nome:[item.produto,item.codigo,item.empresaNome,item.unidade].filter(Boolean).join(" · "),faturamento:item.valorVendido-item.valorDevolvido,metricas:{lucro:item.lucroDepoisEdv,margem:item.margemDepoisEdv}});
 
   const agregado = useMemo(
     () => (visao === "produto" ? [] : agregarMargens(itens, visao)),
@@ -166,7 +182,7 @@ export function AbaMargens({
   return (
     <ReportVisaoProvider>
     <div className="space-y-4">
-      <ReportBarraVisao>{seletorVisao}</ReportBarraVisao>
+      <ReportBarraVisao controlesDireita={visao==="produto"?<Button type="button" size="sm" variant={comparativo?"secondary":"outline"} aria-pressed={comparativo} onClick={()=>setComparativo(v=>!v)}>Comparativo</Button>:null}>{seletorVisao}</ReportBarraVisao>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <ActionMetricCard
@@ -255,7 +271,7 @@ export function AbaMargens({
         />
       </DataFilterBar>
 
-      {visao === "produto" ? (
+      {visao === "produto" && comparativo ? (anterior.erro ? <FeedbackState variant="error" title="Falha no comparativo de margens" description={anterior.erro} onRetry={anterior.atualizar}/> : anterior.carregando || anterior.atualizando ? <p role="status">Consultando margens do período anterior…</p> : <VisaoComparativoDimensao rotuloDimensao="Produto" itensAtuais={itens.map(projetar)} itensAnteriores={itensAnteriores.map(projetar)} comparacaoDisponivel={Boolean(anterior.dados && periodoAnterior)} rotuloPeriodoAnterior={periodoAnterior ? `${periodoAnterior.inicial} a ${periodoAnterior.final}` : undefined} metricas={["lucro","margem"]}/>) : visao === "produto" ? (
         <ReportTable<ItemAnaliseMargem>
           caption="Margem por produto antes e depois das devoluções"
               hiddenColumnIds={["impacto"]}
