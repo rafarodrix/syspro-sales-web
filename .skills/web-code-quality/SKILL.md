@@ -1,11 +1,11 @@
 ---
 name: web-code-quality
-description: Use para o fluxo de desenvolvimento e fronteiras Next.js/TypeScript/Prisma do SysproERP Reports.
+description: Use para alterações nas fronteiras locais de código, rotas, autorização e persistência do Reports; não para metodologia genérica ou execução isolada de testes.
 ---
 
 # Desenvolvimento Reports
 
-Para metodologia geral, consultar [arquitetura](../engineering-governance/references/architecture.md), [evidências](../engineering-quality/references/evidence.md) e [contrato API](../engineering-quality/templates/api-contract.md).
+Metodologia transversal pertence às skills gerenciadas; selecionar arquitetura somente quando houver decisão de fronteira e Quality para implementação. Para alteração de API, aplicar [contrato API](../engineering-quality/templates/api-contract.md).
 
 ## Fronteiras locais
 - Tela: app/<rota>/page.tsx (Server Component); interação: components/<nome>-client.tsx.
