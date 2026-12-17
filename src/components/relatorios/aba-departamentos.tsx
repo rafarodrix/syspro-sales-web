@@ -22,6 +22,7 @@ import { FiltroRelatorio } from "./filtro-relatorio";
 
 export function AbaDepartamentos({
   vendas,
+  vendasAnteriores = [],
   empresaId,
   contexto,
   deptosFiltrados,
@@ -32,6 +33,7 @@ export function AbaDepartamentos({
   rotuloPeriodoAnterior,
 }: {
   vendas: VendaProduto[];
+  vendasAnteriores?: VendaProduto[];
   empresaId: string;
   contexto: ContextoExportacao;
   busca: string;
@@ -41,7 +43,8 @@ export function AbaDepartamentos({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao, setVisao] = useState<"departamentos" | "sintetico" | "comparativo" | "analitico" | "marcas">("sintetico");
+  const [visao, setVisao] = useState<"departamentos" | "sintetico" | "analitico" | "marcas">("sintetico");
+  const [comparativo, setComparativo] = useState(false);
   const [selecionado, setSelecionado] = useState<{tipo:"departamento"|"marca";nome:string} | null>(null);
   const [itemSelecionado,setItemSelecionado] = useState<string|null>(null);
   const [ordenacao, setOrdenacao] = useState<"faturamento" | "desconto" | "margem" | "produtos">("faturamento");
@@ -72,6 +75,17 @@ export function AbaDepartamentos({
     onBuscaChange("");
     setVisao("sintetico");
   };
+  const comparavel = visao !== "analitico";
+  const comparar = comparavel && comparativo;
+  const dimensao = visao === "marcas" ? "Marca" : visao === "departamentos" ? "Departamento" : "Produto";
+  const itensAnteriores = useMemo(() => {
+    if (!comparar || !comparacaoDisponivel) return [];
+    if (visao === "departamentos") return deptosAnteriores.map(d => ({nome:d.nome,faturamento:d.faturamento}));
+    if (visao === "marcas") return analiseDepartamentos(vendasAnteriores, v => v.produto_marca?.trim() || "Sem marca informada").map(d => ({nome:d.nome,faturamento:d.faturamento}));
+    const escopo = selecionado ? vendasAnteriores.filter(v => (selecionado.tipo === "marca" ? (v.produto_marca?.trim() || "Sem marca informada") : (v.produto_departamento?.trim() || "Sem departamento")) === selecionado.nome) : vendasAnteriores;
+    return consolidarProdutosVenda(escopo).map(p => ({ chave:p.chave, nome:p.produto || "Sem descrição", busca:[p.codigo,p.id,p.produto,p.departamento,p.empresaNome].filter(Boolean).join(" "), faturamento:p.faturamento }));
+  }, [comparar,comparacaoDisponivel,visao,deptosAnteriores,vendasAnteriores,selecionado]);
+  const itensAtuais = visao === "departamentos" ? deptosFiltrados.map(d => ({nome:d.nome,faturamento:d.faturamento})) : visao === "marcas" ? marcas.map(d => ({nome:d.nome,faturamento:d.faturamento})) : itensVisiveis.map(p => ({chave:p.chave,nome:p.produto || "Sem descrição",busca:[p.codigo,p.id,p.produto,p.departamento,p.empresaNome].filter(Boolean).join(" "),faturamento:p.faturamento}));
   const seletorVisao = (
       <ReportViewSelector
         view={visao}
@@ -80,7 +94,6 @@ export function AbaDepartamentos({
           { value: "analitico", label: "Analítico", icon: FileText },
           { value: "departamentos", label: "Departamentos", icon: LayoutList },
           { value: "marcas", label: "Marcas", icon: LayoutList },
-          { value: "comparativo", label: "Comparativo", icon: ArrowLeftRight },
         ]}
         onViewChange={(novaVisao) => {
           setSelecionado(null);
@@ -92,8 +105,7 @@ export function AbaDepartamentos({
   );
 
   const barraVisao = (
-    <ReportBarraVisao
-    >
+    <ReportBarraVisao controlesDireita={comparavel ? <Button type="button" size="sm" variant={comparativo ? "secondary" : "outline"} className="min-h-11 sm:min-h-9" aria-pressed={comparativo} onClick={() => setComparativo(v => !v)}><ArrowLeftRight aria-hidden className="size-4"/> Comparativo</Button> : null}>
       {seletorVisao}
     </ReportBarraVisao>
   );
@@ -102,8 +114,8 @@ export function AbaDepartamentos({
     <ReportVisaoProvider>
     <div className="space-y-4">
       {barraVisao}
-      {visao !== "analitico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder={visao==="marcas"?"Marca":visao==="departamentos"||visao==="comparativo"?"Departamento":"Produto, código ou empresa"} temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
-{visao === "departamentos" ? (
+      {visao !== "analitico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder={visao==="marcas"?"Marca":visao==="departamentos"?"Departamento":"Produto, código ou empresa"} temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+{visao === "departamentos" && !comparar ? (
         <>
       <FiltroRelatorio
         rotulo="Ordenar departamentos"
@@ -121,7 +133,7 @@ export function AbaDepartamentos({
       </DataFilterBar>}
 
       {visao === "analitico" && <>{itemSelecionado && <Button size="sm" variant="secondary" onClick={()=>setItemSelecionado(null)}>Produto selecionado ×</Button>}<VisaoParticipantes key={itemSelecionado??"todos"} detalhamentoDireto={Boolean(itemSelecionado)} vendas={vendasAnaliticas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/></>}
-      {visao === "marcas" && <ReportTable caption="Marcas" data={marcas} rowKey={m=>m.nome} columns={[
+      {visao === "marcas" && !comparar && <ReportTable caption="Marcas" data={marcas} rowKey={m=>m.nome} columns={[
         {id:"marca",header:"Marca",kind:"name",value:m=>m.nome,cell:m=><button type="button" className="hover:underline" onClick={()=>abrir(m.nome,"marca")}>{m.nome}</button>},
         {id:"produtos",header:"Produtos",kind:"number",value:m=>m.quantidadeProdutosDistintos,cell:m=>formatarNumero(m.quantidadeProdutosDistintos,0)},
         {id:"pedidos",header:"Pedidos / NF",kind:"number",value:m=>m.pedidos,cell:m=>formatarNumero(m.pedidos,0)},
@@ -129,17 +141,16 @@ export function AbaDepartamentos({
         {id:"margem",header:"Margem",kind:"percent",value:m=>m.coberturaCusto>0?m.margemBruta:null,cell:m=>m.coberturaCusto>0?formatarPercentual(m.margemBruta,1):"—"},
         {id:"participacao",header:"Participação",kind:"percent",value:m=>m.percentual,cell:m=>formatarPercentual(m.percentual,1)}
       ]}/>}
-      {visao === "comparativo" ? (
-        <VisaoComparativoDimensao
-          rotuloDimensao="Departamento"
-          itensAtuais={deptosFiltrados.map((dep) => ({ nome: dep.nome, faturamento: dep.faturamento }))}
-          itensAnteriores={deptosAnteriores.filter(dep => !busca.trim() || dep.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))).map((dep) => ({ nome: dep.nome, faturamento: dep.faturamento }))}
+      {comparar && <VisaoComparativoDimensao
+          key={visao}
+          rotuloDimensao={dimensao}
+          itensAtuais={itensAtuais}
+          itensAnteriores={itensAnteriores.filter(item => !busca.trim() || (("busca" in item ? item.busca : item.nome) || "").toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR")))}
           comparacaoDisponivel={comparacaoDisponivel}
           rotuloPeriodoAnterior={rotuloPeriodoAnterior}
-        />
-      ) : null}
+        />}
 
-      {visao === "sintetico" ? (
+      {!comparar && visao === "sintetico" ? (
         <>
           {selecionado ? (
             <Button
@@ -206,7 +217,7 @@ export function AbaDepartamentos({
             ]}
           />
         </>
-      ) : visao === "departamentos" ? (
+      ) : !comparar && visao === "departamentos" ? (
         <ReportTable
           caption="Departamentos"
               hiddenColumnIds={["quantidadeProdutosDistintos","taxaDesconto","coberturaCusto"]}
