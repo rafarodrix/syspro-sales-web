@@ -751,8 +751,6 @@ export function RelatoriosView({
               detail: "Participação na receita identificada",
             },
           ]}
-          crescimento={contribuicaoAtiva?.crescimento ?? []}
-          queda={contribuicaoAtiva?.queda ?? []}
         />
       );
     }
@@ -806,92 +804,6 @@ export function RelatoriosView({
                 ]
               : []),
           ]}
-          crescimento={contribuicaoAtiva?.crescimento ?? []}
-          queda={contribuicaoAtiva?.queda ?? []}
-        />
-      );
-    }
-
-    if (abaAtiva === "departamentos") {
-      const top3 = concentracaoTopN(relatorioDeptos, 3);
-      return (
-        <ReportDiagnostics
-          tema="mix por departamento"
-          metricas={[
-            {
-              label: "Concentração Top 3",
-              value: formatarPercentual(top3.percentualTop, 1),
-              detail: "Receita concentrada nos três maiores departamentos",
-            },
-            {
-              label: "Ticket do líder",
-              value: relatorioDeptos[0] ? formatarMoeda(relatorioDeptos[0].ticketMedio) : "—",
-              detail: "Média por pedido do maior departamento",
-            },
-          ]}
-          crescimento={contribuicaoAtiva?.crescimento ?? []}
-          queda={contribuicaoAtiva?.queda ?? []}
-        />
-      );
-    }
-
-    if (abaAtiva === "geografico") {
-      const top5 = concentracaoTopN(relatorioGeografico, 5);
-      return (
-        <ReportDiagnostics
-          tema="geografia"
-          metricas={[
-            {
-              label: "Concentração Top 5 cidades",
-              value: formatarPercentual(top5.percentualTop, 1),
-              detail: "Participação das cinco maiores praças",
-            },
-            {
-              label: "UF líder",
-              value: relatorioUFs[0]?.uf ?? "—",
-              detail: relatorioUFs[0]
-                ? `${formatarPercentual(relatorioUFs[0].percentual, 1)} do faturamento`
-                : "Sem UF identificada",
-            },
-          ]}
-          crescimento={contribuicaoAtiva?.crescimento ?? []}
-          queda={contribuicaoAtiva?.queda ?? []}
-        />
-      );
-    }
-
-    if (abaAtiva === "financeiro" && relatorioFinanceiro.formasPagamento.length) {
-      const lider = relatorioFinanceiro.formasPagamento[0];
-      const modeloLider = relatorioFinanceiro.modelosDocumento[0];
-      return (
-        <ReportDiagnostics
-          tema="recebimento"
-          metricas={[
-            {
-              label: `Líder: ${lider.nome}`,
-              value: formatarPercentual(lider.percentual, 1),
-              detail: `${formatarMoeda(lider.total)} em ${formatarNumero(lider.pedidos, 0)} pedidos`,
-            },
-            {
-              label: "Formas de pagamento",
-              value: formatarNumero(relatorioFinanceiro.formasPagamento.length, 0),
-              detail: "Distintas no período",
-            },
-            {
-              label: "Ticket médio (líder)",
-              value: formatarMoeda(lider.ticketMedio),
-              detail: "Média por pedido na forma líder",
-            },
-            ...(modeloLider
-              ? [
-                  {
-                    label: `Modelo: ${modeloLider.nome}`,
-                    value: formatarPercentual(modeloLider.percentual, 1),
-                    detail: `${formatarMoeda(modeloLider.total)} faturados`,
-                  },
-                ]
-              : []),
-          ]}
         />
       );
     }
@@ -901,14 +813,9 @@ export function RelatoriosView({
     abaAtiva,
     comparacaoDisponivel,
     cicloClientes,
-    contribuicaoAtiva,
     relatorioClientes,
     relatorioVendedores,
     driversVendedores,
-    relatorioDeptos,
-    relatorioGeografico,
-    relatorioUFs,
-    relatorioFinanceiro,
   ]);
 
   async function consultar(proximoPeriodo: Periodo = periodo) {
