@@ -11,11 +11,12 @@ interface VisaoProdutosPorDimensaoProps {
   itens: ItemProdutoPorDimensao[];
   dimensaoRotulo: string;
   dimensaoPlural: string;
+  preferenceId: string;
   contextoExportacao?: ContextoExportacao;
   busca?: string;
 }
 
-export function VisaoProdutosPorDimensao({ itens, dimensaoRotulo, dimensaoPlural, contextoExportacao, busca = "" }: VisaoProdutosPorDimensaoProps) {
+export function VisaoProdutosPorDimensao({ itens, dimensaoRotulo, dimensaoPlural, preferenceId, contextoExportacao, busca = "" }: VisaoProdutosPorDimensaoProps) {
   const report = useReportContext();
   const [dimensaoSelecionada, setDimensaoSelecionada] = useState("");
   const dimensoes = useMemo(() => [...new Set(itens.map(item => item.dimensao))].sort(new Intl.Collator("pt-BR").compare), [itens]);
@@ -35,7 +36,7 @@ export function VisaoProdutosPorDimensao({ itens, dimensaoRotulo, dimensaoPlural
       {!report && contextoExportacao && <ExportarVisao titulo={`${dimensaoPlural} - Produtos`} contexto={contextoExportacao}
         colunas={[dimensaoRotulo, "Código", "Produto", "Departamento", "Notas", "Quantidade", "Unidade", "Desconto", "Faturamento", "Custo reposição", "Lucro bruto", "Margem", "Cobertura custo"]}
         linhas={dados.map(i => [i.dimensao,i.codigoReferencia,i.produto,i.departamento,i.pedidos,formatarNumero(i.quantidade,2),i.un,formatarMoeda(i.descontos),formatarMoeda(i.faturamento),i.coberturaCusto>0?formatarMoeda(i.custoReposicao):"—",i.coberturaCusto>0?formatarMoeda(i.lucroBruto):"—",i.coberturaCusto>0?formatarPercentual(i.margemBruta,1):"—",formatarPercentual(i.coberturaCusto,1)])}/>}
-      <ReportTable caption={`Produtos por ${dimensaoRotulo.toLowerCase()}`} preferenceId={`produtos-por-${dimensaoPlural}`}
+      <ReportTable caption={`Produtos por ${dimensaoRotulo.toLowerCase()}`} preferenceId={preferenceId}
         data={dados} label="produtos" controlesTabela listaDisponivel
         rowKey={i => JSON.stringify([i.dimensao,i.produtoId,i.codigoReferencia,i.produto,i.un])}
         hiddenColumnIds={["departamento","pedidos","desconto","custoReposicao","cobertura"]}

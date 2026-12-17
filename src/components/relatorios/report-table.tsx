@@ -18,6 +18,7 @@ import { FeedbackState } from "@/components/feedback-state";
 import { TableEmptyState } from "@/components/table-empty-state";
 import { authClient } from "@/lib/auth-client";
 import { useTablePreferences } from "@/hooks/use-table-preferences";
+import { chavesPreferenciaTabela } from "@/lib/table-preference-identity";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import { ExportarVisao } from "./exportar-visao";
@@ -78,6 +79,7 @@ export function ReportTable<T extends RowData>({
   label = "registros",
   caption,
   preferenceId,
+  legacyPreferenceId,
   stickyFirst = false,
   pagination = true,
   showExport = true,
@@ -103,8 +105,10 @@ export function ReportTable<T extends RowData>({
   rowKey: (row: T, index: number) => string;
   label?: string;
   caption?: string;
-  /** Identidade estável para tabelas fora de ReportContext. */
-  preferenceId?: string;
+  /** Identidade persistente, independente do título e obrigatória para toda tabela. */
+  preferenceId: string;
+  /** Chave histórica congelada, usada somente para migração de tabelas do relatório. */
+  legacyPreferenceId?: string;
   stickyFirst?: boolean;
   pagination?: boolean;
   showExport?: boolean;
@@ -152,13 +156,11 @@ export function ReportTable<T extends RowData>({
   const [page, setPage] = useState(1);
   const [arraste, setArraste] = useState<{ identidade: string; id: string; largura: number } | null>(null);
   const gesto = useRef<{ identidade: string; id: string; ponteiro: number; x: number; largura: number } | null>(null);
-  const preferenceKey = report
-    ? `syspro:report-table:v3:${report.preferenceScope}:${preferenceId ?? caption ?? label}${quantidadeEmpresas === 1 ? ":unidade" : ""}`
-    : preferenceId && usuarioId ? `syspro:report-table:v4:${JSON.stringify([usuarioId, preferenceId])}` : null;
-  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, preferenceId ?? caption ?? label, columns.map(c => c.id), [...hiddenColumnIds].sort(), ordenacaoInicial]);
+  const { preferenceKey, legacyPreferenceKey } = chavesPreferenciaTabela({ usuarioId, preferenceId, legacyPreferenceId, reportScope: report?.preferenceScope, unidade: quantidadeEmpresas === 1 });
+  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, legacyPreferenceKey, preferenceId, columns.map(c => c.id), [...hiddenColumnIds].sort(), ordenacaoInicial]);
   const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
   const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
-  const preferencias = useTablePreferences({ usuarioId, preferenceKey, identidade: identidadePreferencia, columns, hiddenColumnIds, ordenacaoInicial });
+  const preferencias = useTablePreferences({ usuarioId, preferenceKey, legacyPreferenceKey, identidade: identidadePreferencia, columns, hiddenColumnIds, ordenacaoInicial });
   const { sort, size, density, visibleColumnIds, ordemColunas, larguras } = preferencias.estado;
   const { chaveCarregada } = preferencias;
   const modoLista = listaDisponivel && preferencias.pronto && preferencias.estado.modoVisualizacao === "lista";
@@ -274,7 +276,7 @@ export function ReportTable<T extends RowData>({
       stickyFirst &&
         index === 0 &&
         (header
-          ? `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8" : "sm:left-0"} z-20 bg-background border-r border-linha`
+          ? `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8" : "sm:left-0"} z-20 bg-superficie-baixa border-r border-linha`
           : `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8" : "sm:left-0"} z-10 bg-background border-r border-linha`),
     );
   }
@@ -342,12 +344,12 @@ export function ReportTable<T extends RowData>({
       {!modoLista && <div className="min-w-0">
       <ReportTableFrame label={caption ?? `Tabela de ${label}`}>
         {caption ? <caption className="sr-only">{caption}</caption> : null}
-        <TableHeader className="bg-[var(--superficie-baixa)]">
-          <TableRow>
+        <TableHeader className="bg-superficie-baixa">
+          <TableRow className="hover:bg-superficie-baixa">
             {renderDetalhe && detalhePrimeiraColuna ? (
               <TableHead
                 scope="col"
-                className={cn("w-12 px-1 sm:w-8", stickyFirst && "sticky left-0 z-20 bg-background")}
+                className={cn("w-12 px-1 sm:w-8", stickyFirst && "sticky left-0 z-20 bg-superficie-baixa")}
                 aria-label="Detalhe"
               />
             ) : null}
@@ -355,7 +357,7 @@ export function ReportTable<T extends RowData>({
               <TableHead
                 key={column.id}
                 scope="col"
-                className={cn(classes(column, index, true), "relative", temControles && "pr-4")}
+                className={cn(classes(column, index, true), "relative", temControles && "pr-7")}
                 style={estiloColuna(column.id)}
                 aria-sort={
                   sort?.id === column.id
@@ -383,7 +385,7 @@ export function ReportTable<T extends RowData>({
                     {column.header}
                     <span
                       aria-hidden="true"
-                      className={cn("report-table-sort-icon ml-1", sort?.id === column.id ? "text-foreground" : "text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}
+                      className={cn("report-table-sort-icon ml-1", sort?.id === column.id ? "text-foreground" : "text-muted-foreground")}
                     >
                       {sort?.id === column.id
                         ? sort.descending
@@ -406,7 +408,7 @@ export function ReportTable<T extends RowData>({
                     aria-valuetext={larguraColuna(column.id) === undefined ? "Largura automática" : `${larguraColuna(column.id)} pixels`}
                     tabIndex={0}
                     title="Arraste ou use as setas para ajustar a largura"
-                    className="no-print absolute inset-y-0 right-0 z-30 w-3 cursor-col-resize touch-none select-none hover:bg-primary/15 focus-visible:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
+                    className="no-print absolute inset-y-0 right-0 z-30 flex w-6 cursor-col-resize touch-none select-none items-center justify-center rounded-sm after:h-4 after:w-px after:bg-muted-foreground hover:bg-primary/15 hover:after:bg-primary focus-visible:bg-primary/15 focus-visible:outline-2 focus-visible:outline-ring"
                     onPointerDown={event => {
                       if (event.button !== 0 || !event.isPrimary) return;
                       event.preventDefault();

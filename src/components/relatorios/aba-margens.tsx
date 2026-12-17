@@ -235,9 +235,9 @@ export function AbaMargens({
         />
       </DataFilterBar>
 
-      {visao === "produto" && comparativo ? (anterior.erro ? <FeedbackState variant="error" title="Falha no comparativo de margens" description={anterior.erro} onRetry={anterior.atualizar}/> : anterior.carregando || anterior.atualizando ? <p role="status">Consultando margens do período anterior…</p> : <VisaoComparativoDimensao rotuloDimensao="Produto" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={Boolean(anterior.dados && periodoAnterior)} rotuloPeriodoAnterior={periodoAnterior ? `${periodoAnterior.inicial} a ${periodoAnterior.final}` : undefined} metricas={["lucro","margem"]}/>) : visao === "produto" ? (
+      {visao === "produto" && comparativo ? (anterior.erro ? <FeedbackState variant="error" title="Falha no comparativo de margens" description={anterior.erro} onRetry={anterior.atualizar}/> : anterior.carregando || anterior.atualizando ? <p role="status">Consultando margens do período anterior…</p> : <VisaoComparativoDimensao dimensaoId="produto" rotuloDimensao="Produto" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={Boolean(anterior.dados && periodoAnterior)} rotuloPeriodoAnterior={periodoAnterior ? `${periodoAnterior.inicial} a ${periodoAnterior.final}` : undefined} metricas={["lucro","margem"]}/>) : visao === "produto" ? (
         <ReportTable<ItemAnaliseMargem>
-          caption="Margem por produto antes e depois das devoluções"
+          caption="Margem por produto antes e depois das devoluções" preferenceId="margens-produto" legacyPreferenceId="Margem por produto antes e depois das devoluções"
               hiddenColumnIds={[]}
           label="produtos"
           data={itens}
@@ -259,7 +259,7 @@ export function AbaMargens({
         />
       ) : (
       <ReportTable<LinhaAgregadaMargem>
-        caption="Margem por faixa de margem"
+        caption="Margem por faixa de margem" preferenceId="margens-faixa" legacyPreferenceId="Margem por faixa de margem"
         label="faixas"
         data={agregado}
         rowKey={(linha) => linha.chave}

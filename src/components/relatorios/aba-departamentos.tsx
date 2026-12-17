@@ -137,7 +137,7 @@ export function AbaDepartamentos({
       </DataFilterBar>}
 
       {visao === "analitico" && <>{itemSelecionado && <Button size="sm" variant="secondary" onClick={()=>setItemSelecionado(null)}>Produto selecionado ×</Button>}<VisaoParticipantes key={itemSelecionado??"todos"} detalhamentoDireto={Boolean(itemSelecionado)} vendas={vendasAnaliticas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/></>}
-      {visao === "marcas" && !comparar && <ReportTable caption="Marcas" data={marcas} rowKey={m=>m.nome} columns={[
+      {visao === "marcas" && !comparar && <ReportTable caption="Marcas" preferenceId="departamentos-marcas" legacyPreferenceId="Marcas" data={marcas} rowKey={m=>m.nome} columns={[
         {id:"marca",header:"Marca",kind:"name",value:m=>m.nome,cell:m=><button type="button" className="hover:underline" onClick={()=>abrir(m.nome,"marca")}>{m.nome}</button>},
         {id:"produtos",header:"Produtos",kind:"number",value:m=>m.quantidadeProdutosDistintos,cell:m=>formatarNumero(m.quantidadeProdutosDistintos,0)},
         {id:"pedidos",header:"Pedidos / NF",kind:"number",value:m=>m.pedidos,cell:m=>formatarNumero(m.pedidos,0)},
@@ -148,6 +148,7 @@ export function AbaDepartamentos({
       {visao==="sintetico" && selecionado && <Button size="sm" variant="secondary" onClick={()=>setSelecionado(null)}>{selecionado.nome} ×</Button>}
       {comparar && <VisaoComparativoDimensao
           key={visao}
+          dimensaoId={visao === "marcas" ? "marca" : visao === "departamentos" ? "departamento" : "produto"}
           rotuloDimensao={dimensao}
           metricas={visao === "sintetico" ? ["quantidade","pedidos","ticket","lucro","margem"] : ["pedidos","ticket","lucro","margem"]}
           itensAtuais={pares.atual}
@@ -159,7 +160,7 @@ export function AbaDepartamentos({
       {!comparar && visao === "sintetico" ? (
         <>
           <ReportTable
-            caption="Produtos vendidos — Sintético"
+            caption="Produtos vendidos — Sintético" preferenceId="departamentos-produtos" legacyPreferenceId="Produtos vendidos — Sintético"
             data={itensVisiveis}
             rowKey={(item) => item.chave}
             columns={[
@@ -216,7 +217,7 @@ export function AbaDepartamentos({
         </>
       ) : !comparar && visao === "departamentos" ? (
         <ReportTable
-          caption="Departamentos"
+          caption="Departamentos" preferenceId="departamentos-resumo" legacyPreferenceId="Departamentos"
               hiddenColumnIds={["quantidadeProdutosDistintos","taxaDesconto","coberturaCusto"]}
           data={deptosFiltrados}
           ordenacaoInicial={{id:"faturamento",descending:true}}

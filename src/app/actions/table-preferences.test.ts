@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfiguracaoTabela } from "@/lib/preferencias-tabela";
 
 const mocks = vi.hoisted(() => ({
-  getSession: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), aplicarLimite: vi.fn(),
+  getSession: vi.fn(), findUnique: vi.fn(), create: vi.fn(), upsert: vi.fn(), aplicarLimite: vi.fn(),
 }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
-vi.mock("@/lib/database", () => ({ prisma: { preferenciaTabela: { findUnique: mocks.findUnique, upsert: mocks.upsert } } }));
+vi.mock("@/lib/database", () => ({ prisma: { preferenciaTabela: { findUnique: mocks.findUnique, create: mocks.create, upsert: mocks.upsert } } }));
 vi.mock("@/lib/api-route", () => ({ aplicarLimite: mocks.aplicarLimite }));
 
 import { carregarPreferenciaTabela, salvarPreferenciaTabela } from "./table-preferences";
@@ -76,6 +76,75 @@ describe("preferências de tabela", () => {
     const adulterada = { ...configuracao, userId: "u2" };
     expect(await salvarPreferenciaTabela("u1", "vendas", adulterada)).toBe(false);
     expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+
+  describe("migração compatível de identidade", () => {
+    const destino = "syspro:report-table:v3:u1:clientes:clientes-ranking:unidade";
+    const origem = "syspro:report-table:v3:u1:clientes:Ranking de clientes:unidade";
+    const registro = { configuracao: JSON.stringify(configuracao) };
+
+    it("prioriza a chave canônica e não consulta nem grava a legada", async () => {
+      mocks.findUnique.mockResolvedValueOnce(registro);
+      expect(await carregarPreferenciaTabela("u1", destino, origem)).toEqual({ ok: true, configuracao });
+      expect(mocks.findUnique).toHaveBeenCalledTimes(1);
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("copia todas as preferências da origem apenas quando o destino não existe", async () => {
+      const completa = { ...configuracao, modoVisualizacao: "lista" as const, hiddenColumnIds: ["valor"] };
+      mocks.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ configuracao: JSON.stringify(completa) });
+      expect(await carregarPreferenciaTabela("u1", destino, origem)).toEqual({ ok: true, configuracao: completa });
+      expect(mocks.findUnique).toHaveBeenNthCalledWith(2, { where: { userId_tabela: { userId: "u1", tabela: origem } } });
+      expect(mocks.create).toHaveBeenCalledWith({ data: { userId: "u1", tabela: destino, configuracao: expect.any(String) } });
+      expect(JSON.parse(mocks.create.mock.calls[0][0].data.configuracao)).toEqual(completa);
+      expect(mocks.upsert).not.toHaveBeenCalled();
+    });
+
+    it("não cria quando ambas as chaves não existem", async () => {
+      expect(await carregarPreferenciaTabela("u1", destino, origem)).toEqual({ ok: true, configuracao: null });
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("não recorre ao legado se a chave canônica estiver inválida", async () => {
+      mocks.findUnique.mockResolvedValueOnce({ configuracao: "{}" });
+      expect(await carregarPreferenciaTabela("u1", destino, origem)).toEqual({ ok: false });
+      expect(mocks.findUnique).toHaveBeenCalledTimes(1);
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("não grava legado inválido", async () => {
+      mocks.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ configuracao: "{}" });
+      expect(await carregarPreferenciaTabela("u1", destino, origem)).toEqual({ ok: false });
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("não copia preferência da conta de outro usuário", async () => {
+      expect(await carregarPreferenciaTabela("u2", destino, origem)).toEqual({ ok: false });
+      expect(mocks.findUnique).not.toHaveBeenCalled();
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("respeita a preferência gravada concorrentemente no destino", async () => {
+      const concorrente = { ...configuracao, size: 50 };
+      mocks.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(registro).mockResolvedValueOnce({ configuracao: JSON.stringify(concorrente) });
+      mocks.create.mockRejectedValueOnce({ code: "P2002" });
+      expect(await carregarPreferenciaTabela("u1", destino, origem)).toEqual({ ok: true, configuracao: concorrente });
+      expect(mocks.upsert).not.toHaveBeenCalled();
+    });
+
+    it("não mascara falha de leitura como ausência", async () => {
+      mocks.findUnique.mockRejectedValueOnce(new Error("Banco indisponível"));
+      await expect(carregarPreferenciaTabela("u1", destino, origem)).rejects.toThrow("Banco indisponível");
+      expect(mocks.findUnique).toHaveBeenCalledTimes(1);
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it("não grava a migração sob limite de escrita", async () => {
+      mocks.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(registro);
+      mocks.aplicarLimite.mockReturnValueOnce(null).mockReturnValueOnce({ status: 429 });
+      expect(await carregarPreferenciaTabela("u1", destino, origem)).toEqual({ ok: false });
+      expect(mocks.create).not.toHaveBeenCalled();
+    });
   });
 
   it("respeita limite de requisições", async () => {

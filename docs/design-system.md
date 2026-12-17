@@ -33,6 +33,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 | --- | --- | --- | --- |
 | Fundo da aplicação | `--background` | `oklch(0.99 0 0)` | `oklch(0.135 0.008 260)` |
 | Superfície (card/tabela) | `--card` | `oklch(1 0 0)` | `oklch(0.200 0.010 260)` |
+| Cabeçalho rebaixado da tabela | `--superficie-baixa` (`bg-superficie-baixa`) | `oklch(0.964 0.003 250)` | `oklch(0.125 0.008 260)` |
 | Superfície secundária | `--muted` | `oklch(0.965 0 0)` | `oklch(0.235 0.010 260)` |
 | Borda | `--border` | `oklch(0.91 0 0)` | `oklch(1 0 0 / 18%)` |
 | Borda forte | `--borda-forte` | mistura de `--border` + `--foreground` | idem |
@@ -69,7 +70,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 | Chips de filtro ativo | `components/ui/filtros-ativos.tsx` | ✅ oficial (remoção individual) |
 | Filtro de campo único | `relatorios/filtro-relatorio.tsx` | Padrão aprovado (28 usos) |
 | Busca em tabela | `DataFilterBar` | Padrão aprovado (7 usos) |
-| Tabela analítica | `relatorios/report-table.tsx` | **Padrão oficial** (15 usos) |
+| Tabela analítica | `relatorios/report-table.tsx` | **Padrão oficial** (38 usos inventariados em 17/12/2026) |
 | Tabela simples (config/usuários) | `ui/table.tsx` | Restrito a CRUD, nunca a relatório |
 | Métrica de topo | `analytics/metrics-strip.tsx` | Padrão oficial |
 | Métrica de destaque | `analytics/action-metric-card.tsx` | Só dashboard |
@@ -85,6 +86,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 1. Primeira coluna = identificação e **sticky**; com detalhe, o chevron vem **antes** dela (`detalhePrimeiraColuna`).
 2. Toda coluna declara `kind` (`name`, `number`, `currency`, `percent`, `date`, `month`) — isso define alinhamento e formato de export.
 3. Exportar sempre reflete **a coleção filtrada completa**, não a página.
+   Cada `ReportTable` declara `preferenceId` estável; `caption` e `label` são apenas apresentação. Para uma chave histórica usar `legacyPreferenceId` explícito e congelado; não derivar de título, tradução ou nome do arquivo. Preferências v3/v4 são vinculadas à conta autenticada e mantêm seus recortes anteriores.
 4. Máximo prático: **8 colunas visíveis** por padrão; o resto atrás de *Colunas* (persistido em `hiddenColumnIds`).
 5. Cabeçalho fixo ao rolar (o `Card` pai **não** pode ter `overflow-hidden`).
 6. Nenhum totalizador próprio: o rodapé é o padrão do componente.

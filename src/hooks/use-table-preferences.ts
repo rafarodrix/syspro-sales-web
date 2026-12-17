@@ -12,9 +12,10 @@ const fila = new PreferenceQueue();
 type Status = "carregando" | "local" | "pronto" | "salvando" | "erro-leitura" | "erro-gravacao";
 type Estado = ReturnType<typeof reconciliarPreferencias>;
 
-export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, columns, hiddenColumnIds, ordenacaoInicial }: {
+export function useTablePreferences<T>({ usuarioId, preferenceKey, legacyPreferenceKey, identidade, columns, hiddenColumnIds, ordenacaoInicial }: {
   usuarioId?: string;
   preferenceKey: string | null;
+  legacyPreferenceKey: string | null;
   identidade: string;
   columns: readonly ReportValueColumn<T>[];
   hiddenColumnIds: readonly string[];
@@ -41,7 +42,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
       let proximo: Status = "local";
       try {
         if (chaveFila && usuarioId && preferenceKey) {
-          const resposta = await fila.executar(chaveFila, () => carregarPreferenciaTabela(usuarioId, preferenceKey));
+          const resposta = await fila.executar(chaveFila, () => carregarPreferenciaTabela(usuarioId, preferenceKey, legacyPreferenceKey ?? undefined));
           if (resposta.ok) { resultado = resposta.configuracao; proximo = "pronto"; }
           else proximo = "erro-leitura";
         }
@@ -56,7 +57,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
     return () => { vigente = false; if (ativo.current === contexto) { ativo.current = null; gravacaoAtual.current = null; } };
     // A identidade inclui a estrutura relevante, sem depender das funções de coluna recriadas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [identidade, chaveFila, usuarioId, preferenceKey, tentativa]);
+  }, [identidade, chaveFila, usuarioId, preferenceKey, legacyPreferenceKey, tentativa]);
 
   const { sort, size, modoVisualizacao, density, ordemColunas, larguras, visibleColumnIds } = estado;
   const ids = JSON.stringify(columns.map(c => c.id));

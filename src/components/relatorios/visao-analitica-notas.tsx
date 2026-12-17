@@ -15,6 +15,11 @@ import { ExportarVisao, type ContextoExportacao } from "./exportar-visao";
 
 type DimensaoNota = "vendedor" | "cliente" | "cidade";
 
+// Conserva as chaves persistidas antes de separar o nome do arquivo da identidade.
+const IDS_TABELA_NOTAS: Record<DimensaoNota, string> = {
+  vendedor: "vendas-analitico-vendedor", cliente: "notas-analitico", cidade: "vendas-analitico-cidade",
+};
+
 function chaveDimensaoNota(nota:VendaAgrupada,dimensao:DimensaoNota) {
   if(dimensao==="vendedor") return identidadeVendedor(nota.itens[0]);
   if(dimensao==="cidade") return JSON.stringify([nota.cidade.trim(),nota.uf.trim()]);
@@ -144,7 +149,7 @@ export function VisaoAnaliticaNotas({
         colunas={["Cliente","NF","Modelo","Emissão","Empresa",dimensaoRotulo,"Cidade","SKUs distintos","Bruto","Desconto","Líquido"]}
         linhas={notasFiltradas.map(nota => {const v=valoresDaNota(nota);return [nota.cliente,nota.numero,nota.modelo,nota.emissao,nota.empresaNome??"—",String(nota[dimensaoChave]),nota.cidade,skusDaNota(nota),formatarMoeda(v.bruto),formatarMoeda(v.desconto),formatarMoeda(v.liquido)];})}/>
         : <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9" onClick={exportarCsv} disabled={!notasFiltradas.length}><Download className="size-4" aria-hidden/> CSV</Button>)}
-      <ReportTable<VendaAgrupada> caption={`Notas por ${dimensaoRotulo.toLowerCase()}`} preferenceId={nomeCsvBase}
+      <ReportTable<VendaAgrupada> caption={`Notas por ${dimensaoRotulo.toLowerCase()}`} preferenceId={IDS_TABELA_NOTAS[dimensaoChave]}
         data={notasFiltradas} rowKey={nota=>nota.id} label="notas" controlesTabela listaDisponivel
         hiddenColumnIds={["modelo","uf","skus","bruto"]}
         unavailableColumnIds={dimensaoTemColunaPropria || dimensaoChave === "cliente" || dimensaoChave === "cidade" ? ["dimensao"] : []}

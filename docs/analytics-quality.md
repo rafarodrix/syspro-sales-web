@@ -55,3 +55,26 @@ TABLECORE04/10/12: JSON inválido de preferência é falha de leitura explícita
 
 ## TABLE01–04 — refinamento premium
 Preservadas chaves persistidas v3/v4. Identidade de hidratação usa ID explícito quando disponível e inclui ordenação inicial; fallback legado ainda exige inventário e migração. Painel fecha/remonta em mudança de identidade, restaura larguras em rascunho com Aplicar/Cancelar e mantém restauração geral explícita. Ordenação oculta permanece válida, porém indicada com ação para limpar; exportação sem colunas é bloqueada. Não há mudança na granularidade dos dados nem na persistência. Teste de IDs duplicados adicionado; execução e paridade de exportação ainda pendentes.
+
+## TABLE01 — inventário e migração compatível (17/12/2026)
+Revisão de todos os arquivos TSX em src no HEAD 93f212f: 38 instâncias de ReportTable, 18 sem ID explícito. Além destas, comparativo derivava ID do rótulo; produtos por dimensão e notas compartilhavam identidade com texto/nome de exportação. IDs existentes que não dependiam de título são mantidos. ReportTableFrame é estrutura de detalhe, não possui preferências próprias.
+
+| Família | ID canônico | Identificador histórico (alias) |
+| --- | --- | --- |
+| Clientes | clientes-ranking, clientes-frequencia | Ranking de clientes; Frequência por cliente |
+| Curva ABC | abc-produtos, abc-fornecedores, abc-xyz | Curva ABC de produtos; Curva ABC de fornecedores; Matriz ABC/XYZ de vendas observadas |
+| Departamentos | departamentos-marcas, departamentos-produtos, departamentos-resumo | Marcas; Produtos vendidos — Sintético; Departamentos |
+| Financeiro | financeiro-pagamento, financeiro-documento | Forma de pagamento; Documento fiscal |
+| Fornecedores | fornecedores-carteira, fornecedores-itens | Carteira completa de fornecedores; Itens vendidos por fornecedor |
+| Geográfico | geografico-uf, geografico-cidade | Resumo por UF; Resumo por cidade |
+| Margens | margens-produto, margens-faixa | Margem por produto antes e depois das devoluções; Margem por faixa de margem |
+| Sazonalidade | sazonalidade-mes-dia, sazonalidade-dia-semana, sazonalidade-quinzena | Sazonalidade por mês · dia; Sazonalidade por dia da semana; Sazonalidade por quinzena |
+| Evolução | sazonalidade-evolucao-mensal, sazonalidade-evolucao-diaria | Evolução mensal; Evolução diária |
+| Vendedores | vendedores-resumo | Resumo por vendedor |
+| Comparativos | comparativo-{dimensaoId}-{metrica} | comparativo-{rótulo histórico exato}-{metrica} |
+
+Migração sob demanda: ler canônico primeiro; se inexistente, ler alias no mesmo escopo e conta, validar schema e copiar com create em chave composta única. Em conflito P2002, retornar a preferência concorrente; erro de leitura ou JSON inválido não vira ausência. Origem preservada para compatibilidade; não há migração de schema, deleção ou sincronização bidirecional com versões antigas. Notas e produtos por dimensão preservam exatamente seus identificadores anteriores, agora desacoplados de exportação/rótulo. Configurações locais do comparativo continuam usando o identificador histórico congelado para manter compatibilidade; não são a persistência do DataTable. O contrato não altera a granularidade existente do escopo de relatórios (inclui aba e recorte unidade/consolidado). Não importar dados de localStorage históricos sem comprovar proprietário.
+
+Ajuste visual: alias de superfície rebaixada padroniza cabeçalho normal/fixo; indicadores de ordenação permanecem visíveis e alça de largura ganha alvo de 24px, marca visível e foco pelo token ring. Não alterar identidade institucional ou tokens de domínio. Contraste computado em cada combinação de base/paleta e temas, teclado, toque e E2E ainda exigem homologação. Testes adicionados para precedência, migração, autorização, falhas, concorrência simulada e chaves; não se declara execução de Vitest, typecheck ou build neste ambiente.
+
+Evidência desta rodada: inventário estático confirmou 38/38 instâncias com ID explícito, seis consumidores comparativos com ID de dimensão; cinco asserções isoladas da função de chaves aprovadas em Node 24.24.0 (não equivale ao Vitest/Node 26 do projeto). Estimativa matemática de contraste dos tokens OKLCH opacos, com conversão para sRGB linear e clipping, em 32 combinações de modo/base/acento: texto de cabeçalho mínimo 16,53:1, texto secundário 5,34:1, ring contra superfície rebaixada 5,14:1 e botão primário/foreground 5,41:1. Não substitui contraste computado no navegador, composição de estados, matriz real de CSS e teste de foco. Checkout e dependências do projeto indisponíveis neste ambiente; validação completa continua pendente.

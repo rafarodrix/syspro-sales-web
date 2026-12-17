@@ -279,7 +279,7 @@ export function AbaClientes({
 
       {visao === "mix" && <VisaoComposicaoVendas vendas={notasFiltradas.flatMap(nota => nota.itens)} visao="clientes" />}
       {visao === "sintetico" && comparativo ? <VisaoComparativoDimensao
-          rotuloDimensao="Cliente"
+          dimensaoId="cliente" rotuloDimensao="Cliente"
           itensAtuais={pares.atual.map(dimensaoComercial)}
           itensAnteriores={pares.anterior.map(dimensaoComercial)}
           comparacaoDisponivel={comparacaoDisponivel}
@@ -294,7 +294,7 @@ export function AbaClientes({
             ordenacaoInicial={{id:"faturamento",descending:true}}
             rowKey={(cli) => cli.chave ?? cli.nome}
             label="clientes"
-            caption="Ranking de clientes"
+            caption="Ranking de clientes" preferenceId="clientes-ranking" legacyPreferenceId="Ranking de clientes"
               hiddenColumnIds={["praca","dias-compra","produtosDistintos","descontos","lucroBruto","coberturaCusto","acumulado"]}
             exportObservacoes="Classe e participação calculadas sobre toda a carteira do período. Dias com compra excluem consumidor genérico. Clientes agrupados por empresa, nome e localização. Acumulado segue o ranking original de faturamento."
             columns={[

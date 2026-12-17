@@ -207,7 +207,7 @@ export function VisaoFrequenciaClientes({
         data={itens}
         rowKey={(item) => item.chave ?? item.nome}
         label="clientes"
-        caption="Frequência por cliente"
+        caption="Frequência por cliente" preferenceId="clientes-frequencia" legacyPreferenceId="Frequência por cliente"
         stickyFirst
         exportObservacoes={observacoes}
         columns={[

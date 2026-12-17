@@ -200,7 +200,7 @@ Não existe no payload de vendas. Vem do Kardex pela rota `/api/relatorios/marge
 
 ### ReportTable: preferência de colunas
 
-A visibilidade fica no `localStorage` por `preferenceScope` + `caption`. Guardar a lista de colunas **visíveis** esconde colunas novas (a lista antiga não as contém) — foi o que sumiu com Fornecedor/SKUs/Faturamento na curva por fornecedor. O padrão correto é guardar `hiddenColumnIds` e, antes de gravar, exigir que a preferência **daquela** tabela já tenha sido carregada (`chaveCarregada === preferenceKey`); ao trocar de visão o efeito de salvar rodava primeiro e gravava a lista da visão anterior.
+Preferências de `ReportTable` são persistidas no servidor por conta e chave da tabela (v3 para relatório, v4 para avulsa). `preferenceId` é obrigatório e independente de título, e `legacyPreferenceId` deve ser um alias histórico explícito quando necessário. A chave atual tem precedência; migração copia a origem válida somente quando o destino não existe, sem apagar nem sobrescrever registros. Guardar `hiddenColumnIds` evita ocultar colunas novas; reconciliar apenas após carregar a identidade correspondente impede gravar o estado da visão anterior.
 
 ### Curva ABC: Produto × Fornecedor
 

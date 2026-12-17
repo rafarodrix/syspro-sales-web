@@ -95,6 +95,7 @@ export function AbaGeografico({
       {comparativo && visao === "cidade" && uf && <Button size="sm" variant="secondary" aria-label="Remover filtro de estado" onClick={() => setUf(null)}>{uf} ×</Button>}
       {comparativo && (visao === "uf" || visao === "cidade") && <VisaoComparativoDimensao
           key={visao}
+          dimensaoId={visao === "uf" ? "uf" : "cidade"}
           rotuloDimensao={visao === "uf" ? "UF" : "Cidade"}
           itensAtuais={visao === "uf" ? paresUF.atual.map(item=>dimensaoComercial({...item,nome:item.uf,chave:item.uf})) : paresCidade.atual.map(item=>dimensaoComercial({...item,nome:item.cidade+" / "+item.uf,chave:JSON.stringify([item.cidade,item.uf])}))}
           itensAnteriores={visao === "uf" ? paresUF.anterior.map(item=>dimensaoComercial({...item,nome:item.uf,chave:item.uf})) : paresCidade.anterior.map(item=>dimensaoComercial({...item,nome:item.cidade+" / "+item.uf,chave:JSON.stringify([item.cidade,item.uf])}))}
@@ -115,7 +116,7 @@ export function AbaGeografico({
         />
       ) : !comparativo && visao === "uf" ? (
         <ReportTable
-          caption="Resumo por UF"
+          caption="Resumo por UF" preferenceId="geografico-uf" legacyPreferenceId="Resumo por UF"
               hiddenColumnIds={["frete","lucroBruto"]}
           data={ufsFiltradas}
           rowKey={(item) => item.uf}
@@ -224,7 +225,7 @@ export function AbaGeografico({
             </Button>
           ) : null}
           <ReportTable
-            caption="Resumo por cidade"
+            caption="Resumo por cidade" preferenceId="geografico-cidade" legacyPreferenceId="Resumo por cidade"
             hiddenColumnIds={["frete","lucroBruto"]}
             data={cidades}
             rowKey={(cidade) => `${cidade.cidade}-${cidade.uf}`}

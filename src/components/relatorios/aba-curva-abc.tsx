@@ -171,7 +171,7 @@ export function AbaCurvaABC({
         ) : visao === "produto" ? (
           <>
             <ReportTable
-              caption="Curva ABC de produtos"
+              caption="Curva ABC de produtos" preferenceId="abc-produtos" legacyPreferenceId="Curva ABC de produtos"
               hiddenColumnIds={["precoMedio"]}
               data={itensFiltrados}
               rowKey={(item) => item.chave ?? `${item.id}-${item.produto}-${item.un}`}
@@ -264,7 +264,7 @@ export function AbaCurvaABC({
         ) : (
           <>
             <ReportTable
-              caption="Curva ABC de fornecedores"
+              caption="Curva ABC de fornecedores" preferenceId="abc-fornecedores" legacyPreferenceId="Curva ABC de fornecedores"
               data={fornecedoresFiltrados}
               rowKey={(item) => item.chave}
               stickyFirst

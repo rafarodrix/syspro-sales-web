@@ -178,9 +178,9 @@ export function AbaFornecedores({
             <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
               {null}
             </DataFilterBar>
-            {comparativo ? <VisaoComparativoDimensao rotuloDimensao="Fornecedor" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={comparacaoDisponivel && !(vendasAnteriores.length>0 && anterior.resumo.fornecedoresAtivos===0)} rotuloPeriodoAnterior={rotuloPeriodoAnterior} metricas={["pedidos","ticket","lucro","margem"]}/> : <ReportTable
+            {comparativo ? <VisaoComparativoDimensao dimensaoId="fornecedor" rotuloDimensao="Fornecedor" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={comparacaoDisponivel && !(vendasAnteriores.length>0 && anterior.resumo.fornecedoresAtivos===0)} rotuloPeriodoAnterior={rotuloPeriodoAnterior} metricas={["pedidos","ticket","lucro","margem"]}/> : <ReportTable
               label="carteira de fornecedores"
-              caption="Carteira completa de fornecedores"
+              caption="Carteira completa de fornecedores" preferenceId="fornecedores-carteira" legacyPreferenceId="Carteira completa de fornecedores"
               hiddenColumnIds={["custoAquisicao","vendaBruta","descontos","acrescimos","clientes"]}
               data={filtradas}
               rowKey={(linha) => linha.chave ?? linha.fornecedor}
@@ -345,7 +345,7 @@ export function AbaFornecedores({
             </DataFilterBar>
             <ReportTable
               label="itens por fornecedor"
-              caption="Itens vendidos por fornecedor"
+              caption="Itens vendidos por fornecedor" preferenceId="fornecedores-itens" legacyPreferenceId="Itens vendidos por fornecedor"
               hiddenColumnIds={["custoAquisicao"]}
               data={itensFiltrados}
               rowKey={(item) => JSON.stringify([item.fornecedorChave,item.chave ?? item.codigo])}
