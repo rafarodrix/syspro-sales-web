@@ -64,10 +64,11 @@ export function AbaMargens({
     final: periodo.final,
   });
 
-  const buscar = useCallback(async (forcarAtualizacao: boolean) => {
+  const buscar = useCallback(async (forcarAtualizacao: boolean, signal?: AbortSignal) => {
     const resposta = await fetch("/api/relatorios/margens", {
       method: "POST",
       cache: "no-store",
+      signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         empresaId,
