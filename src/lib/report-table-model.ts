@@ -15,6 +15,16 @@ export type ReportExportColumn<T> = Pick<ReportValueColumn<T>, "value"> & {
 
 const collator = new Intl.Collator("pt-BR", { numeric: true });
 
+/** Non-finite numeric values have no sortable business meaning. */
+export function compareReportValues(a: unknown, b: unknown, descending = false): number {
+  const missing = (v: unknown) => v == null || (typeof v === "number" && !Number.isFinite(v));
+  if (missing(a)) return missing(b) ? 0 : 1;
+  if (missing(b)) return -1;
+  const result = typeof a === "number" && typeof b === "number"
+    ? a - b : collator.compare(String(a), String(b));
+  return descending ? -result : result;
+}
+
 export function reportColumnDefs<T extends RowData>(
   columns: readonly ReportValueColumn<T>[],
   descending = false,
@@ -26,11 +36,8 @@ export function reportColumnDefs<T extends RowData>(
     sortUndefined: false,
     sortFn: (a, b, id) => {
       const av = a.getValue(id), bv = b.getValue(id);
-      if (av == null || bv == null) {
-        const sinal = av == null ? (bv == null ? 0 : 1) : -1;
-        return descending ? -sinal : sinal;
-      }
-      return typeof av === "number" && typeof bv === "number" ? av - bv : collator.compare(String(av), String(bv));
+      // TanStack reverses the comparator for descending order.
+      return compareReportValues(av, bv, descending) * (descending ? -1 : 1);
     },
   }));
 }
