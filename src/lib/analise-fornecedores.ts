@@ -367,6 +367,8 @@ export function devolucoesPorFornecedor(
 }
 
 export interface ItemCurvaFornecedor {
+  chave: string;
+  empresaNome: string;
   fornecedor: string;
   classe: ClasseFornecedor;
   skus: number;
@@ -396,12 +398,15 @@ export function curvaAbcPorFornecedor(
 } {
   const mapa = new Map<
     string,
-    { quantidade: number; faturamento: number; custo: number; lucro: number; skus: Set<string> }
+    { fornecedor: string; empresaNome: string; quantidade: number; faturamento: number; custo: number; lucro: number; skus: Set<string> }
   >();
 
   for (const venda of vendas) {
     const fornecedor = String(venda.fornecedor_nome ?? "").replace(/\s+/g, " ").trim() || SEM_FORNECEDOR;
-    const atual = mapa.get(fornecedor) ?? {
+    const chave = identidadeFornecedor(venda);
+    const atual = mapa.get(chave) ?? {
+      fornecedor,
+      empresaNome: (venda as VendaComEmpresa).empresa_nome || venda.empresa_razao || unidadeComercial(venda),
       quantidade: 0,
       faturamento: 0,
       custo: 0,
@@ -413,8 +418,8 @@ export function curvaAbcPorFornecedor(
     atual.faturamento += valorItem(venda);
     atual.custo += margem.custoTotal ?? 0;
     atual.lucro += margem.lucro ?? 0;
-    atual.skus.add(String(venda.produto_codigo_auxiliar ?? venda.produto_id ?? ""));
-    mapa.set(fornecedor, atual);
+    atual.skus.add(identidadeItem(venda));
+    mapa.set(chave, atual);
   }
 
   const valorDaMetrica = (item: { faturamento: number; quantidade: number; lucro: number; custo: number }) => {
@@ -425,8 +430,10 @@ export function curvaAbcPorFornecedor(
   };
 
   const ordenados = [...mapa.entries()]
-    .map(([fornecedor, dados]) => ({
-      fornecedor,
+    .map(([chave, dados]) => ({
+      chave,
+      fornecedor: dados.fornecedor,
+      empresaNome: dados.empresaNome,
       skus: dados.skus.size,
       quantidade: dados.quantidade,
       faturamento: dados.faturamento,
@@ -434,7 +441,7 @@ export function curvaAbcPorFornecedor(
       lucro: dados.lucro,
       valorClassificacao: valorDaMetrica(dados),
     }))
-    .sort((a, b) => b.valorClassificacao - a.valorClassificacao);
+    .sort((a, b) => b.valorClassificacao - a.valorClassificacao || a.chave.localeCompare(b.chave));
 
   const valorTotal = ordenados.reduce((total, item) => total + item.valorClassificacao, 0);
   let acumulado = 0;
