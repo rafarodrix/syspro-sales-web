@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { reportQueryKeys, reportQueryPolicy, REPORT_QUERY_TTL_MS } from "@/lib/query-key";
@@ -25,7 +25,17 @@ export function useConsulta<T>({ chave, buscar, ttlMs = REPORT_QUERY_TTL_MS, hab
   const client = useQueryClient();
   const usuario = usuarioId ?? null;
   const queryKey = reportQueryKeys.consulta(usuario, chave);
-  const atualizando = useRef(false);
+  const identidade = JSON.stringify(queryKey);
+  const ativo = useRef<{ identidade: string; token: symbol } | null>(null);
+  const atualizando = useRef<symbol | null>(null);
+  useEffect(() => {
+    const contexto = { identidade, token: Symbol() };
+    ativo.current = contexto;
+    return () => {
+      if (ativo.current === contexto) ativo.current = null;
+      if (atualizando.current === contexto.token) atualizando.current = null;
+    };
+  }, [client, identidade, habilitado]);
   const consulta = useQuery({
     queryKey,
     queryFn: ({signal}) => buscar(false, signal),
@@ -34,18 +44,22 @@ export function useConsulta<T>({ chave, buscar, ttlMs = REPORT_QUERY_TTL_MS, hab
     refetchOnWindowFocus: false,
   });
   const atualizar = useCallback(() => {
-    if (!habilitado || atualizando.current) return;
-    atualizando.current = true;
+    const contexto = ativo.current;
+    if (!habilitado || !contexto || contexto.identidade !== identidade || atualizando.current === contexto.token) return;
+    atualizando.current = contexto.token;
+    const vigente = () => ativo.current === contexto;
     const key = reportQueryKeys.consulta(usuario, chave);
     void (async () => {
       try {
         await client.cancelQueries({queryKey:key,exact:true});
+        if (!vigente()) return;
         await client.invalidateQueries({queryKey:key,exact:true,refetchType:"none"});
+        if (!vigente()) return;
         await client.fetchQuery({queryKey:key,queryFn:({signal})=>buscar(true,signal),...reportQueryPolicy(ttlMs)});
       } catch { /* erro publicado pelo QueryClient */ }
-      finally { atualizando.current = false; }
+      finally { if (atualizando.current === contexto.token) atualizando.current = null; }
     })();
-  }, [client,usuario,chave,buscar,habilitado,ttlMs]);
+  }, [client,usuario,chave,buscar,habilitado,ttlMs,identidade]);
   return {
     dados: consulta.data ?? null,
     erro: consulta.isError ? (consulta.error instanceof Error ? consulta.error.message : "Não foi possível consultar os dados.") : null,
