@@ -22,13 +22,13 @@ export function FeedbackState({ variant, title, description, onRetry, retryLabel
 
   return (
     <div
-      className={`flex min-w-0 flex-col items-center justify-center gap-2 px-4 text-center ${compact ? "py-4" : "py-6 sm:py-8"}`}
+      className={`flex min-w-0 flex-col items-center justify-center gap-2 px-3 text-center sm:px-4 ${compact ? "py-4" : "py-6 sm:py-8"}`}
       aria-busy={isLoading}
     >
       {(isError || isLoading) && <Icon className={`size-5 ${isError ? "text-negativo" : "text-muted-foreground"} ${isLoading ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />}
       <div className="space-y-1" role={isError ? "alert" : "status"}>
         <p className={`text-sm font-semibold ${isError ? "text-negativo" : "text-foreground"}`}>{title}</p>
-        {description ? <p className="max-w-md break-words text-xs text-muted-foreground">{description}</p> : null}
+        {description ? <p className="max-w-md [overflow-wrap:anywhere] text-xs text-muted-foreground">{description}</p> : null}
       </div>
       {!isLoading && action}
       {!isLoading && onRetry ? (

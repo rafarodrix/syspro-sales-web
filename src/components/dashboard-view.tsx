@@ -457,7 +457,7 @@ export function DashboardView({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
       {arquivo360&&!loading&&!comparando&&pendentes360===0&&<PdfShareDialog arquivo={arquivo360} onClose={()=>setArquivo360(null)}/>}
       <PageHeader
         titulo="Visão 360°"
@@ -532,15 +532,15 @@ export function DashboardView({
       {/* Linha de KPIs Executivos */}
       {!erro && (loading || vendas.length > 0) && <section
         aria-busy={loading}
-        className="grid min-w-0 grid-cols-1 min-[360px]:grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-3 2xl:grid-cols-6"
+        className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-2 sm:gap-x-3 sm:gap-y-4 md:grid-cols-3 2xl:grid-cols-6"
         aria-label="Indicadores principais"
       >
         {loading ? (
           Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="border-t border-linha pt-3">
-              <Skeleton className="h-2.5 w-20" />
-              <Skeleton className="mt-2 h-6 w-28" />
-              <Skeleton className="mt-3 h-2.5 w-24" />
+            <div key={index} className="min-w-0 border-t border-linha pt-2 sm:pt-3">
+              <Skeleton className="h-2.5 w-20 max-w-full" />
+              <Skeleton className="mt-2 h-6 w-28 max-w-full" />
+              <Skeleton className="mt-3 h-2.5 w-24 max-w-full" />
             </div>
           ))
         ) : (
@@ -661,7 +661,7 @@ export function DashboardView({
       {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado,revisao360])} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>}
 
       {!loading && !erro && vendas.length > 0 && <>
-      <section className="grid min-w-0 gap-4 xl:grid-cols-12">
+      <section className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-12">
         {/* Série temporal */}
         <Card className="min-w-0 border-0 shadow-none xl:col-span-8 flex flex-col justify-between">
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
@@ -699,7 +699,7 @@ export function DashboardView({
               ))}
             </div>
           </CardHeader>
-          <CardContent className="pt-4">
+          <CardContent className="min-w-0 pt-2 sm:pt-4">
             <GraficoFaturamento
               dados={serieDaMetrica}
               formato={
@@ -847,7 +847,7 @@ export function DashboardView({
       )}
 
       {/* Linha de Rankings e Top Produtos com Drill-Down Clicável */}
-      <section className="grid min-w-0 gap-4 lg:grid-cols-12">
+      <section className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-12">
         {/* Top Produtos */}
         <div className="min-w-0 lg:col-span-6 flex flex-col">
           <Card className="border-0 shadow-none h-full flex flex-col justify-between">
@@ -880,7 +880,7 @@ export function DashboardView({
         </div>
 
         {/* Departamentos */}
-        <div className="lg:col-span-6 flex flex-col">
+        <div className="min-w-0 lg:col-span-6 flex flex-col">
           <RankingCard
             descricao="Participação de cada departamento no faturamento."
             itens={resumo.porDepartamento}
@@ -892,7 +892,7 @@ export function DashboardView({
         </div>
 
         {/* Vendedores */}
-        <div className="lg:col-span-6 flex flex-col">
+        <div className="min-w-0 lg:col-span-6 flex flex-col">
           <RankingCard
             descricao="Participação no faturamento."
             itens={resumo.porVendedor}
@@ -904,7 +904,7 @@ export function DashboardView({
         </div>
 
         {/* Formas de Pagamento (Pie / Donut Chart Bklit Style) */}
-        <div className="lg:col-span-6 flex flex-col">
+        <div className="min-w-0 lg:col-span-6 flex flex-col">
           <PieChartCard
             descricao="Distribuição dos recebimentos declarados nas notas."
             itens={resumo.porFormaPagamento}
