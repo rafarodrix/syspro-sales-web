@@ -52,7 +52,7 @@ export function reconciliarPreferencias<T>(
 
 /** Order by persistent IDs, retaining new columns in their declared order. */
 export function ordenarColunas<T extends { id: string }>(columns: readonly T[], ordem: readonly string[]): T[] {
-  const posicoes = new Map(ordem.map((id, index) => [id, index]));
+  const posicoes = new Map([...new Set(ordem)].map((id, index) => [id, index]));
   return [...columns].sort((a, b) => (posicoes.get(a.id) ?? Infinity) - (posicoes.get(b.id) ?? Infinity));
 }
 

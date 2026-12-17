@@ -112,7 +112,7 @@ export function useTablePreferences<T>({ usuarioId, preferenceKey, identidade, c
       });
     }
   }
-  function aplicarVisualizacao(valor: Pick<Estado, "density" | "ordemColunas" | "visibleColumnIds">) {
+  function aplicarVisualizacao(valor: Pick<Estado, "density" | "ordemColunas" | "visibleColumnIds" | "larguras">) {
     if (!pronto) return;
     setEstado(anterior => ({ ...anterior, ...valor }));
   }

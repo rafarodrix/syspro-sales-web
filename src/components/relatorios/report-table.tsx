@@ -155,7 +155,7 @@ export function ReportTable<T extends RowData>({
   const preferenceKey = report
     ? `syspro:report-table:v3:${report.preferenceScope}:${preferenceId ?? caption ?? label}${quantidadeEmpresas === 1 ? ":unidade" : ""}`
     : preferenceId && usuarioId ? `syspro:report-table:v4:${JSON.stringify([usuarioId, preferenceId])}` : null;
-  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, caption ?? label, columns.map(c => c.id), [...hiddenColumnIds].sort()]);
+  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, preferenceId ?? caption ?? label, columns.map(c => c.id), [...hiddenColumnIds].sort(), ordenacaoInicial]);
   const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
   const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
   const preferencias = useTablePreferences({ usuarioId, preferenceKey, identidade: identidadePreferencia, columns, hiddenColumnIds, ordenacaoInicial });
@@ -235,7 +235,7 @@ export function ReportTable<T extends RowData>({
     const width = larguraColuna(id);
     return width === undefined ? undefined : { width, minWidth: width, maxWidth: width };
   }
-  const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.every(column => column.value);
+  const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.length > 0 && visibleColumns.every(column => column.value);
   const temControles = Boolean(report) || controlesTabela;
   const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles || listaDisponivel);
   const modeloOrdenado = table.getSortedRowModel();
@@ -298,11 +298,12 @@ export function ReportTable<T extends RowData>({
             obterLinhasExcel={() => linhasExportacaoRelatorio(sorted, visibleColumns, true)}
             obterLinhas={() => linhasExportacaoRelatorio(sorted, visibleColumns)}
           /> : null}
-          {temControles && <TableControls
+          {temControles && <TableControls key={identidadePreferencia}
             pronto={preferenciasProntas}
             density={density}
             columns={colunasOrdenadas.map(column => ({ id: column.id, label: headerText(column.header) }))}
             visibleIds={visibleColumns.map(column => column.id)}
+            larguras={larguras}
             onApply={preferencias.aplicarVisualizacao}
             onReset={() => { preferencias.restaurarPadrao(); setPage(1); }}
           />}
@@ -315,6 +316,7 @@ export function ReportTable<T extends RowData>({
           <Button type="button" variant="ghost" size="sm" onClick={preferencias.tentarNovamente}>Tentar novamente</Button>
         </div>
       )}
+      {sort && !visibleColumns.some(c => c.id === sort.id) && <div className="no-print flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>Ordenado por coluna oculta: {headerText(columns.find(c=>c.id===sort.id)?.header)} · {sort.descending ? "decrescente" : "crescente"}</span><Button type="button" variant="ghost" size="sm" disabled={!preferenciasProntas} onClick={()=>setSort(null)}>Limpar ordenação</Button></div>}
       {listaDisponivel && modoLista && <section aria-label={caption ?? `Lista de ${label}`} className="min-w-0">
         <div className="no-print flex flex-wrap items-center gap-2 pb-2">
           <select disabled={!preferenciasProntas} aria-label="Ordenar lista por" className="min-h-11 min-w-0 max-w-full rounded-md border bg-background px-2 text-base sm:text-sm" value={sort && visibleColumns.some(c => c.id === sort.id && c.value) ? sort.id : ""} onChange={e => {setSort(e.target.value ? {id:e.target.value,descending:false} : null);}}>
@@ -369,7 +371,7 @@ export function ReportTable<T extends RowData>({
                   <button
                     type="button"
                     disabled={!preferenciasProntas}
-                    className="group report-table-sort min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
+                    className="group report-table-sort min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 any-pointer-coarse:min-h-11 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
                     onClick={() => {
                       setSort({
                         id: column.id,

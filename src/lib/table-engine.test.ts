@@ -46,6 +46,9 @@ describe("operações de colunas", () => {
   it("preserva a ordem declarada de novas colunas", () => {
     expect(ordenarColunas([{id:"a"},{id:"b"},{id:"c"}], ["b"]).map(c => c.id)).toEqual(["b","a","c"]);
   });
+  it("ordena IDs duplicados pela primeira ocorrência", () => {
+    expect(ordenarColunas([{id:"a"},{id:"b"},{id:"c"}], ["b","a","b"]).map(c=>c.id)).toEqual(["b","a","c"]);
+  });
   it("move uma coluna sem modificar a ordem original", () => {
     const ordem = ["a","b","c"];
     expect(moverColuna(ordem,"b",-1)).toEqual(["b","a","c"]);

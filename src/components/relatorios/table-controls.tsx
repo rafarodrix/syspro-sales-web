@@ -9,13 +9,14 @@ import { alternarColuna, moverColuna } from "@/lib/table-engine";
 import type { ConfiguracaoTabela } from "@/lib/preferencias-tabela";
 
 type Density = ConfiguracaoTabela["density"];
-type Draft = { density: Density; ordemColunas: string[]; visibleColumnIds: string[] };
+type Draft = { density: Density; ordemColunas: string[]; visibleColumnIds: string[]; larguras: Record<string, number> };
 
-export function TableControls({ pronto, density, columns, visibleIds, onApply, onReset }: {
+export function TableControls({ pronto, density, columns, visibleIds, larguras, onApply, onReset }: {
   pronto: boolean;
   density: Density;
   columns: readonly { id: string; label: string }[];
   visibleIds: readonly string[];
+  larguras: Record<string, number>;
   onApply: (value: Draft) => void;
   onReset: () => void;
 }) {
@@ -24,7 +25,7 @@ export function TableControls({ pronto, density, columns, visibleIds, onApply, o
   const labels = new Map(columns.map(c => [c.id, c.label]));
   function abrir(value: boolean) {
     setOpen(value);
-    setDraft(value ? { density, ordemColunas: columns.map(c => c.id), visibleColumnIds: [...visibleIds] } : null);
+    setDraft(value ? { density, ordemColunas: columns.map(c => c.id), visibleColumnIds: [...visibleIds], larguras: {...larguras} } : null);
   }
   const ordem = draft?.ordemColunas ?? [];
   const visiveis = draft?.visibleColumnIds ?? [];
@@ -67,8 +68,11 @@ export function TableControls({ pronto, density, columns, visibleIds, onApply, o
                 })}
               </div>
             </div>
+            <div className="border-t border-border pt-2">
+              <Button type="button" variant="ghost" size="sm" disabled={!Object.keys(draft.larguras).length} onClick={()=>setDraft(d=>d&&({...d,larguras:{}}))}>Restaurar larguras</Button>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-              <Button type="button" size="sm" variant="ghost" onClick={()=>{onReset();abrir(false);}}>Restaurar</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={()=>{onReset();abrir(false);}}>Restaurar tudo</Button>
               <Button type="button" size="sm" variant="outline" onClick={()=>abrir(false)}>Cancelar</Button>
               <Button type="button" size="sm" disabled={!valido} onClick={()=>{if(valido&&draft){onApply(draft);abrir(false);}}}>Aplicar</Button>
             </div>
