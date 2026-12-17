@@ -1,5 +1,7 @@
 "use client";
 
+import { prepararPesquisa } from "@/lib/global-search";
+
 import { useEffect, useState, useMemo } from "react";
 import { ReportContext } from "./relatorios/report-context";
 import { useRouter } from "next/navigation";
@@ -474,55 +476,28 @@ export function RelatoriosView({
     });
   }, [relatorioABC.itens, filtroClasseAbc, busca]);
 
-  // Clientes filtrados
+  // A pesquisa utiliza o mesmo contrato nas visões sintéticas e comparativas.
   const clientesFiltrados = useMemo(() => {
-    return relatorioClientes.itens.filter((item) => {
-      if (filtroClasseCli !== "todas" && item.classe !== filtroClasseCli) {
-        return false;
-      }
-      if (busca.trim()) {
-        const termo = busca.toLowerCase().trim();
-        return (
-          item.nome.toLowerCase().includes(termo) ||
-          item.cidade.toLowerCase().includes(termo) ||
-          item.uf.toLowerCase().includes(termo)
-        );
-      }
-      return true;
-    });
+    const corresponde = prepararPesquisa(busca);
+    return relatorioClientes.itens.filter(item =>
+      (filtroClasseCli === "todas" || item.classe === filtroClasseCli) &&
+      corresponde([item.nome,item.cidade,item.uf,item.empresaNome].map(valor=>({valor}))));
   }, [relatorioClientes.itens, filtroClasseCli, busca]);
 
-  // Vendedores filtrados
   const vendedoresFiltrados = useMemo(() => {
-    if (!busca.trim()) return relatorioVendedores;
-    const termo = busca.toLowerCase().trim();
-    return relatorioVendedores.filter(
-      (v) =>
-        v.nome.toLowerCase().includes(termo) ||
-        v.empresaNome?.toLowerCase().includes(termo) ||
-        (v.principalProduto &&
-          v.principalProduto.toLowerCase().includes(termo)),
-    );
+    const corresponde = prepararPesquisa(busca);
+    return relatorioVendedores.filter(v => corresponde([v.nome,v.empresaNome,v.principalProduto].map(valor=>({valor}))));
   }, [relatorioVendedores, busca]);
 
-  // Departamentos filtrados
   const deptosFiltrados = useMemo(() => {
-    if (!busca.trim()) return relatorioDeptos;
-    const termo = busca.toLowerCase().trim();
-    return relatorioDeptos.filter((d) => d.nome.toLowerCase().includes(termo));
+    const corresponde = prepararPesquisa(busca);
+    return relatorioDeptos.filter(d => corresponde([{valor:d.nome}]));
   }, [relatorioDeptos, busca]);
 
-  // Cidades filtradas
   const cidadesFiltradas = useMemo(() => {
-    if (!busca.trim()) return relatorioGeografico;
-    const termo = busca.toLowerCase().trim();
-    return relatorioGeografico.filter(
-      (c) =>
-        c.cidade.toLowerCase().includes(termo) ||
-        c.uf.toLowerCase().includes(termo),
-    );
+    const corresponde = prepararPesquisa(busca);
+    return relatorioGeografico.filter(c => corresponde([{valor:c.cidade},{valor:c.uf}]));
   }, [relatorioGeografico, busca]);
-
 
   const clientesAnteriores = useMemo(() => abaAtiva === "clientes" && comparacaoDisponivel ? analiseClientes(vendasClientesAnteriores).itens : [], [abaAtiva,comparacaoDisponivel,vendasClientesAnteriores]);
   const vendedoresAnteriores = useMemo(() => abaAtiva === "vendedores" && comparacaoDisponivel ? analiseVendedores(vendasAnteriores) : [], [abaAtiva,comparacaoDisponivel,vendasAnteriores]);
