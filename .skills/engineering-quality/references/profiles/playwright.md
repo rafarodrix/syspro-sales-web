@@ -3,7 +3,7 @@
 Confirmar config, projetos, baseURL, webServer e banco isolado. Não usar produção ou dados reais; separar visitante, autenticado e mobile conforme produto. Estado de autenticação contém material sensível: ignorar no Git e limitar acesso.
 ## Execução
 - Priorizar getByRole/getByLabel e nomes únicos; testid estável quando necessário. Assertions que aguardam estado observável; não usar sleep, seletores frágeis ou dependência de ordem.
-- Isolar contexto/sessão e dados; contas separadas quando testes mutam estado em paralelo. Login não deve herdar storageState que elimina o fluxo testado.
+- Isolar contexto/sessão, banco, ordem e dados dos testes; contas separadas quando testes mutam estado em paralelo. Login não deve herdar storageState que elimina o fluxo testado.
 - Cobrir interação principal, falha, vazio, autorização negativa, troca de escopo, teclado, foco, overflow e responsividade conforme risco. Validar resposta e efeito persistido quando aplicável.
 - Trace/screenshot para diagnóstico com dados sintéticos; retries não transformam teste instável em prova de correção. Diferenciar indisponibilidade de serviço e defeito.
 Aceite: spec/projeto, navegador, viewport, comando e resultado; registrar skipped e bloqueios. Não instalar browsers ou mudar ambiente sem necessidade.
@@ -30,3 +30,6 @@ Testar navegação mobile com safe areas, título único, menu de conta e foco/r
 
 ## Coleta visual e distribuição
 Usar collectVisualEvidence de lib/visual-browser.mjs com configuração de rotas, seletores únicos, viewport e tema. O adapter verifica rota e aparência efetivas, executa interação real de foco, mede contraste composto e salva screenshot sintético; callbacks não podem simplesmente devolver sucesso. O coletor mede bounding boxes e overflow e utiliza checkVisualEvidence existente. Testar também teclado, leitor de tela, zoom e dispositivo real quando aplicável; não declarar WCAG integral. O manifesto managed.appearancePreflight pode apontar para JSON local de pré-validação com coreRevision, consumerRevision, previous, candidate e evidence. Quando declarado, sync verifica o SHA HEAD do consumidor, pin do Core e paridade antes de escrever. Evidência declarada não autentica execução; revisar origem, checkout limpo, artefatos e mudanças locais antes da distribuição. Não ativar a política sem qualificação e não retirar controles locais antes de equivalência comprovada.
+
+## Evidência de jornada e fidelidade do dispositivo
+Em falha, inspecionar trace local e correlacionar ação, DOM, rede e resultado persistido antes de alterar timeout ou seletor. Manter artefatos sintéticos e redigidos, vincular SHA, projeto, tentativa e ambiente; distinguir primeira falha de retry. Em mobile, emular dispositivo completo quando pertinente (touch, viewport, agente de usuário, escala), não apenas largura; testar preferências de movimento e contraste quando suportadas. Registrar explicitamente lacunas de hardware, instalação PWA e teclado virtual reais. Não introduzir outro runner ou CLI de navegador se o existente atende. Fontes: https://playwright.dev/docs/trace-viewer ; https://playwright.dev/docs/emulation (17/12/2026).

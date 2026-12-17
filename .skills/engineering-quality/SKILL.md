@@ -1,13 +1,13 @@
 ---
 name: engineering-quality
-description: Use para revisão, implementação verificável, segurança, frontend, backend, dados, integrações e infraestrutura; não autoriza produção.
+description: Use para implementar, investigar defeitos, revisar código, testar e verificar segurança, frontend, backend, dados, integrações e infraestrutura; não usar para consulta de domínio isolada ou decisão documental sem verificação técnica; não autoriza produção.
 ---
 # Qualidade de engenharia
 ## Antes de implementar
 Identifique comportamento esperado, fronteira, consumidores, versões instaladas e riscos. Leia AGENTS e a skill proprietária do produto. Não deduza que uma tecnologia existe por estar neste catálogo. Reproduza defeitos, estabeleça critérios observáveis e fixtures sintéticas. Não invente resultados nem substitua controles reais por mocks permissivos.
+Para defeitos, separar sintoma, hipótese, reprodução e causa comprovada. Preferir regressão que falhe antes da correção e passe depois; se reprodução não for possível, registrar limitação e não declarar causa confirmada. Não mascarar falhas com retry, fallback ou enfraquecimento de validação. Para alteração material, confrontar requisitos e diff com os critérios de aceite e encaminhar expansão de escopo à Governance.
 ## Roteamento obrigatório
-Consulte o [índice por disciplina](references/index.md) quando a fronteira não estiver clara; carregue apenas referências aplicáveis.
-Carregue a referência correspondente antes de editar a fronteira:
+Consulte o [índice por disciplina](references/index.md) somente quando a fronteira não estiver clara. Antes de editar, carregue a referência correspondente e os fundamentos obrigatórios; não percorra todos os perfis.
 - Testes, revisão e CI: [evidências](references/evidence.md); [Vitest](references/profiles/vitest.md) e [Playwright](references/profiles/playwright.md) conforme runner instalado.
 - Identidade, autorização, dados protegidos ou credenciais: [índice segurança](references/security.md), [fundamentos](references/security/foundations.md), capítulos pertinentes e [teste de autorização](templates/authorization-test.md); [Better Auth](references/profiles/better-auth.md) quando instalado.
 - Dashboards, gráficos, métricas e séries temporais: [analytics](references/analytics.md) e [template de dashboard](templates/analytics-dashboard.md); preservar contratos e evidências de domínio.
