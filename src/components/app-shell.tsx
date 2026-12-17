@@ -69,7 +69,7 @@ function extrairIniciais(nome: string): string {
 }
 
 export function AppShell(props: AppShellProps) {
-  return <AuthenticatedShell key={JSON.stringify([props.userId, props.userRole, props.empresas.map(e => e.id).sort()])} {...props} />;
+  return <AuthenticatedShell key={JSON.stringify([props.userId, props.userRole, props.empresas.map(e => e.id).sort(), props.empresaSelecionada ?? null])} {...props} />;
 }
 
 function AuthenticatedShell(props: AppShellProps) {

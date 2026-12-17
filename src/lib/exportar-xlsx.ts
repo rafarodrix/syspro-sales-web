@@ -33,9 +33,12 @@ export function gerarXlsx(colunas: string[], linhas: Celula[][]): Uint8Array {
   });
 }
 
+export function prepararArquivoXlsx(nome: string, colunas: string[], linhas: Celula[][]): File {
+  return new File([Uint8Array.from(gerarXlsx(colunas, linhas))], nome+".xlsx", {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+
 export function exportarParaXlsx(nome: string, colunas: string[], linhas: Celula[][]) {
-  const dados = gerarXlsx(colunas, linhas);
-  const blob = new Blob([Uint8Array.from(dados)], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  const blob = prepararArquivoXlsx(nome, colunas, linhas);
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

@@ -81,14 +81,14 @@ export function ExportarVisao({
   async function excel() {
     try {
       const dados = tabular(obterLinhasExcel ? obterLinhasExcel() : coletar(), true);
-      const { exportarParaXlsx } = await import("@/lib/exportar-xlsx");
-      exportarParaXlsx(nomeArquivo, dados.colunas, dados.linhas);
-      toast.success("Excel gerado.");
+      const { prepararArquivoXlsx } = await import("@/lib/exportar-xlsx");
+      return prepararArquivoXlsx(nomeArquivo, dados.colunas, dados.linhas);
     } catch { toast.error("Falha ao gerar Excel."); }
   }
   return (
     <ExportDropdown
-      extras={[{id:"xlsx",titulo:"Excel (.xlsx)",descricao:"",onSelect:()=>void excel()}, ...(extras ?? [])]}
+      extras={extras}
+      prepararExcel={excel}
       label={rotulo}
       disabled={(quantidade ?? linhas?.length ?? 0) === 0}
       onExportarCsv={() => {
