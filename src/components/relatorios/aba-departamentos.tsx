@@ -28,7 +28,6 @@ import { ReportViewSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { VisaoComparativoDimensao } from "./visao-comparativo-dimensao";
 import type { VendaProduto } from "@/lib/syspro-api";
-import { FiltroRelatorio } from "./filtro-relatorio";
 
 export function AbaDepartamentos({
   vendas,
@@ -57,21 +56,7 @@ export function AbaDepartamentos({
   const [comparativo, setComparativo] = useState(false);
   const [selecionado, setSelecionado] = useState<{tipo:"departamento"|"marca";nome:string} | null>(null);
   const [itemSelecionado,setItemSelecionado] = useState<string|null>(null);
-  const [ordenacao, setOrdenacao] = useState<"faturamento" | "desconto" | "margem" | "produtos">("faturamento");
-  const deptosOrdenados = useMemo(() => {
-    const copia = [...deptosFiltrados];
-    switch (ordenacao) {
-      case "desconto":
-        return copia.sort((a, b) => b.descontoConcedido - a.descontoConcedido);
-      case "margem":
-        return copia.sort((a, b) => (a.margemBruta ?? 0) - (b.margemBruta ?? 0));
-      case "produtos":
-        return copia.sort((a, b) => b.quantidadeProdutosDistintos - a.quantidadeProdutosDistintos);
-      case "faturamento":
-      default:
-        return copia.sort((a, b) => b.faturamento - a.faturamento);
-    }
-  }, [deptosFiltrados, ordenacao]);
+
 
   const marcasConsolidadas = useMemo(() => visao === "marcas" ? analiseDepartamentos(vendas, v => v.produto_marca?.trim() || "Sem marca informada") : [], [vendas,visao]);
   const marcas = useMemo(() => marcasConsolidadas.filter(m => !busca.trim() || m.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))), [marcasConsolidadas,busca]);
@@ -126,21 +111,7 @@ export function AbaDepartamentos({
     <div className="space-y-4">
       {barraVisao}
       {visao !== "analitico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder={visao==="marcas"?"Marca":visao==="departamentos"?"Departamento":"Produto, código ou empresa"} temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
-{visao === "departamentos" && !comparar ? (
-        <>
-      <FiltroRelatorio
-        rotulo="Ordenar departamentos"
-        valor={ordenacao}
-        opcoes={[
-          { valor: "faturamento", rotulo: "Maior faturamento" },
-          { valor: "desconto", rotulo: "Maior desconto" },
-          { valor: "margem", rotulo: "Menor margem" },
-          { valor: "produtos", rotulo: "Mais produtos" },
-        ]}
-        onChange={(valor) => setOrdenacao(valor as typeof ordenacao)}
-      />
-        </>
-      ) : null}
+
       </DataFilterBar>}
 
       {visao === "analitico" && <>{itemSelecionado && <Button size="sm" variant="secondary" onClick={()=>setItemSelecionado(null)}>Produto selecionado ×</Button>}<VisaoParticipantes key={itemSelecionado??"todos"} detalhamentoDireto={Boolean(itemSelecionado)} vendas={vendasAnaliticas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/></>}
@@ -197,13 +168,13 @@ export function AbaDepartamentos({
                 header: <>Quantidade</>,
                 kind: "number",
                 value: (item) => item.quantidade,
-                exportValue: (item) => `${formatarNumero(item.quantidade, 2)} ${item.un}`,
                 cell: (item) => (
                   <>
-                    {formatarNumero(item.quantidade, 2)} {item.un}
+                    {formatarNumero(item.quantidade, 2)}
                   </>
                 ),
               },
+              {id:"unidade",header:"Unidade",value:item=>item.un,cell:item=>item.un},
               {
                 id: "precoMedio",
                 header: <>Preço médio</>,
@@ -225,7 +196,8 @@ export function AbaDepartamentos({
         <ReportTable
           caption="Departamentos"
               hiddenColumnIds={["quantidadeProdutosDistintos","taxaDesconto","coberturaCusto"]}
-          data={deptosOrdenados}
+          data={deptosFiltrados}
+          ordenacaoInicial={{id:"faturamento",descending:true}}
           rowKey={(dep) => dep.nome}
           columns={[
             {
