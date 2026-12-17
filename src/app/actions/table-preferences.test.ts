@@ -50,6 +50,12 @@ describe("preferências de tabela", () => {
     expect(await carregarPreferenciaTabela("u1", "vendas")).toEqual({ ok: true, configuracao });
   });
 
+  it.each(["{", "null", "[]", "{}"])("distingue preferência inválida de ausência: %s", async (dados) => {
+    mocks.findUnique.mockResolvedValue({ configuracao: dados });
+    expect(await carregarPreferenciaTabela("u1", "vendas")).toEqual({ ok: false });
+    expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+
   it("grava por chave composta e não confia em usuário do payload", async () => {
     expect(await salvarPreferenciaTabela("u1", "vendas", configuracao)).toBe(true);
     expect(mocks.upsert).toHaveBeenCalledWith({

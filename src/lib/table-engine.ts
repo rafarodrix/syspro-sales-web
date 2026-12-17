@@ -5,7 +5,7 @@ import { compareReportValues, type ReportValueColumn } from "@/lib/report-table-
 export const MIN_LARGURA = 80;
 export const MAX_LARGURA = 720;
 export function limitarLargura(valor: number) {
-  return Math.max(MIN_LARGURA, Math.min(MAX_LARGURA, Math.round(valor)));
+  return Number.isFinite(valor) ? Math.max(MIN_LARGURA, Math.min(MAX_LARGURA, Math.round(valor))) : MIN_LARGURA;
 }
 
 type Ordenacao = ConfiguracaoTabela["sort"];
@@ -39,7 +39,10 @@ export function reconciliarPreferencias<T>(
     modoVisualizacao: saved?.modoVisualizacao ?? "tabela" as const,
     density: saved?.density ?? "confortavel" as const,
     ordemColunas: [...new Set([...ordem, ...ids])],
-    visibleColumnIds: visiveis.length ? visiveis : ids,
+    visibleColumnIds: visiveis.length ? visiveis : (() => {
+      const padrao = ids.filter(id => !hiddenColumnIds.includes(id));
+      return padrao.length ? padrao : ids.slice(0, 1);
+    })(),
     larguras: Object.fromEntries(ids.flatMap(id => {
       const largura = saved?.larguras && Object.hasOwn(saved.larguras, id) ? saved.larguras[id] : undefined;
       return typeof largura === "number" && Number.isFinite(largura) ? [[id, limitarLargura(largura)]] : [];

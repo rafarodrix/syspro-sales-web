@@ -22,6 +22,7 @@ async function requisitarVendas(
 ): Promise<VendaProduto[]> {
   const res = await fetch("/api/vendas", {
     method: "POST",
+    cache: "no-store",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       empresaId,

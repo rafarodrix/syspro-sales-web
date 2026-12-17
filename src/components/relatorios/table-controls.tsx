@@ -54,8 +54,8 @@ export function TableControls({ pronto, density, columns, visibleIds, onApply, o
                   const checked=visiveis.includes(id);
                   const label=labels.get(id)??id;
                   return <div key={id} className="flex min-w-0 items-center gap-1 rounded-md hover:bg-muted/50">
-                    <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 px-1 text-sm sm:min-h-9">
-                      <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={checked} disabled={checked&&visiveis.length===1} onChange={e=>{const value=e.target.checked;setDraft(d=>d&&({...d,visibleColumnIds:alternarColuna(d.visibleColumnIds,id,value)}));}}/>
+                    <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 px-1 text-sm sm:min-h-9 any-pointer-coarse:min-h-11">
+                      <input type="checkbox" className="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-primary" checked={checked} disabled={checked&&visiveis.length===1} onChange={e=>{const value=e.target.checked;setDraft(d=>d&&({...d,visibleColumnIds:alternarColuna(d.visibleColumnIds,id,value)}));}}/>
                       <span className="min-w-0 break-words">{label}</span>
                     </label>
                     {([-1,1] as const).map(direction=>{

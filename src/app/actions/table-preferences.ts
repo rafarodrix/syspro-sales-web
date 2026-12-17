@@ -16,7 +16,11 @@ export async function carregarPreferenciaTabela(contaEsperada: string, tabela: s
   if (!userId || aplicarLimite(`table-pref:read:${userId}`, 180, 60_000, "Muitas consultas.")) return { ok: false };
   const registro = await prisma.preferenciaTabela.findUnique({ where: { userId_tabela: { userId, tabela } } });
   if (!registro) return { ok: true, configuracao: null };
-  const parsed = configuracaoTabelaSchema.safeParse(JSON.parse(registro.configuracao));
+  // Dados legados ou corrompidos não equivalem a uma preferência inexistente.
+  let dados: unknown;
+  try { dados = JSON.parse(registro.configuracao); }
+  catch { return { ok: false }; }
+  const parsed = configuracaoTabelaSchema.safeParse(dados);
   return parsed.success ? { ok: true, configuracao: parsed.data } : { ok: false };
 }
 

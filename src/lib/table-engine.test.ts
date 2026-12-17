@@ -31,8 +31,14 @@ describe("motor de tabela", () => {
   it("impede que todas as colunas fiquem invisíveis", () => {
     expect(reconciliarPreferencias(columns, [], null, { ...saved, hiddenColumnIds: ["nome", "valor", "novo"] }).visibleColumnIds).toEqual(["nome", "valor", "novo"]);
   });
+  it("restaura visibilidade padrão sem reexibir todas as colunas ocultas", () => {
+    const corrompida = { ...saved, hiddenColumnIds: ["nome", "valor", "novo"] };
+    expect(reconciliarPreferencias(columns, ["novo"], null, corrompida).visibleColumnIds).toEqual(["nome", "valor"]);
+    expect(reconciliarPreferencias(columns, ["nome", "valor", "novo"], null, corrompida).visibleColumnIds).toEqual(["nome"]);
+  });
   it("mantém limites de largura", () => {
     expect([limitarLargura(30), limitarLargura(120.4), limitarLargura(900)]).toEqual([80, 120, 720]);
+    expect([NaN, Infinity, -Infinity].map(limitarLargura)).toEqual([80, 80, 80]);
   });
 });
 
