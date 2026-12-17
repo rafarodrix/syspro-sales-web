@@ -28,4 +28,4 @@ Direção proposta: avaliar Base UI para novas interfaces e piloto Reports, toma
 - SEC/PWA: configuração Better Auth, revogação e investigação ECONNRESET sem mascarar exceções.
 - INFRA: preservar SQLite/Prisma/Better Auth; preparar fronteiras para integração futura com Portal sem migração efetiva.
 
-Não atualizar dependências em massa. Mudanças de UI não devem alterar regras comerciais. O piloto e a sincronização do Core ainda não foram executados.
+Não atualizar dependências em massa. Mudanças de UI não devem alterar regras comerciais. O Core foi sincronizado na revisão 9b52f73. O PR #31 reúne a migração dos sete componentes, a configuração base-nova, a centralização das invalidações e a auditoria ui:check. A remoção de Radix do manifesto/lockfile e a homologação integrada permanecem pendentes.
