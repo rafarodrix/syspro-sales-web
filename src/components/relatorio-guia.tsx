@@ -6,6 +6,8 @@ import {
   HelpCircle,
   CheckCircle2,
 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
@@ -301,9 +303,11 @@ export function GlossarioRelatorio({
   guia: GuiaRelatorio;
   relatorioLabel: string;
 }) {
-  return (
+  const [destino, setDestino] = useState<HTMLElement | null>(null);
+  useEffect(() => { setDestino(document.getElementById("report-footer-help")); }, []);
+  const conteudo = (
     <Dialog>
-      <div className="no-print mt-auto flex min-w-0 items-center border-t border-linha pt-1">
+      <div className="no-print flex min-w-0 items-center">
         <DialogTrigger asChild>
           <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8">
             <HelpCircle className="size-4 shrink-0" aria-hidden="true" />
@@ -353,4 +357,5 @@ export function GlossarioRelatorio({
       </DialogContent>
     </Dialog>
   );
+  return destino ? createPortal(conteudo, destino) : conteudo;
 }
