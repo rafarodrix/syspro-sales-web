@@ -39,6 +39,11 @@ export interface ExportDropdownProps {
   loading?: boolean;
   disabled?: boolean;
   label?: string;
+  /** Nome específico do PDF quando coexistem documentos diferentes. */
+  pdfLabel?: string;
+  pdfDisabled?: boolean;
+  printDisabled?: boolean;
+  iconOnly?: boolean;
 }
 
 export function ExportDropdown(props: ExportDropdownProps) {
@@ -57,6 +62,10 @@ function ExportDropdownSession({
   loading = false,
   disabled = false,
   label = "Exportar",
+  pdfLabel = "PDF",
+  pdfDisabled = false,
+  printDisabled = false,
+  iconOnly = false,
 }: ExportDropdownProps) {
   const [arquivo,setArquivo]=useState<{file:File;chave:string|undefined}|null>(null);
   const [gerando,setGerando]=useState(false);
@@ -77,8 +86,8 @@ function ExportDropdownSession({
           className="min-h-11 min-w-11 gap-1.5 text-xs font-medium sm:min-h-9 sm:min-w-9"
         >
           <Download className="size-3.5 text-muted-foreground" aria-hidden />
-          <span className={gerando ? "inline" : "hidden sm:inline"}>{gerando ? "Gerando arquivo..." : label}</span>
-          <ChevronDown aria-hidden className="hidden size-3 text-muted-foreground opacity-70 ml-0.5 sm:inline" />
+          <span className={iconOnly ? "sr-only" : gerando ? "inline" : "hidden sm:inline"}>{gerando ? "Gerando arquivo..." : label}</span>
+          <ChevronDown aria-hidden className={iconOnly ? "hidden" : "hidden size-3 text-muted-foreground opacity-70 ml-0.5 sm:inline"} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56 max-w-[calc(100vw_-_2rem)]">
@@ -108,12 +117,13 @@ function ExportDropdownSession({
 
         {prepararPdf && (
           <DropdownMenuItem
+            disabled={pdfDisabled}
             onSelect={()=>void preparar(prepararPdf)}
             className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
           >
             <FileText className="size-3.5" />
             <div className="flex flex-col text-left min-w-0">
-              <span className="font-medium leading-snug">PDF</span>
+              <span className="font-medium leading-snug">{pdfLabel}</span>
             </div>
           </DropdownMenuItem>
         )}
@@ -134,6 +144,7 @@ function ExportDropdownSession({
           <>
             {(prepararPdf || prepararCsv || prepararExcel) && <DropdownMenuSeparator />}
             <DropdownMenuItem
+              disabled={printDisabled}
               onSelect={onImprimir}
               className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
             >
