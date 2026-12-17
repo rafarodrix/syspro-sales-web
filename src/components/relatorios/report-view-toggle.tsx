@@ -23,9 +23,10 @@ export function ReportViewSelector<T extends string>({
   ariaLabel = "Visão do relatório",
 }: ReportViewSelectorProps<T>) {
   return (
-    <section className="flex min-w-0 max-w-full flex-wrap items-center">
+    <section className="flex w-full min-w-0 max-w-full flex-wrap items-center sm:w-auto">
+      {options.length > 3 && <select aria-label={ariaLabel} value={view} onChange={event => { const option = options.find(item => item.value === event.target.value); if (option) onViewChange(option.value); }} className="min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-sm sm:hidden">{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>}
       <div
-        className="flex w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted/50 p-0.5 sm:w-auto"
+        className={cn("w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted/50 p-0.5 sm:w-auto", options.length > 3 ? "hidden sm:flex" : "flex")}
         role="group"
         aria-label={ariaLabel}
       >
