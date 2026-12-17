@@ -571,33 +571,6 @@ export function RelatoriosView({
       ];
     }
 
-    if (abaAtiva === "departamentos") {
-      const ativos = relatorioDeptos.filter((item) => item.faturamento > 0);
-      const desconto = ativos.reduce((soma, item) => soma + item.descontoConcedido, 0);
-      const bruto = ativos.reduce((soma, item) => soma + item.faturamento + item.descontoConcedido, 0);
-      const top = [...ativos].sort((a, b) => b.faturamento - a.faturamento)[0];
-      return [
-        {
-          rotulo: "Departamentos ativos",
-          valor: formatarNumero(ativos.length, 0),
-          definicao: "Departamentos com faturamento no período consultado.",
-        },
-        {
-          rotulo: "Desconto concedido",
-          valor: formatarMoeda(desconto),
-          detalhe: bruto > 0 ? `taxa ${formatarPercentual((desconto / bruto) * 100, 1)}` : undefined,
-          definicao:
-            "Soma dos descontos dos itens. A taxa é o desconto dividido pelo valor antes do desconto (faturamento + desconto).",
-        },
-        {
-          rotulo: "Maior departamento",
-          valor: top?.nome ?? "—",
-          detalhe: top ? `${formatarMoeda(top.faturamento)} · ${formatarPercentual(top.percentual, 1)}` : undefined,
-          definicao: "Departamento com maior faturamento no período.",
-        },
-      ];
-    }
-
     if (abaAtiva === "geografico") {
       const cidades = relatorioGeografico.filter((item) => item.faturamento > 0);
       const ufs = relatorioUFs.filter((item) => item.faturamento > 0);
@@ -649,7 +622,6 @@ export function RelatoriosView({
   }, [
     abaAtiva,
     relatorioVendedores,
-    relatorioDeptos,
     relatorioGeografico,
     relatorioUFs,
     relatorioSazonalidade,
@@ -664,7 +636,7 @@ export function RelatoriosView({
       const top10 = concentracaoTopN(clientesIdentificados, 10);
       return (
         <ReportDiagnostics
-          tema="saúde da carteira"
+          tema="Saúde da carteira · período completo, antes dos filtros locais"
           metricas={[
             ...(cicloClientes
               ? [
@@ -716,7 +688,7 @@ export function RelatoriosView({
       );
       return (
         <ReportDiagnostics
-          tema="da equipe"
+          tema="Equipe · período completo, antes dos filtros locais"
           metricas={[
             {
               label: "Concentração Top 3 / 5",

@@ -12,6 +12,8 @@ import {
   formatarNumero,
   formatarPercentual,
 } from "@/lib/formatters";
+import { prepararPesquisa } from "@/lib/global-search";
+import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { identidadeItem } from "@/lib/report-commercial-identity";
 import { analiseDepartamentos, consolidarProdutosVenda } from "@/lib/vendas";
 import type { ItemDepartamentoAnalise, ProdutoConsolidado } from "@/lib/vendas";
@@ -59,10 +61,10 @@ export function AbaDepartamentos({
 
 
   const marcasConsolidadas = useMemo(() => visao === "marcas" ? analiseDepartamentos(vendas, v => v.produto_marca?.trim() || "Sem marca informada") : [], [vendas,visao]);
-  const marcas = useMemo(() => marcasConsolidadas.filter(m => !busca.trim() || m.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))), [marcasConsolidadas,busca]);
+  const marcas = useMemo(() => marcasConsolidadas.filter(m => prepararPesquisa(busca)([{valor:m.nome}])), [marcasConsolidadas,busca]);
   const vendasEscopo = useMemo(()=> selecionado ? vendas.filter(v=> (selecionado.tipo==="marca" ? (v.produto_marca?.trim() || "Sem marca informada") : (v.produto_departamento?.trim() || "Sem departamento"))===selecionado.nome) : vendas,[vendas,selecionado]);
   const itensConsolidados = useMemo(()=>visao==="sintetico" ? consolidarProdutosVenda(vendasEscopo).sort((a,b)=>b.faturamento-a.faturamento) : [],[vendasEscopo,visao]);
-  const itensVisiveis = useMemo(()=> itensConsolidados.filter(p=>!busca.trim() || [p.codigo,p.id,p.produto,p.departamento,p.empresaNome].some(v=>v?.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR")))),[itensConsolidados,busca]);
+  const itensVisiveis = useMemo(()=> itensConsolidados.filter(p=>prepararPesquisa(busca)([p.codigo,p.id,p.produto,p.departamento,p.empresaNome,p.un].map(valor=>({valor})))),[itensConsolidados,busca]);
   const vendasAnaliticas = useMemo(()=>itemSelecionado ? vendasEscopo.filter(v=>identidadeItem(v)===itemSelecionado) : vendasEscopo,[vendasEscopo,itemSelecionado]);
   const abrir = (nome:string,tipo:"departamento"|"marca"="departamento") => {
     setSelecionado({tipo,nome});
@@ -83,6 +85,7 @@ export function AbaDepartamentos({
   }, [comparar,comparacaoDisponivel,visao,deptosAnteriores,vendasAnteriores,selecionado]);
   const itensAtuais = visao === "departamentos" ? analiseDepartamentos(vendas).map(dimensaoComparavel) : visao === "marcas" ? marcasConsolidadas.map(dimensaoComparavel) : itensConsolidados.map(produtoComparavel);
   const pares = filtrarParesComparativos(itensAtuais,itensAnteriores,i=>i.chave??i.nome,i=>correspondePesquisaComparativa(busca,i.nome,"busca" in i && typeof i.busca==="string"?i.busca:undefined));
+  const gruposAtivos = visao === "marcas" ? marcasConsolidadas : visao === "departamentos" ? analiseDepartamentos(vendas) : [];
   const dimensaoAtiva = visao === "analitico" || visao === "sintetico" ? "produtos" : visao;
   const seletorVisao = (
     <ReportViewSelector<"produtos" | "departamentos" | "marcas">
@@ -98,7 +101,6 @@ export function AbaDepartamentos({
         setSelecionado(null);
         setItemSelecionado(null);
         setComparativo(false);
-        onBuscaChange("");
         setVisao(nova === "produtos" ? "sintetico" : nova);
       }}
     />
@@ -129,6 +131,7 @@ export function AbaDepartamentos({
     <ReportVisaoProvider>
     <div className="space-y-4">
       {barraVisao}
+      {visao === "sintetico" ? <MetricsStrip itens={[{rotulo:"Produtos distintos",valor:formatarNumero(itensConsolidados.length,0),definicao:"Registros consolidados por identidade de produto e unidade, no escopo selecionado, antes da pesquisa."}]}/> : gruposAtivos.length > 0 ? <MetricsStrip itens={[{rotulo:visao === "marcas" ? "Marcas" : "Departamentos",valor:formatarNumero(gruposAtivos.length,0),definicao:"Grupos com registros no período, antes da pesquisa."},{rotulo:"Maior participação",valor:[...gruposAtivos].sort((a,b)=>b.faturamento-a.faturamento)[0].nome,detalhe:formatarPercentual(Math.max(...gruposAtivos.map(g=>g.percentual)),1)}]}/> : null}
       {visao !== "analitico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder={visao==="marcas"?"Marca":visao==="departamentos"?"Departamento":"Produto, código ou empresa"} temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
 
       </DataFilterBar>}

@@ -39,7 +39,7 @@ export function ReportViewSelector<T extends string>({
               aria-pressed={active}
               variant={active ? "secondary" : "ghost"}
               className={cn(
-                "min-h-11 min-w-0 max-w-full flex-1 whitespace-normal gap-1.5 text-xs sm:min-h-8 sm:flex-none",
+                "min-h-11 min-w-11 max-w-full flex-1 whitespace-normal gap-1.5 text-xs lg:min-h-8 sm:flex-none",
                 active
                   ? "bg-background font-semibold text-foreground shadow-2xs"
                   : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
