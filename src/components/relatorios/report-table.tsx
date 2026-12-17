@@ -310,9 +310,9 @@ export function ReportTable<T extends RowData>({
           <Button type="button" variant="ghost" size="sm" onClick={preferencias.tentarNovamente}>Tentar novamente</Button>
         </div>
       )}
-      {listaDisponivel && modoLista && <section aria-label={caption ?? `Lista de ${label}`} className="min-w-0 print:hidden">
+      {listaDisponivel && modoLista && <section aria-label={caption ?? `Lista de ${label}`} className="min-w-0">
         <div className="no-print flex flex-wrap items-center gap-2 pb-2">
-          <select aria-label="Ordenar lista por" className="min-h-11 min-w-0 max-w-full rounded-md border bg-background px-2 text-base sm:text-sm" value={sort && visibleColumns.some(c => c.id === sort.id && c.value) ? sort.id : ""} onChange={e => {setSort(e.target.value ? {id:e.target.value,descending:false} : null);setPage(1);}}>
+          <select disabled={!preferenciasProntas} aria-label="Ordenar lista por" className="min-h-11 min-w-0 max-w-full rounded-md border bg-background px-2 text-base sm:text-sm" value={sort && visibleColumns.some(c => c.id === sort.id && c.value) ? sort.id : ""} onChange={e => {setSort(e.target.value ? {id:e.target.value,descending:false} : null);setPage(1);}}>
             <option value="">Ordem padrão</option>
             {visibleColumns.filter(c => c.value).map(c => <option key={c.id} value={c.id}>{headerText(c.header)}</option>)}
           </select>
@@ -328,11 +328,11 @@ export function ReportTable<T extends RowData>({
                 <dd className="min-w-0 text-right [overflow-wrap:anywhere]">{column.cell(row,rowIndex)}</dd>
               </div>)}
             </dl>
-            {renderDetalhe && <Button type="button" variant="ghost" size="sm" className="mt-1 min-h-11" aria-haspopup="dialog" onClick={() => setChaveDrawer(chave)}>Abrir detalhe</Button>}
+            {renderDetalhe && <Button type="button" variant="ghost" size="sm" className="no-print mt-1 min-h-11" aria-haspopup="dialog" onClick={() => setChaveDrawer(chave)}>Abrir detalhe</Button>}
           </li>;
         })}</ul> : <FeedbackState variant="empty" title="Nenhum resultado" description="Ajuste os filtros." compact />}
       </section>}
-      <div className={cn("min-w-0", listaDisponivel && modoLista && "hidden print:block")}>
+      {!modoLista && <div className="min-w-0">
       <ReportTableFrame label={caption ?? `Tabela de ${label}`}>
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         <TableHeader className="bg-[var(--superficie-baixa)]">
@@ -521,7 +521,7 @@ export function ReportTable<T extends RowData>({
           />}
         </TableBody>
       </ReportTableFrame>
-      </div>
+      </div>}
       {totais && (!pagination || (totais.itens?.length ?? 0) > 0) ? (
         (() => {
           const r = totais;

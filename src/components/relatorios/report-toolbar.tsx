@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useId, useState, type ReactNode } from "react";
 import { Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { RastreabilidadeIndicador } from "@/lib/analytics-contract";
@@ -14,13 +16,15 @@ export function ReportToolbar({
   acoes?: ReactNode;
   compactarAcoes?: boolean;
 }) {
+  const [aberto, setAberto] = useState(false);
+  const painelId = useId();
   return (
     <div className="no-print flex flex-wrap items-center justify-between gap-2">
       {acoes ? <div className="flex min-w-0 flex-wrap items-center gap-2">{acoes}</div> : null}
-      {compactarAcoes ? <details className="group relative min-w-0 sm:ml-auto">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md border border-input px-3 text-xs font-medium sm:min-h-9 [&::-webkit-details-marker]:hidden"><Ellipsis className="size-4" aria-hidden /> Ações</summary>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 pt-2">{children}</div>
-      </details> : <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">{children}</div>}
+      {compactarAcoes ? <>
+        <Button type="button" variant="outline" size="sm" className="min-h-11 min-w-11 sm:hidden" aria-expanded={aberto} aria-controls={painelId} onClick={()=>setAberto(v=>!v)}><Ellipsis className="size-4" aria-hidden/> Ações</Button>
+        <div id={painelId} className={`min-w-0 basis-full flex-wrap items-center gap-2 sm:ml-auto sm:flex sm:basis-auto ${aberto?"flex":"hidden"}`}>{children}</div>
+      </> : <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">{children}</div>}
     </div>
   );
 }

@@ -50,7 +50,7 @@ export function useConsulta<T>({ chave, buscar, ttlMs = TTL_CONSULTA_PADRAO, hab
   return {
     dados: consulta.data ?? null,
     erro: consulta.isError ? (consulta.error instanceof Error ? consulta.error.message : "Não foi possível consultar os dados.") : null,
-    carregando: habilitado && consulta.isPending && consulta.isFetching,
+    carregando: habilitado && consulta.isPending,
     atualizando: habilitado && consulta.isFetching && !consulta.isPending,
     consultadoEm: consulta.dataUpdatedAt || null,
     atualizar,

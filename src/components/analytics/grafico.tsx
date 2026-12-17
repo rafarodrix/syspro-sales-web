@@ -94,7 +94,7 @@ export function GraficoLinha({
     formatarValorGrafico(valor, formato);
 
   return (
-    <div className="space-y-2"><div className={`w-full ${classeTom(tom)}`} style={{ height: altura }}>
+    <div className="min-w-0 space-y-2"><div className={`w-full min-w-0 h-[var(--grafico-mobile)] sm:h-[var(--grafico-desktop)] ${classeTom(tom)}`} style={{ "--grafico-mobile": `${Math.min(altura,192)}px`, "--grafico-desktop": `${altura}px` } as React.CSSProperties}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={dados}
@@ -166,7 +166,7 @@ export function GraficoBarras({
     formatarValorGrafico(valor, formato);
 
   return (
-    <div className="space-y-2"><div className="w-full" style={{ height: altura }}>
+    <div className="min-w-0 space-y-2"><div className="w-full min-w-0" style={{ height: altura }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={dados} layout="vertical" margin={{ top: 4, right: 36, bottom: 0, left: 0 }}>
           <CartesianGrid horizontal={false} stroke="var(--linha)" />
