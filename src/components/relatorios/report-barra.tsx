@@ -51,7 +51,7 @@ export function ReportBarraVisao({
   return (
     <SearchToolbar rotulo="Controles da visão" className={className} filtros={children} acoes={<>
       {controlesDireita}
-      <div ref={contexto?.definirSlot} className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden" />
+      <div ref={contexto?.definirSlot} className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 empty:hidden sm:gap-2" />
     </>} />
   );
 }
