@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { invalidarConsulta } from "@/lib/consulta-compartilhada";
 import { reportQueryKeys, reportQueryPolicy, REPORT_QUERY_TTL_MS } from "@/lib/query-key";
 
 export interface ResultadoConsulta<T> {
@@ -26,12 +27,13 @@ export function useConsulta<T>({ chave, buscar, ttlMs = REPORT_QUERY_TTL_MS, hab
   const usuario = usuarioId ?? null;
   const queryKey = reportQueryKeys.consulta(usuario, chave);
   const identidade = JSON.stringify(queryKey);
-  const ativo = useRef<{ identidade: string; token: symbol } | null>(null);
+  const ativo = useRef<{ identidade: string; token: symbol; controller: AbortController } | null>(null);
   const atualizando = useRef<symbol | null>(null);
   useEffect(() => {
-    const contexto = { identidade, token: Symbol() };
+    const contexto = { identidade, token: Symbol(), controller: new AbortController() };
     ativo.current = contexto;
     return () => {
+      contexto.controller.abort();
       if (ativo.current === contexto) ativo.current = null;
       if (atualizando.current === contexto.token) atualizando.current = null;
     };
@@ -51,9 +53,7 @@ export function useConsulta<T>({ chave, buscar, ttlMs = REPORT_QUERY_TTL_MS, hab
     const key = reportQueryKeys.consulta(usuario, chave);
     void (async () => {
       try {
-        await client.cancelQueries({queryKey:key,exact:true});
-        if (!vigente()) return;
-        await client.invalidateQueries({queryKey:key,exact:true,refetchType:"none"});
+        await invalidarConsulta(client, key, contexto.controller.signal);
         if (!vigente()) return;
         await client.fetchQuery({queryKey:key,queryFn:({signal})=>buscar(true,signal),...reportQueryPolicy(ttlMs)});
       } catch { /* erro publicado pelo QueryClient */ }
