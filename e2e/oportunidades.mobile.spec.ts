@@ -7,7 +7,7 @@ test("Central de oportunidades: indicadores compactos, filtros e toque", async (
   await expect(carteira.locator("[data-metrics-strip=relatorio] [data-metric-label]")).toHaveCount(4);
   const barra=carteira.getByRole("region",{name:"Controles da visão",exact:true});
   const acoes=barra.getByRole("button",{name:"Ações",exact:true});
-  if(await acoes.isVisible()) await acoes.click();
+  if (test.info().project.name === "mobile") await acoes.click();
   await expect(barra.getByRole("button",{name:"Visualizar lista",exact:true})).toBeVisible();
   const busca=carteira.getByRole("region",{name:"Busca e filtros dos resultados",exact:true});
   await expect.poll(async()=>{const a=await barra.boundingBox(),b=await busca.boundingBox();return Boolean(a&&b&&a.y+a.height<=b.y+1);}).toBe(true);
