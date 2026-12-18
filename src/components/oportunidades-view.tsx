@@ -63,7 +63,7 @@ export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponive
  const responsaveis=useMemo(()=>[...new Map(linhas.filter(l=>l.acompanhamentoConhecido&&l.registro?.responsavelId).map(l=>[chaveResponsavelCarteira(l),responsavel(l)])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")),[linhas]);
  const gestao=useMemo(()=>resumirCarteiraOportunidades(linhas,hoje),[linhas,hoje]);
  const confirmada=consolidado?consolidadaPronta:pronto;
- const parcial=pendentes>0||indisponiveis>0||comparando||atualizando||(consolidado&&!confirmada);
+ const parcial=pendentes>0||indisponiveis>0||comparando||atualizando||((consolidado||podeAcompanhar)&&!confirmada);
  const colunasVisao=useMemo<ReportColumn<LinhaOportunidade>[]>(()=>consolidado?[colunas[0],{id:"empresa",header:"Empresa",kind:"name",required:true,value:l=>l.empresaNome,cell:l=>l.empresaNome??"—"},...colunas.slice(1)]:colunas,[consolidado]);
  const empresasVisiveis=useMemo(()=>[...new Map(linhas.map(l=>["id:"+l.escopo.empresaId,l.empresaNome??contexto.empresaNome])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")),[linhas,contexto.empresaNome]);
  const dominios=useMemo(()=>[...new Set(linhas.map(l=>l.dominio))].sort(),[linhas]);
@@ -82,7 +82,7 @@ export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponive
   {consolidado&&<p className="text-sm text-muted-foreground">Carteira aberta das empresas selecionadas e sinais comerciais consolidados, sem associação automática entre eles. Abra a empresa de origem para editar.</p>}
   {consolidado&&!confirmada&&!carteiraConsolidada.erro&&<p role="status" className="text-xs text-muted-foreground">Consultando carteiras abertas das empresas…</p>}
   {carteiraConsolidada.erro&&<div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{carteiraConsolidada.erro}<Button variant="outline" size="sm" onClick={carteiraConsolidada.recarregar}>Repetir carteiras</Button></div>}
-  {parcial&&<p role="status" className="text-xs text-muted-foreground">{pendentes?pendentes+" domínios consultando. ":""}{indisponiveis?indisponiveis+" domínios indisponíveis. ":""}{comparando?"Comparação em andamento. ":""}{atualizando?"Resultados anteriores em exibição. ":""}Sinais exibidos podem ser parciais.</p>}
+  {parcial&&<p role="status" className="text-xs text-muted-foreground">{pendentes?pendentes+" domínios consultando. ":""}{indisponiveis?indisponiveis+" domínios indisponíveis. ":""}{comparando?"Comparação em andamento. ":""}{atualizando?"Resultados anteriores em exibição. ":""}A carteira ainda pode estar incompleta.</p>}
   {podeAcompanhar&&!comparando&&!confirmada&&!acompanhamento.erro&&<p role="status" className="text-xs text-muted-foreground">Carregando acompanhamentos registrados…</p>}
   {acompanhamento.erro&&<div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{acompanhamento.erro}<Button type="button" size="sm" variant="outline" onClick={acompanhamento.recarregar}>Repetir acompanhamentos</Button></div>}
   <MetricsStrip layout="relatorio" itens={[

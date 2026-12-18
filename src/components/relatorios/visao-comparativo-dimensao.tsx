@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { useLocalReportPreference } from "@/lib/use-local-report-preference";
+import { usePresentationPreference } from "@/hooks/use-presentation-preference";
+import { scopedPresentationKey } from "@/lib/presentation-preferences";
 import { ReportTable, type ReportColumn } from "./report-table";
 import { FiltroRelatorio } from "./filtro-relatorio";
 import { useReportContext } from "./report-context";
@@ -69,7 +70,8 @@ export function VisaoComparativoDimensao({
 }: VisaoComparativoDimensaoProps) {
   const contexto = useReportContext();
   const chavePreferencia = contexto ? `syspro:comparativo:v2:${JSON.stringify([contexto.preferenceScope,contexto.contexto.cnpj??"consolidado",contexto.contexto.empresaNome,DIMENSOES_LEGADAS[dimensaoId] ?? dimensaoId])}` : null;
-  const [preferenciaSalva, salvarPreferencia] = useLocalReportPreference(chavePreferencia);
+  const serverKey = contexto?.userId ? scopedPresentationKey(contexto.preferenceScope, contexto.userId, "comparativo:" + dimensaoId, contexto.companyIds ?? []) : null;
+  const [preferenciaSalva, salvarPreferencia] = usePresentationPreference(contexto?.userId, serverKey, chavePreferencia);
   const { ordenacao, metrica } = useMemo(() => {
     const padrao: { ordenacao: OrdenacaoComparativo; metrica: MetricaComparativa | "faturamento" } = {ordenacao:"impacto",metrica:"faturamento"};
     try {
@@ -149,8 +151,7 @@ export function VisaoComparativoDimensao({
           onChange={(valor) => {const o=valor as OrdenacaoComparativo;salvar(o,metrica);}}
         />
         <span className="text-xs text-muted-foreground">
-          {ordenadas.length} {rotuloDimensao.toLowerCase()}(s)
-          {rotuloPeriodoAnterior ? ` · comparado com ${rotuloPeriodoAnterior}` : ""}
+          {rotuloPeriodoAnterior ? `Comparado com ${rotuloPeriodoAnterior}` : ""}
         </span>
       </div>
 

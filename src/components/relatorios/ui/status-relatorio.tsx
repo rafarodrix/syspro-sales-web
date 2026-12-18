@@ -25,7 +25,7 @@ export function StatusRelatorio({
     <div
       role="status"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 border-t border-border/40 pt-2 text-xs text-muted-foreground sm:flex-nowrap",
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 border-t border-border/40 pt-2 text-xs text-muted-foreground",
         className,
       )}
     >
@@ -34,10 +34,9 @@ export function StatusRelatorio({
           key={item.rotulo}
           title={item.definicao}
           className={cn(
-            "tabular-nums",
+            "min-w-0 break-words tabular-nums",
             item.definicao && "cursor-help",
-            item.destaque && "shrink-0 font-semibold text-foreground",
-            !item.destaque && "min-w-0 truncate",
+            item.destaque && "font-semibold text-foreground",
           )}
         >
           <span className="text-muted-foreground">{item.rotulo}: </span>

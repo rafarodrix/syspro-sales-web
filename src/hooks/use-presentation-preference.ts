@@ -17,8 +17,10 @@ export function usePresentationPreference(userId: string | undefined, key: strin
   const [local, saveLocal] = useLocalReportPreference(legacyKey);
   const [fallback] = useLocalReportPreference(legacyFallbackKey);
   const identity = JSON.stringify([userId, key, legacyKey, legacyFallbackKey]);
+  const queueKey = JSON.stringify([userId, key]);
   const active = useRef<Active | null>(null);
   const [display, setDisplay] = useState<Display | null>(null);
+  const [hydratedIdentity, setHydratedIdentity] = useState<string | null>(null);
   const legacy = key === DASHBOARD_PRESENTATION_KEY && (local !== null || fallback !== null)
     ? JSON.stringify(lerPreferenciasDashboard(local, fallback)) : local;
   const displayed = display?.identity === identity ? display.value : legacy;
@@ -27,7 +29,7 @@ export function usePresentationPreference(userId: string | undefined, key: strin
     if (!userId || !key) return;
     const context: Active = { identity, current: null, ready: false, changed: false, failed: false };
     active.current = context;
-    void fila.executar(identity, async () => {
+    void fila.executar(queueKey, async () => {
       // Read the legacy source inside the browser after mount, not during SSR.
       let original: string | null = null;
       try {
@@ -41,20 +43,34 @@ export function usePresentationPreference(userId: string | undefined, key: strin
       if (!result.ok) throw Error("Leitura não confirmada");
       context.current = result.valor;
       context.ready = true;
-      if (active.current === context && !context.changed) setDisplay({ identity, value: result.valor });
+      if (active.current === context) {
+        if (!context.changed) setDisplay({ identity, value: result.valor ?? original });
+        setHydratedIdentity(identity);
+      }
     }).catch(() => {
       context.failed = true;
-      if (active.current === context) toast.error("Preferência de apresentação indisponível. Reabra a tela para sincronizar.");
+      if (active.current === context) {
+        setHydratedIdentity(identity);
+        toast.error("Preferência de apresentação indisponível. Reabra a tela para sincronizar.");
+      }
     });
     return () => { if (active.current === context) active.current = null; };
     // Legacy state is read once per identity; explicit edits do not restart migration.
-  }, [identity, userId, key, legacyKey, legacyFallbackKey]);
+  }, [identity, queueKey, userId, key, legacyKey, legacyFallbackKey]);
 
   function save(value: string) {
     if (!userId || !key) { saveLocal(value); return; }
-    const normalized = normalizePresentationValue(key, value);
-    if (normalized === null) return;
     const context = active.current;
+    if (context?.identity === identity) context.changed = true;
+    const normalized = normalizePresentationValue(key, value);
+    if (normalized === null) {
+      // Keep a valid local interaction even when its selection exceeds the server contract
+      // or contains a historical identity that cannot be authorized for migration.
+      setDisplay({ identity, value });
+      saveLocal(value);
+      toast.error("Preferência disponível nesta sessão, mas fora do limite ou escopo de sincronização.");
+      return;
+    }
     setDisplay({ identity, value: normalized });
     saveLocal(normalized);
     if (!context || context.identity !== identity || context.failed) {
@@ -62,7 +78,7 @@ export function usePresentationPreference(userId: string | undefined, key: strin
       return;
     }
     context.changed = true;
-    void fila.executar(identity, async () => {
+    void fila.executar(queueKey, async () => {
       try {
         if (!context.ready || context.failed) return;
         if (context.current === normalized) return;
@@ -80,5 +96,5 @@ export function usePresentationPreference(userId: string | undefined, key: strin
     });
   }
 
-  return [displayed, save] as const;
+  return [displayed, save, !userId || !key || hydratedIdentity === identity] as const;
 }

@@ -4,7 +4,9 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/database";
 import { aplicarLimite } from "@/lib/api-route";
-import { normalizePresentationValue, validPresentationKey } from "@/lib/presentation-preferences";
+import { normalizePresentationValue, validPresentationKey, parseScopedPresentationKey } from "@/lib/presentation-preferences";
+
+import { temAcessoTodasEmpresas, temPermissao } from "@/lib/role-permissions";
 
 type ReadResult = { ok: true; valor: string | null } | { ok: false };
 type WriteResult = { ok: true; valor: string } | { ok: false; conflito?: true };
@@ -13,7 +15,16 @@ const duplicate = (erro: unknown) => typeof erro === "object" && erro !== null &
 async function authorize(userId: string, key: string, operation: "read" | "write") {
   if (typeof key !== "string" || !validPresentationKey(key)) return false;
   const session = await auth.api.getSession({ headers: await headers() });
-  return session?.user.id === userId && !aplicarLimite(`presentation:${operation}:${userId}`, 120, 60_000, "Muitas alterações de preferências.");
+  if (!session || session.user.id !== userId || aplicarLimite(`presentation:${operation}:${userId}`, 120, 60_000, "Muitas alterações de preferências.")) return false;
+  const scoped = parseScopedPresentationKey(key);
+  if (!scoped) return true;
+  const role = session.user.role ?? "vendas";
+  if (!temPermissao(role, "relatorios:visualizar")) return false;
+  const count = await prisma.empresa.count({ where: {
+    id: { in: scoped.companies }, ativa: true,
+    ...(!temAcessoTodasEmpresas(role) ? { usuarios: { some: { userId } } } : {}),
+  } });
+  return count === scoped.companies.length;
 }
 
 export async function loadPresentationPreference(userId: string, key: string, legacy: string | null): Promise<ReadResult> {

@@ -227,12 +227,18 @@ export function AbaCurvaABC({
                   header: <>Qtd Vendida</>,
                   kind: "number",
                   value: (item) => item.quantidade,
-                  exportValue: (item) => `${formatarNumero(item.quantidade, 2)} ${item.un}`,
+                  exportValue: (item) => formatarNumero(item.quantidade, 2),
                   cell: (item) => (
                     <>
-                      {formatarNumero(item.quantidade, 2)} {item.un}
+                      {formatarNumero(item.quantidade, 2)}
                     </>
                   ),
+                },
+                {
+                  id: "unidade",
+                  header: "Unidade",
+                  value: (item) => item.un,
+                  cell: (item) => item.un || "—",
                 },
                 {
                   id: "precoMedio",

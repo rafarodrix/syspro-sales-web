@@ -712,19 +712,6 @@ function DashboardViewContent({
       </section>}
 
 
-      {/* Mini-Indicadores de Eficiência Comercial & Operacional */}
-      {!loading && !erro && vendas.length > 0 && (
-        <MetricsStrip itens={[
-          { rotulo: "Produtos por documento", valor: indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"—",definicao:"Média de produtos distintos por documento faturado." },
-          ...indicadoresEficiencia360(resumo),
-        ]} />
-      )}
-
-
-
-
-
-
       {!loading && !erro && vendas.length > 0 && <>
       <section className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-12">
         {/* Série temporal */}
@@ -968,7 +955,12 @@ function DashboardViewContent({
       </section>}
 
       </>}
-      {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher":"Expandir"}</Button></div>{avancadoEfetivo&&<Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento} metrica={preferencias.metricaRentabilidade} onMetricaChange={valor=>atualizarPreferencias({metricaRentabilidade:valor})}/>}</section>}
+      {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher":"Expandir"}</Button></div>{avancadoEfetivo&&<>
+        <MetricsStrip layout="relatorio" itens={[
+          { rotulo: "Produtos por documento", valor: indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"—",definicao:"Média de produtos distintos por documento faturado." },
+          ...indicadoresEficiencia360(resumo),
+        ]}/>
+        <Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento} metrica={preferencias.metricaRentabilidade} onMetricaChange={valor=>atualizarPreferencias({metricaRentabilidade:valor})}/></>}</section>}
       </>}
     </div>
   );

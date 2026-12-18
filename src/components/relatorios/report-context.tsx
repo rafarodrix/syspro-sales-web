@@ -9,6 +9,7 @@ export const ReportContext = createContext<{
   contexto: ContextoExportacao;
   preferenceScope: string;
   userId?: string;
+  companyIds?: readonly string[];
   indicadoresSlot?: HTMLElement | null;
   indicadoresPeriodo?: readonly MetricsStripItem[];
   /** Entrada com filtro explícito preserva a visão de destino sem gravar outra preferência. */

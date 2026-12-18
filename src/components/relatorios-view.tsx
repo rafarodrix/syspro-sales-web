@@ -722,6 +722,7 @@ function RelatoriosViewContent({
         titulo: relatorioAtivo?.label ?? "Relatório",
         preferenceScope: `${userId}:${abaAtiva}`,
         userId,
+        companyIds: empresasSelecionadas.map(empresa => empresa.id),
         indicadoresSlot,
         indicadoresPeriodo,
         visaoPadraoNaEntrada: Boolean(buscaInicial || classeInicial || metricaInicial || margemInicial),
