@@ -180,12 +180,12 @@ export function AbaFornecedores({
         ]}/>}
         {visao !== "mix" && !comparativo && <p className="text-xs text-muted-foreground">Indicadores do período completo, antes da busca local. A tabela e seu rodapé acompanham os filtros aplicados.</p>}
         {visao === "mix" && <>
-          <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Buscar fornecedor ou departamento..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
+          <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Buscar fornecedor ou departamento..." />
           <VisaoComposicaoVendas vendas={vendas} visao="fornecedores" busca={busca} />
         </>}
         {visao === "carteira" ? (
           <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
-            <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
+            <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por fornecedor..." />
             {busca.trim() && <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(filtradas.length,0)} de {formatarNumero(linhas.length,0)} fornecedores correspondem à busca.</p>}
             {comparativo ? <VisaoComparativoDimensao dimensaoId="fornecedor" rotuloDimensao="Fornecedor" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={comparacaoDisponivel && !(vendasAnteriores.length>0 && anterior.resumo.fornecedoresAtivos===0)} rotuloPeriodoAnterior={rotuloPeriodoAnterior} metricas={["pedidos","ticket","lucro","margem"]}/> : <ReportTable preencherAltura
               label="carteira de fornecedores"
@@ -358,7 +358,7 @@ export function AbaFornecedores({
 
         {visao === "itens" ? (
           <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
-            <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por produto, código ou fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
+            <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por produto, código ou fornecedor..." />
             {busca.trim() && <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(itensFiltrados.length,0)} de {formatarNumero(itensLista.length,0)} produtos correspondem à busca.</p>}
             <ReportTable preencherAltura
               label="itens por fornecedor"
