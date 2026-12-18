@@ -93,7 +93,7 @@ export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponive
    <FiltroRelatorio rotulo="Responsável" valor={filtros.responsavel} onChange={v=>definir("responsavel",v)} opcoes={[{valor:"todos",rotulo:"Todos os responsáveis"},{valor:"sem-responsavel",rotulo:"Sem responsável"},...responsaveis.map(([valor,rotulo])=>({valor,rotulo}))]}/>
   </DataFilterBar>
   <ReportContext.Provider value={{titulo:"Central de oportunidades",contexto,preferenceScope:"oportunidades"}}>
-   <ReportTable data={filtradas} columns={colunasVisao} caption="Carteira de oportunidades" label="oportunidades" preferenceId={consolidado?"oportunidades-carteira-consolidada":"oportunidades-carteira"} rowKey={l=>l.chave} stickyFirst listaDisponivel detalhePrimeiraColuna detalheEm="drawer" tituloDetalhe={l=>l.titulo}
+   <ReportTable data={filtradas} columns={colunasVisao} caption="Carteira de oportunidades" label="oportunidades" preferenceId={consolidado?"oportunidades-carteira-consolidada":"oportunidades-carteira"} rowKey={l=>l.chave} stickyFirst listaDisponivel detalhePrimeiraColuna detalheEm="dialog" tituloDetalhe={l=>l.titulo}
     hiddenColumnIds={ESCONDIDAS} showExport={!parcial&&(!(podeAcompanhar||consolidado)||confirmada)}
     exportObservacoes={consolidado?"Sinais comerciais consolidados e ações abertas das empresas selecionadas, sem vínculo automático. Recorte e empresa de cada linha identificados. Não somar impactos distintos.":"Sinais do recorte atual e acompanhamentos em aberto de outros recortes. O recorte de cada linha é declarado. Não somar impactos de naturezas distintas. Ausência de sinal não confirma resolução."}
     renderDetalhe={l=><div className="min-w-0 space-y-3">

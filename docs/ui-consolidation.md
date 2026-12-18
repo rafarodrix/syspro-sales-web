@@ -52,3 +52,22 @@ Status inicial: branch fix/report-ui-pagination contém correções de paginaç�
 
 ## Rodada premium — ergonomia adaptativa
 Base: 05d0cd8 (Core c885e2b). Preservar identidade, APIs, preferências e componentes existentes. A largura do viewport não identifica o dispositivo de entrada: usar any-pointer: coarse nas primitivas compartilhadas para manter alvos de 44 px mesmo em tablets ou dispositivos híbridos; fonte de 16 px nos controles de entrada por toque. Manter densidade desktop com ponteiro preciso. Referências: https://tailwindcss.com/docs/hover-focus-and-other-states#pointer-and-any-pointer e https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/any-pointer. A matriz de período mobile deve verificar tamanho e fonte computados; desktop, demais rotas, dispositivos físicos e regressão de layout permanecem sujeitos a homologação. Nenhuma nova dependência.
+
+
+## Consolidação Reports/Core — detalhes e responsabilidade por página
+
+Base: Reports `a00c081` com revisão Core fixada em `c885e2b` (igual à main do Core no início desta frente). Não é necessária nova sincronização de arquivos gerenciados para estas mudanças.
+
+| ID | Entrega | Situação |
+| --- | --- | --- |
+| COREUX01 | Dashboard executivo e Central exclusiva, inclusive exportação | Implementado; validar |
+| COREUX02 | DetailDialog reutilizado por tabelas, margens, diagnóstico e rastreabilidade de métricas | Implementado; validar |
+| COREUX03 | Remover controles/destaques repetidos | Implementado; validar |
+| COREUX04 | Expor ordenação por coluna oculta na visualização em lista | Implementado; validar |
+| COREUX05 | Eliminar regras locais contraditórias sobre navegação e detalhes | Implementado; validar |
+| COREUX06 | Homologar foco, Escape, tema claro/escuro, contraste e reflow em Chromium/WebKit | Pendente |
+| COREUX07 | Reconciliar lista, tabela, PDF/XLSX, totalizadores e desempenho em navegador | Pendente |
+| COREUX08 | Avaliar preferências/visões salvas, isolamento e persistência sem duplicar o motor | Pendente |
+| COREUX09 | Revisar cache/invalidação, PWA, permissões e gates consolidados com evidências | Pendente |
+
+Inventário de consumidores: Vendas, Oportunidades, Fornecedores, Curva ABC, ABC/XYZ, Participantes, RFM e Configuração de servidores. Modais também substituem o drawer de consulta de produto em Margens, rastreabilidade e diagnóstico de conexão. Gavetas de filtros, navegação e edição permanecem; expansão inline simples é permitida. Sem novas dependências ou mudanças de fórmulas de custos. Execução dos testes ainda pendente.

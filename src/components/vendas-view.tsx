@@ -593,7 +593,7 @@ export function VendasView({
                   showExport={false}
                   detalhePrimeiraColuna
                   stickyFirst
-                  detalheEm="drawer"
+                  detalheEm="dialog"
                   tituloDetalhe={(nota) => `NF ${nota.numero}`}
                   metaDetalhe={(nota) => (
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">

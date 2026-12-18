@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  DetailDialog,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -361,10 +362,10 @@ export function ConfiguracaoClient({ empresas, grupos }: Props) {
         { id: "servidor", header: "Servidor", kind: "name", value: s => s.empresas[0].sysproBaseUrl, cell: s => <span className="break-all">{s.empresas[0].sysproBaseUrl || "Não configurado"}</span> },
         { id: "modo", header: "Modo", kind: "name", value: s => s.empresas[0].sysproUseIis ? "IIS" : "Direto", cell: s => s.empresas[0].sysproUseIis ? "IIS" : "Direto" },
         { id: "filiais", header: "Filiais", kind: "number", value: s => s.empresas.length, cell: s => s.empresas.length },
-      ]} detalhePrimeiraColuna detalheEm="drawer" tituloDetalhe={s => s.empresas[0].sysproBaseUrl || "Servidor"} renderDetalhe={s => <div className="divide-y divide-linha">{s.empresas.map(e => <div key={e.id} className="flex items-center justify-between gap-2 py-3"><span className="text-sm">{e.razaoSocial}</span><Button variant="ghost" onClick={() => { setBusca(e.razaoSocial); setStatusFiltro("todas"); setVisao("empresas"); }}>Ver empresa</Button></div>)}</div>} />}
-      <Drawer aberto={Boolean(diagnosticoId)} onOpenChange={open => { if (!open) setDiagnosticoId(null); }} titulo="Diagnóstico de conexão" meta={empresas.find(e => e.id === diagnosticoId)?.razaoSocial}>
+      ]} detalhePrimeiraColuna detalheEm="dialog" tituloDetalhe={s => s.empresas[0].sysproBaseUrl || "Servidor"} renderDetalhe={s => <div className="divide-y divide-linha">{s.empresas.map(e => <div key={e.id} className="flex items-center justify-between gap-2 py-3"><span className="text-sm">{e.razaoSocial}</span><Button variant="ghost" onClick={() => { setBusca(e.razaoSocial); setStatusFiltro("todas"); setVisao("empresas"); }}>Ver empresa</Button></div>)}</div>} />}
+      <DetailDialog largura="compacta" aberto={Boolean(diagnosticoId)} onOpenChange={open => { if (!open) setDiagnosticoId(null); }} titulo="Diagnóstico de conexão" meta={empresas.find(e => e.id === diagnosticoId)?.razaoSocial}>
         <div className="space-y-3 p-4">{diagnosticoId && (empresaTestandoId === diagnosticoId ? <p role="status">Testando conexão...</p> : resultadoTestePorEmpresa[diagnosticoId] ? <><p className="font-medium">{resultadoTestePorEmpresa[diagnosticoId].ok ? "Conexão confirmada" : "Falha na conexão"}</p><p className="text-sm text-muted-foreground">{resultadoTestePorEmpresa[diagnosticoId].mensagem || resultadoTestePorEmpresa[diagnosticoId].error}</p><p className="text-sm">{resultadoTestePorEmpresa[diagnosticoId].latencyMs !== undefined ? `${resultadoTestePorEmpresa[diagnosticoId].latencyMs} ms` : ""}</p><p className="text-sm text-muted-foreground">{resultadoTestePorEmpresa[diagnosticoId].sugestao}</p></> : null)}</div>
-      </Drawer>
+      </DetailDialog>
 
       {/* Modal de Confirmação de Exclusão */}
       <Dialog open={Boolean(empresaParaExcluir)} onOpenChange={(open) => !open && setEmpresaParaExcluir(null)}>
