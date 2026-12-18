@@ -34,6 +34,8 @@ export interface LinhaFornecedor {
   /** Reposição menos aquisição somente nas linhas com os dois custos conhecidos. */
   diferencaCustosComparaveis: number | null;
   itensCustosComparaveis: number;
+  /** Percentual de linhas com ambas as bases dentro deste fornecedor. */
+  coberturaCustosComparaveis: number;
   lucro: number;
   /** false quando nenhum item do fornecedor tem custo informado — lucro/margem não valem. */
   temCusto: boolean;
@@ -52,6 +54,8 @@ export interface ResumoFornecedores {
   margemGeral: number | null;
   diferencaCustosComparaveis: number | null;
   itensCustosComparaveis: number;
+  totalLinhas: number;
+  coberturaCustosComparaveis: number;
   /** Itens sem fornecedor no retorno (base antiga do SysproServer). */
   itensSemFornecedor: number;
 }
@@ -171,6 +175,7 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       custoReposicao: dados.custoReposicao,
       diferencaCustosComparaveis: dados.diferencaCustosComparaveis,
       itensCustosComparaveis: dados.itensCustosComparaveis,
+      coberturaCustosComparaveis: dados.itens > 0 ? dados.itensCustosComparaveis / dados.itens * 100 : 0,
       lucro: dados.lucro,
       documentos: [...dados.documentos],
       faturamentoComCusto: dados.faturamentoComCusto,
@@ -218,6 +223,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       diferencaCustosComparaveis: linhas.some(linha => linha.itensCustosComparaveis > 0)
         ? linhas.reduce((total, linha) => total + (linha.diferencaCustosComparaveis ?? 0), 0) : null,
       itensCustosComparaveis: linhas.reduce((total, linha) => total + linha.itensCustosComparaveis, 0),
+      totalLinhas: vendas.length,
+      coberturaCustosComparaveis: vendas.length ? linhas.reduce((total, linha) => total + linha.itensCustosComparaveis, 0) / vendas.length * 100 : 0,
       itensSemFornecedor,
     },
   };
