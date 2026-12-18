@@ -8,7 +8,7 @@ import { indicadoresEficiencia360, linhasExecutivas360, COLUNAS_EXECUTIVAS_360, 
 const Visao360Charts = dynamic(()=>import("@/components/analytics/visao-360-charts").then(m=>m.Visao360Charts),{ssr:false,loading:()=> <Skeleton className="h-40"/>});
 import { Visao360Dominios, type Acessos360 } from "@/components/visao-360-dominios";
 import { coberturaRentabilidade, indicadoresComerciais, rastrearIndicador } from "@/lib/analytics-contract";
-import { useMemo, useState, useEffect, useRef, useCallback } from "react";
+import { useMemo, useState, useEffect, useRef, useCallback, useId } from "react";
 import { useClientReady } from "@/hooks/use-client-ready";
 import { useDashboardPreferences } from "@/hooks/use-dashboard-preferences";
 import { PREFERENCIAS_DASHBOARD_PADRAO } from "@/lib/dashboard-preferences";
@@ -16,11 +16,7 @@ import Link from "next/link";
 import {
   Building2Icon,
   DollarSignIcon,
-  FileText,
-  ShoppingCart,
   Settings2,
-  UsersRound,
-  Percent,
 } from "lucide-react";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import {
@@ -65,7 +61,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { ComparacaoPeriodo } from "@/components/relatorios/comparacao-periodo";
 import { OportunidadesView } from "@/components/oportunidades-view";
-import { FiltroRelatorio } from "@/components/relatorios/filtro-relatorio";
+import { ReportViewSelector } from "@/components/relatorios/report-view-toggle";
 import { oportunidadeRecuperacao } from "@/lib/oportunidades-clientes";
 import { gerarAlertasGerenciais } from "@/lib/alertas-gerenciais";
 import {
@@ -134,6 +130,7 @@ function DashboardViewContent({
   carregarComparacaoInicial = false,
 }: Props & { empresaId: string }) {
   const central = pagina === "oportunidades";
+  const diagnosticoId = useId();
   const pronto = useClientReady();
   const queryClient = useQueryClient();
 
@@ -143,7 +140,7 @@ function DashboardViewContent({
   const [revisao360,setRevisao360]=useState(0);
   const [integradaSolicitada,setIntegradaSolicitada]=useState(false);
   const [snapshot360,setSnapshot360]=useState<Dominio360Snapshot[]>([]);
-  const [preferencias,atualizarPreferencias]=useDashboardPreferences(usuarioId360);
+  const [preferencias,atualizarPreferencias,preferenciasProntas]=useDashboardPreferences(usuarioId360);
   const [preferenciasAbertas,setPreferenciasAbertas]=useState(false);
   const [exportando360,setExportando360]=useState(false);
   const [arquivo360,setArquivo360]=useState<File|null>(null);
@@ -252,12 +249,14 @@ function DashboardViewContent({
     [resumo.clientesIdentificados, resumoAnterior],
   );
 
+  const custoCompleto = coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete";
+  const compararRentabilidade = Boolean(resumoAnterior && custoCompleto && coberturaRentabilidade(resumoAnterior.coberturaCusto, resumoAnterior.faturamentoComCusto) === "complete");
   const variacaoLucroBruto = useMemo(
     () =>
-      resumoAnterior && coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" && coberturaRentabilidade(resumoAnterior.coberturaCusto, resumoAnterior.faturamentoComCusto) === "complete"
+      resumoAnterior && compararRentabilidade
         ? calcularVariacao(resumo.lucroBruto, resumoAnterior.lucroBruto)
         : null,
-    [resumo.lucroBruto, resumo.faturamentoComCusto, resumo.coberturaCusto, resumoAnterior],
+    [resumo.lucroBruto, compararRentabilidade, resumoAnterior],
   );
 
   const metricasDiarias = useMemo(() => central ? [] : agregarMetricasDiarias(vendas), [central,vendas]);
@@ -524,7 +523,7 @@ function DashboardViewContent({
               Filtros e período
             </Button>
           </div>
-          {!central&&<Button variant="outline" size="sm" className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9" aria-label="Preferências do dashboard" title="Preferências do dashboard" onClick={()=>setPreferenciasAbertas(true)} aria-haspopup="dialog"><Settings2 className="size-4" aria-hidden/></Button>}
+          {!central&&<Button variant="outline" size="sm" className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9" disabled={!preferenciasProntas} aria-label="Preferências do dashboard" title="Preferências do dashboard" onClick={()=>setPreferenciasAbertas(true)} aria-haspopup="dialog"><Settings2 className="size-4" aria-hidden/></Button>}
           {!central&&<ExportDropdown
             extras={[{id:"pdf-executivo",titulo:"PDF executivo",descricao:diferida?"Carregue a visão integrada antes de exportar":"Resumo completo da Visão 360°",onSelect:()=>void exportar360(),disabled:executivoPendente||exportando360},...(["xlsx","csv","pdf"] as const).map(formato=>({id:"detalhes-"+formato,titulo:formato==="xlsx"?"Excel de análises (.xlsx)":formato==="csv"?"CSV de análises":"PDF de análises",descricao:"Séries e categorias comerciais completas",prepararArquivo:()=>prepararDetalhes(formato),disabled:comercialPendente||!!erro||vendas.length===0}))]}
             prepararPdf={()=>handleExportarPdf("arquivo")}
@@ -606,7 +605,7 @@ function DashboardViewContent({
             {/* Linha de KPIs Executivos */}
       {!erro && (loading || vendas.length > 0) && <section
         aria-busy={loading}
-        className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 sm:gap-y-4 md:grid-cols-3 2xl:grid-cols-6"
+        className="grid min-w-0 grid-cols-1 min-[360px]:grid-cols-2 gap-x-3 gap-y-2 sm:gap-y-4 md:grid-cols-3 2xl:grid-cols-6"
         aria-label="Indicadores principais"
       >
         {loading ? (
@@ -641,25 +640,23 @@ function DashboardViewContent({
               rastreabilidade={rastrearIndicador("lucroBruto", resumo, contextoKpi, podeVerVendas)}
               valor={indicadores.lucroBruto.status === "observed" ? formatarMoeda(indicadores.lucroBruto.value) : "—"}
               subtitulo={resumo.faturamentoComCusto > 0
-                ? `${coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" ? "" : "Base parcial ou não confirmada · "}Cobertura ${formatarPercentual(resumo.coberturaCusto, 1)}`
+                ? !custoCompleto ? "Base de custo parcial ou não confirmada" : undefined
                 : "Custos de reposição não informados"}
               variacao={variacaoLucroBruto?.texto}
-              valorAnterior={resumoAnterior?.faturamentoComCusto
+              valorAnterior={compararRentabilidade && resumoAnterior
                 ? formatarMoeda(resumoAnterior.lucroBruto)
                 : undefined}
               periodoComparado={periodoAnteriorFormatado}
               tendenciaPositiva={variacaoLucroBruto?.positivo}
               neutro={variacaoLucroBruto?.neutro || variacaoLucroBruto?.semBase}
-              icone={Percent}
             />
             <KpiCard
               titulo="Margem bruta coberta"
               rastreabilidade={rastrearIndicador("margemBruta", resumo, contextoKpi, podeVerVendas)}
               valor={indicadores.margemBruta.status==="observed"?formatarPercentual(indicadores.margemBruta.value,1):"—"}
-              subtitulo={indicadores.coberturaCusto.status==="observed"?"Cobertura de custo "+formatarPercentual(indicadores.coberturaCusto.value,1):"Custo de reposição indisponível"}
-              valorAnterior={indicadoresAnteriores?.margemBruta.status==="observed"&&resumoAnterior&&coberturaRentabilidade(resumoAnterior.coberturaCusto,resumoAnterior.faturamentoComCusto)==="complete"?formatarPercentual(indicadoresAnteriores.margemBruta.value,1):undefined}
+              subtitulo={indicadores.coberturaCusto.status==="observed"?"Cobertura de custo "+formatarPercentual(indicadores.coberturaCusto.value,1)+(resumoAnterior&&!compararRentabilidade?" · comparação requer cobertura completa":""):"Custo de reposição indisponível"}
+              valorAnterior={compararRentabilidade&&indicadoresAnteriores?.margemBruta.status==="observed"?formatarPercentual(indicadoresAnteriores.margemBruta.value,1):undefined}
               periodoComparado={periodoAnteriorFormatado}
-              icone={Percent}
             />
 
             <KpiCard
@@ -673,7 +670,6 @@ function DashboardViewContent({
               periodoComparado={periodoAnteriorFormatado}
               tendenciaPositiva={variacaoPedidos?.positivo}
               neutro={variacaoPedidos?.neutro || variacaoPedidos?.semBase}
-              icone={ShoppingCart}
               sparklineData={sparklinePedidos}
             />
 
@@ -689,7 +685,6 @@ function DashboardViewContent({
               periodoComparado={periodoAnteriorFormatado}
               tendenciaPositiva={variacaoTicket?.positivo}
               neutro={variacaoTicket?.neutro || variacaoTicket?.semBase}
-              icone={FileText}
               sparklineData={sparklineTicket}
             />
 
@@ -706,7 +701,6 @@ function DashboardViewContent({
               periodoComparado={periodoAnteriorFormatado}
               tendenciaPositiva={variacaoClientes?.positivo}
               neutro={variacaoClientes?.neutro || variacaoClientes?.semBase}
-              icone={UsersRound}
             />
 
 
@@ -718,10 +712,10 @@ function DashboardViewContent({
       {!loading && !erro && vendas.length > 0 && <>
       <section className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-12">
         {/* Série temporal */}
-        <Card className="min-w-0 border-0 shadow-none xl:col-span-8 flex flex-col justify-between">
+        <Card className="min-w-0 border-0 shadow-none xl:col-span-8 flex flex-col">
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
             <div>
-              <CardTitle className="text-base font-semibold text-foreground">
+              <CardTitle role="heading" aria-level={2} className="text-base font-semibold text-foreground">
                 Evolução diária
               </CardTitle>
               <CardDescription className="text-xs">
@@ -732,27 +726,14 @@ function DashboardViewContent({
             </div>
 
 
-            <div role="group" aria-label="Métrica da evolução diária" className="flex w-full min-w-0 flex-wrap items-center gap-1 rounded-lg bg-muted/40 p-1 sm:w-auto sm:self-auto">
-              {[
-                { id: "faturamento", label: "Faturamento" },
-                { id: "notas", label: "Documentos faturados" },
-                { id: "ticket", label: "Ticket médio" },
-              ].map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setMetrica(m.id as MetricaDeVendas)}
-                  aria-pressed={metrica === m.id}
-                  className={`min-h-11 flex-1 rounded-md px-2 py-1 text-xs font-medium motion-safe:transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring sm:min-h-8 any-pointer-coarse:min-h-11 ${
-                    metrica === m.id
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+            <ReportViewSelector<MetricaDeVendas>
+              view={metrica} onViewChange={setMetrica} ariaLabel="Métrica da evolução diária" pronto={preferenciasProntas}
+              options={[
+                {value:"faturamento",label:"Faturamento"},
+                {value:"notas",label:"Documentos faturados"},
+                {value:"ticket",label:"Ticket médio"},
+              ]}
+            />
           </CardHeader>
           <CardContent className="min-w-0 pt-2 sm:pt-4">
             <GraficoFaturamento
@@ -767,7 +748,7 @@ function DashboardViewContent({
                   ? "Faturamento realizado"
                   : metrica === "ticket"
                     ? "Ticket médio"
-                    : "Pedidos / NF"
+                    : "Documentos faturados"
               }
               temComparacao={comparacaoDisponivel}
             />
@@ -777,52 +758,26 @@ function DashboardViewContent({
         {/* Destaques do Período & Performance */}
         <Card className="min-w-0 border-0 shadow-none xl:col-span-4 flex flex-col">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold text-foreground">Destaques do período</CardTitle>
+            <CardTitle role="heading" aria-level={2} className="text-base font-semibold text-foreground">Destaques do período</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col divide-y divide-linha p-0">
-            {destaques.melhorDia ? (
-              <div className="px-3 py-2.5">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Melhor dia de vendas
-                </span>
-                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
-                  <span className="tabular-nums font-semibold text-foreground text-sm">
-                    {destaques.melhorDia.data.split("-").reverse().join("/")}
-                  </span>
-                  <span className="num font-semibold text-foreground text-base">
-                    {formatarMoeda(destaques.melhorDia.total)}
-                  </span>
-                </div>
-                <span className="text-[length:var(--texto-xs)] text-muted-foreground">
-                  {destaques.melhorDia.pedidos} documentos faturados
-                </span>
+            {[
+              ...(destaques.melhorDia ? [{rotulo:"Melhor dia de vendas", nome:formatarDataInputParaBR(destaques.melhorDia.data), total:destaques.melhorDia.total, detalhe:`${destaques.melhorDia.pedidos} documentos faturados`}] : []),
+              ...(destaques.maiorVenda ? [{rotulo:"Maior documento faturado", nome:destaques.maiorVenda.cliente, total:destaques.maiorVenda.total, detalhe:`NF nº ${destaques.maiorVenda.numero}`}] : []),
+              ...([
+                ["Vendedor com maior faturamento", destaques.topVendedor],
+                ["Departamento líder", destaques.topDepartamento],
+                ["Forma de pagamento predominante", destaques.topPagamento],
+              ] as const).flatMap(([rotulo,item])=>item?[{rotulo,nome:item.nome,total:item.total,detalhe:resumo.faturamento>0?`${formatarPercentual(item.percentual,1)} do faturamento`:undefined}]:[]),
+            ].map(item=><div key={item.rotulo} className="min-w-0 px-4 py-3">
+              <p className="text-xs font-medium text-muted-foreground">{item.rotulo}</p>
+              <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <p className="min-w-0 flex-1 [overflow-wrap:anywhere] text-sm font-medium">{item.nome}</p>
+                <p className="num text-sm font-semibold">{formatarMoeda(item.total)}</p>
               </div>
-            ) : null}
-
-            {destaques.maiorVenda ? (
-              <div className="px-3 py-2.5">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Maior documento faturado
-                </span>
-                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
-                  <span className="min-w-0 flex-1 break-words font-medium text-foreground text-xs" title={destaques.maiorVenda.cliente}>
-                    {destaques.maiorVenda.cliente}
-                  </span>
-                  <span className="num font-semibold text-foreground text-sm">
-                    {formatarMoeda(destaques.maiorVenda.total)}
-                  </span>
-                </div>
-                <span className="text-[length:var(--texto-xs)] text-muted-foreground font-mono">
-                  NF nº {destaques.maiorVenda.numero}
-                </span>
-              </div>
-            ) : null}
-
-            {!destaques.melhorDia && !destaques.maiorVenda && (
-              <div className="py-8 text-center text-xs text-muted-foreground">
-                Sem destaques para o período.
-              </div>
-            )}
+              {item.detalhe&&<p className="mt-0.5 text-xs text-muted-foreground">{item.detalhe}</p>}
+            </div>)}
+            {!destaques.melhorDia&&!destaques.maiorVenda&&!destaques.topVendedor&&!destaques.topDepartamento&&!destaques.topPagamento&&<FeedbackState variant="empty" title="Sem destaques para o período"/>}
           </CardContent>
         </Card>
       </section>
@@ -837,7 +792,7 @@ function DashboardViewContent({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Building2Icon className="size-4 text-primary" />
-                <CardTitle className="text-base font-bold text-foreground">
+                <CardTitle role="heading" aria-level={2} className="text-base font-semibold text-foreground">
                   Participação por empresa
                 </CardTitle>
               </div>
@@ -885,22 +840,17 @@ function DashboardViewContent({
       {preferencias.mostrarRankings&&<section className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-12">
         {/* Top Produtos */}
         <div className="min-w-0 lg:col-span-6 flex flex-col">
-          <Card className="border-0 shadow-none h-full flex flex-col justify-between">
+          <Card className="border-0 shadow-none h-full flex flex-col">
             <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="text-base font-bold text-foreground">
+                <CardTitle role="heading" aria-level={2} className="text-base font-semibold text-foreground">
                   Produtos em destaque
                 </CardTitle>
-                <FiltroRelatorio
-                  rotulo="Métrica dos produtos"
-                  largura="w-36"
-                  valor={metricaTopProdutos}
-                  onChange={(valor) => setMetricaTopProdutos(valor as "faturamento" | "lucro")}
-                  opcoes={[
-                    { valor: "faturamento", rotulo: "Faturamento" },
-                    { valor: "lucro", rotulo: "Lucro bruto coberto" },
-                  ]}
-                />
+                <ReportViewSelector view={metricaTopProdutos} onViewChange={setMetricaTopProdutos}
+                  ariaLabel="Métrica dos produtos" pronto={preferenciasProntas} options={[
+                    {value:"faturamento",label:"Faturamento"},
+                    {value:"lucro",label:"Lucro bruto coberto"},
+                  ]}/>
               </div>
             </CardHeader>
             <CardContent>
@@ -958,12 +908,12 @@ function DashboardViewContent({
       </section>}
 
       </>}
-      {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher":"Expandir"}</Button></div>{avancadoEfetivo&&<>
+      {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2></div><Button variant="outline" disabled={!preferenciasProntas} aria-expanded={Boolean(avancadoEfetivo)} aria-controls={diagnosticoId} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher":"Expandir"}</Button></div><div id={diagnosticoId} hidden={!avancadoEfetivo} className="min-w-0 space-y-3">{avancadoEfetivo&&<>
         <MetricsStrip layout="relatorio" itens={[
           { rotulo: "Produtos por documento", valor: indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"—",definicao:"Média de produtos distintos por documento faturado." },
           ...indicadoresEficiencia360(resumo),
         ]}/>
-        <Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento} metrica={preferencias.metricaRentabilidade} onMetricaChange={valor=>atualizarPreferencias({metricaRentabilidade:valor})}/></>}</section>}
+        <Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento} metrica={preferencias.metricaRentabilidade} pronto={preferenciasProntas} onMetricaChange={valor=>atualizarPreferencias({metricaRentabilidade:valor})}/></>}</div></section>}
       </>}
     </div>
   );

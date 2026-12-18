@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import { FeedbackState } from "@/components/feedback-state";
 import { TablePagination } from "@/components/table-pagination";
 import { calcularPaginacao, TAMANHO_PAGINA_PADRAO } from "@/lib/pagination";
 type Linha={id:string;cells:ReactNode[]};
@@ -15,6 +16,7 @@ export function ChartDataTable({titulo,colunas,alinharEsquerda=[0],inicialmenteA
  const total=fonte.linhas?.length??fonte.totalLinhas??0;
  const recorte=calcularPaginacao(total,pagina,tamanho);
  const registros=aberto?Array.from({length:recorte.fim-recorte.inicio},(_,i)=>fonte.linhas?.[recorte.inicio+i]??fonte.obterLinha!(recorte.inicio+i)):[];
+ if(total===0)return <FeedbackState variant="empty" title="Sem dados detalhados para o período"/>;
  const classe=(i:number)=>alinharEsquerda.includes(i)?"p-2 text-left break-words":"p-2 text-right num";
  return <details open={aberto} onToggle={e=>setAberto(e.currentTarget.open)} className="min-w-0 text-xs">
   <summary className="min-h-11 cursor-pointer py-2 sm:py-3 font-medium focus-visible:outline-2 focus-visible:outline-primary">Dados do gráfico ({total})<span className="sr-only"> — {titulo}</span></summary>

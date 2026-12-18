@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DateRangeFilter, periodoMesAtual, type Periodo } from "@/components/date-range-filter";
 import { FeedbackState } from "@/components/feedback-state";
+import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
 import { ReportTable } from "@/components/relatorios/report-table";
 import { ReportDiagnostics } from "@/components/relatorios/report-diagnostics";
 import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
@@ -72,7 +73,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <ReportVisaoProvider><div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo="Produção"
@@ -123,6 +124,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
             ]}
           />
 
+          <ReportBarraVisao><h2 className="titulo-secao">Produção no período</h2></ReportBarraVisao>
           <ReportTable<ProducaoNormalizada> listaDisponivel
             label="registros"
             caption="Produção no período"
@@ -191,6 +193,6 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
           {dados.avisoEmpresa && <StatusRelatorio itens={[{rotulo:"Atenção",valor:"A base devolveu outra empresa_codigo",destaque:true,definicao:"Confira a configuração da filial no Syspro."}]}/>}
         </>
       ) : !erro ? <FeedbackState variant="empty" title="Consulte a produção" description="Selecione o período e consulte os registros." /> : null}
-    </div>
+    </div></ReportVisaoProvider>
   );
 }

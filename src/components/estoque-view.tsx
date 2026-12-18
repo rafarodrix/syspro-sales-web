@@ -14,6 +14,7 @@ import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { DateRangeFilter, periodoMesAtual, type Periodo } from "@/components/date-range-filter";
 import { ExportDropdown } from "@/components/export-dropdown";
+import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
 import { ReportTable, type ReportColumn } from "@/components/relatorios/report-table";
 import { Badge } from "@/components/ui/badge";
 import { SecaoTitulo } from "@/components/relatorios/ui/secao-titulo";
@@ -285,13 +286,6 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
         <PageHeader
           titulo="Kardex por Produto"
           meta={periodoConsultado ? `${empresaAtual?.razaoSocial ?? "Empresa"} · Item ${codigoConsultado} · ${dataVisual(periodoConsultado.inicial)} a ${dataVisual(periodoConsultado.final)}` : "Histórico de movimentações por produto"}
-          acoes={
-            <ExportDropdown
-              prepararCsv={async () => exportarMovimentos()}
-              disabled={loading || !!erro || !periodoConsultado || movimentosFiltrados.length === 0}
-              label="Exportar todos os grupos"
-            />
-          }
         />
         <SearchToolbar recolherMobile filtros={<>
           <div className="w-full min-w-0 sm:w-48">
@@ -344,6 +338,13 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
             },
           ]} />
 
+          <SearchToolbar rotulo="Ações do Kardex" filtros={<h2 className="titulo-secao">Movimentações por grupo</h2>} acoes={
+            <ExportDropdown
+              prepararCsv={async () => exportarMovimentos()}
+              disabled={movimentosFiltrados.length === 0}
+              label="Exportar todos os grupos"
+            />
+          }/>
           <DataFilterBar
             busca={busca}
             onBuscaChange={setBusca}
@@ -401,8 +402,8 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
                 const entradas = itens.filter((item) => item.direcao === "entrada").length;
                 const saidas = itens.filter((item) => item.direcao === "saida").length;
                 return (
-                  <section key={grupo} className="flex min-w-0 flex-col gap-3">
-                    <SecaoTitulo titulo={`Estoque: ${grupo}`} descricao={`${formatarNumero(itens.length, 0)} movimentos · ${formatarNumero(entradas, 0)} entradas · ${formatarNumero(saidas, 0)} saídas`} acao={grupo === grupoPadrao ? <Badge>Grupo padrão</Badge> : undefined} />
+                  <section key={grupo} className="flex min-w-0 flex-col gap-3"><ReportVisaoProvider>
+                    <ReportBarraVisao><SecaoTitulo titulo={`Estoque: ${grupo}`} descricao={`${formatarNumero(entradas, 0)} entradas · ${formatarNumero(saidas, 0)} saídas`} acao={grupo === grupoPadrao ? <Badge>Grupo padrão</Badge> : undefined} /></ReportBarraVisao>
                         <ReportTable<MovimentoKardexPublico>
                           label={`movimentos do estoque ${grupo}`}
                           preferenceId={`kardex:${empresaAtual?.id ?? "sem-empresa"}:${grupo}`}
@@ -416,7 +417,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
                           exportObservacoes={`Grupo de estoque: ${grupo}. Movimentos após os filtros aplicados.`}
                           columns={colunasMovimento}
                         />
-                  </section>
+                  </ReportVisaoProvider></section>
                 );
               })}
             </div>

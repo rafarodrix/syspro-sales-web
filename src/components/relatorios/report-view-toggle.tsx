@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 export interface ReportViewOption<T extends string> {
   value: T;
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
 }
 
 interface ReportViewSelectorProps<T extends string> {
@@ -52,7 +52,7 @@ export function ReportViewSelector<T extends string>({
               )}
               onClick={() => { if (!active) onViewChange(value); }}
             >
-              <Icon className="size-3.5 shrink-0" aria-hidden />
+              {Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
               {label}
             </Button>
           );

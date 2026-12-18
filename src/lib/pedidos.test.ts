@@ -14,6 +14,7 @@ import {
   montarLinhasPedido,
   emLancamento,
   passaFiltroAtendimento,
+  passaFiltroPedidoSeparacao, pedidoEmOperacaoSeparacao, estadoLinhaSeparacao,
   passaFiltroLegenda,
   rotuloLegenda,
   passaFiltroStatus,
@@ -299,4 +300,20 @@ it("consolida o mesmo pedido sem escolher arbitrariamente uma entrega", () => {
   expect(consolidarPedidosOperacionais([a,b])).toEqual([{...a,idEntregador:undefined,entregador:null,horaSaida:null}]);
   expect(consolidarPedidosOperacionais([a,{...a,empresaCodigo:"02"}])).toHaveLength(2);
   expect(consolidarPedidosOperacionais([pedido(),pedido()])).toHaveLength(2);
+});
+
+it("Separação abre todos os pedidos efetivados de balcão e entrega sem contar cancelamentos ou orçamentos na operação",()=>{
+  const entrega=pedido(), balcao=pedido({entrega:false,status:"ABERTO",status2:"PENDENTE",horaConferido:null});
+  const cancelado=pedido({status:"CANCELADO"}), desistente=pedido({status:"ABERTO",status2:"DESISTENCIA"});
+  const lancamento=pedido({numero:"0",status:"ABERTO",status2:"PENDENTE"});
+  const orcamento=pedido({tipoPedido:"DAV-OR"});
+  const linhas=[entrega,balcao,cancelado,desistente,lancamento,orcamento];
+  expect(linhas.filter(p=>passaFiltroPedidoSeparacao(p,"todos","todos"))).toEqual([entrega,balcao,cancelado,desistente]);
+  expect(linhas.filter(p=>passaFiltroPedidoSeparacao(p,"balcao","todos"))).toEqual([balcao]);
+  expect(linhas.filter(p=>passaFiltroPedidoSeparacao(p,"todos","lancamento"))).toEqual([lancamento]);
+  expect(linhas.filter(p=>passaFiltroPedidoSeparacao(p,"todos","cancelado"))).toEqual([cancelado,desistente]);
+  expect(linhas.filter(p=>passaFiltroPedidoSeparacao(p,"todos","aberto"))).toEqual([balcao]);
+  expect(linhas.filter(pedidoEmOperacaoSeparacao)).toEqual([entrega,balcao]);
+  expect(estadoLinhaSeparacao(cancelado)).toBe("cancelado");
+  expect(estadoLinhaSeparacao(lancamento)).toBe("lancamento");
 });

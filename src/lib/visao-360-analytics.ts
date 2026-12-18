@@ -30,7 +30,13 @@ export function cobertura360(itens:ItemRelatorioCompras[],alvo:number):Barra360[
  return [...grupos].map(([rotulo,valor])=>({rotulo,valor}));
 }
 export function analises360(vendas:VendaProduto[],anteriores:VendaProduto[]|null,periodo:PeriodoAnalitico, compartilhado?: { produtos: readonly ProdutoConsolidado[]; faturamentoAtual: number; faturamentoAnterior?: number }) {
- const evolucao=analiseEvolucaoVendas(vendas,periodo).diario.map(i=>({data:i.periodo,receita:i.faturamento,lucro:coberturaRentabilidade(i.coberturaCusto,i.faturamentoComCusto)==="complete"?i.lucroBruto:null,margem:coberturaRentabilidade(i.coberturaCusto,i.faturamentoComCusto)==="complete"?i.margemBruta:null,cobertura:i.faturamentoComCusto>0?i.coberturaCusto:null}));
+ const evolucao=analiseEvolucaoVendas(vendas,periodo).diario.map(i=>{
+  const temCusto=Number.isFinite(i.faturamentoComCusto)&&i.faturamentoComCusto>0;
+  return {data:i.periodo,receita:i.faturamento,receitaCoberta:temCusto?i.faturamentoComCusto:null,
+   lucro:temCusto?i.lucroBruto:null,margem:temCusto?i.margemBruta:null,
+   cobertura:i.faturamento>0?i.coberturaCusto:null,
+   estadoCobertura:coberturaRentabilidade(i.coberturaCusto,i.faturamentoComCusto)};
+ });
  const produtos=rankearProdutosConsolidados(compartilhado?.produtos ?? consolidarProdutosVenda(vendas),Number.MAX_SAFE_INTEGER);
  const clientes=analiseClientes(vendas).itens;
  const diagnostico=anteriores===null?null:analiseContribuicaoVariacao(vendas,anteriores,"departamento",Number.MAX_SAFE_INTEGER);
@@ -44,4 +50,9 @@ export function analises360(vendas:VendaProduto[],anteriores:VendaProduto[]|null
  const sazonalidade=analiseSazonalidade(vendas,periodo).porMesDiaSemana;
  return {evolucao,waterfall,waterfallCompleto,produtos:pareto360(produtos.map(i=>({rotulo:i.produto,valor:i.faturamento,referencia:i.codigo,empresa:i.empresaNome,unidade:i.un,chave:i.chave}))),clientes:pareto360(clientes.map(i=>({rotulo:i.nome,valor:i.faturamento,empresa:i.empresaNome,referencia:[i.cidade,i.uf].filter(Boolean).join(" / "),chave:i.chave}))),sazonalidade,
  matriz:produtos.filter(p=>p.faturamento>0&&coberturaRentabilidade(p.coberturaCusto,p.faturamentoComCusto)==="complete").map(p=>({id:p.chave??p.id,rotulo:p.produto,referencia:p.codigo,empresa:p.empresaNome,unidade:p.un,receita:p.faturamento,margem:p.margemBruta})),totalProdutos:produtos.length};
+}
+
+/** Rótulo de apresentação compartilhado pelo gráfico, tabela e arquivos. */
+export function rotuloBaseRentabilidade(p: ReturnType<typeof analises360>["evolucao"][number]): string {
+ return p.receitaCoberta===null ? "Indisponível" : p.estadoCobertura==="complete" ? "Completa" : p.estadoCobertura==="partial" ? "Parcial" : "Não confirmada";
 }

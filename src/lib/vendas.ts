@@ -111,6 +111,7 @@ export interface DestaquesPeriodo {
   maiorVenda?: { cliente: string; numero: string; total: number };
   topVendedor?: { nome: string; total: number; percentual: number };
   topDepartamento?: { nome: string; total: number; percentual: number };
+  topPagamento?: { nome: string; total: number; percentual: number };
 }
 
 // ==========================================
@@ -1931,7 +1932,7 @@ export function calcularDestaques(
 
   const notasAgrupadas = agruparVendasPorNota(vendas);
   if (notasAgrupadas.length > 0) {
-    const topNota = [...notasAgrupadas].sort((a, b) => b.total - a.total)[0];
+    const topNota = notasAgrupadas.reduce((maior, nota) => nota.total > maior.total ? nota : maior);
     if (topNota) {
       maiorVenda = {
         cliente: topNota.cliente,
@@ -1982,6 +1983,7 @@ export function calcularDestaques(
     maiorVenda,
     topVendedor,
     topDepartamento,
+    topPagamento: resumo.porFormaPagamento[0]?.total > 0 ? resumo.porFormaPagamento[0] : undefined,
   };
 }
 

@@ -56,7 +56,7 @@ export function KpiCard({
   const IconeVariacao = neutro ? Minus : tendenciaPositiva ? ArrowUpRight : ArrowDownRight;
 
   return (
-    <div className={`@container flex min-w-0 flex-col justify-start ${destaque ? "col-span-full sm:col-span-1 border-t-2 border-primary pt-1 sm:pt-3" : "border-t border-linha pt-1 sm:pt-3"}`}>
+    <div className={`@container flex min-w-0 flex-col justify-start ${destaque ? "border-t-2 border-primary pt-1 sm:pt-3" : "border-t border-linha pt-1 sm:pt-3"}`}>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1">
         <div className="flex min-w-0 items-center gap-1">
           {Icone && destaque ? <Icone className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}
@@ -68,7 +68,7 @@ export function KpiCard({
             <MetricValue valor={valor} unidade={unidade} destaque={destaque} />
           </div>
           {sparklineData && sparklineData.length > 1 ? (
-            <div className={destaque ? "shrink-0" : "hidden shrink-0 @min-[15rem]:block"}>
+            <div className={"hidden shrink-0 @min-[15rem]:block"}>
               <Sparkline dados={sparklineData} tom="neutro" altura={destaque ? 30 : 26}/>
             </div>
           ) : null}

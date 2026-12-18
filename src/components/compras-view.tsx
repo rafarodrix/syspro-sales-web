@@ -12,6 +12,7 @@ import { MetricsStrip, type MetricsStripItem } from "@/components/analytics/metr
 import { StatusRelatorio } from "./relatorios/ui/status-relatorio";
 import { ReportDiagnostics } from "./relatorios/report-diagnostics";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
+import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FiltrosPopover } from "@/components/ui/filtros-popover";
 import { ReportTable } from "./relatorios/report-table";
@@ -265,6 +266,8 @@ export function ComprasView({
                 definicao: "Saldo não negativo × custo de reposição médio; soma dos produtos em excesso e sem demanda, não apenas unidades excedentes.",
               },]} />}
       <section className="flex min-w-0 flex-col gap-3" aria-label="Resultados da análise de compras">
+          <ReportVisaoProvider>
+          {(!loading && !erro && periodoConsultado && relatorio.itens.length > 0) && <ReportBarraVisao><h2 className="titulo-secao">Produtos para análise de compra</h2></ReportBarraVisao>}
           {periodoConsultado && relatorio.itens.length > 0 ? (
           <DataFilterBar
             busca={busca}
@@ -629,6 +632,7 @@ export function ComprasView({
               description="Selecione o período e consulte."
             />
           )}
+          </ReportVisaoProvider>
       </section>
 
       {!loading && !erro && periodoConsultado && <ReportDiagnostics tema="Cobertura e custos · decisão no recorte filtrado; base comercial no período completo" metricas={([

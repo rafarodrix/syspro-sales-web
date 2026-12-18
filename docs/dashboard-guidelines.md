@@ -49,7 +49,7 @@ Recharts para evolução de rentabilidade, waterfall por departamento reconcilia
 Resumo e central de atenção precedem aprofundamento. Diagnósticos avançados carregados por import dinâmico e montagem condicional; preferência de expansão por ID de usuário no navegador, sem armazenar dados empresariais. Distribuições sob demanda; tabela de gráfico monta apenas quando aberta e pagina 50 registros. PDF executivo usa snapshot de domínios do recorte aplicado, desabilitado enquanto consultas estão pendentes, com indisponíveis explícitos e indicadores/distribuições/alertas; não é exportação integral de séries. Benchmark CPU: npx tsx scripts/benchmark-visao-360.ts; 30/365/1000/10000/50000 entradas, três rodadas medidas, reconciliação de receita e delta de heap observado (não pico nem benchmark de navegador). Executar Playwright em 320/390/1440 e matriz de temas, autenticação, comparação, PDF e reconciliação real. Resultados ainda não executados.
 
 ### Gate de fechamento
-Classificação de estoque utiliza o mesmo motor de situações em resumo e distribuição; valorização exige saldo e custo conhecido. Aging deve reconciliar com saldo aberto até R$ 0,01, caso contrário domínio indisponível. Série de lucro/margem diária suprime cobertura incompleta; cobertura continua visível na tabela. Perfis aceitam apenas propriedades próprias do catálogo. Homologação de navegador, PDF e benchmark ainda exige execução.
+Classificação de estoque utiliza o mesmo motor de situações em resumo e distribuição; valorização exige saldo e custo conhecido. Aging deve reconciliar com saldo aberto até R$ 0,01, caso contrário domínio indisponível. Série de lucro/margem diária usa receita com custo de reposição válido; cobre bases completas ou parciais explicitamente, mantendo lacunas quando não há base. O percentual e estado da cobertura permanecem visíveis na tabela e exportação. Perfis aceitam apenas propriedades próprias do catálogo. Homologação de navegador, PDF e benchmark ainda exige execução.
 
 ## Rodada DASH / OPORT — composição executiva
 
@@ -80,7 +80,7 @@ Benchmark `benchmark:dashboard` integrado ao gate de alinhamento: 30, 365, 1k, 1
 ## Consolidação UX/Core
 
 - Preferências do Dashboard concentram visibilidade e configuração da página; os seletores de métrica pertencem aos próprios gráficos.
-- Rankings são a referência para classificação de vendedores; não duplicar o primeiro colocado em destaques.
+- Rankings são a referência para classificação completa; os cinco destaques do período reutilizam o primeiro colocado de vendedor, departamento e forma de pagamento como resumo contextual, sem nova consulta (decisão do PR #40).
 - A Central calcula alertas comerciais quando ativa; as projeções dos domínios reutilizam o cache de consulta autorizado.
 - Detalhes de leitura usam diálogo central; preservam recorte aplicado e retornam o foco ao acionador.
 
@@ -88,6 +88,6 @@ Benchmark `benchmark:dashboard` integrado ao gate de alinhamento: 30, 365, 1k, 1
 ### Evolução temporal e composição (COREUX)
 
 - A evolução diária usa posições reais por data, escala explícita e marcas compactas; atual e anterior usam traços distintos. Ausência de observação não é zero: interromper a linha e manter pontos isolados. O foco via setas/Home/End e o toque selecionam o dia, com valores exatos na faixa de inspeção, sem sobreposição de alvos invisíveis. Tabela acessível carrega linhas quando aberta.
-- A análise avançada não repete a evolução de receita: oferece lucro e margem, com lacunas de cobertura de custo de reposição e preferência da métrica. A receita continua disponível no detalhamento integral.
+- A análise avançada não repete a evolução de receita: oferece lucro e margem, com indicação de cobertura parcial de custo de reposição, lacunas quando não existe base válida e preferência da métrica. A receita continua disponível no detalhamento integral.
 - Pagamentos representam faturamento classificado pela forma declarada na nota, não recebimento financeiro. Uma ou duas categorias positivas: barras; três ou mais: rosca, com agrupamento explicitado e detalhe integral. Saldos negativos ou denominador não positivo não constituem composição; mostrar dados, sem percentual artificial para denominador zero.
 - Sparklines decorativos usam SVG leve; não executar cálculos da visão 360 na Central de Oportunidades. Preservar exportação integral e autoridade de métricas. Testes de escalas, composição, interação e desempenho browser devem integrar a validação final; não foram executados nesta etapa.

@@ -7,9 +7,9 @@ export function ThemeMenuItems() {
   const { modo, setModo, pronta } = useAppearance();
   return (
     <DropdownMenuRadioGroup value={modo} onValueChange={setModo}>
-      <DropdownMenuRadioItem closeOnClick disabled={!pronta} value="light"><Sun aria-hidden />Claro</DropdownMenuRadioItem>
-      <DropdownMenuRadioItem closeOnClick disabled={!pronta} value="dark"><Moon aria-hidden />Escuro</DropdownMenuRadioItem>
-      <DropdownMenuRadioItem closeOnClick disabled={!pronta} value="system"><Monitor aria-hidden />Sistema</DropdownMenuRadioItem>
+      <DropdownMenuRadioItem className="any-pointer-coarse:min-h-11" closeOnClick disabled={!pronta} value="light"><Sun aria-hidden />Claro</DropdownMenuRadioItem>
+      <DropdownMenuRadioItem className="any-pointer-coarse:min-h-11" closeOnClick disabled={!pronta} value="dark"><Moon aria-hidden />Escuro</DropdownMenuRadioItem>
+      <DropdownMenuRadioItem className="any-pointer-coarse:min-h-11" closeOnClick disabled={!pronta} value="system"><Monitor aria-hidden />Sistema</DropdownMenuRadioItem>
     </DropdownMenuRadioGroup>
   );
 }

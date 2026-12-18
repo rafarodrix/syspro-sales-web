@@ -20,13 +20,13 @@ export function SecaoTitulo({
 }) {
   return (
     <div className={cn("flex flex-wrap items-start justify-between gap-3", className)}>
-      <div className="space-y-0.5">
+      <div className="min-w-0 space-y-0.5">
         {eyebrow ? (
           <p className="text-[length:var(--texto-xs)] font-bold uppercase tracking-[0.14em] text-muted-foreground">
             {eyebrow}
           </p>
         ) : null}
-        <h2 className="text-sm font-semibold text-foreground">{titulo}</h2>
+        <h2 className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{titulo}</h2>
         {descricao ? (
           <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">{descricao}</p>
         ) : null}

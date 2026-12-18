@@ -1,5 +1,5 @@
 import { distribuicaoGrafico } from "@/lib/distribuicao-grafico";
-import { analises360 } from "@/lib/visao-360-analytics";
+import { analises360, rotuloBaseRentabilidade } from "@/lib/visao-360-analytics";
 import { agregarMetricasDiarias, rankearProdutosConsolidados, analiseEmpresas, calcularDestaques, type ProdutoConsolidado, type ResumoVendas } from "@/lib/vendas";
 import { serieEvolucaoDashboard } from "@/lib/dashboard-series";
 import type { VendaProduto } from "@/lib/syspro-api";
@@ -39,9 +39,11 @@ export function linhasDetalhes360(c:ContextoDetalhes360):LinhaDetalhe360[]{
  else add("Evolução diária — comparação",c.comparacao?janela(c.comparacao):"Sem período confirmado","Comparação",null,"");
  for(const p of d.evolucao){
   add("Rentabilidade diária",p.data,"Receita",p.receita,"BRL");
-  add("Rentabilidade diária",p.data,"Lucro bruto (cobertura completa)",p.lucro,"BRL");
-  add("Rentabilidade diária",p.data,"Margem bruta (cobertura completa)",p.margem,"%");
+  add("Rentabilidade diária",p.data,"Receita coberta",p.receitaCoberta,"BRL");
+  add("Rentabilidade diária",p.data,"Lucro bruto coberto",p.lucro,"BRL");
+  add("Rentabilidade diária",p.data,"Margem bruta coberta",p.margem,"%");
   add("Rentabilidade diária",p.data,"Cobertura de custo",p.cobertura,"%");
+  linhas.push(["Rentabilidade diária",p.data,empresa,"","Base de custo",rotuloBaseRentabilidade(p),"",p.receitaCoberta===null?"Indisponível":"Disponível"]);
  }
  for(const [rotulo,ponte] of [["Ponte de receita — gráfico",d.waterfall],["Ponte de receita — detalhada",d.waterfallCompleto]] as const){
   if(!ponte){add(rotulo,"Comparação","Disponibilidade",null,"");continue;}
@@ -94,6 +96,9 @@ export function linhasDetalhes360(c:ContextoDetalhes360):LinhaDetalhe360[]{
  const destaques=calcularDestaques(vendas,resumo);
  if(destaques.melhorDia){add("Destaques",destaques.melhorDia.data,"Melhor dia — faturamento",destaques.melhorDia.total,"BRL");add("Destaques",destaques.melhorDia.data,"Documentos",destaques.melhorDia.pedidos,"documentos");}
  if(destaques.maiorVenda)add("Destaques",destaques.maiorVenda.cliente,"Maior documento faturado",destaques.maiorVenda.total,"BRL",empresa,destaques.maiorVenda.numero);
+ for(const [rotulo,item] of [["Vendedor com maior faturamento",destaques.topVendedor],["Departamento líder",destaques.topDepartamento],["Forma de pagamento predominante",destaques.topPagamento]] as const){
+  if(item){add("Destaques",item.nome,rotulo,item.total,"BRL");add("Destaques",item.nome,rotulo+" — participação",resumo.faturamento>0?item.percentual:null,"%");}
+ }
  for(const [painel,itens] of [["Departamentos",resumo.porDepartamento],["Vendedores",resumo.porVendedor]] as const){
    for(const i of itens){add(painel,i.nome,"Faturamento",i.total,"BRL");add(painel,i.nome,"Participação",i.percentual,"%");}
  }

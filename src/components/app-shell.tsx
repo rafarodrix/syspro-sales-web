@@ -203,7 +203,7 @@ function AppShellContent({
             aria-current={pathname === href ? "page" : undefined}
             aria-label={label}
             title={label}
-            className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium transition-colors ${mobile ? "min-h-11" : ""} ${compacto ? "justify-center px-2" : ""} ${pathname === href ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>
+            className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium transition-colors any-pointer-coarse:min-h-11 ${mobile ? "min-h-11" : ""} ${compacto ? "justify-center px-2" : ""} ${pathname === href ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>
             <Icone className={`size-4 shrink-0 ${pathname === href ? corDominio(href) : ""}`} aria-hidden />
             {!compacto && <span>{label}</span>}
           </Link>
@@ -216,7 +216,7 @@ function AppShellContent({
     if (!podeVerAlgumRelatorio) return null;
     const compacto = collapsed && !mobile;
     const grupos = gruposRelatoriosPermitidos(userRole, pathname, abaAtiva);
-    const classe = (ativo: boolean) => `flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs ${mobile ? "min-h-11" : ""} ${ativo ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`;
+    const classe = (ativo: boolean) => `flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs any-pointer-coarse:min-h-11 ${mobile ? "min-h-11" : ""} ${ativo ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`;
     return (
       <nav aria-label="Relatórios" className="space-y-1">
         {compacto ? (
@@ -228,7 +228,7 @@ function AppShellContent({
           <>
             {mobile ? <span className="block px-2.5 text-xs font-semibold text-muted-foreground">Relatórios</span> :
               <button type="button" aria-expanded={relatoriosOpen} onClick={toggleRelatorios}
-                className="flex w-full items-center justify-between px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                className="flex w-full items-center justify-between px-2.5 py-1 text-xs font-medium text-muted-foreground any-pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-ring">
                 Relatórios <ChevronDown className={`size-3 ${relatoriosOpen ? "" : "-rotate-90"}`} aria-hidden />
               </button>}
             {(mobile || relatoriosOpen) && grupos.map(g => (
@@ -268,20 +268,20 @@ function AppShellContent({
             <DropdownMenuSeparator />
             <DropdownMenuLabel>Administração</DropdownMenuLabel>
             {linksAdmin.map(({href,label,icone:Icone}) => (
-              <DropdownMenuItem key={href} asChild className="min-h-11 sm:min-h-9">
+              <DropdownMenuItem key={href} asChild className="min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11">
                 <Link prefetch={false} href={href} aria-current={pathname === href ? "page" : undefined} onClick={() => { if (mobile) setMobileOpen(false); }}><Icone aria-hidden />{label}</Link>
               </DropdownMenuItem>
             ))}
           </>}
           <DropdownMenuSeparator />
           {mobile ? <><DropdownMenuLabel>Aparência</DropdownMenuLabel><ThemeMenuItems /></> : <DropdownMenuSub>
-            <DropdownMenuSubTrigger className="min-h-11 sm:min-h-9"><Palette aria-hidden />Aparência</DropdownMenuSubTrigger>
+            <DropdownMenuSubTrigger className="min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11"><Palette aria-hidden />Aparência</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               <ThemeMenuItems />
             </DropdownMenuSubContent>
           </DropdownMenuSub>}
-          <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={() => { if (mobile) setMobileOpen(false); setSenhaAberta(true); }}><KeyRound aria-hidden />Alterar senha</DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" className="min-h-11 sm:min-h-9" disabled={saindo} onSelect={() => { void sair(); }}><LogOut aria-hidden />{saindo ? "Saindo..." : "Sair"}</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11" onSelect={() => { if (mobile) setMobileOpen(false); setSenhaAberta(true); }}><KeyRound aria-hidden />Alterar senha</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" className="min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11" disabled={saindo} onSelect={() => { void sair(); }}><LogOut aria-hidden />{saindo ? "Saindo..." : "Sair"}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     );

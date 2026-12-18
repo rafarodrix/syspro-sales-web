@@ -16,6 +16,7 @@ import { DateRangeFilter, periodoMesAtual, type Periodo } from "@/components/dat
 import { FiltroRelatorio } from "@/components/relatorios/filtro-relatorio";
 import { FeedbackState } from "@/components/feedback-state";
 import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
+import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
 import { ReportTable } from "@/components/relatorios/report-table";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarDataInputParaBR } from "@/lib/vendas";
@@ -163,7 +164,7 @@ export function TitulosView({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <ReportVisaoProvider><div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3">
         <PageHeader
           titulo={titulo}
@@ -261,6 +262,7 @@ export function TitulosView({
             ]}
           />
 
+          <ReportBarraVisao><h2 className="titulo-secao">{titulo} por vencimento</h2></ReportBarraVisao>
           {dados.modo !== "pagos" && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Faixas de vencimento">
             <Button
               type="button"
@@ -473,6 +475,6 @@ export function TitulosView({
           />
         </>
       ) : !erro ? <FeedbackState variant="empty" title="Consulte os títulos" description="Selecione a situação e o período para consultar." /> : null}
-    </div>
+    </div></ReportVisaoProvider>
   );
 }

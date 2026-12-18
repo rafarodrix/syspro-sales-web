@@ -16,6 +16,7 @@ import type { PontoEvolucaoDashboard } from "@/lib/dashboard-series";
 import { ChartDataTable } from "@/components/analytics/chart-data-table";
 import { formatarValorGrafico } from "@/lib/chart-format";
 import { caminhoLinear, diaMaisProximo, escalaLinear, indicesDeEixo, posicaoDia, rotuloEixo, valorObservado } from "@/lib/chart-scale";
+import { FeedbackState } from "@/components/feedback-state";
 import { Badge } from "@/components/ui/badge";
 
 type FormatoDoGrafico = "moeda" | "numero";
@@ -54,13 +55,14 @@ export function GraficoFaturamento({
     setSelecionado(p.item.data);
     if(focar)botoes.current[indice]?.focus({preventScroll:true});
   };
-  if(!dados.length)return <EstadoVazio/>;
+  if(!dados.length)return <FeedbackState variant="empty" title="Sem dados para o período selecionado"/>;
+  const temObservacoes = pontos.some(p=>p.atual!==null||p.anterior!==null);
   const marcasDesktop=indicesDeEixo(dados.length,5);
   const marcasMobile=new Set(indicesDeEixo(dados.length,3));
   const indices=[...new Set([...marcasDesktop,...marcasMobile])].sort((a,b)=>a-b);
 
   return <div className="min-w-0 space-y-3" aria-label={rotuloMetrica}>
-    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+    {temObservacoes?<><div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
       <span className="font-medium">{formato==="moeda"?"R$":"Documentos"}</span>
       <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-4 bg-primary"/>Atual</span>
       {temComparacao&&<span className="inline-flex items-center gap-1.5"><span aria-hidden className="w-4 border-b-2 border-dashed border-muted-foreground"/>Anterior</span>}
@@ -102,7 +104,7 @@ export function GraficoFaturamento({
       <div className="min-w-0"><p className="text-muted-foreground">Atual</p><p className="num break-words font-semibold text-foreground">{formatarValorGrafico(ativo.item.total,formato)}</p></div>
       {temComparacao&&<div className="col-span-2 min-w-0 sm:col-span-1"><p className="text-muted-foreground">Anterior · {data(ativo.item.dataAnterior)}</p><p className="num break-words font-semibold">{formatarValorGrafico(ativo.item.totalAnterior,formato)}</p></div>}
     </div>}
-    {temLacunas&&<p className="text-xs text-muted-foreground">Lacunas representam ausência de base ou dia equivalente, não valor zero.</p>}
+    {temLacunas&&<p className="text-xs text-muted-foreground">Lacunas representam ausência de base ou dia equivalente, não valor zero.</p>}</>:<FeedbackState variant="unavailable" title="Métrica indisponível no período" description="Não há observações válidas para formar a série. Consulte os dados por dia."/>}
     <ChartDataTable titulo={rotuloMetrica} colunas={temComparacao ? temDatasAnteriores?["Data atual","Atual","Data anterior","Anterior"]:["Data","Atual","Anterior"] : ["Data","Atual"]} alinharEsquerda={temDatasAnteriores?[0,2]:[0]} totalLinhas={dados.length} obterLinha={i=>{const item=dados[i];return {id:item.data,cells:[data(item.data),formatarValorGrafico(item.total,formato),...(temDatasAnteriores?[data(item.dataAnterior)]:[]),...(temComparacao?[formatarValorGrafico(item.totalAnterior,formato)]:[])]};}}/>
   </div>;
 }
@@ -125,7 +127,7 @@ export function GraficoProdutos({
   rotuloMetrica?: string;
   detalharItens?:boolean;
 }) {
-  if (!dados.length) return <EstadoVazio />;
+  if (!dados.length) return <FeedbackState variant="empty" title="Sem produtos para a métrica selecionada"/>;
 
   const menorValor = Math.min(0, ...dados.map((item) => item.total));
   const maiorValor = Math.max(0, ...dados.map((item) => item.total));
@@ -213,14 +215,6 @@ export function GraficoProdutos({
         const href=empresaId?(detalharItens?linkDetalheItensVendas(empresaId,periodo,"produto",item.chave):linkDetalheVendas(empresaId,periodo,"busca",item.produto)):undefined;
         return {id:item.chave??String(i),cells:[href?<Link href={href} prefetch={false} className="inline-flex min-h-11 items-center text-primary underline">{item.produto}</Link>:item.produto,item.codigo||"—",item.empresaNome||"—",formatarMoeda(item.total),formatarPercentual(item.percentual,1),item.faturamentoComCusto>0?formatarPercentual(item.coberturaCusto,1):"Indisponível"]};
       }}/>
-    </div>
-  );
-}
-
-function EstadoVazio() {
-  return (
-    <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
-      Sem dados para o período selecionado.
     </div>
   );
 }

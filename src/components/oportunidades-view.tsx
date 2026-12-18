@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FiltroRelatorio } from "@/components/relatorios/filtro-relatorio";
 import { FiltrosPopover } from "@/components/ui/filtros-popover";
+import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
 import { ReportTable, type ReportColumn } from "@/components/relatorios/report-table";
 import { ReportContext } from "@/components/relatorios/report-context";
 import type { ContextoExportacao } from "@/components/relatorios/exportar-visao";
@@ -76,7 +77,7 @@ export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponive
   {rotulo:"Em aberto",filtro:{...FILTROS_CARTEIRA_PADRAO,estado:"abertas"}},
   {rotulo:"Vencidas",filtro:{...FILTROS_CARTEIRA_PADRAO,prazo:"vencido"}},
  ];
- return <section aria-label="Carteira de oportunidades" className="min-w-0 space-y-4">
+ return <ReportVisaoProvider><section aria-label="Carteira de oportunidades" className="min-w-0 space-y-4">
   {!temDominios&&<p role="status" className="text-sm text-muted-foreground">Seu perfil não possui acesso aos domínios de oportunidades.</p>}
   {!podeAcompanhar&&!consolidado&&temDominios&&<p role="status" className="text-sm text-muted-foreground">Selecione uma empresa individual para consultar e acompanhar sua carteira. Na consolidação, somente sinais comerciais disponíveis são exibidos.</p>}
   {consolidado&&<p className="text-sm text-muted-foreground">Carteira aberta das empresas selecionadas e sinais comerciais consolidados, sem associação automática entre eles. Abra a empresa de origem para editar.</p>}
@@ -91,12 +92,12 @@ export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponive
    {rotulo:"Acompanhamentos abertos",valor:confirmada?formatarNumero(gestao.abertas,0):"—",detalhe:"Inclui outros recortes",definicao:"Registros confirmados da carteira que ainda não foram resolvidos, inclusive de outros recortes."},
    {rotulo:"Prazos vencidos",valor:confirmada?formatarNumero(gestao.vencidas,0):"—",attention:confirmada&&gestao.vencidas>0,definicao:"Acompanhamentos abertos com prazo anterior à data atual de São Paulo; sem prazo não é atraso."},
   ]}/>
-  <div role="group" aria-label="Atalhos da carteira" className="flex flex-wrap gap-1">
+  <ReportBarraVisao><div role="group" aria-label="Atalhos da carteira" className="flex min-w-0 flex-wrap gap-0.5 rounded-lg bg-muted/50 p-0.5">
    {atalhos.map(({rotulo,filtro})=>{
     const ativo=Object.entries(filtro).every(([k,v])=>filtros[k as keyof FiltrosCarteira]===v);
-    return <Button key={rotulo} type="button" variant={ativo?"secondary":"ghost"} aria-pressed={ativo} size="sm" className="min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11" onClick={()=>setFiltros(filtro)}>{rotulo}</Button>;
+    return <Button key={rotulo} type="button" variant={ativo?"secondary":"ghost"} aria-pressed={ativo} size="sm" className={`min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11 ${ativo?"bg-background font-semibold text-foreground shadow-2xs":"text-muted-foreground"}`} onClick={()=>setFiltros(filtro)}>{rotulo}</Button>;
    })}
-  </div>
+  </div></ReportBarraVisao>
   <DataFilterBar busca={filtros.busca} onBuscaChange={v=>definir("busca",v)} placeholder="Buscar oportunidades, responsáveis ou evidências…" temFiltrosAtivos={filtrosAtivos} onLimpar={()=>setFiltros(FILTROS_CARTEIRA_PADRAO)}>
    <FiltrosPopover ativos={totalFiltros} rotulo="Filtros da carteira"><div className="grid gap-3">
    {consolidado&&<FiltroRelatorio largura="w-full" rotulo="Empresa da oportunidade" valor={filtros.empresa} onChange={v=>definir("empresa",v)} opcoes={[{valor:"todas",rotulo:"Todas as origens"},...empresasVisiveis.map(([valor,rotulo])=>({valor,rotulo}))]}/>}
@@ -126,5 +127,5 @@ export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponive
       {podeAcompanhar&&confirmada&&!atualizando&&!comparando&&pendentes===0&&permissaoOportunidade(l.sinal)&&<EditorAcompanhamento key={JSON.stringify([l.chave,l.registro?.versao??0])} sinal={l.sinal} escopo={l.escopo} registro={l.registro} publicar={r=>acompanhamento.publicar(r,l.escopo)} recarregar={acompanhamento.recarregar}/>}
      </div>}/>
   </ReportContext.Provider>
- </section>;
+ </section></ReportVisaoProvider>;
 }
