@@ -110,13 +110,13 @@ export function DashboardView(props: Props) {
   const periodo = props.initialPeriod ?? periodoMesAtual();
   const inicial = useVendasInicial(empresaId,periodo,props.initialVendas === undefined);
   if (inicial.carregando) return <FeedbackState variant="loading" title="Consultando indicadores" />;
-  return <DashboardViewContent {...props} initialVendas={props.initialVendas ?? inicial.vendas} initialError={props.initialError ?? inicial.erro} initialConsultaEm={props.initialConsultaEm ?? inicial.consultadoEm} carregarComparacaoInicial={props.carregarComparacaoInicial && !inicial.erro} />;
+  return <DashboardViewContent {...props} empresaId={empresaId} initialVendas={props.initialVendas ?? inicial.vendas} initialError={props.initialError ?? inicial.erro} initialConsultaEm={props.initialConsultaEm ?? inicial.consultadoEm} carregarComparacaoInicial={props.carregarComparacaoInicial && !inicial.erro} />;
 }
 
 function DashboardViewContent({
   pagina = "dashboard",
   empresas,
-  empresaInicial,
+  empresaId,
   initialPeriod,
   initialVendas = [],
   initialPeriodoAnterior,
@@ -131,10 +131,9 @@ function DashboardViewContent({
   alvoDias360 = 30,
   usuarioId360,
   carregarComparacaoInicial = false,
-}: Props) {
+}: Props & { empresaId: string }) {
   const central = pagina === "oportunidades";
   const queryClient = useQueryClient();
-  const empresaId = resolverEmpresaSelecionada(empresaInicial, empresas);
 
   const [periodo, setPeriodo] = useState<Periodo>(
     initialPeriod ?? periodoMesAtual(),
@@ -187,10 +186,10 @@ function DashboardViewContent({
   const [ultimaConsulta, setUltimaConsulta] = useState<string | null>(initialConsultaEm ?? null);
 
   useEffect(() => {
-    if (!carregarComparacaoInicial || !empresaInicial || !initialPeriodoAnterior) return;
+    if (!carregarComparacaoInicial || !empresaId || !initialPeriodoAnterior) return;
     const controller = new AbortController();
     consultaAtiva.current = controller;
-    buscarVendasApi(empresaInicial, initialPeriodoAnterior, { signal: controller.signal, queryClient })
+    buscarVendasApi(empresaId, initialPeriodoAnterior, { signal: controller.signal, queryClient })
       .then(dados => {
         if (controller.signal.aborted || consultaAtiva.current !== controller) return;
         setVendasAnteriores(dados);
@@ -206,7 +205,7 @@ function DashboardViewContent({
         }
       });
     return () => controller.abort();
-  }, [carregarComparacaoInicial, empresaInicial, initialPeriodoAnterior, queryClient]);
+  }, [carregarComparacaoInicial, empresaId, initialPeriodoAnterior, queryClient]);
 
   const resumo = useMemo(() => resumoVendas(vendas), [vendas]);
   const resumoAnterior = useMemo(
