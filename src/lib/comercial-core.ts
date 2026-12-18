@@ -1,3 +1,4 @@
+import { custoTotalLinhaSyspro } from "@/lib/custo-venda-syspro";
 import { movimentoNoGrupoConfigurado, normalizarGrupoEstoque } from "@/lib/grupo-estoque";
 import type { MovimentoKardex } from "@/lib/kardex";
 import type { VendaProduto } from "@/lib/syspro-api";
@@ -19,14 +20,14 @@ export function acumularVendaComercial(atual: AcumuladorVendaComercial, venda: V
   const quantidade = paraNumero(venda.produto_qtde);
   atual.quantidadeVendida += quantidade;
   atual.valorVendido += valorLiquidoItem(venda);
-  const custoAquisicao = paraNumero(venda.produto_vlr_custo_aquisicao);
-  const custoReposicao = paraNumero(venda.produto_vlr_custo_reposicao);
-  if (custoAquisicao > 0) {
-    atual.totalCustoAquisicao += custoAquisicao * quantidade;
+  const custoAquisicao = custoTotalLinhaSyspro(venda, "aquisicao");
+  const custoReposicao = custoTotalLinhaSyspro(venda, "reposicao");
+  if (custoAquisicao !== null) {
+    atual.totalCustoAquisicao += custoAquisicao;
     atual.quantidadeComCustoAquisicao += quantidade;
   }
-  if (custoReposicao > 0) {
-    atual.totalCustoReposicao += custoReposicao * quantidade;
+  if (custoReposicao !== null) {
+    atual.totalCustoReposicao += custoReposicao;
     atual.quantidadeComCustoReposicao += quantidade;
   }
 }
