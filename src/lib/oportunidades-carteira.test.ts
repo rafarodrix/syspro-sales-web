@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chaveRecorteOportunidade, interpretarRecorteOportunidade, permissaoOportunidade, type RegistroOportunidade, type RegistroOportunidadeAnterior } from "./oportunidades-acompanhamento";
-import { montarCarteiraOportunidades, montarCarteiraConsolidada, filtrarCarteiraOportunidades, FILTROS_CARTEIRA_PADRAO, estadoCarteira, estadoPrazoCarteira, chaveResponsavelCarteira } from "./oportunidades-carteira";
+import { montarCarteiraOportunidades, montarCarteiraConsolidada, filtrarCarteiraOportunidades, FILTROS_CARTEIRA_PADRAO, estadoCarteira, estadoPrazoCarteira, chaveResponsavelCarteira, coberturaEvidenciasCarteira, rotuloNatureza } from "./oportunidades-carteira";
 import type { Alerta360 } from "./visao-360-export";
 
 const escopo={empresaId:"a",periodo:{inicial:"2026-12-01",final:"2026-12-17"},anterior:{inicial:"2026-11-01",final:"2026-11-17"}};
@@ -56,4 +56,13 @@ describe("Carteira de oportunidades",()=>{
   expect(permissaoOportunidade("__proto__")).toBeNull();
   expect(permissaoOportunidade("estoque-ruptura")).toBe("compras:visualizar");
  });
+});
+
+it("distingue natureza observada e cobertura parcial de evidências de registros históricos",()=>{
+ const linhas=montarCarteiraOportunidades([{...alerta,natureza:"risco",totalEvidencias:15}],[],[anterior],escopo);
+ expect(rotuloNatureza(linhas[0])).toBe("Risco");
+ expect(coberturaEvidenciasCarteira(linhas[0])).toBe("1 de 15");
+ expect(coberturaEvidenciasCarteira(linhas[1])).toBe("Indisponível");
+ expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,natureza:"risco"})).toEqual([linhas[0]]);
+ expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,natureza:"indisponivel"})).toEqual([linhas[1]]);
 });

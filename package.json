@@ -33,6 +33,7 @@
     "ui:source-audit": "node scripts/core-ui-quality.mjs source",
     "test:e2e:core": "playwright test --config playwright.core.config.ts",
     "ui:scorecard": "node scripts/core-ui-quality.mjs scorecard",
+    "benchmark:dashboard": "tsx scripts/benchmark-visao-360.ts",
     "benchmark:table": "tsx scripts/benchmark-report-table.ts",
     "engineering:validate:alignment": "node scripts/validate-alignment.mjs"
   },

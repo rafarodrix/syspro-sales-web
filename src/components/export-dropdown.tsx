@@ -13,15 +13,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export interface ExportExtra {
+type ExportExtraBase = {
   id: string;
   titulo: string;
   descricao: string;
   /** Ícone lucide (já renderizado com o tamanho do menu). */
   icone?: React.ElementType;
-  onSelect: () => void;
   disabled?: boolean;
-}
+};
+export type ExportExtra = ExportExtraBase & ({onSelect:()=>void;prepararArquivo?:never}|{prepararArquivo:()=>Promise<File|void>;onSelect?:never});
 
 export interface ExportDropdownProps {
   /**
@@ -108,7 +108,7 @@ function ExportDropdownSession({
           return (
             <DropdownMenuItem
               key={extra.id}
-              onSelect={extra.onSelect}
+              onSelect={extra.prepararArquivo?()=>void preparar(extra.prepararArquivo):extra.onSelect}
               disabled={extra.disabled}
               className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
             >

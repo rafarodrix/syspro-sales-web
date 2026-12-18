@@ -305,21 +305,24 @@ export async function exportarPdfVendas({
   contexto,
   notas,
   modo = "download",
+  escopoItens,
 }: {
   contexto: ContextoRelatorio;
   notas: VendaAgrupada[];
   modo?: ModoPdf;
+  escopoItens?:string;
 }) {
   const { jsPDF, autoTable } = await carregarPdfLibs();
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  const inicio = adicionarCabecalho(doc, "Relatório de Notas Fiscais Emitidas", contexto);
+  let inicio = adicionarCabecalho(doc, escopoItens?"Itens do recorte por documento":"Relatório de Notas Fiscais Emitidas", contexto);
+  if(escopoItens){doc.setFontSize(8);doc.setTextColor(...CORES.muted);const observacao=doc.splitTextToSize(escopoItens+". Valores restritos aos itens selecionados, não ao total da nota fiscal.",doc.internal.pageSize.getWidth()-28);doc.text(observacao,14,inicio);inicio+=observacao.length*4+4;}
 
   const totalFaturado = notas.reduce((acc, n) => acc + n.total, 0);
   const totalItens = notas.reduce((acc, n) => acc + n.quantidadeItens, 0);
 
   autoTable(doc, {
     startY: inicio,
-    head: [["NF", "Emissão", "Empresa", "Cliente", "Cidade/UF", "Vendedor", "Forma Pagto", "Itens", "Valor Total"]],
+    head: [["NF", "Emissão", "Empresa", "Cliente", "Cidade/UF", "Vendedor", "Forma Pagto", "Itens", escopoItens?"Valor no recorte":"Valor Total"]],
     body: notas.map((n) => [
       n.numero,
       n.emissao,

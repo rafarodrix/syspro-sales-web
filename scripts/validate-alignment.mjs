@@ -16,6 +16,7 @@ const stages=[
  ["engineering:validate:full"],
  ["ui:source-audit"],
  ["benchmark:table"],
+ ["benchmark:dashboard"],
  ["test:e2e"],
  ["test:e2e:core"],
  ["ui:scorecard"],

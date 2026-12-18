@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { linkDetalheItensVendas } from "@/lib/drilldown-vendas";
 import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
 import type { ProdutoRankeado } from "@/lib/vendas";
 import {
@@ -41,6 +42,7 @@ export function GraficoFaturamento({
   temComparacao?: boolean;
 }) {
   const [pontoSelecionado, setPontoSelecionado] = useState<string | null>(null);
+  const [pontoTeclado,setPontoTeclado]=useState<string|null>(null);
   type PontoInterativo = {
     x: number;
     y: number;
@@ -55,8 +57,7 @@ export function GraficoFaturamento({
 
     const values = dados.flatMap((item) => temComparacao
       ? [item.total, item.totalAnterior] : [item.total]).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
-    const min = Math.min(0, ...values);
-    const max = Math.max(0, ...values);
+    const {min,max}=values.reduce((limites,v)=>({min:Math.min(limites.min,v),max:Math.max(limites.max,v)}),{min:0,max:0});
     const step = Math.max(1, Math.ceil((max - min) / 4));
     const lower = Math.floor(min / step) * step;
     const upper = Math.max(lower + step * 4, Math.ceil(max / step) * step);
@@ -81,6 +82,7 @@ export function GraficoFaturamento({
 
   const temDatasAnteriores=temComparacao&&dados.some(p=>p.dataAnterior!==undefined);
   const interativos=pontosArray.filter((p):p is PontoInterativo=>p.y!==null);
+  const pontoTab=interativos.some(p=>p.item.data===pontoTeclado)?pontoTeclado:interativos[0]?.item.data;
   const pontoHover = interativos.find(p => p.item.data === pontoSelecionado) ?? null;
   const smoothCurrentPath = useMemo(
     () => generateLinearPath(pontosArray),
@@ -199,19 +201,22 @@ export function GraficoFaturamento({
             )}
 
             {/* Marcadores de Nós Interativos (Bklit style) */}
-            {interativos.map((p) => {
+            {interativos.map((p,i) => {
               const isHovered = pontoHover?.indice === p.indice;
               return (
                 <g
                   key={p.item.data}
-                  className="cursor-pointer"
+                  className="cursor-pointer focus-visible:outline-none"
                   role="button"
-                  tabIndex={0}
+                  data-ponto-evolucao
+                  tabIndex={p.item.data===pontoTab?0:-1}
                   aria-label={`${formatarDataVisual(p.item.data)}: ${formatarValorGrafico(p.item.total,formato)}${temComparacao ? `; período anterior${p.item.dataAnterior?" "+formatarDataVisual(p.item.dataAnterior):""}: ${formatarValorGrafico(p.item.totalAnterior,formato)}` : ""}`}
-                  onFocus={() => selecionar(p)}
+                  onFocus={() => {setPontoTeclado(p.item.data);selecionar(p);}}
                   onBlur={() => selecionar(null)}
-                  onClick={() => selecionar(p)}
+                  onClick={event => {event.currentTarget.focus();selecionar(p);}}
                   onKeyDown={(event) => {
+                    const destino=event.key==="ArrowRight"?Math.min(i+1,interativos.length-1):event.key==="ArrowLeft"?Math.max(i-1,0):event.key==="Home"?0:event.key==="End"?interativos.length-1:null;
+                    if(destino!==null){event.preventDefault();event.currentTarget.ownerSVGElement?.querySelectorAll<SVGGElement>("[data-ponto-evolucao]")[destino]?.focus();return;}
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
                       selecionar(p);
@@ -262,10 +267,7 @@ export function GraficoFaturamento({
               }}
             >
               <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-1.5 font-bold text-foreground">
-                <span>{pontoHover.item.rotulo}</span>
-                <span className="text-[length:var(--texto-xs)] font-mono text-muted-foreground">
-                  {formatarDataVisual(pontoHover.item.data)}
-                </span>
+                <span>{formatarDataVisual(pontoHover.item.data)}</span>
               </div>
 
               <div className="mt-1.5 flex items-center justify-between gap-3">
@@ -289,7 +291,7 @@ export function GraficoFaturamento({
       </div>
 
       {dados.some(p=>p.total===null||temComparacao&&p.totalAnterior===null)&&<p className="text-xs text-muted-foreground">Lacunas indicam dias sem base para calcular a métrica, não valor zero.</p>}
-      <ChartDataTable titulo={rotuloMetrica ?? "Evolução de vendas"} colunas={temComparacao ? temDatasAnteriores?["Data atual","Atual","Data anterior","Anterior"]:["Data","Atual","Anterior"] : ["Data","Atual"]} linhas={dados.map(item=>({id:item.data,cells:[formatarDataVisual(item.data),formatarValorGrafico(item.total,formato),...(temDatasAnteriores?[item.dataAnterior?formatarDataVisual(item.dataAnterior):"—"]:[]),...(temComparacao?[formatarValorGrafico(item.totalAnterior,formato)]:[])]}))}/>
+      <ChartDataTable titulo={rotuloMetrica ?? "Evolução de vendas"} colunas={temComparacao ? temDatasAnteriores?["Data atual","Atual","Data anterior","Anterior"]:["Data","Atual","Anterior"] : ["Data","Atual"]} alinharEsquerda={temDatasAnteriores?[0,2]:[0]} totalLinhas={dados.length} obterLinha={i=>{const item=dados[i];return {id:item.data,cells:[formatarDataVisual(item.data),formatarValorGrafico(item.total,formato),...(temDatasAnteriores?[item.dataAnterior?formatarDataVisual(item.dataAnterior):"—"]:[]),...(temComparacao?[formatarValorGrafico(item.totalAnterior,formato)]:[])]};}}/>
       {/* X Axis Ticks */}
       <div className="flex justify-between gap-1 pl-12 pr-1 text-[length:var(--texto-2xs)] sm:pl-16 sm:text-xs num text-muted-foreground">
         {dateTicks.map((tick) => (
@@ -322,14 +324,18 @@ export function GraficoFaturamento({
  */
 export function GraficoProdutos({
   dados,
+  dadosDetalhe,
   empresaId,
   periodo,
   rotuloMetrica = "faturamento",
+  detalharItens=false,
 }: {
   dados: ProdutoRankeado[];
+  dadosDetalhe?:readonly ProdutoRankeado[];
   empresaId?: string;
   periodo?: PeriodoAnalitico;
   rotuloMetrica?: string;
+  detalharItens?:boolean;
 }) {
   if (!dados.length) return <EstadoVazio />;
 
@@ -355,13 +361,13 @@ export function GraficoProdutos({
       <div className="flex flex-col gap-3 py-1">
         {dados.map((item, index) => {
           const href = empresaId
-            ? linkDetalheVendas(empresaId, periodo, "busca", item.produto)
+            ? (detalharItens?linkDetalheItensVendas(empresaId,periodo,"produto",item.chave):linkDetalheVendas(empresaId, periodo, "busca", item.produto))
             : undefined;
 
           const content = (
             <div className="group/prod flex flex-col gap-1.5 p-1 rounded-lg transition-all hover:bg-muted/30">
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2 min-w-0 pr-2">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                <div className="flex min-w-0 flex-1 items-center gap-2 pr-2">
                   {getPodiumBadge(index)}
                   <span
                     className={`truncate font-semibold ${
@@ -399,7 +405,7 @@ export function GraficoProdutos({
           );
 
           return href ? (
-            <Link key={`${item.id}-${index}`} href={href} prefetch={false} className="block rounded-md focus-visible:outline-2 focus-visible:outline-primary">
+            <Link key={item.chave??`${item.id}-${index}`} href={href} prefetch={false} className="block rounded-md focus-visible:outline-2 focus-visible:outline-primary">
               {content}
             </Link>
           ) : (
@@ -414,6 +420,11 @@ export function GraficoProdutos({
           <span key={`${val}-${index}`}>{formatarK(val)}</span>
         ))}
       </div>
+      <ChartDataTable titulo={`Ranking por ${rotuloMetrica}`} colunas={["Produto","Código","Empresa","Valor","Participação","Cobertura de custo"]} alinharEsquerda={[0,1,2]} totalLinhas={(dadosDetalhe??dados).length} obterLinha={i=>{
+        const item=(dadosDetalhe??dados)[i];
+        const href=empresaId?(detalharItens?linkDetalheItensVendas(empresaId,periodo,"produto",item.chave):linkDetalheVendas(empresaId,periodo,"busca",item.produto)):undefined;
+        return {id:item.chave??String(i),cells:[href?<Link href={href} prefetch={false} className="inline-flex min-h-11 items-center text-primary underline">{item.produto}</Link>:item.produto,item.codigo||"—",item.empresaNome||"—",formatarMoeda(item.total),formatarPercentual(item.percentual,1),item.faturamentoComCusto>0?formatarPercentual(item.coberturaCusto,1):"Indisponível"]};
+      }}/>
     </div>
   );
 }

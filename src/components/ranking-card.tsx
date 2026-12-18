@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ChartDataTable } from "@/components/analytics/chart-data-table";
+import { linkDetalheItensVendas } from "@/lib/drilldown-vendas";
 import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
 import { ChevronRight } from "lucide-react";
 import type { ItemRankeado } from "@/lib/vendas";
@@ -21,12 +22,14 @@ export function RankingCard({
   empresaId,
   periodo,
   drilldownParam,
+  detalharItens=false,
 }: {
   titulo: string;
   descricao: string;
   itens: ItemRankeado[];
   empresaId?: string;
   periodo?: PeriodoAnalitico;
+  detalharItens?:boolean;
   drilldownParam?: "departamento" | "vendedor" | "formaPagamento" | "cidade";
 }) {
   const principais = itens.slice(0, 5);
@@ -47,7 +50,7 @@ export function RankingCard({
             {principais.map((item, index) => {
               const href =
                 drilldownParam && empresaId
-                  ? linkDetalheVendas(empresaId, periodo, drilldownParam, item.nome)
+                  ? (detalharItens?linkDetalheItensVendas(empresaId,periodo,drilldownParam,item.nome):linkDetalheVendas(empresaId, periodo, drilldownParam, item.nome))
                   : undefined;
 
               const content = (
@@ -107,7 +110,7 @@ export function RankingCard({
             Sem dados para o período.
           </div>
         )}
-        {itens.length > 0 && <ChartDataTable titulo={titulo} colunas={["Categoria","Valor (R$)"]} linhas={itens.map((item,i)=>({id:String(i),cells:[item.nome,formatarMoeda(item.total)]}))}/>}
+        {itens.length > 0 && <ChartDataTable titulo={titulo} colunas={["Categoria","Valor (R$)","Participação"]} totalLinhas={itens.length} obterLinha={i=>{const item=itens[i];const href=empresaId&&drilldownParam?(detalharItens?linkDetalheItensVendas(empresaId,periodo,drilldownParam,item.nome):linkDetalheVendas(empresaId,periodo,drilldownParam,item.nome)):undefined;return {id:String(i),cells:[href?<Link href={href} prefetch={false} className="inline-flex min-h-11 items-center text-primary underline">{item.nome}</Link>:item.nome,formatarMoeda(item.total),formatarPercentual(item.percentual,1)]};}}/>}
       </CardContent>
     </Card>
   );

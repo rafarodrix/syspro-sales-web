@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ChartDataTable } from "@/components/analytics/chart-data-table";
+import { linkDetalheItensVendas } from "@/lib/drilldown-vendas";
 import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
 import type { ItemRankeado } from "@/lib/vendas";
 import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
@@ -23,6 +24,7 @@ interface PieChartCardProps {
   empresaId?: string;
   periodo?: PeriodoAnalitico;
   drilldownParam?: string;
+  detalharItens?:boolean;
 }
 
 export function PieChartCard({
@@ -32,6 +34,7 @@ export function PieChartCard({
   empresaId,
   periodo,
   drilldownParam = "formaPagamento",
+  detalharItens=false,
 }: PieChartCardProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
@@ -208,7 +211,7 @@ export function PieChartCard({
                 const isHovered = hoveredIndex === index;
                 const href =
                   item.nome !== "Outros" && empresaId
-                    ? linkDetalheVendas(empresaId, periodo, drilldownParam, item.nome)
+                    ? (detalharItens?linkDetalheItensVendas(empresaId,periodo,drilldownParam,item.nome):linkDetalheVendas(empresaId, periodo, drilldownParam, item.nome))
                     : undefined;
 
                 const content = (
@@ -256,7 +259,7 @@ export function PieChartCard({
             </div>
           </div>
         )}
-        {itens.length > 0 && <ChartDataTable titulo={titulo} colunas={["Categoria","Valor (R$)"]} linhas={itens.map((item,i)=>({id:String(i),cells:[item.nome,formatarMoeda(item.total)]}))}/>}
+        {itens.length > 0 && <ChartDataTable titulo={titulo} colunas={["Categoria","Valor (R$)","Participação"]} totalLinhas={itens.length} obterLinha={i=>{const item=itens[i];const href=empresaId&&drilldownParam?(detalharItens?linkDetalheItensVendas(empresaId,periodo,drilldownParam,item.nome):linkDetalheVendas(empresaId,periodo,drilldownParam,item.nome)):undefined;return {id:String(i),cells:[href?<Link href={href} prefetch={false} className="inline-flex min-h-11 items-center text-primary underline">{item.nome}</Link>:item.nome,formatarMoeda(item.total),formatarPercentual(item.percentual,1)]};}}/>}
       </CardContent>
     </Card>
   );
