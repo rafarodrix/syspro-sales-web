@@ -196,10 +196,11 @@ export function AbaMargens({
         { rotulo: "Margem após devoluções", rastreabilidade: rastrearMargemEdv("margemAposEdv", resumo, temCusto, contextoTrace), valor: resumo.faturamentoComCustoDepoisEdv > 0 ? formatarPercentual(resumo.margemDepoisEdv, 1) : "—", definicao:"Margem líquida calculada sobre a receita coberta por custo de reposição." },
         { rotulo: "Devoluções de venda", valor: formatarMoeda(resumo.devolucoesEdv), definicao:"Valor das devoluções de venda no período." },
       ]} />}
-      {dados.itens.some(item => item.lucroDepoisEdv === null) && <p role="status" className="text-xs text-muted-foreground">Há produtos sem custo de reposição; lucro e margem consideram somente os produtos com custo conhecido.</p>}
+      {dados.itens.some(item => item.lucroDepoisEdv === null) && <p role="status" className="text-xs text-muted-foreground">{formatarNumero(dados.itens.filter(item => item.lucroDepoisEdv === null).length, 0)} de {formatarNumero(dados.itens.length, 0)} produtos sem custo de reposição válido. Lucro e margem consideram apenas a base coberta.</p>}
+      {!(visao === "produto" && comparativo) && <p className="text-xs text-muted-foreground">Indicadores do período completo, antes dos filtros locais. A tabela apresenta o recorte selecionado.</p>}
       {resumo.produtosMargemNegativa > 0 && <p className="text-xs text-negativo">{formatarNumero(resumo.produtosMargemNegativa, 0)} produto(s) com margem negativa.</p>}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <p>{itens.length} de {dados.itens.length} produto(s) no universo analisado.</p>
+        <p role="status" aria-live="polite">{formatarNumero(itens.length, 0)} de {formatarNumero(dados.itens.length, 0)} produtos no recorte selecionado.</p>
         <p className="flex items-center gap-2">
           {atualizando ? "Atualizando..." : `Dados atualizados em ${consultadoTexto}`}
           <Button
