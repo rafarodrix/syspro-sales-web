@@ -24,6 +24,15 @@ describe("operações autorizadas", () => {
     await obterTitulos({ ...base, categoria: "pagar", empresa: { ...empresa, sysproToken: "novo" } });
     expect(mocks.pagar).toHaveBeenCalledTimes(2);
   });
+  it("normaliza títulos com vencimento antes de cachear", async () => {
+    mocks.receber.mockResolvedValue([
+      { empresa_codigo: "1", titulo_numero: "10", titulo_dt_vencimento: "2026-01-15", titulo_valor: 100, cliente_nome: "CLIENTE" },
+    ]);
+    const r = await obterTitulos({ ...base, categoria: "receber" });
+    expect(r.itens).toHaveLength(1);
+    expect(r.itens[0].vencimento).toBe("2026-01-15");
+    expect(r.itens[0].situacao).not.toBe("pago");
+  });
   it("não devolve produção de empresa divergente nem cacheia falha", async () => {
     mocks.producao.mockResolvedValueOnce([{ empresa_codigo: "2" }]);
     await expect(obterProducao(base)).rejects.toMatchObject({ status: 502 });

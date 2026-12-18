@@ -34,7 +34,9 @@ async function consultarAutorizado<T>(
     const brutos = await consultarSysproAdaptativamente<unknown>(janela, parte => consultar(config, { dtInicial: parte.inicial, dtFinal: parte.final }, consultaSignal), consultaSignal);
     const considerados = brutos.filter(item => item !== null && typeof item === "object" && mesmaEmpresaCodigo((item as Record<string, unknown>).empresa_codigo, empresa.empresaCodigo));
     if (brutos.length && !considerados.length) throw new SysproApiError("Nenhum registro pertence à empresa autorizada. Verifique o código da empresa no Syspro.", 502);
-    return { itens: considerados.map(normalizar), consultadoEm: new Date().toISOString(), ignoradosPorEmpresa: brutos.length - considerados.length };
+    // Arrow explícita: `map(normalizarTitulo)` passava o índice como 2º argumento (referencia),
+    // e `diferencaEmDias` quebrava com "referencia.getUTCFullYear is not a function".
+    return { itens: considerados.map(item => normalizar(item)), consultadoEm: new Date().toISOString(), ignoradosPorEmpresa: brutos.length - considerados.length };
   }, { generation: cache.generation, signal, forcar: forcarAtualizacao });
 }
 
