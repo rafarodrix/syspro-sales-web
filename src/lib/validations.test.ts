@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { empresaCreateSchema, kardexQuerySchema, limitesEstoqueEmpresaSchema, vendasQuerySchema } from "@/lib/validations";
+import { empresaCreateSchema, kardexQuerySchema, limitesEstoqueEmpresaSchema, vendasDadosQuerySchema, vendasQuerySchema } from "@/lib/validations";
 
 describe("limites de estoque por empresa", () => {
   it("aceita uma sequência válida de cobertura", () => {
@@ -69,4 +69,11 @@ describe("consulta do Kardex", () => {
       dtFinal: "27/10/2026",
     }).success).toBe(false);
   });
+});
+
+it("mantém resposta completa por padrão e permite solicitar somente a base de vendas",()=>{
+ const consulta={empresaId:"a",dtInicial:"2026-12-01",dtFinal:"2026-12-17"};
+ expect(vendasDadosQuerySchema.parse(consulta).somenteDados).toBe(false);
+ expect(vendasDadosQuerySchema.parse({...consulta,somenteDados:true}).somenteDados).toBe(true);
+ expect(vendasDadosQuerySchema.safeParse({...consulta,somenteDados:"true"}).success).toBe(false);
 });

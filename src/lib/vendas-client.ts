@@ -15,6 +15,11 @@ export function chaveVendas(empresaId: string, periodo: Periodo): string {
   return reportQueryKeys.vendas(empresaId, periodo)[1];
 }
 
+class VendasApiError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) { super(message); this.name="VendasApiError"; this.status=status; }
+}
+
 async function requisitarVendas(
   empresaId: string,
   periodo: Periodo,
@@ -29,16 +34,17 @@ async function requisitarVendas(
       dtInicial: periodo.inicial,
       dtFinal: periodo.final,
       forcarAtualizacao: opcoes?.forcarAtualizacao,
+      somenteDados: true,
     }),
     signal: opcoes?.signal,
   });
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.error || "Erro ao consultar vendas no servidor.");
+    throw new VendasApiError(errorData.error || "Erro ao consultar vendas no servidor.",res.status);
   }
 
-  const json: RespostaVendasApi = await res.json();
+  const json: Pick<RespostaVendasApi,"vendas"> = await res.json();
   if (!Array.isArray(json.vendas)) throw new Error("Resposta de vendas inválida.");
   return json.vendas;
 }
@@ -72,6 +78,16 @@ export async function buscarVendasApi(
       queryFn: ({ signal }) => requisitarVendas(empresaId, periodo, { forcarAtualizacao: opcoes.forcarAtualizacao, signal }),
       ...reportQueryPolicy(),
     });
-    return aguardarConsulta(voo, opcoes.signal);
+    try {
+      return await aguardarConsulta(voo, opcoes.signal);
+    } catch (erro) {
+      if(erro instanceof VendasApiError && (erro.status===401||erro.status===403)) {
+        // Não manter dados autorizados antigos depois de uma negativa explícita do servidor.
+        await client.cancelQueries();
+        client.clear();
+        if(typeof window!=="undefined")window.location.replace(erro.status===401?"/login":"/");
+      }
+      throw erro;
+    }
   }
 }

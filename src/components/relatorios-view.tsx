@@ -719,6 +719,8 @@ function RelatoriosViewContent({
 
   async function consultar(proximoPeriodo: Periodo = periodo) {
     try {
+      const erroDatas=erroPeriodo(proximoPeriodo);
+      if(!empresaId||erroDatas)throw new Error(erroDatas??"Empresa é obrigatória para a consulta.");
       const proximoAnterior = resolverComparacao(
         proximoPeriodo,
         modoComparacao,
