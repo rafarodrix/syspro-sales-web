@@ -58,3 +58,11 @@ Verificação realizada: 16 asserções isoladas em Node 24.24.0 nos módulos ef
 **Lacunas conhecidas:** `unidades.ts` conserva a heurística antiga para outros usos/testes; o custo gerencial na branch deixou de consultá-la, mas `criarResolverFatores` ainda é executado para a Sazonalidade, sem efeito no custo calculado. Investigar remoção do legado após confirmar contrato de unidade/embalagem e regressões. A base de custos do estoque é a média histórica das vendas, não um registro de custo de compra ou saldo monetário contábil instantâneo. As fórmulas de devolução EDV são estimativas e exigem conciliação própria.
 
 **Status:** mudanças registradas no PR; sem execução de teste, build ou validação com dados reais nesta sessão. Não declarar paridade homologada.
+
+## Continuação CUSTO08–CUSTO13 (18/12/2026)
+- **CUSTO08:** a função `custoTotalLinhaSyspro` é a fonte de cálculo unitário da venda em Compras/comercial, Margem, Fornecedores e Saúde do Estoque. Onde havia multiplicação local redundante, foi eliminada.
+- **CUSTO09:** removido o uso do resolvedor inferido de embalagens da Sazonalidade e Evolução. Retiradas as assinaturas de fator não utilizado das funções de margem/sazonalidade/evolução e `criarResolverFatores` de `vendas.ts`. `unidades.ts` permanece no repositório com testes próprios até comprovar ausência de outros consumidores e contrato explícito de fator por API; não integra mais o cálculo gerencial nas visões auditadas.
+- **CUSTO10:** aquisição e reposição ausentes não são substituídas uma pela outra; lucro e margem usam só a receita com reposição conhecida. A cobertura representa a base comparável. Zero/negativo em custo unitário seguem tratados como indisponíveis, conforme contrato vigente (ainda sujeito à homologação).
+- **CUSTO11:** médias ponderadas em `comercial-core.ts`, valorização de estoque e EDV permanecem operações próprias de domínio. Não confundir valores estimados após devolução com os custos efetivos observados na venda.
+- **CUSTO12:** teste de paridade adicionado entre resumo, notas, Sazonalidade e Evolução, inclusive margem negativa e venda sem custo; teste específico de estoque adicionado. Comparação real e exports ainda exigem execução.
+- **CUSTO13:** NÃO concluído. Lint, TypeScript, suíte Vitest, build, exportações e homologação real da Mundial continuam pendentes. Sem merge ou deploy.
