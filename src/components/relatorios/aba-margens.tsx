@@ -105,13 +105,14 @@ export function AbaMargens({
     return json;
   },[empresaId,inicioAnterior,fimAnterior]);
   const anterior = useConsulta<AnaliseMargens>({chave:chaveConsulta({relatorio:"margens",usuario:usuarioId,empresa:empresaId,inicial:inicioAnterior ?? "",final:fimAnterior ?? ""}),buscar:buscarAnterior,habilitado:Boolean(comparativo && empresaId && inicioAnterior && fimAnterior),usuarioId});
+  const atualizarAnterior = anterior.atualizar;
   const ultimaRevisao = useRef(revisaoConsulta);
   useEffect(()=>{
     if(ultimaRevisao.current===revisaoConsulta)return;
     ultimaRevisao.current=revisaoConsulta;
     atualizar();
-    if(comparativo)anterior.atualizar();
-  },[revisaoConsulta,atualizar,comparativo,anterior.atualizar]);
+    if(comparativo)atualizarAnterior();
+  },[revisaoConsulta,atualizar,comparativo,atualizarAnterior]);
   const [visao,,setVisao] = useReportViewPreference<VisaoMargem>("dimensao",["produto","faixa"],"produto");
   const [produtoChave, setProdutoChave] = useState<string | null>(null);
   const produtoSelecionado = dados?.itens.find(item => JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]) === produtoChave);

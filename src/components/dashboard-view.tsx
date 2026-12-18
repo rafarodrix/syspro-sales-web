@@ -19,7 +19,6 @@ import {
   ShoppingCart,
   Settings2,
   UsersRound,
-  Package,
   Percent,
 } from "lucide-react";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
