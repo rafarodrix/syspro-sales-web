@@ -50,6 +50,7 @@ import { PieChartCard } from "@/components/pie-chart-card";
 import { ExportDropdown } from "@/components/export-dropdown";
 import { FeedbackState } from "@/components/feedback-state";
 import { toast } from "sonner";
+import { escopoEmpresas } from "@/lib/report-company-scope";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -312,7 +313,6 @@ export function DashboardView({
     geracao360.current++;
     setArquivo360(null);
     setComparando(false);
-    if(!mesmoRecorte)setComparacaoDisponivel(false);
     setErro(null);
 
     try {
@@ -364,7 +364,7 @@ export function DashboardView({
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       const mensagem =
         causa instanceof Error ? causa.message : "Erro ao carregar o dashboard.";
-      if(mesmoRecorte)setFalhaAtualizacao(mensagem);
+      if(ultimaConsulta&&!erro)setFalhaAtualizacao(mensagem);
       else setErro(mensagem);
       toast.error(mensagem);
     } finally {
@@ -453,7 +453,7 @@ export function DashboardView({
   const alertas360:Alerta360[]=[
     ...(recuperacao ? [{...recuperacao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:"clientes",periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})}] : []),
     ...(!loading&&!erro&&acessos360.relatorios?alertasGerenciais.map(a=>({id:"comercial-"+a.id,titulo:a.titulo,detalhe:a.detalhe,nivel:a.nivel,natureza:a.natureza,prioridade:a.prioridade,score:a.score,impacto:a.impacto,tipoImpacto:a.tipoImpacto,evidencias:a.evidencias,totalEvidencias:a.totalEvidencias,acao:a.acao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:a.relatorio,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})})):[]),
-    ...(!loading&&!erro?snapshot360.flatMap(d=>d.alertas):[])
+    ...(!loading?snapshot360.flatMap(d=>d.alertas):[])
   ];
   const dominiosEsperados=Number(acessos360.compras)+Number(acessos360.entregas)+2*Number(acessos360.financeiro);
   const pendentes360=Math.max(0,dominiosEsperados-snapshot360.length)+snapshot360.filter(d=>d.estado==="loading").length;
@@ -461,7 +461,7 @@ export function DashboardView({
   const central=pagina==="oportunidades";
   const escopoOportunidades={empresaId,periodo:periodoConsultado,anterior:comparacaoDisponivel?periodoAnterior:undefined};
   const hrefOportunidades="/oportunidades?"+new URLSearchParams({empresa:empresaId,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})});
-  const executivoPendente=consultando||comparando||!!falhaAtualizacao||!!erro||pendentes360>0||!empresaId;
+  const executivoPendente=consultando||comparando||!!falhaAtualizacao||pendentes360>0||!empresaId;
   const snapshotExportacao=useMemo(()=>({vendas,vendasAnteriores,snapshot360,comparacaoDisponivel}),[vendas,vendasAnteriores,snapshot360,comparacaoDisponivel]);
   function linhasExecutivas(){return linhasExecutivas360({empresa:nomeEmpresa,periodo:periodoConsultado,comparacao:periodoAnterior,resumo:erro?null:resumo,anterior:resumoAnterior,dominios:snapshot360,alertas:alertas360});}
   async function prepararExecutivo(formato:"csv"|"xlsx"){
@@ -582,8 +582,8 @@ export function DashboardView({
 
 
       {central ? <>
-        {!loading&&!erro&&<Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360} somenteSinais/>}
-        {loading?<Skeleton className="h-32"/>:!erro&&<OportunidadesView key={JSON.stringify([empresaId,periodoConsultado,modoConsultado,periodoAnterior])} alertas={alertas360} escopo={escopoOportunidades} contexto={{empresaNome:nomeEmpresa,cnpj:empresaAtual?.cnpj,quantidadeEmpresas,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined,modoComparacao:comparacaoDisponivel?rotuloModoComparacao(modoConsultado):undefined}} pendentes={pendentes360} indisponiveis={indisponiveis360} empresasConsolidadas={empresaId==="todas"?empresas.map(e=>e.id):empresaId.includes(",")?empresaId.split(",").filter(id=>empresas.some(e=>e.id===id)):[]} revisao={revisao360} comparando={comparando} atualizando={revalidando||!!falhaAtualizacao} podeAcompanhar={Boolean(dominiosEsperados||acessos360.relatorios)&&!!empresaId&&empresaId!=="todas"&&!empresaId.includes(",")} temDominios={Boolean(dominiosEsperados||acessos360.relatorios)}/>}
+        {!loading&&<Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360} somenteSinais/>}
+        {loading?<Skeleton className="h-32"/>:<OportunidadesView key={JSON.stringify([empresaId,periodoConsultado,modoConsultado,periodoAnterior])} alertas={alertas360} escopo={escopoOportunidades} contexto={{empresaNome:nomeEmpresa,cnpj:empresaAtual?.cnpj,quantidadeEmpresas,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined,modoComparacao:comparacaoDisponivel?rotuloModoComparacao(modoConsultado):undefined}} pendentes={pendentes360} indisponiveis={indisponiveis360} empresasConsolidadas={empresaId==="todas"||empresaId.includes(",")?escopoEmpresas(empresaId,empresas).map(e=>e.id):[]} revisao={revisao360} comparando={comparando} atualizando={revalidando||!!falhaAtualizacao} podeAcompanhar={Boolean(dominiosEsperados||acessos360.relatorios)&&!!empresaId&&empresaId!=="todas"&&!empresaId.includes(",")} temDominios={Boolean(dominiosEsperados||acessos360.relatorios)}/>}
       </> : <>
             {/* Linha de KPIs Executivos */}
       {!erro && (loading || vendas.length > 0) && <section
@@ -707,8 +707,8 @@ export function DashboardView({
 
 
 
-      {!loading && !erro && (dominiosEsperados>0||acessos360.relatorios)&&<DashboardAlerts href={hrefOportunidades} alertas={alertas360} pendentes={pendentes360} indisponiveis={indisponiveis360}/> }
-      {!loading && !erro && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>}
+      {!loading && (dominiosEsperados>0||acessos360.relatorios)&&<DashboardAlerts href={hrefOportunidades} alertas={alertas360} pendentes={pendentes360} indisponiveis={indisponiveis360}/> }
+      {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>}
 
       {!loading && !erro && vendas.length > 0 && <>
       <section className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-12">
@@ -879,7 +879,7 @@ export function DashboardView({
                       {formatarMoeda(emp.faturamento)}
                     </span>
                     <span className="text-[length:var(--texto-xs)] text-muted-foreground">
-                      {emp.pedidos} NF · margem {emp.coberturaCusto > 0 ? formatarPercentual(emp.margemBruta, 1) : "—"}
+                      {emp.pedidos} NF · margem coberta {emp.coberturaCusto > 0 ? formatarPercentual(emp.margemBruta, 1) : "—"}
                     </span>
                   </div>
                   {/* Barra de Progresso Visual */}
