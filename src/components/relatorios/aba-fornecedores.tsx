@@ -175,7 +175,7 @@ export function AbaFornecedores({
         {visao !== "mix" && !comparativo && <ReportIndicators itens={[
           {rotulo:"Fornecedores ativos", valor:formatarNumero(resumo.fornecedoresAtivos,0), definicao:"Fornecedores identificados no período, antes dos filtros locais."},
           {rotulo:"Venda líquida", valor:formatarMoeda(resumo.vendaTotal), definicao:"Venda líquida na base de fornecedores do período."},
-          ...(visao === "carteira" ? [{rotulo:"Diferença repos. − aquis.", valor:resumo.diferencaCustosComparaveis == null ? "—" : formatarMoeda(resumo.diferencaCustosComparaveis), definicao:`Diferença entre custos de reposição e aquisição apenas das ${resumo.itensCustosComparaveis} linhas com as duas bases presentes. Não equivale a lucro ou orçamento de compra.`}] : []),
+          ...(visao === "carteira" ? [{rotulo:"Diferença repos. − aquis.", valor:resumo.diferencaCustosComparaveis == null ? "—" : formatarMoeda(resumo.diferencaCustosComparaveis), definicao:`Diferença entre custos de reposição e aquisição apenas das ${resumo.itensCustosComparaveis}/${resumo.totalLinhas} linhas com as duas bases presentes (${formatarPercentual(resumo.coberturaCustosComparaveis,1)}). Não equivale a lucro ou orçamento de compra.`}] : []),
           ...(visao === "itens" ? [{rotulo:"Itens por fornecedor",valor:formatarNumero(itensLista.length,0),definicao:"Identidades de produto consolidadas por fornecedor no período."}] : [{rotulo:"Margem geral",valor:resumo.margemGeral == null ? "—" : formatarPercentual(resumo.margemGeral,1),definicao:"Margem sobre a receita coberta por custo de reposição na base de fornecedores."}]),
         ]}/>}
         {visao === "mix" && <>
@@ -340,6 +340,7 @@ export function AbaFornecedores({
                 itens: [
                   { rotulo: "Custo aquis. (ref.)", valor: lista.some(l => l.custoAquisicao !== null) ? formatarMoeda(lista.reduce((t, l) => t + (l.custoAquisicao ?? 0), 0)) : "—" },
                   { rotulo: "CMV repos.", valor: lista.some(l => l.custoReposicao !== null) ? formatarMoeda(lista.reduce((t, l) => t + (l.custoReposicao ?? 0), 0)) : "—" },
+                  { rotulo: "Diferença (base pareada)", valor: lista.some(l => l.itensCustosComparaveis > 0) ? formatarMoeda(lista.reduce((t, l) => t + (l.diferencaCustosComparaveis ?? 0), 0)) : "—" },
                   { rotulo: "Lucro (base coberta)", valor: lista.some(l => l.temCusto) ? formatarMoeda(lista.reduce((t, l) => t + (l.temCusto ? l.lucro : 0), 0)) : "—" },
                   { rotulo: "Venda líquida", valor: formatarMoeda(lista.reduce((t, l) => t + l.valorLiquido, 0)) },
                 ],
