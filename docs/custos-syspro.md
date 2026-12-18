@@ -66,3 +66,26 @@ Verificação realizada: 16 asserções isoladas em Node 24.24.0 nos módulos ef
 - **CUSTO11:** médias ponderadas em `comercial-core.ts`, valorização de estoque e EDV permanecem operações próprias de domínio. Não confundir valores estimados após devolução com os custos efetivos observados na venda.
 - **CUSTO12:** teste de paridade adicionado entre resumo, notas, Sazonalidade e Evolução, inclusive margem negativa e venda sem custo; teste específico de estoque adicionado. Comparação real e exports ainda exigem execução.
 - **CUSTO13:** NÃO concluído. Lint, TypeScript, suíte Vitest, build, exportações e homologação real da Mundial continuam pendentes. Sem merge ou deploy.
+
+## Pente-fino inspirado em ferramentas de BI comercial (18/12/2026)
+Referências públicas consultadas: Metabase (dashboard filters, drill-through, métricas oficiais) e ERPNext (Sales Analytics/Gross Profit e conferência de taxas, devoluções e status). Adotar padrões, não replicar telas nem adicionar dependências.
+
+### Implementado nesta rodada
+- Fornecedores: diferença entre aquisição e reposição calculada somente na base pareada, acompanhada da cobertura (% e quantidade de linhas) para evitar interpretação do total parcial como valor universal.
+- Fornecedores: mesmo indicador de base pareada também no resumo filtrado da carteira; o filtro da tabela não deve alterar indevidamente os indicadores globais sem avisar.
+- Texto técnico do CMV atualizado para refletir custo unitário da API × quantidade; eliminada terminologia de custo convertido quando não há fator explícito.
+
+### Oportunidades com dados existentes, sem implementação nesta rodada
+1. KPI de impacto real das linhas com prejuízo, preservando sinal negativo e denominador de receita coberta, com drill-down para notas/produtos; avaliar convivência com o alerta atual por produto para evitar duplicação.
+2. Qualidade da base: cobertura de reposição (receita), cobertura pareada aquisição/reposição (linhas), quantidade sem fornecedor, status de empresa/período/data de atualização; combinar sem somar coberturas com bases diferentes.
+3. Comparativo dimensional e mix: alteração de margem por produto, vendedor e departamento com cobertura válida nos dois períodos; evitar comparação quando a base está incompleta.
+4. ABC de rentabilidade e concentração de perdas: usar custo/lucro da base coberta e preservar valores negativos nas tabelas, sem distorcer curva pelo clamp de valores negativos. Não representar margem parcial como total.
+5. Estoque: capital estimado de excesso/sem giro e demanda líquida após EDV; exigir identificação do grupo de estoque e natureza histórica da média.
+6. Navegação contextual: drill-down dos alertas para itens elegíveis, mantendo recorte de empresa/período/filtros e permissão; aproveitar componentes existentes, sem duplicar relatórios.
+7. Auditoria/exportações: metadados de fórmula, denominador, fonte, período e cobertura em PDF/Excel/CSV; respeitar importações e compatibilidade das tabelas existentes.
+
+### Não implementar sem informação adicional
+- Margem contábil exata ou imposto real por item sem fonte fiscal/contábil reconciliada; preço atual de fornecedor sem compras/cotações; giro contábil ou GMROI sem série consistente de estoque médio; previsão estatística confiável sem base histórica completa; ranking de vendedores por meta sem metas cadastradas.
+
+### Gate
+Esta rodada deixa o PR #41 como draft. Não declarar execução de testes nem paridade de exportação. A validação CUSTO13, o contrato de unidades especiais e a reconciliação real da Mundial permanecem bloqueadores do merge.
