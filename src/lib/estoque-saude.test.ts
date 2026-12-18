@@ -104,6 +104,24 @@ describe("saúde do estoque", () => {
     });
   });
 
+  it("usa ambas as bases da API inclusive custo superior ao preço, sem fallback", () => {
+    const resultado = montarSaudeEstoque([
+      movimento({ produtoIdProduto: "1", saldo: 3 }),
+      movimento({ produtoIdProduto: "2", saldo: 2 }),
+    ], [
+      venda({ produto_id: "1", produto_qtde: 2, produto_vlr_item: 1,
+        produto_vlr_custo_aquisicao: 8, produto_vlr_custo_reposicao: 15 }),
+      venda({ produto_id: "2", produto_qtde: 1, produto_vlr_custo_aquisicao: 5,
+        produto_vlr_custo_reposicao: undefined }),
+    ], { inicial: "01/10/2026", final: "10/10/2026" });
+
+    const primeiro = resultado.posicoes.find(p => p.produto === "Produto" && p.custoReposicaoMedio === 15);
+    expect(primeiro).toMatchObject({ custoAquisicaoMedio: 8, custoReposicaoMedio: 15,
+      valorAquisicao: 24, valorReposicao: 45 });
+    expect(resultado.resumo.produtosComCustoReposicao).toBe(1);
+    expect(resultado.resumo.produtosComCustoAquisicao).toBe(2);
+  });
+
   it("mede saldo negativo e capital em excesso pelo custo de reposição", () => {
     const resultado = montarSaudeEstoque([
       movimento({ produtoIdProduto: "1", quantidadeMovimentada: -1, saldo: 100 }),
