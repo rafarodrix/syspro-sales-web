@@ -1,3 +1,4 @@
+import { custoTotalLinhaSyspro } from "@/lib/custo-venda-syspro";
 import { valorizarSaldoSyspro } from "@/lib/custos-syspro";
 import { movimentoCompoeSaldo, type MovimentoKardex } from "@/lib/kardex";
 import {
@@ -185,18 +186,21 @@ export function montarSaudeEstoque(
     if (!atual) continue;
 
     const quantidade = Math.abs(paraNumero(venda.produto_qtde));
-    const custoAquisicao = paraNumero(venda.produto_vlr_custo_aquisicao);
-    const custoReposicao = paraNumero(venda.produto_vlr_custo_reposicao);
+    // Saúde do estoque utiliza quantidade absoluta para preservar a leitura
+    // comercial histórica; a valorização usa a mesma regra central de custos.
+    const linhaCusto = { ...venda, produto_qtde: quantidade };
+    const custoAquisicao = custoTotalLinhaSyspro(linhaCusto, "aquisicao");
+    const custoReposicao = custoTotalLinhaSyspro(linhaCusto, "reposicao");
     // Quantidade vendida vem da rota produto/venda (EVP/EVD), não do Kardex:
     // o Kardex repete linhas de movimento e infla a quantidade; ENP é reemissão fiscal e não conta.
     atual.quantidadeVendida += quantidade;
     atual.valorVendido += Math.abs(valorLiquidoItem(venda));
-    if (custoAquisicao > 0 && quantidade > 0) {
-      atual.totalCustoAquisicao += custoAquisicao * quantidade;
+    if (custoAquisicao !== null) {
+      atual.totalCustoAquisicao += custoAquisicao;
       atual.quantidadeComCustoAquisicao += quantidade;
     }
-    if (custoReposicao > 0 && quantidade > 0) {
-      atual.totalCustoReposicao += custoReposicao * quantidade;
+    if (custoReposicao !== null) {
+      atual.totalCustoReposicao += custoReposicao;
       atual.quantidadeComCustoReposicao += quantidade;
     }
     if (atual.codigo === "Sem código" && venda.produto_codigo_auxiliar?.trim()) atual.codigo = venda.produto_codigo_auxiliar.trim();
