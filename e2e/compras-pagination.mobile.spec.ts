@@ -59,6 +59,9 @@ test("Compras: tamanho real, navegação, filtro e restauração da preferência
   await expect(tamanho).toHaveValue("5");
   await expect(linhas).toHaveCount(5);
   await page.getByLabel("Buscar por descrição, código ou marca...").fill("Produto teste 12");
+  // A busca global sem aspas combina termos em qualquer posição (012, 112, 120–123).
+  await expect(paginacao).toContainText("1–5 de 6 produtos");
+  await page.getByLabel("Buscar por descrição, código ou marca...").fill('"Produto teste 12"');
   await expect(paginacao).toContainText("1–4 de 4 produtos");
   await expect(linhas).toHaveCount(4);
   } finally {
@@ -78,6 +81,8 @@ test("Compras: painel TABLECORE14, reset visual e arquivo completo", async ({ pa
     const tabela=page.getByRole("region",{name:"Produtos para análise de compra"});
     const paginacao=page.getByRole("navigation",{name:"Paginação de produtos"});
     const trigger=page.getByRole("button",{name:"Preferências da tabela"});
+    const acoes=page.getByRole("button",{name:"Ações",exact:true});
+    if(await acoes.isVisible()&&await acoes.getAttribute("aria-expanded")!=="true")await acoes.click();
     await expect(trigger).toBeEnabled();
     await paginacao.getByLabel("Registros por página").selectOption("25");
     await tabela.getByRole("button",{name:"Descrição",exact:true}).click();
@@ -97,7 +102,7 @@ test("Compras: painel TABLECORE14, reset visual e arquivo completo", async ({ pa
     await page.getByRole("spinbutton",{name:"Largura de Descrição (px)"}).fill("240");
     await page.getByRole("button",{name:"Aplicar",exact:true}).click();
     await expect(tabela.getByRole("columnheader").filter({has:page.getByRole("button",{name:"Marca",exact:true})})).toHaveCount(0);
-    await expect(tabela.getByRole("columnheader").filter({has:page.getByRole("button",{name:"Descrição",exact:true})})).toHaveCSS("width","240px");
+    await expect(tabela.getByRole("columnheader").filter({has:page.getByRole("button",{name:"Descrição",exact:true})})).toHaveAttribute("style", /(?:^|;)\s*width:\s*240px/);
     await expect(paginacao).toContainText("26–50 de 123 produtos");
     await trigger.click();
     await page.getByRole("button",{name:"Restaurar tudo",exact:true}).click();

@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import { oportunidadesEstoque, type SinalOperacional } from "@/lib/oportunidades-gerenciais";
 import type { Dominio360Snapshot } from "@/lib/visao-360-export";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { reportQueryKeys, reportQueryPolicy } from "@/lib/query-key";
 import { aguardarConsulta, invalidarConsulta } from "@/lib/consulta-compartilhada";
@@ -17,7 +17,6 @@ import type { PedidoSyspro } from "@/lib/pedidos";
 import { faixasAging, type ResumoTitulos, type TituloNormalizado } from "@/lib/titulos";
 const Distribuicao360 = dynamic(()=>import("@/components/analytics/visao-360-charts").then(m=>m.Distribuicao360),{ssr:false,loading:()=> <Skeleton className="h-40"/>});
 import { cobertura360, type Barra360 } from "@/lib/visao-360-analytics";
-import { exportarParaCSV } from "@/lib/exportar-csv";
 type Periodo = { inicial:string;final:string };
 export type Acessos360 = {compras:boolean;entregas:boolean;financeiro:boolean;relatorios:boolean};
 type Resultado = {estado:"loading"|"error"|"ok"; itens?:MetricsStripItem[]; nota?:string; alertas?:SinalOperacional[]; distribuicao?:{titulo:string;dados:Barra360[];formato:"numero"|"moeda"}};
@@ -28,15 +27,16 @@ async function post<T>(rota:string, body:object, signal:AbortSignal):Promise<T> 
   return await res.json() as T;
 }
 const n=(v:number)=>formatarNumero(v,0);
-function Painel({dominio,resultado,repetir}:{dominio:Dominio;resultado:Resultado;repetir:()=>void}) {
+function Painel({dominio,resultado,repetir,atualizando}:{dominio:Dominio;resultado:Resultado;repetir:()=>void;atualizando:boolean}) {
  const [mostrarGrafico,setMostrarGrafico]=useState(false);
- return <section className="min-w-0 space-y-2 border-t border-linha pt-3" aria-busy={resultado.estado==="loading"}>
+ return <section className="min-w-0 space-y-2 border-t border-linha pt-3" aria-busy={atualizando||resultado.estado==="loading"}>
   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="titulo-secao">{dominio.titulo}</h3><Link href={dominio.href} prefetch={false} className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline-offset-4 hover:underline">Ver relatório</Link></div>
+  {atualizando&&resultado.estado==="ok"&&<p role="status" className="text-xs text-muted-foreground">Atualizando — dados da consulta anterior.</p>}
   {resultado.estado==="loading"?<><span role="status" className="sr-only">Consultando {dominio.titulo}</span><Skeleton className="h-20"/></>:resultado.estado==="error"?<div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">Dados indisponíveis nesta consulta.<Button variant="outline" size="sm" onClick={repetir}>Tentar novamente</Button></div>:<><MetricsStrip itens={resultado.itens??[]}/><p className="text-xs text-muted-foreground">{resultado.nota}</p>{resultado.distribuicao&&<><Button size="sm" variant="ghost" aria-expanded={mostrarGrafico} onClick={()=>setMostrarGrafico(v=>!v)}>{mostrarGrafico?"Ocultar distribuição":"Ver distribuição"}</Button>{mostrarGrafico&&<Distribuicao360 {...resultado.distribuicao}/>}</>}</>}
  </section>
 }
-export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,somenteSinais=false}:{empresaId:string;periodo:Periodo;acessos:Acessos360;alvoDias:number;onSnapshot:(snapshot:Dominio360Snapshot[])=>void;somenteSinais?:boolean}) {
- const [resultados,setResultados]=useState<Record<string,Resultado>>({});
+export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,somenteSinais=false,revisao=0}:{empresaId:string;periodo:Periodo;acessos:Acessos360;alvoDias:number;onSnapshot:(snapshot:Dominio360Snapshot[])=>void;somenteSinais?:boolean;revisao?:number}) {
+ const [resultados,setResultados]=useState<Record<string,{token:string;resultado:Resultado}>>({});
  const [tentativas,setTentativas]=useState<Record<string,number>>({});
  const individual=Boolean(empresaId)&&empresaId!=="todas"&&!empresaId.includes(",");
  const corpo={empresaId,dtInicial:periodo.inicial,dtFinal:periodo.final};
@@ -76,24 +76,32 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,
    {rotulo:"A vencer / sem vencimento",valor:formatarMoeda(r.aVencer)}
   ],alertas:r.vencido>0?[{id:categoria+"-vencidos",titulo:categoria==="receber"?"Recebíveis vencidos":"Obrigações vencidas",detalhe:"Somente títulos em aberto retornados no recorte.",nivel:"atencao",natureza:"risco",prioridade:"alta",impacto:r.vencido,tipoImpacto:"vencido",acao:categoria==="receber"?"Priorizar cobrança dos títulos vencidos.":"Revisar pagamentos e negociar vencimentos."}]:[]};
  }});
+ const token=(id:string)=>`${revisao}:${tentativas[id]??0}`;
  const snapshot:Dominio360Snapshot[]=dominios.map(d=>{
-  const r=resultados[d.id];
-  const estado=individual?(r?.estado??"loading"):"not-applicable";
-  return {id:d.id,titulo:d.titulo,estado,linhas:estado==="ok"?[...(r?.itens??[]).map(i=>[d.titulo,i.rotulo,i.valor,[i.detalhe,r?.nota].filter(Boolean).join(" · ")] as Dominio360Snapshot["linhas"][number]),...(r?.distribuicao?.dados??[]).map(i=>[d.titulo,r?.distribuicao?.titulo+" — "+i.rotulo,r?.distribuicao?.formato==="moeda"?formatarMoeda(i.valor):n(i.valor),r?.nota??""] as Dominio360Snapshot["linhas"][number])]:[],alertas:estado==="ok"?(r?.alertas??[]).map(alerta=>({...alerta,href:d.href,dominio:d.titulo})):[]};
+  const entrada=resultados[d.id];
+  const r=entrada?.resultado;
+  const estado=individual?(entrada?.token===token(d.id)?r?.estado??"loading":"loading"):"not-applicable";
+  return {id:d.id,titulo:d.titulo,estado,linhas:estado==="ok"?[...(r?.itens??[]).map(i=>[d.titulo,i.rotulo,i.valor,[i.detalhe,r?.nota].filter(Boolean).join(" · ")] as Dominio360Snapshot["linhas"][number]),...(r?.distribuicao?.dados??[]).map(i=>[d.titulo,r?.distribuicao?.titulo+" — "+i.rotulo,r?.distribuicao?.formato==="moeda"?formatarMoeda(i.valor):n(i.valor),r?.nota??""] as Dominio360Snapshot["linhas"][number])]:[],alertas:individual&&r?.estado==="ok"?(r?.alertas??[]).map(alerta=>({...alerta,href:d.href,dominio:d.titulo})):[]};
  });
  const snapshotJson=JSON.stringify(snapshot);
  useEffect(()=>{onSnapshot(JSON.parse(snapshotJson) as Dominio360Snapshot[])},[snapshotJson,onSnapshot]);
- // Keyed parent remounts for every applied query, including same-period refresh.
- // Each domain owns its request lifecycle so retry never repeats healthy domains.
+ // O recorte aplicado define a montagem; somente a consulta remonta ao atualizar.
  if(!dominios.length)return null;
  if(!individual)return somenteSinais?null:<p className="text-xs text-muted-foreground">Selecione uma empresa individual para consultar estoque, entregas e títulos financeiros.</p>;
- const consultas=dominios.map(d=><ConsultaDominio key={d.id+":"+(tentativas[d.id]??0)} dominio={d} cacheKey={reportQueryKeys.visao360(empresaId,periodo,d.id,alvoDias)} repetirConsulta={(tentativas[d.id]??0)>0} somenteSinais={somenteSinais} onResultado={r=>setResultados(prev=>({...prev,[d.id]:r}))} resultado={resultados[d.id]} repetir={()=>{setResultados(prev=>({...prev,[d.id]:{estado:"loading"}}));setTentativas(prev=>({...prev,[d.id]:(prev[d.id]??0)+1}));}}/>);
+ const consultas=dominios.map(d=>{
+  const t=token(d.id),entrada=resultados[d.id],atualizando=entrada?.token!==t;
+  const resultado=entrada?.resultado??{estado:"loading" as const};
+  const repetir=()=>setTentativas(prev=>({...prev,[d.id]:(prev[d.id]??0)+1}));
+  return <Fragment key={d.id}><ConsultaDominio key={t} dominio={d} cacheKey={reportQueryKeys.visao360(empresaId,periodo,d.id,alvoDias)} repetirConsulta={revisao>0||(tentativas[d.id]??0)>0} onResultado={r=>setResultados(prev=>({...prev,[d.id]:{token:t,resultado:r}}))}/>
+   {somenteSinais?(!atualizando&&resultado.estado==="error"?<Button type="button" variant="outline" size="sm" onClick={repetir}>Repetir {d.titulo}</Button>:null):<Painel dominio={d} resultado={atualizando&&resultado.estado!=="ok"?{estado:"loading"}:resultado} repetir={repetir} atualizando={atualizando}/>}
+  </Fragment>;
+ });
  if(somenteSinais)return <div className="flex flex-wrap gap-2">{consultas}</div>;
- return <section aria-label="Visão integrada" className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="titulo-secao">Visão integrada da empresa</h2><Button size="sm" variant="outline" disabled={dominios.some(d=>!resultados[d.id]||resultados[d.id].estado==="loading")} onClick={()=>exportarParaCSV("visao-360-dominios",["Empresa","Início","Fim","Domínio","Estado","Indicador","Valor exibido","Escopo"],dominios.flatMap(d=>{const r=resultados[d.id];return r?.estado==="ok"?(r.itens??[]).map(i=>[empresaId,periodo.inicial,periodo.final,d.titulo,"Disponível",i.rotulo,i.valor,r.nota]):[[empresaId,periodo.inicial,periodo.final,d.titulo,"Indisponível","","","Consulta sem resultado"]]}))}>Exportar domínios (CSV)</Button></div>
+ return <section aria-label="Visão integrada" className="space-y-4"><h2 className="titulo-secao">Visão integrada da empresa</h2>
   <div className="grid min-w-0 gap-4 xl:grid-cols-2">{consultas}</div>
  </section>
 }
-function ConsultaDominio({dominio,onResultado,resultado,repetir,cacheKey,repetirConsulta,somenteSinais}:{dominio:Dominio;onResultado:(r:Resultado)=>void;resultado?:Resultado;repetir:()=>void;cacheKey:ReturnType<typeof reportQueryKeys.visao360>;repetirConsulta:boolean;somenteSinais:boolean}) {
+function ConsultaDominio({dominio,onResultado,cacheKey,repetirConsulta}:{dominio:Dominio;onResultado:(r:Resultado)=>void;cacheKey:ReturnType<typeof reportQueryKeys.visao360>;repetirConsulta:boolean}) {
  // O pai remonta por recorte e tentativa; a chave e a função são imutáveis por montagem.
  const client=useQueryClient();
  const [consulta]=useState(()=>dominio.consulta);
@@ -113,6 +121,5 @@ function ConsultaDominio({dominio,onResultado,resultado,repetir,cacheKey,repetir
   void executar();
   return()=>c.abort();
  },[consulta,publicar,chave,forcar,client]);
- if(somenteSinais)return resultado?.estado==="error"?<Button type="button" variant="outline" size="sm" onClick={repetir}>Repetir {dominio.titulo}</Button>:null;
- return <Painel dominio={dominio} resultado={resultado??{estado:"loading"}} repetir={repetir}/>
+ return null;
 }

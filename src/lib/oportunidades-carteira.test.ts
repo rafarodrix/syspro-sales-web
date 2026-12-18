@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chaveRecorteOportunidade, interpretarRecorteOportunidade, permissaoOportunidade, type RegistroOportunidade, type RegistroOportunidadeAnterior } from "./oportunidades-acompanhamento";
-import { montarCarteiraOportunidades, filtrarCarteiraOportunidades, FILTROS_CARTEIRA_PADRAO, estadoCarteira } from "./oportunidades-carteira";
+import { montarCarteiraOportunidades, filtrarCarteiraOportunidades, FILTROS_CARTEIRA_PADRAO, estadoCarteira, estadoPrazoCarteira, chaveResponsavelCarteira } from "./oportunidades-carteira";
 import type { Alerta360 } from "./visao-360-export";
 
 const escopo={empresaId:"a",periodo:{inicial:"2026-12-01",final:"2026-12-17"},anterior:{inicial:"2026-11-01",final:"2026-11-17"}};
@@ -29,6 +29,13 @@ describe("Carteira de oportunidades",()=>{
   expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,busca:"produto p-123",prioridade:"alta"})).toEqual([linhas[0]]);
   expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,busca:"joao fornecedor",estado:"em-tratamento"})).toEqual([linhas[1]]);
   expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,origem:"outro-recorte",prioridade:"alta"})).toEqual([]);
+ });
+ it("filtra prazos vencidos e responsáveis por identidade, sem considerar sinais sem registro como atrasos",()=>{
+  const linhas=montarCarteiraOportunidades([alerta],[],[anterior],escopo);
+  expect(estadoPrazoCarteira(linhas[0],"2026-12-21")).toBe("nao-registrada");
+  expect(estadoPrazoCarteira(linhas[1],"2026-12-20")).toBe("hoje");
+  expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,prazo:"vencido",responsavel:chaveResponsavelCarteira(linhas[1])},"2026-12-21")).toEqual([linhas[1]]);
+  expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,prazo:"vencido"},"2026-12-20")).toEqual([]);
  });
  it("não apresenta ação como não registrada antes de confirmar acompanhamento",()=>{
   expect(estadoCarteira(montarCarteiraOportunidades([alerta],[],[],escopo,false)[0])).toBe("indisponivel");

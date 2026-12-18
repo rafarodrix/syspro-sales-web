@@ -50,3 +50,21 @@ export function ordenarAlertas360(alertas: readonly Alerta360[]): Alerta360[] {
   return alertas.map(normalizarAlerta360).sort((a,b) =>
     (b.score ?? 0) - (a.score ?? 0) || a.id.localeCompare(b.id));
 }
+
+export const COLUNAS_EXECUTIVAS_360=["Domínio","Indicador","Valor","Contexto"] as const;
+export const OBSERVACOES_EXECUTIVAS_360="Resumo dos indicadores e distribuições disponíveis. Valores de estoque e títulos restritos ao recorte; não representa balanço patrimonial ou fluxo de caixa. Séries e detalhes completos permanecem nos relatórios. Impactos de naturezas distintas não são somáveis.";
+export function linhasExecutivas360({empresa,periodo,comparacao,resumo,anterior,dominios,alertas}:{
+ empresa:string;periodo:{inicial:string;final:string};comparacao:{inicial:string;final:string};resumo:ResumoVendas|null;anterior:ResumoVendas|null;dominios:readonly Dominio360Snapshot[];alertas:readonly Alerta360[];
+}):Linha360[]{
+ const janela=(p:{inicial:string;final:string})=>p.inicial+" a "+p.final;
+ return [
+  ["Consulta","Empresa",empresa,"Escopo aplicado"],
+  ["Consulta","Período atual",janela(periodo),"Escopo aplicado"],
+  ["Consulta","Período de comparação",janela(comparacao),anterior?"Disponível":"Indisponível"],
+  ...linhasComerciais360(resumo),
+  ...(anterior?linhasComerciais360(anterior).map(([,indicador,valor,contexto]):Linha360=>["Comercial — comparação",indicador,valor,contexto]):[]),
+  ...linhasDominios360(dominios),
+  ...ordenarAlertas360(alertas).map((a):Linha360=>[a.dominio,a.titulo,a.nivel==="atencao"?"Atenção":"Informativo",[a.detalhe,a.acao?`Ação sugerida: ${a.acao}`:""].filter(Boolean).join(" · ")]),
+  ["Consulta","Limitações","Resumo executivo",OBSERVACOES_EXECUTIVAS_360],
+ ];
+}

@@ -15,18 +15,19 @@ async function post(body:object,signal?:AbortSignal){
  if(!res.ok)throw new Error(dados.error||"Acompanhamento indisponível.");
  return dados;
 }
-export function useAcompanhamento(escopo?:EscopoAcompanhamento, incluirAnteriores=false){
+export function useAcompanhamento(escopo?:EscopoAcompanhamento, incluirAnteriores=false,revisaoExterna=0){
  const chave=escopo?JSON.stringify(corpo(escopo)):"";
- const [snapshot,setSnapshot]=useState<{chave:string;registros:Registro[];anteriores:RegistroAnterior[];erro:string}>({chave:"",registros:[],anteriores:[],erro:""});
+ const [snapshot,setSnapshot]=useState<{chave:string;registros:Registro[];anteriores:RegistroAnterior[];erro:string;revisao:string}>({chave:"",registros:[],anteriores:[],erro:"",revisao:""});
  const [revisao,setRevisao]=useState(0);
+ const token=`${revisaoExterna}:${revisao}`;
  useEffect(()=>{
   if(!chave)return;
   const c=new AbortController();
   post({...JSON.parse(chave),operacao:"listar",incluirAnteriores},c.signal).then(d=>{
-    if(!c.signal.aborted)setSnapshot({chave,registros:d.registros,anteriores:d.anteriores??[],erro:""});
-  },e=>{if(!c.signal.aborted)setSnapshot({chave,registros:[],anteriores:[],erro:e instanceof Error?e.message:"Acompanhamento indisponível."});});
+    if(!c.signal.aborted)setSnapshot({chave,registros:d.registros,anteriores:d.anteriores??[],erro:"",revisao:token});
+  },e=>{if(!c.signal.aborted)setSnapshot({chave,registros:[],anteriores:[],erro:e instanceof Error?e.message:"Acompanhamento indisponível.",revisao:token});});
   return ()=>c.abort();
- },[chave,revisao,incluirAnteriores]);
+ },[chave,token,incluirAnteriores]);
  function publicar(registro:Registro, origem?:EscopoAcompanhamento){
   if(!escopo)return;
   const atual=chaveRecorteOportunidade(escopo), recorte=chaveRecorteOportunidade(origem??escopo);
@@ -35,7 +36,7 @@ export function useAcompanhamento(escopo?:EscopoAcompanhamento, incluirAnteriore
     ? {...s,registros:[...s.registros.filter(r=>r.sinal!==registro.sinal),registro]}
     : {...s,anteriores:s.anteriores.flatMap(r=>r.recorte===recorte&&r.sinal===registro.sinal?(registro.estado==="resolvida"?[]:[{...r,...registro}]):[r])});
  }
- return {pronto:!!chave&&snapshot.chave===chave&&!snapshot.erro,erro:snapshot.chave===chave?snapshot.erro:"",registros:snapshot.chave===chave?snapshot.registros:[],anteriores:snapshot.chave===chave?snapshot.anteriores:[],recarregar:()=>setRevisao(x=>x+1),publicar};
+ return {pronto:!!chave&&snapshot.chave===chave&&snapshot.revisao===token&&!snapshot.erro,erro:snapshot.chave===chave&&snapshot.revisao===token?snapshot.erro:"",registros:snapshot.chave===chave?snapshot.registros:[],anteriores:snapshot.chave===chave?snapshot.anteriores:[],recarregar:()=>setRevisao(x=>x+1),publicar};
 }
 export function EditorAcompanhamento({sinal,escopo,registro,publicar,recarregar}:{sinal:string;escopo:EscopoAcompanhamento;registro?:Registro;publicar:(r:Registro)=>void;recarregar:()=>void}){
  const [estado,setEstado]=useState<EstadoOportunidade>(registro?.estado??"pendente");

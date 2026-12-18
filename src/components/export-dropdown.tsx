@@ -43,6 +43,9 @@ export interface ExportDropdownProps {
   label?: string;
   /** Nome específico do PDF quando coexistem documentos diferentes. */
   pdfLabel?: string;
+  csvLabel?: string;
+  excelLabel?: string;
+  tabularDisabled?: boolean;
   pdfDisabled?: boolean;
   printDisabled?: boolean;
   iconOnly?: boolean;
@@ -66,6 +69,9 @@ function ExportDropdownSession({
   disabled = false,
   label = "Exportar",
   pdfLabel = "PDF",
+  csvLabel = "CSV",
+  excelLabel = "Excel (.xlsx)",
+  tabularDisabled = false,
   pdfDisabled = false,
   printDisabled = false,
   iconOnly = false,
@@ -96,7 +102,7 @@ function ExportDropdownSession({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56 max-w-[calc(100vw_-_2rem)]">
 
-        {prepararExcel && <DropdownMenuItem onSelect={()=>void preparar(prepararExcel)} className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"><Table className="size-3.5" aria-hidden />Excel (.xlsx)</DropdownMenuItem>}
+        {prepararExcel && <DropdownMenuItem disabled={tabularDisabled} onSelect={()=>void preparar(prepararExcel)} className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"><Table className="size-3.5" aria-hidden />{excelLabel}</DropdownMenuItem>}
         {extras.map((extra) => {
           const Icone = extra.icone ?? Table;
           return (
@@ -134,12 +140,13 @@ function ExportDropdownSession({
 
         {prepararCsv && (
           <DropdownMenuItem
+            disabled={tabularDisabled}
             onSelect={()=>void preparar(prepararCsv)}
             className="min-h-11 gap-2 px-2 py-2 text-sm sm:min-h-9"
           >
             <Table className="size-3.5" />
             <div className="flex flex-col text-left min-w-0">
-              <span className="font-medium leading-snug">CSV</span>
+              <span className="font-medium leading-snug">{csvLabel}</span>
             </div>
           </DropdownMenuItem>
         )}

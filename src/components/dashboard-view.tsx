@@ -2,17 +2,20 @@
 
 import dynamic from "next/dynamic";
 import { useQueryClient } from "@tanstack/react-query";
-import { linhasComerciais360, linhasDominios360, type Dominio360Snapshot, type Alerta360 } from "@/lib/visao-360-export";
+import { linhasExecutivas360, COLUNAS_EXECUTIVAS_360, OBSERVACOES_EXECUTIVAS_360, type Dominio360Snapshot, type Alerta360 } from "@/lib/visao-360-export";
 const Visao360Charts = dynamic(()=>import("@/components/analytics/visao-360-charts").then(m=>m.Visao360Charts),{ssr:false,loading:()=> <Skeleton className="h-40"/>});
 import { Visao360Dominios, type Acessos360 } from "@/components/visao-360-dominios";
 import { coberturaRentabilidade, indicadoresComerciais, rastrearIndicador } from "@/lib/analytics-contract";
 import { useMemo, useState, useEffect, useRef, useCallback } from "react";
+import { useDashboardPreferences } from "@/hooks/use-dashboard-preferences";
+import { PREFERENCIAS_DASHBOARD_PADRAO } from "@/lib/dashboard-preferences";
 import Link from "next/link";
 import {
   Building2Icon,
   DollarSignIcon,
   FileText,
   ShoppingCart,
+  Settings2,
   UsersRound,
   Package,
   Percent,
@@ -126,37 +129,22 @@ export function DashboardView({
   );
   const [revisao360,setRevisao360]=useState(0);
   const [snapshot360,setSnapshot360]=useState<Dominio360Snapshot[]>([]);
-  const [avancado,setAvancado]=useState(false);
+  const [preferencias,atualizarPreferencias]=useDashboardPreferences(usuarioId360);
+  const [preferenciasAbertas,setPreferenciasAbertas]=useState(false);
   const [exportando360,setExportando360]=useState(false);
   const [arquivo360,setArquivo360]=useState<File|null>(null);
   const geracao360=useRef(0);
   const receberSnapshot360=useCallback((s:Dominio360Snapshot[])=>{geracao360.current++;setArquivo360(null);setSnapshot360(s);},[setArquivo360,setSnapshot360]);
   useEffect(()=>()=>{geracao360.current++;},[]);
-  const [preferencia360,setPreferencia360]=useState<{chave:string;aberto:boolean}|null>(null);
-  const chave360=usuarioId360?"syspro:visao360:v1:"+usuarioId360:null;
-  useEffect(() => {
-    if (!chave360) return;
-    const carregar = () => {
-      let aberto = false;
-      try { aberto = localStorage.getItem(chave360) === "advanced"; } catch { /* armazenamento indisponível */ }
-      setPreferencia360({ chave: chave360, aberto });
-    };
-    const frame = requestAnimationFrame(carregar);
-    const sincronizar = (event: StorageEvent) => {
-      if (event.key === chave360 || event.key === null) carregar();
-    };
-    window.addEventListener("storage", sincronizar);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("storage", sincronizar);
-    };
-  }, [chave360]);
-  const avancadoEfetivo=chave360?preferencia360?.chave===chave360&&preferencia360.aberto:avancado;
-  function alternarAvancado(){const aberto=!avancadoEfetivo;setAvancado(aberto);if(chave360){setPreferencia360({chave:chave360,aberto});try{localStorage.setItem(chave360,aberto?"advanced":"summary");}catch{}}}
+  const avancadoEfetivo=preferencias.diagnosticoAberto;
+  function alternarAvancado(){atualizarPreferencias({diagnosticoAberto:!avancadoEfetivo});}
 
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo>(initialPeriod ?? periodoMesAtual());
   const [comparacaoDisponivel, setComparacaoDisponivel] = useState(initialComparacaoDisponivel);
   const [loading, setLoading] = useState(false);
+  const [revalidando,setRevalidando]=useState(false);
+  const [falhaAtualizacao,setFalhaAtualizacao]=useState<string|null>(null);
+  const consultando=loading||revalidando;
   const [comparando, setComparando] = useState(carregarComparacaoInicial);
   const consultaAtiva = useRef<AbortController | null>(null);
   useEffect(() => () => consultaAtiva.current?.abort(), []);
@@ -165,9 +153,10 @@ export function DashboardView({
     initialVendasAnteriores,
   );
   const [erro, setErro] = useState<string | null>(initialError ?? null);
-  const [metrica, setMetrica] = useState<MetricaDeVendas>("faturamento");
-  const [metricaTopProdutos, setMetricaTopProdutos] =
-    useState<"faturamento" | "lucro">("faturamento");
+  const metrica=preferencias.metrica;
+  const metricaTopProdutos=preferencias.metricaProdutos;
+  const setMetrica=(valor:MetricaDeVendas)=>atualizarPreferencias({metrica:valor});
+  const setMetricaTopProdutos=(valor:"faturamento"|"lucro")=>atualizarPreferencias({metricaProdutos:valor});
   const [modoComparacao, setModoComparacao] =
     useState<ModoComparacao>(initialModoComparacao);
   const [modoConsultado, setModoConsultado] =
@@ -313,25 +302,28 @@ export function DashboardView({
     let ant:Periodo;
     try { ant=resolverComparacao(periodoDaConsulta,modoComparacao,comparacaoPersonalizada); }
     catch(causa){toast.error(causa instanceof Error?causa.message:"Comparação inválida.");return;}
+    const mesmoRecorte=Boolean(ultimaConsulta&&!erro)&&periodoDaConsulta.inicial===periodoConsultado.inicial&&periodoDaConsulta.final===periodoConsultado.final&&modoComparacao===modoConsultado&&ant.inicial===periodoAnterior.inicial&&ant.final===periodoAnterior.final;
     consultaAtiva.current?.abort();
     const controller = new AbortController();
     consultaAtiva.current = controller;
-    setLoading(true);
-    setSnapshot360([]);
+    setLoading(!mesmoRecorte);
+    setRevalidando(mesmoRecorte);
+    setFalhaAtualizacao(null);
     geracao360.current++;
     setArquivo360(null);
     setComparando(false);
-    setComparacaoDisponivel(false);
+    if(!mesmoRecorte)setComparacaoDisponivel(false);
     setErro(null);
 
     try {
-      const dadosAtual = await buscarVendasApi(empresaId, periodoDaConsulta, { signal: controller.signal, queryClient });
+      const dadosAtual = await buscarVendasApi(empresaId, periodoDaConsulta, { signal: controller.signal, queryClient, forcarAtualizacao: mesmoRecorte });
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setVendas(dadosAtual);
-      setVendasAnteriores([]);
-      setComparacaoDisponivel(false);
+      if(!mesmoRecorte){setVendasAnteriores([]);setComparacaoDisponivel(false);}
+      setSnapshot360(anteriores=>mesmoRecorte?anteriores.map(d=>d.estado==="not-applicable"?d:{...d,estado:"loading"}):[]);
       setComparando(true);
       setLoading(false);
+      setRevalidando(false);
       setPeriodoConsultado(periodoDaConsulta);
       setRevisao360(v=>v+1);
       setPeriodoAnterior(ant);
@@ -359,7 +351,7 @@ export function DashboardView({
         agora.toISOString(),
       );
       try {
-        const anterior = await buscarVendasApi(empresaId, ant, { signal: controller.signal, queryClient });
+        const anterior = await buscarVendasApi(empresaId, ant, { signal: controller.signal, queryClient, forcarAtualizacao: mesmoRecorte });
         if (controller.signal.aborted || consultaAtiva.current !== controller) return;
         setVendasAnteriores(anterior);
         setComparacaoDisponivel(true);
@@ -372,23 +364,26 @@ export function DashboardView({
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       const mensagem =
         causa instanceof Error ? causa.message : "Erro ao carregar o dashboard.";
-      setErro(mensagem);
+      if(mesmoRecorte)setFalhaAtualizacao(mensagem);
+      else setErro(mensagem);
       toast.error(mensagem);
     } finally {
       if (!controller.signal.aborted && consultaAtiva.current === controller) {
         consultaAtiva.current = null;
         setLoading(false);
+        setRevalidando(false);
         setComparando(false);
       }
     }
   }
 
   async function repetirComparacao(){
-    if(loading||comparando||erro||!empresaId)return;
+    if(consultando||comparando||erro||!empresaId)return;
     consultaAtiva.current?.abort();
     const controller=new AbortController();
     consultaAtiva.current=controller;
     setComparando(true);
+    geracao360.current++;setArquivo360(null);
     try{
       const dados=await buscarVendasApi(empresaId,periodoAnterior,{signal:controller.signal,queryClient,forcarAtualizacao:true});
       if(!controller.signal.aborted&&consultaAtiva.current===controller){setVendasAnteriores(dados);setComparacaoDisponivel(true);}
@@ -439,13 +434,13 @@ export function DashboardView({
             <section className="min-w-0" aria-label="Período">
               <div className="mb-1 text-xs font-medium">Período</div>
               <DateRangeFilter value={periodo} onChange={setPeriodo}
-                onConsultar={mobile ? undefined : consultar} loading={loading} compact persistirCookie={false} />
+                onConsultar={mobile ? undefined : consultar} loading={consultando} compact persistirCookie={false} />
             </section>
             <section className="min-w-0" aria-label="Comparação">
               <div className="mb-1 text-xs font-medium">Comparação</div>
               <ComparacaoPeriodo periodo={periodo} modo={modoComparacao}
                 personalizado={comparacaoPersonalizada} onModo={setModoComparacao}
-                onPersonalizado={setComparacaoPersonalizada} loading={loading} />
+                onPersonalizado={setComparacaoPersonalizada} loading={consultando} />
             </section>
           </div>);
   }
@@ -458,7 +453,7 @@ export function DashboardView({
   const alertas360:Alerta360[]=[
     ...(recuperacao ? [{...recuperacao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:"clientes",periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})}] : []),
     ...(!loading&&!erro&&acessos360.relatorios?alertasGerenciais.map(a=>({id:"comercial-"+a.id,titulo:a.titulo,detalhe:a.detalhe,nivel:a.nivel,natureza:a.natureza,prioridade:a.prioridade,score:a.score,impacto:a.impacto,tipoImpacto:a.tipoImpacto,evidencias:a.evidencias,totalEvidencias:a.totalEvidencias,acao:a.acao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:a.relatorio,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})})):[]),
-    ...(!loading?snapshot360.flatMap(d=>d.alertas):[])
+    ...(!loading&&!erro?snapshot360.flatMap(d=>d.alertas):[])
   ];
   const dominiosEsperados=Number(acessos360.compras)+Number(acessos360.entregas)+2*Number(acessos360.financeiro);
   const pendentes360=Math.max(0,dominiosEsperados-snapshot360.length)+snapshot360.filter(d=>d.estado==="loading").length;
@@ -466,16 +461,32 @@ export function DashboardView({
   const central=pagina==="oportunidades";
   const escopoOportunidades={empresaId,periodo:periodoConsultado,anterior:comparacaoDisponivel?periodoAnterior:undefined};
   const hrefOportunidades="/oportunidades?"+new URLSearchParams({empresa:empresaId,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})});
+  const executivoPendente=consultando||comparando||!!falhaAtualizacao||!!erro||pendentes360>0||!empresaId;
+  const snapshotExportacao=useMemo(()=>({vendas,vendasAnteriores,snapshot360,comparacaoDisponivel}),[vendas,vendasAnteriores,snapshot360,comparacaoDisponivel]);
+  function linhasExecutivas(){return linhasExecutivas360({empresa:nomeEmpresa,periodo:periodoConsultado,comparacao:periodoAnterior,resumo:erro?null:resumo,anterior:resumoAnterior,dominios:snapshot360,alertas:alertas360});}
+  async function prepararExecutivo(formato:"csv"|"xlsx"){
+    if(executivoPendente)return;
+    const linhas=linhasExecutivas();
+    if(formato==="csv"){
+      const {prepararArquivoCsv}=await import("@/lib/exportar-csv");
+      return prepararArquivoCsv("visao-360-executiva",[...COLUNAS_EXECUTIVAS_360],linhas);
+    }
+    const {prepararArquivoXlsx}=await import("@/lib/exportar-xlsx");
+    return prepararArquivoXlsx("visao-360-executiva",[...COLUNAS_EXECUTIVAS_360],linhas);
+  }
   async function exportar360(){
-    if(loading||comparando||pendentes360||exportando360)return;
+    if(executivoPendente||exportando360)return;
     setExportando360(true);
     const geracao=++geracao360.current;
-    try{const arquivo=await exportarPdfAnalitico({modo:"arquivo",titulo:"Visão 360 - Resumo executivo",contexto:{empresaNome:empresaId==="todas"?`Todas as empresas (${empresas.length})`:empresaId.includes(",")?`Consolidado (${empresaId.split(",").length} empresas)`:empresaAtual?.razaoSocial??empresaId,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined},colunas:["Domínio","Indicador","Valor","Contexto"],linhas:[...linhasComerciais360(erro?null:resumo),...linhasDominios360(snapshot360),...alertas360.map(a=>[a.dominio,a.titulo,a.nivel==="atencao"?"Atenção":"Informativo",[a.detalhe,a.acao?`Ação sugerida: ${a.acao}`:""].filter(Boolean).join(" · ")])],orientacao:"landscape",observacoes:"Resumo dos indicadores e distribuições disponíveis. Valores de estoque e títulos restritos ao recorte; não representa balanço patrimonial ou fluxo de caixa. Séries e detalhes completos permanecem nos relatórios."});if(arquivo&&geracao===geracao360.current)setArquivo360(arquivo);}catch{toast.error("Não foi possível gerar a Visão 360.");}finally{setExportando360(false);}
+    try{
+      const arquivo=await exportarPdfAnalitico({modo:"arquivo",titulo:"Visão 360 - Resumo executivo",contexto:{empresaNome:nomeEmpresa,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined},colunas:[...COLUNAS_EXECUTIVAS_360],linhas:linhasExecutivas(),orientacao:"landscape",observacoes:OBSERVACOES_EXECUTIVAS_360});
+      if(arquivo&&geracao===geracao360.current)setArquivo360(arquivo);
+    }catch{toast.error("Não foi possível gerar a Visão 360.");}finally{setExportando360(false);}
   }
 
   return (
     <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
-      {arquivo360&&!loading&&!comparando&&pendentes360===0&&<FileShareDialog arquivo={arquivo360} onClose={()=>setArquivo360(null)}/>}
+      {arquivo360&&!consultando&&!falhaAtualizacao&&!comparando&&pendentes360===0&&<FileShareDialog arquivo={arquivo360} onClose={()=>setArquivo360(null)}/>}
       <PageHeader
         titulo={central?"Central de oportunidades":"Visão 360°"}
         meta={
@@ -493,14 +504,21 @@ export function DashboardView({
               Filtros e período
             </Button>
           </div>
+          {!central&&<Button variant="outline" size="sm" className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9" aria-label="Preferências do dashboard" title="Preferências do dashboard" onClick={()=>setPreferenciasAbertas(true)} aria-haspopup="dialog"><Settings2 className="size-4" aria-hidden/></Button>}
           {!central&&<ExportDropdown
-            extras={[{id:"pdf-executivo",titulo:"PDF executivo",descricao:"Resumo completo da Visão 360°",onSelect:()=>void exportar360(),disabled:loading||comparando||pendentes360>0||exportando360}]}
+            extras={[{id:"pdf-executivo",titulo:"PDF executivo",descricao:"Resumo completo da Visão 360°",onSelect:()=>void exportar360(),disabled:executivoPendente||exportando360}]}
             prepararPdf={()=>handleExportarPdf("arquivo")}
+            prepararCsv={()=>prepararExecutivo("csv")}
+            prepararExcel={()=>prepararExecutivo("xlsx")}
+            csvLabel="CSV executivo"
+            excelLabel="Excel executivo (.xlsx)"
+            tabularDisabled={executivoPendente}
+            snapshotExportacao={snapshotExportacao}
             chaveExportacao={JSON.stringify([empresaId,periodoConsultado,periodoAnterior,comparacaoDisponivel,revisao360,metricaTopProdutos])}
             onImprimir={() => handleExportarPdf("imprimir")}
-            pdfDisabled={loading || comparando || !!erro || vendas.length === 0}
-            printDisabled={loading || comparando || !!erro || vendas.length === 0}
-            disabled={loading || comparando}
+            pdfDisabled={consultando || comparando || !!falhaAtualizacao || !!erro || vendas.length === 0}
+            printDisabled={consultando || comparando || !!falhaAtualizacao || !!erro || vendas.length === 0}
+            disabled={consultando || comparando || !!falhaAtualizacao}
             loading={exportando360}
             pdfLabel="PDF de vendas"
             label="Exportar dashboard"
@@ -511,8 +529,8 @@ export function DashboardView({
 
       <div className="hidden md:block">
         <SearchToolbar filtros={renderFiltros()} acoes={
-          <Button size="sm" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>
-            {loading ? "Consultando..." : "Consultar"}
+          <Button size="sm" disabled={consultando || !!erroPeriodo(periodo)} onClick={() => consultar()}>
+            {consultando ? "Consultando..." : "Consultar"}
           </Button>
         } aviso={filtrosPendentes ? <span role="status">Alterações pendentes. Clique em Consultar.</span> : null} />
       </div>
@@ -520,12 +538,21 @@ export function DashboardView({
       <Drawer aberto={filtrosAbertos} onOpenChange={setFiltrosAbertos} titulo="Filtros e período">
         <div className="space-y-4 p-4">
           {renderFiltros(true)}
-          <Button className="min-h-11 w-full" disabled={loading || !!erroPeriodo(periodo)} onClick={() => {
+          <Button className="min-h-11 w-full" disabled={consultando || !!erroPeriodo(periodo)} onClick={() => {
             setFiltrosAbertos(false);
             void consultar();
-          }}>{loading ? "Consultando..." : "Aplicar filtros"}</Button>
+          }}>{consultando ? "Consultando..." : "Aplicar filtros"}</Button>
         </div>
       </Drawer>
+      {!central&&<Drawer aberto={preferenciasAbertas} onOpenChange={setPreferenciasAbertas} titulo="Preferências do dashboard"><div className="space-y-4 p-4">
+        <div><FiltroRelatorio rotulo="Métrica da evolução" valor={metrica} onChange={v=>setMetrica(v as MetricaDeVendas)} opcoes={[{valor:"faturamento",rotulo:"Faturamento"},{valor:"notas",rotulo:"Documentos faturados"},{valor:"ticket",rotulo:"Ticket médio"}]}/></div>
+        <div><FiltroRelatorio rotulo="Métrica dos produtos" valor={metricaTopProdutos} onChange={v=>setMetricaTopProdutos(v as "faturamento"|"lucro")} opcoes={[{valor:"faturamento",rotulo:"Faturamento"},{valor:"lucro",rotulo:"Lucro bruto"}]}/></div>
+        <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={preferencias.mostrarRankings} onChange={e=>atualizarPreferencias({mostrarRankings:e.target.checked})}/> Exibir rankings e distribuições comerciais</label>
+        <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={avancadoEfetivo} onChange={e=>atualizarPreferencias({diagnosticoAberto:e.target.checked})}/> Expandir diagnóstico avançado</label>
+        <div className="flex flex-wrap justify-between gap-2"><Button variant="outline" onClick={()=>atualizarPreferencias(PREFERENCIAS_DASHBOARD_PADRAO)}>Restaurar padrão</Button><Button onClick={()=>setPreferenciasAbertas(false)}>Concluir</Button></div>
+      </div></Drawer>}
+      {revalidando&&<p role="status" className="text-xs text-muted-foreground">Atualizando o recorte aplicado. Os resultados anteriores permanecem visíveis até a nova consulta.</p>}
+      {falhaAtualizacao&&<div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-atencao">Não foi possível atualizar: {falhaAtualizacao}. Exibindo a última consulta concluída.<Button variant="outline" size="sm" onClick={()=>void consultar()}>Tentar novamente</Button></div>}
       {comparando ? <p role="status" className="text-xs text-muted-foreground">Carregando comparativo…</p> : null}
       {!erro && !comparando && !comparacaoDisponivel && (
         <p className="text-xs text-atencao" role="status">
@@ -555,8 +582,8 @@ export function DashboardView({
 
 
       {central ? <>
-        {!loading&&<Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado,revisao360])} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360} somenteSinais/>}
-        {loading?<Skeleton className="h-32"/>:<OportunidadesView key={JSON.stringify([empresaId,periodoConsultado,modoConsultado,periodoAnterior])} alertas={alertas360} escopo={escopoOportunidades} contexto={{empresaNome:nomeEmpresa,cnpj:empresaAtual?.cnpj,quantidadeEmpresas,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined,modoComparacao:comparacaoDisponivel?rotuloModoComparacao(modoConsultado):undefined}} pendentes={pendentes360} indisponiveis={indisponiveis360} comparando={comparando} podeAcompanhar={Boolean(dominiosEsperados||acessos360.relatorios)&&!!empresaId&&empresaId!=="todas"&&!empresaId.includes(",")} temDominios={Boolean(dominiosEsperados||acessos360.relatorios)}/>}
+        {!loading&&!erro&&<Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360} somenteSinais/>}
+        {loading?<Skeleton className="h-32"/>:!erro&&<OportunidadesView key={JSON.stringify([empresaId,periodoConsultado,modoConsultado,periodoAnterior])} alertas={alertas360} escopo={escopoOportunidades} contexto={{empresaNome:nomeEmpresa,cnpj:empresaAtual?.cnpj,quantidadeEmpresas,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined,modoComparacao:comparacaoDisponivel?rotuloModoComparacao(modoConsultado):undefined}} pendentes={pendentes360} indisponiveis={indisponiveis360} revisao={revisao360} comparando={comparando} atualizando={revalidando||!!falhaAtualizacao} podeAcompanhar={Boolean(dominiosEsperados||acessos360.relatorios)&&!!empresaId&&empresaId!=="todas"&&!empresaId.includes(",")} temDominios={Boolean(dominiosEsperados||acessos360.relatorios)}/>}
       </> : <>
             {/* Linha de KPIs Executivos */}
       {!erro && (loading || vendas.length > 0) && <section
@@ -680,8 +707,8 @@ export function DashboardView({
 
 
 
-      {!loading && (dominiosEsperados>0||acessos360.relatorios)&&<DashboardAlerts href={hrefOportunidades} alertas={alertas360} pendentes={pendentes360} indisponiveis={indisponiveis360}/> }
-      {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado,revisao360])} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>}
+      {!loading && !erro && (dominiosEsperados>0||acessos360.relatorios)&&<DashboardAlerts href={hrefOportunidades} alertas={alertas360} pendentes={pendentes360} indisponiveis={indisponiveis360}/> }
+      {!loading && !erro && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>}
 
       {!loading && !erro && vendas.length > 0 && <>
       <section className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-12">
@@ -693,9 +720,9 @@ export function DashboardView({
                 Evolução diária
               </CardTitle>
               <CardDescription className="text-xs">
-                {comparacaoDisponivel
+                {comparando ? "Atualizando período de comparação..." : comparacaoDisponivel
                   ? `Comparando com ${periodoAnteriorFormatado}`
-                  : comparando ? "Carregando período de comparação..." : "Somente o período atual"}
+                  : "Somente o período atual"}
               </CardDescription>
             </div>
 
@@ -870,7 +897,7 @@ export function DashboardView({
       )}
 
       {/* Linha de Rankings e Top Produtos com Drill-Down Clicável */}
-      <section className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-12">
+      {preferencias.mostrarRankings&&<section className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-12">
         {/* Top Produtos */}
         <div className="min-w-0 lg:col-span-6 flex flex-col">
           <Card className="border-0 shadow-none h-full flex flex-col justify-between">
@@ -937,7 +964,7 @@ export function DashboardView({
             drilldownParam="formaPagamento"
           />
         </div>
-      </section>
+      </section>}
 
       </>}
       {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher":"Expandir"}</Button></div>{avancadoEfetivo&&<Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento}/>}</section>}

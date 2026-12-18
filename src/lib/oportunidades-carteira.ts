@@ -30,15 +30,30 @@ export const ROTULOS_ORIGEM = {"atual":"Sinal atual","sem-sinal":"Sem sinal atua
 export function estadoCarteira(linha:LinhaOportunidade){return linha.registro?.estado??(linha.acompanhamentoConhecido?"nao-registrada":"indisponivel");}
 export function rotuloEstadoCarteira(linha:LinhaOportunidade){return linha.registro?ROTULOS_ESTADO_OPORTUNIDADE[linha.registro.estado]:linha.acompanhamentoConhecido?"Não registrada":"Indisponível";}
 export function rotuloPrioridade(linha:LinhaOportunidade){return linha.alerta?.prioridade==="alta"?"Alta":linha.alerta?.prioridade==="media"?"Média":linha.alerta?.prioridade==="baixa"?"Baixa":"Indisponível";}
-export type FiltrosCarteira={busca:string;dominio:string;prioridade:string;estado:string;origem:string};
-export const FILTROS_CARTEIRA_PADRAO: FiltrosCarteira={busca:"",dominio:"todos",prioridade:"todas",estado:"todos",origem:"todas"};
-export function filtrarCarteiraOportunidades(linhas:readonly LinhaOportunidade[], filtro:FiltrosCarteira){
+export type FiltrosCarteira={busca:string;dominio:string;prioridade:string;estado:string;origem:string;prazo:string;responsavel:string};
+export function estadoPrazoCarteira(l:LinhaOportunidade,hoje:string){
+ if(!l.acompanhamentoConhecido)return "indisponivel";
+ if(!l.registro)return "nao-registrada";
+ if(l.registro.estado==="resolvida")return "resolvida";
+ if(!l.registro.prazo)return "sem-prazo";
+ if(l.registro.prazo<hoje)return "vencido";
+ return l.registro.prazo===hoje?"hoje":"a-vencer";
+}
+export function chaveResponsavelCarteira(l:LinhaOportunidade){
+ if(!l.acompanhamentoConhecido)return "indisponivel";
+ if(!l.registro)return "nao-registrada";
+ return l.registro.responsavelId?"id:"+l.registro.responsavelId:"sem-responsavel";
+}
+export const FILTROS_CARTEIRA_PADRAO: FiltrosCarteira={busca:"",dominio:"todos",prioridade:"todas",estado:"todos",origem:"todas",prazo:"todos",responsavel:"todos"};
+export function filtrarCarteiraOportunidades(linhas:readonly LinhaOportunidade[], filtro:FiltrosCarteira,hoje=""){
  const corresponde=prepararPesquisa(filtro.busca);
  return linhas.filter(l=>
   (filtro.dominio==="todos"||l.dominio===filtro.dominio)&&
   (filtro.prioridade==="todas"||(l.alerta?.prioridade??"indisponivel")===filtro.prioridade)&&
   (filtro.estado==="todos"||estadoCarteira(l)===filtro.estado)&&
   (filtro.origem==="todas"||l.origem===filtro.origem)&&
+  (filtro.prazo==="todos"||Boolean(hoje)&&estadoPrazoCarteira(l,hoje)===filtro.prazo)&&
+  (filtro.responsavel==="todos"||chaveResponsavelCarteira(l)===filtro.responsavel)&&
   corresponde([
    {valor:l.titulo},{valor:l.sinal,tipo:"codigo"},{valor:l.dominio},{valor:l.alerta?.detalhe},{valor:l.alerta?.acao},
    {valor:rotuloEstadoCarteira(l)},{valor:rotuloPrioridade(l)},{valor:ROTULOS_ORIGEM[l.origem]},
