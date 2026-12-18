@@ -24,3 +24,12 @@ Casos obrigatórios: aquisição 10, reposição 15, saldo 40 = capital 600 (ref
 Alteração local ao Reports, sem schema ou dependências novos. Vitest, typecheck, build, Playwright, conferência de unidades e reconciliação real com ERP pendentes neste ambiente.
 
 Verificação realizada: 16 asserções isoladas em Node 24.24.0 nos módulos efetivamente alterados de custos, decisão de compra, oportunidades e CSV, com resolução local temporária de imports. Aprovadas. Não equivale à suíte Vitest ou build Node 26 do projeto; nenhum acesso a dados de produção.
+
+## Revisão da fórmula de vendas (18/12/2026)
+- Na rota de vendas, ambos os campos são custos **unitários**: custo total de aquisição da linha = `produto_vlr_custo_aquisicao × produto_qtde`; custo total de reposição da linha = `produto_vlr_custo_reposicao × produto_qtde`.
+- Uma função central única calcula as duas bases, sem fallback cruzado e sem aplicar outro percentual de impostos ao custo recebido.
+- Não descartar custos válidos apenas por serem maiores que três vezes o preço; prejuízo é um resultado possível. As heurísticas antigas de unidade permanecem isoladas para revisão de contrato, não entram na margem gerencial compartilhada.
+- A fórmula direta vale para linhas cujos custos unitários seguem a mesma unidade de `produto_qtde`. Embalagens e situações divergentes exigem fator confirmado pela API do Syspro, jamais inferência por preço; esta entrega não resolve a semântica de unidade dessas exceções.
+- As médias históricas de Compras continuam separadas do custo por linha de Vendas; devoluções EDV permanecem segundo a metodologia própria de Compras. Evitar chamar média histórica de custo efetivo da nota.
+- Conciliação Mundial (01/12 a 17/12/2026), evidência externa: 8.872 linhas, reposição calculada R$ 583.810,02 contra R$ 583.859,64 do relatório (0,0085%); diferença de documento nº 639807 em investigação separada na API, fora deste PR.
+- Testes unitários focados adicionados, execução consolidada lint/typecheck/test/build e homologação real ainda pendentes.
