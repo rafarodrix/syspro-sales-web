@@ -9,6 +9,7 @@ import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DateRangeFilter, periodoMesAtual, type Periodo } from "@/components/date-range-filter";
 import { FeedbackState } from "@/components/feedback-state";
 import { ReportTable } from "@/components/relatorios/report-table";
+import { ReportDiagnostics } from "@/components/relatorios/report-diagnostics";
 import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarDataInputParaBR } from "@/lib/vendas";
@@ -83,7 +84,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
       {!loading && !erro && dados && !mesmoPeriodo(dados.periodo,periodo) && <p role="status" className="text-xs text-muted-foreground">Período alterado. Consulte para atualizar os resultados.</p>}
       {erro ? (
         <FeedbackState
-          variant={naoAutorizada ? "empty" : "error"}
+          variant={naoAutorizada ? "unavailable" : "error"}
           title={naoAutorizada ? "Rota de produção ainda não liberada" : "Não foi possível consultar"}
           description={erro}
           onRetry={naoAutorizada ? undefined : () => consultar()}
@@ -94,7 +95,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
         <FeedbackState variant="loading" title="Consultando produção" />
       ) : dados ? (
         <>
-          <MetricsStrip
+          <MetricsStrip layout="relatorio"
             itens={[
               {
                 rotulo: "Registros",
@@ -118,11 +119,6 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
                 detalhe: "produzido − previsto",
                 attention: dados.resumo.diferenca < 0,
                 definicao: "Diferença entre produzido e previsto; negativo indica produção abaixo do previsto.",
-              },
-              {
-                rotulo: "Operadores",
-                valor: formatarNumero(dados.resumo.operadores, 0),
-                definicao: "Operadores distintos nos registros do período.",
               },
             ]}
           />
@@ -189,19 +185,10 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
             ]}
           />
 
-          <StatusRelatorio
-            itens={[
-              {
-                rotulo: "Universo",
-                valor: `${formatarNumero(dados.itens.length, 0)} registro(s) · ${dados.empresaNome}`,
-                definicao: "Registros devolvidos pela rota de produção para a empresa selecionada.",
-              },
-              {
-                rotulo: "Período",
-                valor: `${formatarDataInputParaBR(dados.periodo.inicial)} a ${formatarDataInputParaBR(dados.periodo.final)}`,
-              },
-            ]}
-          />
+          <ReportDiagnostics tema="Universo da produção no período consultado" metricas={[
+            {label:"Operadores",value:formatarNumero(dados.resumo.operadores,0),definicao:"Operadores distintos nos registros do período."},
+          ]}/>
+          {dados.avisoEmpresa && <StatusRelatorio itens={[{rotulo:"Atenção",valor:"A base devolveu outra empresa_codigo",destaque:true,definicao:"Confira a configuração da filial no Syspro."}]}/>}
         </>
       ) : !erro ? <FeedbackState variant="empty" title="Consulte a produção" description="Selecione o período e consulte os registros." /> : null}
     </div>

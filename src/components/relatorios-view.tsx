@@ -721,6 +721,7 @@ function RelatoriosViewContent({
       value={{
         titulo: relatorioAtivo?.label ?? "Relatório",
         preferenceScope: `${userId}:${abaAtiva}`,
+        userId,
         indicadoresSlot,
         indicadoresPeriodo,
         visaoPadraoNaEntrada: Boolean(buscaInicial || classeInicial || metricaInicial || margemInicial),

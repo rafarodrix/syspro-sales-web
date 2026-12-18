@@ -7,6 +7,7 @@ import { ReportViewSelector } from "./relatorios/report-view-toggle";
 import { useMemo, useState } from "react";
 import { useConsultaPedidos } from "@/hooks/use-consulta-pedidos";
 import { PageHeader } from "@/components/ui/page-header";
+import { ReportDiagnostics } from "./relatorios/report-diagnostics";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FeedbackState } from "@/components/feedback-state";
@@ -41,13 +42,11 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
     {!loading && !erro && periodoConsultado && (periodo.inicial !== periodoConsultado.inicial || periodo.final !== periodoConsultado.final) && <p role="status" className="text-xs text-muted-foreground">Período alterado. Consulte para atualizar os resultados.</p>}
     {erro ? <FeedbackState variant="error" title={rotaNaoLiberada?"Rota ainda não liberada":"Falha na consulta"} description={erro} onRetry={()=>consultar()}/> : null}
     {loading ? <FeedbackState variant="loading" title="Consultando pedidos"/> : !erro && periodoConsultado ? <>
-      <MetricsStrip itens={[
-        {rotulo:"Aguardando separação",valor:formatarNumero(resumo.pendentes,0)},
-        {rotulo:"Em separação",valor:formatarNumero(resumo.emSeparacao,0)},
-        {rotulo:"Separados",valor:formatarNumero(resumo.concluidos,0)},
+      <MetricsStrip layout="relatorio" itens={[
+        {rotulo:"Aguardando separação",valor:formatarNumero(resumo.pendentes,0),definicao:"Pedidos que aguardam início da separação."},
+        {rotulo:"Em separação",valor:formatarNumero(resumo.emSeparacao,0),definicao:"Pedidos em processo de separação."},
+        {rotulo:"Separados",valor:formatarNumero(resumo.concluidos,0),definicao:"Pedidos com separação concluída."},
         ...(resumo.semRegistro ? [{rotulo:"Sem registro",valor:formatarNumero(resumo.semRegistro,0),definicao:"Pedidos que avançaram sem conclusão de separação registrada."}] : []),
-        {rotulo:"Venda → separado",valor:formatarDuracaoMinutos(resumo.mediaCiclo),definicao:"Inclui espera e preparação."},
-        ...(resumo.medidos ? [{rotulo:"Tempo efetivo",valor:formatarDuracaoMinutos(resumo.mediaEfetiva)}] : [])
       ]}/>
       <ReportBarraVisao><ReportViewSelector view={visao} onViewChange={v=>{setVisao(v);setResponsavel(null);setSituacao("todas");setBusca("");}} options={[{value:"analitico",label:"Analítico",icon:FileText},{value:"sintetico",label:"Sintético",icon:LayoutList}]}/></ReportBarraVisao>
       {responsavel && <button type="button" className="self-start text-xs text-primary underline" onClick={()=>setResponsavel(null)}>Limpar separador ×</button>}
@@ -78,6 +77,10 @@ export function SeparacaoView({empresaId,empresaNome,periodoInicial360}:{empresa
         {id:"tempo",header:"Minutos medidos",kind:"number",value:p=>p.minutos,cell:p=>numero(p.minutos)},
         {id:"produtividade",header:"Itens/hora de pedido",kind:"number",value:p=>p.itensHora,cell:p=>numero(p.itensHora)}
       ]}/>}
+      <ReportDiagnostics tema="Tempos de separação no período consultado" metricas={[
+        {label:"Venda → separado",value:formatarDuracaoMinutos(resumo.mediaCiclo),definicao:"Inclui espera e preparação."},
+        ...(resumo.medidos ? [{label:"Tempo efetivo",value:formatarDuracaoMinutos(resumo.mediaEfetiva),definicao:"Tempo médio dos pedidos com início e término registrados."}] : []),
+      ]}/>
     </>:null}
   </div></ReportVisaoProvider></ReportContext.Provider>;
 }

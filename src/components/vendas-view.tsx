@@ -349,7 +349,7 @@ function VendasViewContent({
             loading={loading}
           />
         }
-        aviso={loading ? "Consultando vendas..." : erro ? undefined : `${formatarNumero(notasFiltradas.length, 0)} de ${formatarNumero(notas.length, 0)} notas`}
+        aviso={loading ? "Consultando vendas..." : undefined}
       />
 
       {erro ? (

@@ -73,7 +73,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 | Tabela analítica | `relatorios/report-table.tsx` | **Padrão oficial** (38 usos inventariados em 17/12/2026) |
 | Tabela simples (config/usuários) | `ui/table.tsx` | Restrito a CRUD, nunca a relatório |
 | Métrica de topo | `analytics/metrics-strip.tsx` | Padrão oficial |
-| Métrica de destaque | `analytics/action-metric-card.tsx` | Só dashboard |
+| KPI executivo | `kpi-card.tsx` | Dashboard |
 | Faixa de resumo de relatório | `relatorios/report-indicators.tsx` + `analytics/metrics-strip.tsx` | Padrão oficial |
 | Alternância de visão | `relatorios/report-view-toggle.tsx` | Padrão oficial |
 | Detalhe de registro | `renderDetalhe` do `ReportTable` (chevron à esquerda) | `detalheEm="dialog"` para consultas extensas; inline para detalhes simples |
@@ -209,7 +209,7 @@ Ajustes finos de filtro: atalhos viram select no modo compacto (placeholder "Per
 
 ## 4. Auditoria atual (UX01)
 
-Medido em 2026-11-26 sobre `src/` (215 arquivos TS/TSX, 82 componentes):
+Inventário histórico, não representa o catálogo vigente. Medido em 2026-11-26 sobre `src/` (215 arquivos TS/TSX, 82 componentes):
 
 | Sintoma | Número |
 | --- | --- |
@@ -340,3 +340,6 @@ Usar `ReportIndicators` para preencher a faixa única superior da visão ativa; 
 ### Modos de análise e identidade da saída
 
 Use `ReportDetailSelector` quando a dimensão possuir as três visões mutuamente exclusivas (Analítico, Sintético e Comparativo). A comparação é transitória: não deve substituir a preferência de detalhamento salva. Em dimensões exclusivamente agregadas, use a ação de comparação somente quando houver uma base anterior disponível. Não exiba filtros sem aplicação à visão ativa. Uma tabela standalone pode fornecer `exportacao.contexto` ao `ReportTable`, preservando sua identidade de preferências e garantindo o escopo real das saídas PDF, XLSX e CSV. Exportações de universo ou granularidade diferente devem ser identificadas como ações adicionais.
+
+### Persistência de apresentação
+Dimensão/detalhamento e agrupamento das visões comerciais, além das preferências executivas do Dashboard, usam a conta autenticada e chaves de apresentação allowlisted no armazenamento existente de preferências. O valor canônico no servidor tem precedência; a primeira migração apenas cria o destino quando ausente e mantém a origem local. Gravação condicional evita sobrescrever alterações feitas em outro dispositivo; conflito exige reabrir a tela. Filtros de negócio, períodos, resultados e IDs de empresas não fazem parte desse contrato.

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useReportFooter } from "@/components/report-footer-context";
 import { ArrowDownRight, ArrowUpRight, ChartNoAxesCombined } from "lucide-react";
@@ -22,6 +23,7 @@ export function ReportDiagnostics({
   metricas = [],
   crescimento = [],
   queda = [],
+  children,
 }: {
   titulo?: string;
   /** Tema do conjunto, exibido discretamente ao lado do título. */
@@ -29,9 +31,10 @@ export function ReportDiagnostics({
   metricas?: DiagnosticoMetrica[];
   crescimento?: ItemContribuicaoVariacao[];
   queda?: ItemContribuicaoVariacao[];
+  children?: ReactNode;
 }) {
   const destino = useReportFooter("analysis");
-  if (!metricas.length && !crescimento.length && !queda.length) return null;
+  if (!metricas.length && !crescimento.length && !queda.length && !children) return null;
 
   const conteudo = (
     <Dialog>
@@ -62,6 +65,7 @@ export function ReportDiagnostics({
           {queda.length > 0 && <DriverList titulo="Contribuições negativas" itens={queda} />}
         </div>
       ) : null}
+      {children}
       </section>
       </DialogContent>
     </Dialog>

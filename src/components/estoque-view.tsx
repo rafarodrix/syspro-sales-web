@@ -325,7 +325,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
 
       {!loading && !erro && consultado ? (
         <>
-          <MetricsStrip itens={[
+          <MetricsStrip layout="relatorio" itens={[
             {
               rotulo: "Movimentos",
               valor: formatarNumero(movimentosFiltrados.length, 0),

@@ -8,6 +8,7 @@ import { buscarTitulosApi, ErroRelatorioApi, mesmoPeriodo, type RespostaTitulos 
 import { periodoPadraoTitulos, normalizarDataIso } from "@/lib/periodo";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
+import { ReportDiagnostics } from "@/components/relatorios/report-diagnostics";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,7 @@ export function TitulosView({
       const json = await buscarTitulosApi(empresaId,efetivo,categoria,modo,{queryClient,signal:controller.signal,forcarAtualizacao:dados?.modo===modo && mesmoPeriodo(dados.periodo,efetivo)});
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setDados(json);
+      if (json.modo === "pagos") { setSomenteVencidos(false); setFaixa(null); }
       setConsultado({inicial:normalizarDataIso(json.periodo.inicial),final:normalizarDataIso(json.periodo.final)});
       toast.success(`${json.itens.length} título(s) em ${titulo.toLowerCase()}.`);
     } catch (causa) {
@@ -208,7 +210,7 @@ export function TitulosView({
       {!loading && dados && (dados.modo !== modo || (personalizado && !mesmoPeriodo(dados.periodo,periodo))) && <p role="status" className="text-xs text-muted-foreground">Filtros alterados. Consulte para atualizar os resultados.</p>}
       {erro ? (
         <FeedbackState
-          variant={naoAutorizada ? "empty" : "error"}
+          variant={naoAutorizada ? "unavailable" : "error"}
           title={naoAutorizada ? "Rota ainda não liberada no Syspro" : "Não foi possível consultar"}
           description={erro}
           onRetry={naoAutorizada ? undefined : () => consultar()}
@@ -219,26 +221,19 @@ export function TitulosView({
         <FeedbackState variant="loading" title="Consultando títulos" />
       ) : dados ? (
         <>
-          <MetricsStrip
-            itens={[
+          <MetricsStrip layout="relatorio"
+            itens={dados.modo === "pagos" ? [
+              {rotulo: "Valor total", valor: formatarMoeda(dados.resumo.valorTotal), definicao: "Soma do valor dos títulos retornados."},
+              {rotulo: "Valor pago", valor: formatarMoeda(dados.resumo.valorPago), definicao: "Soma do valor liquidado (baixa)."},
+              {rotulo: "Títulos", valor: formatarNumero(dados.resumo.quantidade, 0), definicao: "Quantidade de títulos retornados."},
+              {rotulo: "Participantes", valor: formatarNumero(dados.resumo.participantes, 0), definicao: "Participantes distintos no período consultado."},
+            ] : [
               {
                 rotulo: "Vence em 7 dias",
                 valor: formatarMoeda(proximos7.valor),
                 detalhe: `${formatarNumero(proximos7.quantidade, 0)} título(s)`,
                 attention: proximos7.valor > 0,
                 definicao: "Saldo em aberto com vencimento entre hoje e os próximos 7 dias.",
-              },
-              {
-                rotulo: "Títulos",
-                valor: formatarNumero(dados.resumo.quantidade, 0),
-                detalhe: `${formatarNumero(dados.resumo.participantes, 0)} participante(s)`,
-                definicao: "Quantidade de títulos retornados para o período consultado.",
-              },
-              {
-                rotulo: "Valor total",
-                valor: formatarMoeda(dados.resumo.valorTotal),
-                detalhe: `pago ${formatarMoeda(dados.resumo.valorPago)}`,
-                definicao: "Soma do valor dos títulos e do valor já liquidado (baixa).",
               },
               {
                 rotulo: "Em aberto",
@@ -266,7 +261,7 @@ export function TitulosView({
             ]}
           />
 
-          <div className="flex flex-wrap items-center gap-2">
+          {dados.modo !== "pagos" && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Faixas de vencimento">
             <Button
               type="button"
               size="sm"
@@ -292,23 +287,7 @@ export function TitulosView({
                 <span className="font-mono font-bold">{formatarMoeda(faixaItem.valor)}</span>
               </Button>
             ))}
-          </div>
-
-          {topParticipantes.length ? (
-            <div className="space-y-2 py-2">
-              <p className="titulo-secao">
-                Maiores saldos em aberto
-              </p>
-              <ul className="grid gap-1 sm:grid-cols-2 xl:grid-cols-5">
-                {topParticipantes.map(([nome, valor]) => (
-                  <li key={nome} className="flex min-w-0 flex-col">
-                    <span className="truncate text-xs font-medium text-foreground" title={nome}>{nome}</span>
-                    <span className="text-sm font-semibold tabular-nums">{formatarMoeda(valor)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          </div>}
 
           <DataFilterBar
               busca={busca}
@@ -321,16 +300,16 @@ export function TitulosView({
                 setFaixa(null);
               }}
             >
-              <Button
+              {dados.modo !== "pagos" && <Button
                 type="button"
                 size="sm"
                 variant={somenteVencidos ? "default" : "outline"}
-                className="h-9 text-xs"
+                className="min-h-11 text-xs sm:min-h-9 any-pointer-coarse:min-h-11"
                 aria-pressed={somenteVencidos}
                 onClick={() => setSomenteVencidos((atual) => !atual)}
               >
                 Somente vencidos
-              </Button>
+              </Button>}
           </DataFilterBar>
 
           <ReportTable<TituloNormalizado> listaDisponivel
@@ -441,6 +420,22 @@ export function TitulosView({
             ]}
           />
 
+          {dados.modo !== "pagos" && <ReportDiagnostics tema="Universo consultado, antes dos filtros locais" metricas={[
+            {label:"Títulos",value:formatarNumero(dados.resumo.quantidade,0),detail:formatarNumero(dados.resumo.participantes,0)+" participante(s)",definicao:"Quantidade de títulos retornados para o período consultado."},
+            {label:"Valor total",value:formatarMoeda(dados.resumo.valorTotal),detail:"pago "+formatarMoeda(dados.resumo.valorPago),definicao:"Soma do valor dos títulos e do valor já liquidado."},
+          ]}>
+            {topParticipantes.length > 0 && <section className="space-y-2 border-t border-linha pt-3">
+              <h3 className="titulo-secao">Maiores saldos em aberto</h3>
+              <ul className="divide-y divide-linha">
+                {topParticipantes.map(([nome, valor]) => (
+                  <li key={nome} className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 py-2 text-sm">
+                    <span className="min-w-0 break-words">{nome}</span>
+                    <span className="font-semibold tabular-nums">{formatarMoeda(valor)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>}
+          </ReportDiagnostics>}
           <StatusRelatorio
             itens={[
               {
@@ -449,8 +444,8 @@ export function TitulosView({
                 definicao: "Títulos devolvidos pela API de exportação para a empresa selecionada.",
               },
               {
-                rotulo: "Período",
-                valor: `${formatarDataInputParaBR(dados.periodo.inicial)} a ${formatarDataInputParaBR(dados.periodo.final)} · ${new Date(dados.consultadoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`,
+                rotulo: "Consulta",
+                valor: new Date(dados.consultadoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
               },
               ...(dados.avisoEmpresa
                 ? [

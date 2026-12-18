@@ -236,23 +236,16 @@ export function EntregasView({
       <section className="flex min-w-0 flex-col gap-2" aria-label="Resultados de entrega">
         <ReportBarraVisao><ReportViewSelector view={visao} onViewChange={v=>{setVisao(v);setResponsavel(null);setBusca("");if(v==="sintetico"){setDocumento("pedido");setAtendimento("entrega");}setStatus(v==="sintetico"?"todos":"aberto");setLegenda("todas");setApenasEstourados(false);}} options={[{value:"analitico",label:"Analítico",icon:FileText},{value:"sintetico",label:"Sintético",icon:LayoutList}]}/></ReportBarraVisao>
         {responsavel && <button type="button" className="self-start text-xs text-primary underline" onClick={()=>setResponsavel(null)}>Limpar entregador ×</button>}
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-
-                {visao==="analitico" && totalLancamento > 0 && status !== "lancamento" ? (
+          {visao==="analitico" && totalLancamento > 0 && status !== "lancamento" ? (
                   <button
                     type="button"
                     onClick={() => setStatus("lancamento")}
                     title="Documentos ainda sem número: não são pedido e ficam fora do fluxo até serem efetivados"
-                    className="rounded-full bg-atencao/15 px-2 py-0.5 text-[length:var(--texto-xs)] font-semibold uppercase tracking-wide text-atencao transition-colors hover:bg-atencao/25"
+                    className="self-start min-h-11 sm:min-h-8 any-pointer-coarse:min-h-11 rounded-full bg-atencao/15 px-2 py-0.5 text-[length:var(--texto-xs)] font-semibold uppercase tracking-wide text-atencao transition-colors hover:bg-atencao/25"
                   >
                     {totalLancamento} em lançamento
                   </button>
                 ) : null}
-              </div>
-            </div>
-          </div>
           <DataFilterBar
             busca={busca}
             onBuscaChange={setBusca}
