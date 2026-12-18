@@ -12,7 +12,6 @@ import {
   valorLiquidoItem,
   type VariacaoMetrica,
 } from "@/lib/metricas-negocio";
-import { resolverUnidades, type VendaParaFator } from "@/lib/unidades";
 
 export { calcularVariacao, paraNumero } from "@/lib/metricas-negocio";
 export type { VariacaoMetrica } from "@/lib/metricas-negocio";
@@ -339,15 +338,6 @@ export function valorItem(venda: VendaProduto): number {
   return valorLiquidoItem(venda);
 }
 
-/**
- * Resolvedor de fatores de embalagem para um conjunto de vendas.
- * Precisa do conjunto inteiro porque a âncora é a unidade irmã do produto.
- */
-export function criarResolverFatores(vendas: VendaProduto[]) {
-  const resolvedor = resolverUnidades(vendas as VendaParaFator[]);
-  return (venda: VendaProduto): number | null => resolvedor.fator(venda).fator;
-}
-
 export type ResumoMargens = IndicadoresRentabilidade;
 
 interface AcumuladorRentabilidade {
@@ -363,9 +353,8 @@ function novoAcumuladorRentabilidade(): AcumuladorRentabilidade {
 function acumularRentabilidade(
   acumulador: AcumuladorRentabilidade,
   venda: VendaProduto,
-  fator?: number | null,
-): void {
-  acumularMargemCalculada(acumulador, calcularMargemItem(venda, fator));
+  ): void {
+  acumularMargemCalculada(acumulador, calcularMargemItem(venda));
 }
 
 function acumularMargemCalculada(
@@ -1276,8 +1265,6 @@ export function extrairDataInfo(
 export function analiseSazonalidade(
   vendas: VendaProduto[],
   periodo?: Periodo,
-  /** Fator de embalagem por venda (ver `criarResolverFatores`). */
-  fatorDe?: (venda: VendaProduto) => number | null,
 ): RelatorioSazonalidade {
   const nomesDias = [
     "Domingo",
@@ -1398,7 +1385,7 @@ export function analiseSazonalidade(
         diaData.acrescimos += acrescimoItem;
         diaData.descontos += descontoItem;
         diaData.notas.add(chaveNota);
-        acumularRentabilidade(diaData.rentabilidade, venda, fatorDe?.(venda));
+        acumularRentabilidade(diaData.rentabilidade, venda);
       }
 
       const mesVenda = `${infoData.ano}-${String(infoData.mes).padStart(2, "0")}`;
@@ -1407,7 +1394,7 @@ export function analiseSazonalidade(
       md.bruto += brutoItem;
       md.acrescimos += acrescimoItem;
       md.notas.add(chaveNota);
-      acumularRentabilidade(md.rentabilidade, venda, fatorDe?.(venda));
+      acumularRentabilidade(md.rentabilidade, venda);
 
       if (infoData.dia <= 15) {
         quinzena1.faturamento += total;
@@ -1415,14 +1402,14 @@ export function analiseSazonalidade(
         quinzena1.acrescimos += acrescimoItem;
         quinzena1.descontos += descontoItem;
         quinzena1.notas.add(chaveNota);
-        acumularRentabilidade(quinzena1.rentabilidade, venda, fatorDe?.(venda));
+        acumularRentabilidade(quinzena1.rentabilidade, venda);
       } else {
         quinzena2.faturamento += total;
         quinzena2.bruto += brutoItem;
         quinzena2.acrescimos += acrescimoItem;
         quinzena2.descontos += descontoItem;
         quinzena2.notas.add(chaveNota);
-        acumularRentabilidade(quinzena2.rentabilidade, venda, fatorDe?.(venda));
+        acumularRentabilidade(quinzena2.rentabilidade, venda);
       }
     }
   }
@@ -1509,8 +1496,6 @@ export function analiseEvolucaoVendas(
   vendas: VendaProduto[],
   /** Quando informado, completa dias/meses sem venda com zero (sazonalidade precisa do vazio). */
   periodo?: { inicial: string; final: string },
-  /** Fator de embalagem por venda (ver `criarResolverFatores`). */
-  fatorDe?: (venda: VendaProduto) => number | null,
 ): RelatorioEvolucaoVendas {
   type AcumuladorEvolucao = {
     faturamento: number;
@@ -1538,7 +1523,7 @@ export function analiseEvolucaoVendas(
       paraNumero(venda.produto_vlr_seguro) +
       paraNumero(venda.produto_vlr_outros);
     const nota = chaveDaNota(venda);
-    const margem = calcularMargemItem(venda, fatorDe?.(venda));
+    const margem = calcularMargemItem(venda);
     faturamentoComData += total;
 
     for (const [chave, mapa] of [[chaveDia, diario], [chaveMes, mensal]] as const) {
