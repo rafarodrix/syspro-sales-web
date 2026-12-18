@@ -175,26 +175,26 @@ export function AbaFornecedores({
         {visao !== "mix" && !comparativo && <ReportIndicators itens={[
           {rotulo:"Fornecedores ativos", valor:formatarNumero(resumo.fornecedoresAtivos,0), definicao:"Fornecedores identificados no período, antes dos filtros locais."},
           {rotulo:"Venda líquida", valor:formatarMoeda(resumo.vendaTotal), definicao:"Venda líquida na base de fornecedores do período."},
-          ...(visao === "carteira" ? [{rotulo:"Diferença repos. − aquis.", valor:resumo.diferencaCustosComparaveis == null ? "—" : formatarMoeda(resumo.diferencaCustosComparaveis), definicao:`Diferença entre custos de reposição e aquisição apenas das ${resumo.itensCustosComparaveis}/${resumo.totalLinhas} linhas com as duas bases presentes (${formatarPercentual(resumo.coberturaCustosComparaveis,1)}). Não equivale a lucro ou orçamento de compra.`}] : []),
+          ...(visao === "carteira" ? [{rotulo:"Diferença repos. − aquis.", valor:resumo.diferencaCustosComparaveis == null ? "—" : formatarMoeda(resumo.diferencaCustosComparaveis), detalhe:`${formatarNumero(resumo.itensCustosComparaveis,0)} de ${formatarNumero(resumo.totalLinhas,0)} linhas · ${formatarPercentual(resumo.coberturaCustosComparaveis,1)} de cobertura`, definicao:"Diferença entre reposição e aquisição somente nas linhas com ambas as bases; não equivale a lucro ou orçamento de compra."}] : []),
           ...(visao === "itens" ? [{rotulo:"Itens por fornecedor",valor:formatarNumero(itensLista.length,0),definicao:"Identidades de produto consolidadas por fornecedor no período."}] : [{rotulo:"Margem geral",valor:resumo.margemGeral == null ? "—" : formatarPercentual(resumo.margemGeral,1),definicao:"Margem sobre a receita coberta por custo de reposição na base de fornecedores."}]),
         ]}/>}
+        {visao !== "mix" && !comparativo && <p className="text-xs text-muted-foreground">Indicadores do período completo, antes da busca local. A tabela e seu rodapé acompanham os filtros aplicados.</p>}
         {visao === "mix" && <>
           <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Buscar fornecedor ou departamento..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
           <VisaoComposicaoVendas vendas={vendas} visao="fornecedores" busca={busca} />
         </>}
         {visao === "carteira" ? (
           <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
-            <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
-              {null}
-            </DataFilterBar>
+            <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
+            {busca.trim() && <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(filtradas.length,0)} de {formatarNumero(linhas.length,0)} fornecedores correspondem à busca.</p>}
             {comparativo ? <VisaoComparativoDimensao dimensaoId="fornecedor" rotuloDimensao="Fornecedor" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={comparacaoDisponivel && !(vendasAnteriores.length>0 && anterior.resumo.fornecedoresAtivos===0)} rotuloPeriodoAnterior={rotuloPeriodoAnterior} metricas={["pedidos","ticket","lucro","margem"]}/> : <ReportTable preencherAltura
               label="carteira de fornecedores"
               caption="Carteira completa de fornecedores" preferenceId="fornecedores-carteira" legacyPreferenceId="Carteira completa de fornecedores"
-              hiddenColumnIds={["custoAquisicao","vendaBruta","descontos","acrescimos","clientes"]}
+              hiddenColumnIds={["custoAquisicao","diferencaCustosComparaveis","vendaBruta","descontos","acrescimos","clientes"]}
               data={filtradas}
               rowKey={(linha) => linha.chave ?? linha.fornecedor}
               stickyFirst
-              exportObservacoes="Venda bruta − descontos + acréscimos = venda líquida. Margem considera apenas itens com custo de reposição informado."
+              exportObservacoes="Indicadores globais usam o período completo; linhas e totais da tabela seguem o recorte filtrado. Venda bruta − descontos + acréscimos = venda líquida. Margem usa receita coberta por reposição. Diferença reposição − aquisição somente nas linhas com ambas as bases."
               exportExtras={[
                 {
                   id: "produtos-por-fornecedor",
@@ -358,9 +358,8 @@ export function AbaFornecedores({
 
         {visao === "itens" ? (
           <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
-            <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por produto, código ou fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
-              {null}
-            </DataFilterBar>
+            <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por produto, código ou fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
+            {busca.trim() && <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(itensFiltrados.length,0)} de {formatarNumero(itensLista.length,0)} produtos correspondem à busca.</p>}
             <ReportTable preencherAltura
               label="itens por fornecedor"
               caption="Itens vendidos por fornecedor" preferenceId="fornecedores-itens" legacyPreferenceId="Itens vendidos por fornecedor"
