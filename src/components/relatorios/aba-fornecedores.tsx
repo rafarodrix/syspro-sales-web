@@ -245,6 +245,13 @@ export function AbaFornecedores({
                   cell: (linha: LinhaFornecedor) => <>{linha.custoReposicao === null ? "—" : formatarMoeda(linha.custoReposicao)}</>,
                 },
                 {
+                  id: "diferencaCustosComparaveis",
+                  header: <span title="Reposição menos aquisição apenas de itens com ambos os custos disponíveis">Dif. custos</span>,
+                  kind: "currency" as const,
+                  value: (linha: LinhaFornecedor) => linha.diferencaCustosComparaveis,
+                  cell: (linha: LinhaFornecedor) => <>{linha.diferencaCustosComparaveis === null ? "—" : formatarMoeda(linha.diferencaCustosComparaveis)}</>,
+                },
+                {
                   id: "lucro",
                   header: <>Lucro</>,
                   kind: "currency" as const,
