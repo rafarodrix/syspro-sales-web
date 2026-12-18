@@ -29,7 +29,7 @@ export interface LinhaFornecedor {
   valorLiquido: number;
   /** Custo de aquisição dos itens vendidos (custo × quantidade). */
   custoAquisicao: number | null;
-  /** CMV de reposição dos itens com custo convertido válido, mesma base do lucro. */
+  /** CMV de reposição da API (custo unitário × quantidade), mesma base do lucro. */
   custoReposicao: number | null;
   /** Reposição menos aquisição somente nas linhas com os dois custos conhecidos. */
   diferencaCustosComparaveis: number | null;
