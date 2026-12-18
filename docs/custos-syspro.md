@@ -89,3 +89,21 @@ Referências públicas consultadas: Metabase (dashboard filters, drill-through, 
 
 ### Gate
 Esta rodada deixa o PR #41 como draft. Não declarar execução de testes nem paridade de exportação. A validação CUSTO13, o contrato de unidades especiais e a reconciliação real da Mundial permanecem bloqueadores do merge.
+
+## Pente-fino UI/UX pré-testes — Fornecedores e Margens (18/12/2026)
+Princípios: leitura de KPI com contexto explícito; estado de filtros comunicado em texto acessível; evitar ações duplicadas; progressiva revelação de colunas secundárias (padrão DataTable do Engineering Core). Referências externas: W3C WAI Tables Tips/Caption & Summary e NN/g Dashboards Making Charts and Graphs Easier to Understand.
+
+### Mudanças de código
+- Fornecedores: KPI de diferença de custos agora inclui cobertura visível (linhas com ambas as bases/total e percentual) e não apenas tooltip; indicador continua global e com definição específica.
+- Fornecedores: informar que os indicadores são do período completo, enquanto tabela/rodapé seguem o filtro; informar resultados de busca com `role=status` e `aria-live=polite`.
+- Fornecedores: diferencial de custos torna-se coluna secundária inicialmente oculta (recuperável no painel de colunas), mantendo o indicador no resumo e o subtotal da base pareada no rodapé; reduzir densidade da carteira, preservando personalização.
+- Fornecedores: removida duplicação do comando "Limpar" quando somente a busca textual está ativa, mantendo o controle de limpar incorporado à caixa.
+- Margens: comunicar quantidade de produtos sem custo, escopo global dos KPIs e total de produtos no recorte filtrado com anúncio acessível.
+- Nenhuma alteração visual global de tokens, navegação, armazenamento, esquema ou dependências; não modificar outras páginas sem evidência objetiva.
+
+### Verificações necessárias em CUSTO13
+- Desktop (1280+, 1440+), zoom 200%, tablet e mobile (320/360/390px): quebra/colunas, indicadores e scroll horizontal com cabeçalhos associados; contrastes claro/escuro, teclado, tabulação, foco visível e modal de detalhes.
+- Persistência do painel de colunas ao mudar de empresa, voltar da navegação e reautenticar, sem expor coluna ou dado indevido.
+- Busca com acentos/códigos, 0 resultados, limpeza, alteração de visão, comparação e seleção de empresa; coerência entre KPI global e subtotal filtrado.
+- Conferir que o texto de cobertura e as notas de exportação não confundem custos não comparáveis ou valores estimados após EDV.
+- Regressão de PWA (largura, rolagem, teclado virtual e alvo de toque), PDF/CSV/XLSX, lint/typecheck/test/build e conferência visual real. **Não executados** nesta sessão.
