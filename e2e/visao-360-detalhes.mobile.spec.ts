@@ -33,6 +33,12 @@ test("Dashboard: dados completos, foco, reflow e CSV analítico",async({page,bro
   await expect(page.getByText("Carregando comparativo…",{exact:true})).not.toBeVisible();
   await expect(page.getByText("Evolução diária",{exact:true})).toBeVisible();
   const tempoConsulta=Date.now()-inicio;
+  const indicadores=page.getByRole("region",{name:"Indicadores principais",exact:true});
+  await expect(indicadores).toContainText("comparação requer cobertura completa");
+  await expect(indicadores.getByText("Base de custo parcial ou não confirmada",{exact:true})).toBeVisible();
+  const evolucao=page.getByRole("group",{name:"Métrica da evolução diária",exact:true});
+  await evolucao.getByRole("button",{name:"Faturamento",exact:true}).click();
+  await expect(evolucao.getByRole("button",{name:"Faturamento",exact:true})).toHaveAttribute("aria-pressed","true");
   const pontos=page.locator("[data-ponto-evolucao]");
   await expect(page.locator("[data-ponto-evolucao][tabindex='0']")).toHaveCount(1);
   await pontos.first().focus();
@@ -51,10 +57,15 @@ test("Dashboard: dados completos, foco, reflow e CSV analítico",async({page,bro
   const expandir=diagnostico.getByRole("button",{name:"Expandir",exact:true});
   if(await expandir.isVisible())await expandir.click();
   const rentabilidade=page.getByRole("heading",{name:"Rentabilidade diária",exact:true}).locator("..");
+  const metricasRentabilidade=rentabilidade.getByRole("group",{name:"Métrica de rentabilidade",exact:true});
+  await metricasRentabilidade.getByRole("button",{name:"Margem bruta coberta",exact:true}).click();
+  await expect(metricasRentabilidade.getByRole("button",{name:"Margem bruta coberta",exact:true})).toHaveAttribute("aria-pressed","true");
+  await metricasRentabilidade.getByRole("button",{name:"Lucro bruto coberto",exact:true}).click();
   await rentabilidade.getByText(/Dados do gráfico/).click();
   const dadosRentabilidade=rentabilidade.getByRole("region",{name:"Rentabilidade diária",exact:true});
   await expect(dadosRentabilidade.getByRole("columnheader",{name:"Lucro bruto coberto"})).toBeVisible();
   await expect(dadosRentabilidade.locator("tbody tr").first()).toContainText("50,0%");
+  await expect(dadosRentabilidade.locator("tbody tr").first()).toContainText("Parcial");
   await expect(dadosRentabilidade.locator("tbody tr").first()).toContainText("R$ 2.600,00");
   const painel=page.getByRole("heading",{name:"Pareto de produtos",exact:true}).locator("..");
   const t=Date.now();

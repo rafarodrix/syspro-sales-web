@@ -1,5 +1,5 @@
 import { distribuicaoGrafico } from "@/lib/distribuicao-grafico";
-import { analises360 } from "@/lib/visao-360-analytics";
+import { analises360, rotuloBaseRentabilidade } from "@/lib/visao-360-analytics";
 import { agregarMetricasDiarias, rankearProdutosConsolidados, analiseEmpresas, calcularDestaques, type ProdutoConsolidado, type ResumoVendas } from "@/lib/vendas";
 import { serieEvolucaoDashboard } from "@/lib/dashboard-series";
 import type { VendaProduto } from "@/lib/syspro-api";
@@ -43,6 +43,7 @@ export function linhasDetalhes360(c:ContextoDetalhes360):LinhaDetalhe360[]{
   add("Rentabilidade diária",p.data,"Lucro bruto coberto",p.lucro,"BRL");
   add("Rentabilidade diária",p.data,"Margem bruta coberta",p.margem,"%");
   add("Rentabilidade diária",p.data,"Cobertura de custo",p.cobertura,"%");
+  linhas.push(["Rentabilidade diária",p.data,empresa,"","Base de custo",rotuloBaseRentabilidade(p),"",p.receitaCoberta===null?"Indisponível":"Disponível"]);
  }
  for(const [rotulo,ponte] of [["Ponte de receita — gráfico",d.waterfall],["Ponte de receita — detalhada",d.waterfallCompleto]] as const){
   if(!ponte){add(rotulo,"Comparação","Disponibilidade",null,"");continue;}

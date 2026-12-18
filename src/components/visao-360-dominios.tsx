@@ -2,11 +2,12 @@
 import dynamic from "next/dynamic";
 import { oportunidadesEstoque, type SinalOperacional } from "@/lib/oportunidades-gerenciais";
 import type { Dominio360Snapshot } from "@/lib/visao-360-export";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, useId } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { buscarComprasApi, buscarPedidosApi, buscarTitulosApi } from "@/lib/relatorios-client";
 import Link from "next/link";
 import { MetricsStrip, type MetricsStripItem } from "@/components/analytics/metrics-strip";
+import { FeedbackState } from "@/components/feedback-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
@@ -21,10 +22,11 @@ type Dominio = {id:string;titulo:string;href:string;consulta:(signal:AbortSignal
 const n=(v:number)=>formatarNumero(v,0);
 function Painel({dominio,resultado,repetir,atualizando}:{dominio:Dominio;resultado:Resultado;repetir:()=>void;atualizando:boolean}) {
  const [mostrarGrafico,setMostrarGrafico]=useState(false);
+ const distribuicaoId=useId();
  return <section className="min-w-0 space-y-2 border-t border-linha pt-3" aria-busy={atualizando||resultado.estado==="loading"}>
   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="titulo-secao">{dominio.titulo}</h3><Link href={dominio.href} prefetch={false} className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline-offset-4 hover:underline">Ver relatório</Link></div>
   {atualizando&&resultado.estado==="ok"&&<p role="status" className="text-xs text-muted-foreground">Atualizando — dados da consulta anterior.</p>}
-  {resultado.estado==="loading"?<><span role="status" className="sr-only">Consultando {dominio.titulo}</span><Skeleton className="h-20"/></>:resultado.estado==="error"?<div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">Dados indisponíveis nesta consulta.<Button variant="outline" size="sm" onClick={repetir}>Tentar novamente</Button></div>:<><MetricsStrip itens={resultado.itens??[]}/><p className="text-xs text-muted-foreground">{resultado.nota}</p>{resultado.distribuicao&&<><Button size="sm" variant="ghost" aria-expanded={mostrarGrafico} onClick={()=>setMostrarGrafico(v=>!v)}>{mostrarGrafico?"Ocultar distribuição":"Ver distribuição"}</Button>{mostrarGrafico&&<Distribuicao360 {...resultado.distribuicao}/>}</>}</>}
+  {resultado.estado==="loading"?<><span role="status" className="sr-only">Consultando {dominio.titulo}</span><Skeleton className="h-20"/></>:resultado.estado==="error"?<FeedbackState variant="error" title="Dados indisponíveis nesta consulta" onRetry={repetir}/>:<><MetricsStrip itens={resultado.itens??[]}/><p className="text-xs text-muted-foreground">{resultado.nota}</p>{resultado.distribuicao&&<><Button size="sm" variant="ghost" aria-expanded={mostrarGrafico} aria-controls={distribuicaoId} onClick={()=>setMostrarGrafico(v=>!v)}>{mostrarGrafico?"Ocultar distribuição":"Ver distribuição"}</Button><div id={distribuicaoId} hidden={!mostrarGrafico}>{mostrarGrafico&&<Distribuicao360 {...resultado.distribuicao}/>}</div></>}</>}
  </section>
 }
 export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,somenteSinais=false,revisao=0}:{empresaId:string;periodo:Periodo;acessos:Acessos360;alvoDias:number;onSnapshot:(snapshot:Dominio360Snapshot[])=>void;somenteSinais?:boolean;revisao?:number}) {

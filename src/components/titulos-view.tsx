@@ -262,6 +262,7 @@ export function TitulosView({
             ]}
           />
 
+          <ReportBarraVisao><h2 className="titulo-secao">{titulo} por vencimento</h2></ReportBarraVisao>
           {dados.modo !== "pagos" && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Faixas de vencimento">
             <Button
               type="button"
@@ -290,7 +291,6 @@ export function TitulosView({
             ))}
           </div>}
 
-          <ReportBarraVisao><h2 className="titulo-secao">{titulo} por vencimento</h2></ReportBarraVisao>
           <DataFilterBar
               busca={busca}
               onBuscaChange={setBusca}

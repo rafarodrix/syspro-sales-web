@@ -92,10 +92,10 @@ export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponive
    {rotulo:"Acompanhamentos abertos",valor:confirmada?formatarNumero(gestao.abertas,0):"—",detalhe:"Inclui outros recortes",definicao:"Registros confirmados da carteira que ainda não foram resolvidos, inclusive de outros recortes."},
    {rotulo:"Prazos vencidos",valor:confirmada?formatarNumero(gestao.vencidas,0):"—",attention:confirmada&&gestao.vencidas>0,definicao:"Acompanhamentos abertos com prazo anterior à data atual de São Paulo; sem prazo não é atraso."},
   ]}/>
-  <ReportBarraVisao><div role="group" aria-label="Atalhos da carteira" className="flex flex-wrap gap-1">
+  <ReportBarraVisao><div role="group" aria-label="Atalhos da carteira" className="flex min-w-0 flex-wrap gap-0.5 rounded-lg bg-muted/50 p-0.5">
    {atalhos.map(({rotulo,filtro})=>{
     const ativo=Object.entries(filtro).every(([k,v])=>filtros[k as keyof FiltrosCarteira]===v);
-    return <Button key={rotulo} type="button" variant={ativo?"secondary":"ghost"} aria-pressed={ativo} size="sm" className="min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11" onClick={()=>setFiltros(filtro)}>{rotulo}</Button>;
+    return <Button key={rotulo} type="button" variant={ativo?"secondary":"ghost"} aria-pressed={ativo} size="sm" className={`min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11 ${ativo?"bg-background font-semibold text-foreground shadow-2xs":"text-muted-foreground"}`} onClick={()=>setFiltros(filtro)}>{rotulo}</Button>;
    })}
   </div></ReportBarraVisao>
   <DataFilterBar busca={filtros.busca} onBuscaChange={v=>definir("busca",v)} placeholder="Buscar oportunidades, responsáveis ou evidências…" temFiltrosAtivos={filtrosAtivos} onLimpar={()=>setFiltros(FILTROS_CARTEIRA_PADRAO)}>

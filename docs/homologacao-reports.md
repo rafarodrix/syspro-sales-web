@@ -26,3 +26,12 @@ node scripts/resumir-latencia-syspro.mjs < reports.jsonl
 ```
 
 O resumo lê logs JSONL autorizados e informa amostras e percentis por evento/domínio, contagens de cache e Kardex. RSS é do processo inteiro; não é o tamanho do cache. Separar arquivos de logs por cenário e versão antes de comparar, evitando misturar períodos e perfis de carga. Os benchmarks sintéticos medem processamento local, não tempos reais do ERP, DOM ou serialização final dos documentos. Não afirmar ganho real sem medidas equivalentes, sem perda de correção e com repetição suficiente.
+
+## UXF01–UXF05 — refinamentos do PR #40
+
+- UXF01: seletores comerciais, produtos e rentabilidade usam o seletor existente; aguardar leitura de preferência autenticada. Agrupar os seis KPIs em 2 colunas a partir de 360px, 1 abaixo disso, 3 no tablet e 6 em telas largas; o destaque primário conserva a marca visual e sparklines não disputam espaço com valores em células pequenas. Cabeçalhos de gráficos e diagnósticos mantêm semântica e expansão controlada.
+- UXF02: cinco destaques com uma única apresentação, cobertura indicada na margem, comparação de lucro/margem só com cobertura completa em ambos os recortes. Nenhum cálculo comercial alterado.
+- UXF03: série sem observações não renderiza eixos vazios; tabela continua disponível quando há dias consultados. Estados de indisponibilidade não são erros de transporte. Rentabilidade inclui estado da base (completa, parcial, não confirmada, indisponível) também nos arquivos.
+- UXF04: exportação de todos os grupos do Kardex junto ao conjunto de resultados, mantendo exportações individuais e sem repetir contagem no cabeçalho de grupo; ação de títulos precede faixas de vencimento; atalhos da carteira no padrão segmentado. Identidade de preferências e paginação preservadas.
+- UXF05: alvos de toque em sidebar e menu de aparência também no viewport amplo, espaçamento de rótulos e conteúdo longo, e controles de expansão associados ao conteúdo. Nenhuma mudança de tokens, paletas ou service worker; contraste e PWA real continuam no UXF06.
+- UXF06: executar todos os comandos e cenários acima no HEAD final. Assertions de comparação parcial, alternância de métrica e base de custo preparadas nesta rodada; validar visualmente os valores e exportações com o ERP.

@@ -30,6 +30,7 @@ describe("exportação analítica Visão 360",()=>{
   expect(d.reduce((s,p)=>s+(p.lucro??0),0)).toBe(resumo.lucroBruto);
   const linhas=linhasDetalhes360({empresa:"Empresa A",periodo,vendas,anteriores:null,produtos:consolidarProdutosVenda(vendas),resumo,resumoAnterior:null});
   expect(linhas.filter(l=>l[0]==="Rentabilidade diária"&&l[4]==="Lucro bruto coberto").map(l=>l[5])).toEqual([40,40,null,null]);
+  expect(linhas.filter(l=>l[0]==="Rentabilidade diária"&&l[4]==="Base de custo").map(l=>l[5])).toEqual(["Parcial","Completa","Indisponível","Indisponível"]);
   expect(linhas.filter(l=>l[0]==="Destaques"&&["Vendedor com maior faturamento","Departamento líder","Forma de pagamento predominante"].includes(l[4]))).toHaveLength(3);
  });
  it("não apresenta participação artificial quando as formas de pagamento somam zero",()=>{

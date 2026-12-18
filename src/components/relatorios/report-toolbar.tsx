@@ -17,7 +17,7 @@ export function ReportToolbar({
   const [aberto, setAberto] = useState(false);
   const painelId = useId();
   return (
-    <div className="no-print flex flex-wrap items-center justify-between gap-2">
+    <div className="no-print flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2">
       {acoes ? <div className="flex min-w-0 flex-wrap items-center gap-2">{acoes}</div> : null}
       {compactarAcoes ? <>
         <Button type="button" variant="outline" size="sm" className="min-h-11 min-w-11 sm:hidden" aria-expanded={aberto} aria-controls={painelId} onClick={()=>setAberto(v=>!v)}><Ellipsis className="size-4" aria-hidden/> Ações</Button>

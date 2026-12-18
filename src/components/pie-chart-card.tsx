@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { FeedbackState } from "@/components/feedback-state";
 import { ChartDataTable } from "@/components/analytics/chart-data-table";
 import { linkDetalheItensVendas } from "@/lib/drilldown-vendas";
 import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
@@ -104,13 +105,7 @@ export function PieChartCard({
   return (
     <Card className="border-0 shadow-none min-w-0 flex flex-col h-full">
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-base font-semibold text-foreground">
-              {titulo}
-            </CardTitle>
-          </div>
-        </div>
+        <CardTitle role="heading" aria-level={2} className="text-base font-semibold text-foreground">{titulo}</CardTitle>
         <CardDescription className="text-xs">{descricao}</CardDescription>
       </CardHeader>
 
@@ -121,7 +116,7 @@ export function PieChartCard({
               <p className="text-xs text-muted-foreground">Não há uma composição percentual válida. Valores líquidos e participações com denominador disponível permanecem no detalhe.</p>
               <div className="flex flex-wrap justify-between gap-2 text-sm font-medium"><span>Total líquido declarado</span><span className="num">{formatarValorGrafico(totalFaturamento,"moeda")}</span></div>
             </div>
-          ) : <div className="py-8 text-center text-xs text-muted-foreground">Nenhum valor declarado no período.</div>
+          ) : <FeedbackState variant="empty" title="Nenhum valor declarado no período"/>
         ) : (
           <div className={exibirRosca?"grid min-w-0 grid-cols-1 gap-2 sm:gap-4 sm:grid-cols-12 sm:items-center":"min-w-0 space-y-2"}>
             {/* Gráfico Donut Interativo (Bklit Style) */}

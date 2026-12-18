@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FeedbackState } from "@/components/feedback-state";
 import { ChartDataTable } from "@/components/analytics/chart-data-table";
 import { linkDetalheItensVendas } from "@/lib/drilldown-vendas";
 import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
@@ -39,7 +40,7 @@ export function RankingCard({
     <Card className="border-0 shadow-none min-w-0 flex flex-col h-full">
       <CardHeader className="pb-3">
         <div className="flex items-baseline justify-between gap-2">
-          <CardTitle className="text-base font-semibold text-foreground">{titulo}</CardTitle>
+          <CardTitle role="heading" aria-level={2} className="text-base font-semibold text-foreground">{titulo}</CardTitle>
           {itens.length > principais.length && <span className="text-xs text-muted-foreground">Top {principais.length}</span>}
         </div>
         <CardDescription className="text-xs">{descricao}</CardDescription>
@@ -56,10 +57,10 @@ export function RankingCard({
               const content = (
                 <div className="flex flex-col gap-1.5 p-1.5 rounded-md transition-colors hover:bg-muted/40 group/item">
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex flex-1 items-center gap-2 min-w-0">
                       <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{index + 1}</span>
                       <span
-                        className={`min-w-0 break-words font-medium ${
+                        className={`min-w-0 [overflow-wrap:anywhere] font-medium ${
                           href
                             ? "text-foreground group-hover/item:text-primary transition-colors"
                             : "text-foreground"
@@ -106,9 +107,7 @@ export function RankingCard({
             })}
           </ol>
         ) : (
-          <div className="py-8 text-center text-xs text-muted-foreground">
-            Sem dados para o período.
-          </div>
+          <FeedbackState variant="empty" title="Sem dados para o período"/>
         )}
         {itens.length > 0 && <ChartDataTable titulo={titulo} colunas={["Categoria","Valor (R$)","Participação"]} totalLinhas={itens.length} obterLinha={i=>{const item=itens[i];const href=empresaId&&drilldownParam?(detalharItens?linkDetalheItensVendas(empresaId,periodo,drilldownParam,item.nome):linkDetalheVendas(empresaId,periodo,drilldownParam,item.nome)):undefined;return {id:String(i),cells:[href?<Link href={href} prefetch={false} className="inline-flex min-h-11 items-center text-primary underline">{item.nome}</Link>:item.nome,formatarMoeda(item.total),formatarPercentual(item.percentual,1)]};}}/>}
       </CardContent>

@@ -51,3 +51,8 @@ export function analises360(vendas:VendaProduto[],anteriores:VendaProduto[]|null
  return {evolucao,waterfall,waterfallCompleto,produtos:pareto360(produtos.map(i=>({rotulo:i.produto,valor:i.faturamento,referencia:i.codigo,empresa:i.empresaNome,unidade:i.un,chave:i.chave}))),clientes:pareto360(clientes.map(i=>({rotulo:i.nome,valor:i.faturamento,empresa:i.empresaNome,referencia:[i.cidade,i.uf].filter(Boolean).join(" / "),chave:i.chave}))),sazonalidade,
  matriz:produtos.filter(p=>p.faturamento>0&&coberturaRentabilidade(p.coberturaCusto,p.faturamentoComCusto)==="complete").map(p=>({id:p.chave??p.id,rotulo:p.produto,referencia:p.codigo,empresa:p.empresaNome,unidade:p.un,receita:p.faturamento,margem:p.margemBruta})),totalProdutos:produtos.length};
 }
+
+/** Rótulo de apresentação compartilhado pelo gráfico, tabela e arquivos. */
+export function rotuloBaseRentabilidade(p: ReturnType<typeof analises360>["evolucao"][number]): string {
+ return p.receitaCoberta===null ? "Indisponível" : p.estadoCobertura==="complete" ? "Completa" : p.estadoCobertura==="partial" ? "Parcial" : "Não confirmada";
+}

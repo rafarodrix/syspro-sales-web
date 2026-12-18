@@ -7,10 +7,10 @@ import { usePresentationPreference } from "./use-presentation-preference";
 export function useDashboardPreferences(usuarioId?: string) {
   const chave = usuarioId ? "syspro:visao360:v2:" + usuarioId : null;
   const legado = usuarioId ? "syspro:visao360:v1:" + usuarioId : null;
-  const [salva, salvar] = usePresentationPreference(usuarioId, DASHBOARD_PRESENTATION_KEY, chave, legado);
+  const [salva, salvar, pronta] = usePresentationPreference(usuarioId, DASHBOARD_PRESENTATION_KEY, chave, legado);
   const valor = lerPreferenciasDashboard(salva, null);
   function atualizar(patch: Partial<PreferenciasDashboard>) {
     salvar(JSON.stringify({ ...valor, ...patch }));
   }
-  return [valor, atualizar] as const;
+  return [valor, atualizar, pronta] as const;
 }
