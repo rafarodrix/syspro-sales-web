@@ -349,11 +349,9 @@ describe("métricas de gestão (comparativo e concentração)", () => {
     }
   });
 
-  it("calcula o fator de custo uma vez por item na evolução diária e mensal", () => {
-    let chamadas = 0;
+  it("mantém paridade de CMV na evolução diária e mensal sem fator inferido", () => {
     const vendas = [vendaBase({ produto_vlr_custo_reposicao: 40, produto_vlr_total_liquido: 100 })];
-    const resultado = analiseEvolucaoVendas(vendas, undefined, () => { chamadas++; return 1; });
-    expect(chamadas).toBe(1);
+    const resultado = analiseEvolucaoVendas(vendas);
     expect(resultado.diario[0]).toMatchObject({ faturamento: 100, custoReposicao: 40, lucroBruto: 60 });
     expect(resultado.mensal[0]).toMatchObject({ faturamento: 100, custoReposicao: 40, lucroBruto: 60 });
   });
