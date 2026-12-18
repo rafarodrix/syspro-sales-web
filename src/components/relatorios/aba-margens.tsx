@@ -11,7 +11,7 @@ import { FeedbackState } from "@/components/feedback-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EstoqueProduto360 } from "./estoque-produto-360";
 import { SimuladorPreco } from "./simulador-preco";
-import { Drawer } from "@/components/ui/drawer";
+import { DetailDialog } from "@/components/ui/dialog";
 import type { Periodo } from "@/lib/periodo";
 import {
   agregarMargens,
@@ -246,7 +246,7 @@ export function AbaMargens({
           stickyFirst
           exportObservacoes="Margens calculadas exclusivamente com custo de reposição. A devolução é vinculada por ID interno do produto (não exportado); o Kardex não permite atribuir devolução a vendedor ou cliente."
           columns={[
-            { id: "produto", header: <>Produto</>, kind: "name", value: (item) => item.produto, exportValue: (item) => item.produto, cell: (item) => <button type="button" className="min-h-11 text-left break-words hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8" onClick={() => setProdutoChave(JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]))}><span className="block font-medium">{item.produto}</span><span className="block font-mono text-[length:var(--texto-xs)] text-muted-foreground">{item.codigo || "Sem código auxiliar"}</span></button> },
+            { id: "produto", header: <>Produto</>, kind: "name", value: (item) => item.produto, exportValue: (item) => item.produto, cell: (item) => <button type="button" className="min-h-11 text-left break-words hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8" aria-haspopup="dialog" onClick={evento => {evento.currentTarget.focus({preventScroll:true});setProdutoChave(JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]));}}><span className="block font-medium">{item.produto}</span><span className="block font-mono text-[length:var(--texto-xs)] text-muted-foreground">{item.codigo || "Sem código auxiliar"}</span></button> },
             { id: "empresa", header: <>Empresa</>, kind: "name", value: (item) => item.empresaNome, cell: (item) => <>{item.empresaNome}</> },
             { id: "faturamento", header: <>Venda total</>, kind: "currency", value: (item) => item.valorVendido, cell: (item) => <>{formatarMoeda(item.valorVendido)}</> },
             { id: "edv", header: <>Devoluções de venda</>, kind: "currency", value: (item) => item.valorDevolvido, cell: (item) => <>{formatarMoeda(item.valorDevolvido)}</> },
@@ -287,7 +287,7 @@ export function AbaMargens({
       <p className="text-xs text-muted-foreground">
         A devolução é relacionada pela chave interna do produto; só o código auxiliar é exibido. O Kardex não informa vínculo confiável com vendedor e nota original, então o impacto aparece por produto e empresa, sem rateio estimado.
       </p>
-      <Drawer aberto={Boolean(produtoSelecionado)} onOpenChange={aberto => { if (!aberto) setProdutoChave(null); }} titulo={produtoSelecionado?.produto ?? "Detalhes do produto"} meta={produtoSelecionado ? `Código auxiliar ${produtoSelecionado.codigo || "não informado"} · ${produtoSelecionado.empresaNome}` : undefined}>
+      <DetailDialog aberto={Boolean(produtoSelecionado)} onOpenChange={aberto => { if (!aberto) setProdutoChave(null); }} titulo={produtoSelecionado?.produto ?? "Detalhes do produto"} meta={produtoSelecionado ? `Código auxiliar ${produtoSelecionado.codigo || "não informado"} · ${produtoSelecionado.empresaNome}` : undefined}>
           {produtoSelecionado ? <div className="space-y-4 p-4 sm:p-6">
             <dl className="grid grid-cols-2 gap-3">
               {[
@@ -305,7 +305,7 @@ export function AbaMargens({
             <SimuladorPreco key={produtoChave} custoInicial={produtoSelecionado.custoReposicaoMedio ?? 0} precoInicial={produtoSelecionado.quantidadeVendida > 0 ? produtoSelecionado.valorVendido / produtoSelecionado.quantidadeVendida : 0}/>
             <p className="text-xs leading-relaxed text-muted-foreground">Margem calculada somente pelo custo de reposição. O ID interno foi usado no relacionamento com o Kardex, mas não é exibido.</p>
           </div> : null}
-      </Drawer>
+      </DetailDialog>
     </div>
     </ReportVisaoProvider>
   );

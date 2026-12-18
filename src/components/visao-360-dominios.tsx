@@ -81,7 +81,7 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,
   const entrada=resultados[d.id];
   const r=entrada?.resultado;
   const estado=individual?(entrada?.token===token(d.id)?r?.estado??"loading":"loading"):"not-applicable";
-  return {id:d.id,titulo:d.titulo,estado,linhas:estado==="ok"?[...(r?.itens??[]).map(i=>[d.titulo,i.rotulo,i.valor,[i.detalhe,r?.nota].filter(Boolean).join(" · ")] as Dominio360Snapshot["linhas"][number]),...(r?.distribuicao?.dados??[]).map(i=>[d.titulo,r?.distribuicao?.titulo+" — "+i.rotulo,r?.distribuicao?.formato==="moeda"?formatarMoeda(i.valor):n(i.valor),r?.nota??""] as Dominio360Snapshot["linhas"][number])]:[],alertas:individual&&r?.estado==="ok"?(r?.alertas??[]).map(alerta=>({...alerta,href:d.href,dominio:d.titulo})):[]};
+  return {id:d.id,titulo:d.titulo,estado,linhas:estado==="ok"?[...(r?.itens??[]).map(i=>[d.titulo,i.rotulo,i.valor,[i.detalhe,r?.nota].filter(Boolean).join(" · ")] as Dominio360Snapshot["linhas"][number]),...(r?.distribuicao?.dados??[]).map(i=>[d.titulo,r?.distribuicao?.titulo+" — "+i.rotulo,r?.distribuicao?.formato==="moeda"?formatarMoeda(i.valor):n(i.valor),r?.nota??""] as Dominio360Snapshot["linhas"][number])]:[],alertas:somenteSinais&&individual&&r?.estado==="ok"?(r?.alertas??[]).map(alerta=>({...alerta,href:d.href,dominio:d.titulo})):[]};
  });
  const snapshotJson=JSON.stringify(snapshot);
  useEffect(()=>{onSnapshot(JSON.parse(snapshotJson) as Dominio360Snapshot[])},[snapshotJson,onSnapshot]);

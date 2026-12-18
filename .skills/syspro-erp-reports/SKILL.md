@@ -152,7 +152,7 @@ Capacidades da `src/components/relatorios/report-table.tsx` — use antes de mon
 - `acoes` (controles à esquerda da barra), `acoesExtras` (ações próprias à direita, ex. `ExportDropdown` com CSV pt-BR), `showExport={false}` quando o formato de exportação é customizado;
 - `rodape={(linhas) => <TableRow>…</TableRow>}` para linha de totais — recebe o conjunto **filtrado completo**, não apenas a página;
 - `renderDetalhe={(row) => Node}` para linha expansível (usada por nota em Vendas).
-Sem `ReportProvider` (contexto do relatório) as ações de colunas/densidade não renderizam — em telas fora de `/relatorios` só a exportação aparece: comportamento esperado.
+O contexto de relatório fornece o recorte para exportação. Em telas autônomas, `controlesTabela` habilita as ações de visualização do `ReportTable`; mantenha `preferenceId` estável, independente do título. Use `detalheEm="dialog"` para detalhes extensos: diálogo central no desktop, adaptativo no celular, com foco restaurado. Não criar um painel de detalhes por relatório.
 
 **Migrados:** Compras (21 colunas + totais + export Excel próprio), Estoque (posição por produto, fila de atenção, Kardex detalhado, devoluções e transferências) e **Vendas** (notas com `renderDetalhe` abrindo os itens, `modoDetalhe` para Expandir/Recolher todas).
 Nenhuma tabela manual restante: as telas não têm mais `<Table>` próprio, paginação paralela nem ordenação por clique duplicada.
@@ -163,14 +163,9 @@ Usuário loga → seleciona CNPJ autorizado → Next identifica empresa_codigo
 → backend consulta API do Syspro → filtra por empresa_codigo → apresenta
 ```
 
-### Navegação não vem de `navigation.ts`
+### Navegação vem do catálogo central
 
-O menu lateral (`app-shell.tsx`) é **hardcoded**: existe em bloco desktop e em bloco mobile, cada um com `podeVerX` calculado por `temPermissao`. Adicionar item em `navigation.ts` **não** faz o link aparecer.
-
-Para publicar uma visão nova:
-1. adicione o item em `navigation.ts` (paleta/atalhos) **e** o `<Link>` nos dois blocos de `app-shell.tsx`;
-2. dê URL própria (`/dashboard?visao=fornecedores`) em vez de só estado interno — link de menu para a mesma rota não remonta o componente;
-3. no componente, sincronize estado com `useSearchParams` e escreva a URL no clique (`router.replace`), senão o botão do menu navega mas a tela não troca.
+O AppShell utiliza o catálogo de `src/lib/navigation.ts` para organizar navegação desktop/mobile e busca de comandos. Não copiar links ou permissões entre superfícies. Cada nova página deve ter rota canônica, permissão correspondente no servidor e preservar empresa/período quando aplicável. A Central de Oportunidades (`/oportunidades`) é a superfície exclusiva da carteira; o Dashboard mantém indicadores executivos sem duplicar seus sinais.
 
 ### Aba que depende de campo novo do SysproServer
 

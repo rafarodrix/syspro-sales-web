@@ -150,7 +150,58 @@ function DialogDescription({
   )
 }
 
+/**
+ * Apresentação única para consultar detalhes de registros.
+ * Centro no desktop; folha inferior adaptativa no celular (Core).
+ * Usa a mesma infraestrutura modal/portal de DialogContent.
+ */
+function DetailDialog({
+  aberto, onOpenChange, titulo, meta, children, largura = "ampla",
+}: {
+  aberto: boolean;
+  onOpenChange: (aberto: boolean) => void;
+  titulo: React.ReactNode;
+  meta?: React.ReactNode;
+  children: React.ReactNode;
+  largura?: "compacta" | "ampla";
+}) {
+  const focoAnterior = React.useRef<HTMLElement | null>(null);
+  const tituloRef = React.useRef<HTMLHeadingElement>(null);
+  return (
+    <Dialog open={aberto} onOpenChange={onOpenChange}>
+      <DialogContent
+        data-detail-dialog=""
+        initialFocus={() => {
+          const ativo = document.activeElement;
+          focoAnterior.current = ativo instanceof HTMLElement ? ativo : null;
+          return tituloRef.current ?? true;
+        }}
+        finalFocus={() => {
+          const alvo = focoAnterior.current;
+          return alvo?.isConnected && !alvo.matches(":disabled") ? alvo : true;
+        }}
+        className={cn(
+          "flex min-h-0 min-w-0 flex-col gap-0 overflow-hidden bg-card p-0 text-card-foreground motion-reduce:animate-none",
+          "max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:max-h-[calc(100dvh_-_env(safe-area-inset-top)_-_0.5rem)] max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)] max-sm:pl-[env(safe-area-inset-left)] max-sm:pr-[env(safe-area-inset-right)]",
+          "sm:w-[calc(100%_-_2rem)]",
+          largura === "compacta" ? "sm:max-w-xl" : "sm:max-w-4xl",
+        )}
+      >
+        <DialogHeader className="shrink-0 gap-1 border-b border-border px-4 py-3 pr-14 sm:px-5 sm:pr-12 any-pointer-coarse:pr-14">
+          <DialogTitle ref={tituloRef} tabIndex={-1} className="break-words outline-none">{titulo}</DialogTitle>
+          {meta ? <DialogDescription className="text-xs">{meta}</DialogDescription> : null}
+        </DialogHeader>
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain scroll-pb-6 [scrollbar-gutter:stable]">
+          {children}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+
 export {
+  DetailDialog,
   Dialog,
   DialogClose,
   DialogContent,

@@ -328,7 +328,7 @@ export function AbaFornecedores({
                   { rotulo: "Venda líquida", valor: formatarMoeda(lista.reduce((t, l) => t + l.valorLiquido, 0)) },
                 ],
               })}
-              detalheEm="drawer"
+              detalheEm="dialog"
               tituloDetalhe={(linha) => linha.fornecedor}
               metaDetalhe={(linha) =>
                 `${formatarNumero(linha.skus, 0)} SKUs · ${formatarNumero(linha.clientes, 0)} clientes · classe ${linha.classe}`

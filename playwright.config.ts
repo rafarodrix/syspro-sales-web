@@ -42,7 +42,7 @@ export default defineConfig({
     },
     {
       name: "mobile",
-      testMatch: /mobile\.spec\.ts/,
+      testMatch: [/mobile\.spec\.ts/, /detalhe-registro\.spec\.ts/],
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },

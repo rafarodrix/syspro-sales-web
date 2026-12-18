@@ -93,7 +93,6 @@ export function linhasDetalhes360(c:ContextoDetalhes360):LinhaDetalhe360[]{
  const destaques=calcularDestaques(vendas,resumo);
  if(destaques.melhorDia){add("Destaques",destaques.melhorDia.data,"Melhor dia — faturamento",destaques.melhorDia.total,"BRL");add("Destaques",destaques.melhorDia.data,"Documentos",destaques.melhorDia.pedidos,"documentos");}
  if(destaques.maiorVenda)add("Destaques",destaques.maiorVenda.cliente,"Maior documento faturado",destaques.maiorVenda.total,"BRL",empresa,destaques.maiorVenda.numero);
- if(destaques.topVendedor){add("Destaques",destaques.topVendedor.nome,"Melhor vendedor",destaques.topVendedor.total,"BRL");add("Destaques",destaques.topVendedor.nome,"Participação",destaques.topVendedor.percentual,"%");}
  for(const [painel,itens] of [["Departamentos",resumo.porDepartamento],["Vendedores",resumo.porVendedor],["Formas de pagamento",resumo.porFormaPagamento]] as const){
    for(const i of itens){add(painel,i.nome,"Faturamento",i.total,"BRL");add(painel,i.nome,"Participação",i.percentual,"%");}
  }

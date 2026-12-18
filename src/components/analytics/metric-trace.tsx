@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Info } from "lucide-react";
-import { Drawer } from "@/components/ui/drawer";
+import { DetailDialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { METRICAS, type Observacao, type RastreabilidadeIndicador } from "@/lib/analytics-contract";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
@@ -19,10 +19,10 @@ export function MetricTrace({ titulo, dados }: { titulo: string; dados: Rastreab
   const [aberto, setAberto] = useState(false);
   const metrica = METRICAS[dados.metricId];
   return <>
-    <Button type="button" variant="ghost" size="icon-sm" className="size-11 shrink-0 sm:size-8" aria-label={`Como calculamos: ${titulo}`} onClick={()=>setAberto(true)}>
+    <Button type="button" variant="ghost" size="icon-sm" className="size-11 shrink-0 sm:size-8" aria-label={`Como calculamos: ${titulo}`} aria-haspopup="dialog" onClick={evento=>{evento.currentTarget.focus({preventScroll:true});setAberto(true);}}>
       <Info className="size-4" aria-hidden />
     </Button>
-    <Drawer aberto={aberto} onOpenChange={setAberto} titulo={`Como calculamos: ${titulo}`} meta={dados.contexto.empresaNome}>
+    <DetailDialog largura="compacta" aberto={aberto} onOpenChange={setAberto} titulo={`Como calculamos: ${titulo}`} meta={dados.contexto.empresaNome}>
       <div className="space-y-4 p-4">
         <div><p className="text-xs text-muted-foreground">Valor observado</p><p className="num text-xl font-semibold">{exibir(dados.observation, metrica.unit)}</p></div>
         <dl className="space-y-3 text-sm">
@@ -37,6 +37,6 @@ export function MetricTrace({ titulo, dados }: { titulo: string; dados: Rastreab
         </dl>
         {dados.href && <Link href={dados.href} prefetch={false} className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4" onClick={()=>setAberto(false)}>Conferir documentos de venda</Link>}
       </div>
-    </Drawer>
+    </DetailDialog>
   </>;
 }

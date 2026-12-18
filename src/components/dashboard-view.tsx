@@ -55,12 +55,12 @@ import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Drawer } from "@/components/ui/drawer";
+import { DetailDialog } from "@/components/ui/dialog";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { ComparacaoPeriodo } from "@/components/relatorios/comparacao-periodo";
-import { DashboardAlerts } from "@/components/dashboard-alerts";
 import { OportunidadesView } from "@/components/oportunidades-view";
 import { FiltroRelatorio } from "@/components/relatorios/filtro-relatorio";
 import { oportunidadeRecuperacao } from "@/lib/oportunidades-clientes";
@@ -122,6 +122,7 @@ export function DashboardView({
   usuarioId360,
   carregarComparacaoInicial = false,
 }: Props) {
+  const central = pagina === "oportunidades";
   const queryClient = useQueryClient();
   const empresaId = resolverEmpresaSelecionada(empresaInicial, empresas);
 
@@ -276,14 +277,14 @@ export function DashboardView({
   const rankingPorEmpresa = useMemo(() => analiseEmpresas(vendas), [vendas]);
 
   const alertasGerenciais = useMemo(
-    () => gerarAlertasGerenciais(
+    () => central && !loading && !erro && acessos360.relatorios ? gerarAlertasGerenciais(
       vendas,
       comparacaoDisponivel ? vendasAnteriores : [],
       Number.POSITIVE_INFINITY,
       comparacaoDisponivel,
       { produtos: produtosConsolidados, resumo, faturamentoAtual: resumo.faturamento, faturamentoAnterior: comparacaoDisponivel ? resumoAnterior?.faturamento : undefined },
-    ),
-    [vendas, vendasAnteriores, comparacaoDisponivel, produtosConsolidados, resumo, resumoAnterior],
+    ) : [],
+    [central, loading, erro, acessos360.relatorios, vendas, vendasAnteriores, comparacaoDisponivel, produtosConsolidados, resumo, resumoAnterior],
   );
 
   const periodoAnteriorFormatado = useMemo(() => {
@@ -447,21 +448,19 @@ export function DashboardView({
   const quantidadeEmpresas=empresaId==="todas"?empresas.length:empresaId.includes(",")?empresaId.split(",").length:empresaId?1:0;
   const nomeEmpresa=empresaId==="todas"?`Todas as empresas (${empresas.length})`:empresaId.includes(",")?`Consolidado (${quantidadeEmpresas} empresas)`:empresaAtual?.razaoSocial??"Empresa selecionada";
   const contextoKpi = {empresaId, empresaNome: nomeEmpresa, periodo: periodoConsultado};
-  const recuperacao = !loading && !erro && acessos360.relatorios && empresaId !== "todas" && !empresaId.includes(",") ? oportunidadeRecuperacao(vendas,vendasAnteriores,periodoConsultado,periodoAnterior,comparacaoDisponivel) : null;
-  const alertas360:Alerta360[]=[
+  const recuperacao = central && !loading && !erro && acessos360.relatorios && empresaId !== "todas" && !empresaId.includes(",") ? oportunidadeRecuperacao(vendas,vendasAnteriores,periodoConsultado,periodoAnterior,comparacaoDisponivel) : null;
+  const alertas360:Alerta360[]=central?[
     ...(recuperacao ? [{...recuperacao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:"clientes",periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})}] : []),
     ...(!loading&&!erro&&acessos360.relatorios?alertasGerenciais.map(a=>({id:"comercial-"+a.id,titulo:a.titulo,detalhe:a.detalhe,nivel:a.nivel,natureza:a.natureza,prioridade:a.prioridade,score:a.score,impacto:a.impacto,tipoImpacto:a.tipoImpacto,evidencias:a.evidencias,totalEvidencias:a.totalEvidencias,acao:a.acao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:a.relatorio,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})})):[]),
     ...(!loading?snapshot360.flatMap(d=>d.alertas):[])
-  ];
+  ]:[];
   const dominiosEsperados=Number(acessos360.compras)+Number(acessos360.entregas)+2*Number(acessos360.financeiro);
   const pendentes360=Math.max(0,dominiosEsperados-snapshot360.length)+snapshot360.filter(d=>d.estado==="loading").length;
   const indisponiveis360=snapshot360.filter(d=>d.estado==="error").length+(erro?1:0);
-  const central=pagina==="oportunidades";
   const escopoOportunidades={empresaId,periodo:periodoConsultado,anterior:comparacaoDisponivel?periodoAnterior:undefined};
-  const hrefOportunidades="/oportunidades?"+new URLSearchParams({empresa:empresaId,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})});
   const executivoPendente=consultando||comparando||!!falhaAtualizacao||pendentes360>0||!empresaId;
   const snapshotExportacao=useMemo(()=>({vendas,vendasAnteriores,snapshot360,comparacaoDisponivel}),[vendas,vendasAnteriores,snapshot360,comparacaoDisponivel]);
-  function linhasExecutivas(){return linhasExecutivas360({empresa:nomeEmpresa,periodo:periodoConsultado,comparacao:periodoAnterior,resumo:erro?null:resumo,anterior:resumoAnterior,dominios:snapshot360,alertas:alertas360});}
+  function linhasExecutivas(){return linhasExecutivas360({empresa:nomeEmpresa,periodo:periodoConsultado,comparacao:periodoAnterior,resumo:erro?null:resumo,anterior:resumoAnterior,dominios:snapshot360});}
   async function prepararExecutivo(formato:"csv"|"xlsx"){
     if(executivoPendente)return;
     const linhas=linhasExecutivas();
@@ -552,13 +551,11 @@ export function DashboardView({
           }}>{consultando ? "Consultando..." : "Aplicar filtros"}</Button>
         </div>
       </Drawer>
-      {!central&&<Drawer aberto={preferenciasAbertas} onOpenChange={setPreferenciasAbertas} titulo="Preferências do dashboard"><div className="space-y-4 p-4">
-        <div><FiltroRelatorio rotulo="Métrica da evolução" valor={metrica} onChange={v=>setMetrica(v as MetricaDeVendas)} opcoes={[{valor:"faturamento",rotulo:"Faturamento"},{valor:"notas",rotulo:"Documentos faturados"},{valor:"ticket",rotulo:"Ticket médio"}]}/></div>
-        <div><FiltroRelatorio rotulo="Métrica dos produtos" valor={metricaTopProdutos} onChange={v=>setMetricaTopProdutos(v as "faturamento"|"lucro")} opcoes={[{valor:"faturamento",rotulo:"Faturamento"},{valor:"lucro",rotulo:"Lucro bruto"}]}/></div>
+      {!central&&<DetailDialog largura="compacta" aberto={preferenciasAbertas} onOpenChange={setPreferenciasAbertas} titulo="Preferências do dashboard"><div className="space-y-4 p-4">
         <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={preferencias.mostrarRankings} onChange={e=>atualizarPreferencias({mostrarRankings:e.target.checked})}/> Exibir rankings e distribuições comerciais</label>
         <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={avancadoEfetivo} onChange={e=>atualizarPreferencias({diagnosticoAberto:e.target.checked})}/> Expandir diagnóstico avançado</label>
         <div className="flex flex-wrap justify-between gap-2"><Button variant="outline" onClick={()=>atualizarPreferencias(PREFERENCIAS_DASHBOARD_PADRAO)}>Restaurar padrão</Button><Button onClick={()=>setPreferenciasAbertas(false)}>Concluir</Button></div>
-      </div></Drawer>}
+      </div></DetailDialog>}
       {revalidando&&<p role="status" className="text-xs text-muted-foreground">Atualizando o recorte aplicado. Os resultados anteriores permanecem visíveis até a nova consulta.</p>}
       {falhaAtualizacao&&<div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-atencao">Não foi possível atualizar: {falhaAtualizacao}. Exibindo a última consulta concluída.<Button variant="outline" size="sm" onClick={()=>void consultar()}>Tentar novamente</Button></div>}
       {comparando ? <p role="status" className="text-xs text-muted-foreground">Carregando comparativo…</p> : null}
@@ -704,7 +701,6 @@ export function DashboardView({
         )}
       </section>}
 
-      {!loading && (dominiosEsperados>0||acessos360.relatorios)&&<DashboardAlerts href={hrefOportunidades} alertas={alertas360} pendentes={pendentes360} indisponiveis={indisponiveis360}/> }
 
       {/* Mini-Indicadores de Eficiência Comercial & Operacional */}
       {!loading && !erro && vendas.length > 0 && (
@@ -747,7 +743,7 @@ export function DashboardView({
                   type="button"
                   onClick={() => setMetrica(m.id as MetricaDeVendas)}
                   aria-pressed={metrica === m.id}
-                  className={`min-h-11 flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer sm:min-h-8 ${
+                  className={`min-h-11 flex-1 rounded-md px-2 py-1 text-xs font-medium motion-safe:transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring sm:min-h-8 any-pointer-coarse:min-h-11 ${
                     metrica === m.id
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
@@ -822,26 +818,7 @@ export function DashboardView({
               </div>
             ) : null}
 
-            {destaques.topVendedor ? (
-              <div className="px-3 py-2.5">
-                <span className="text-[length:var(--texto-xs)] font-bold uppercase tracking-wider text-muted-foreground">
-                  Melhor vendedor
-                </span>
-                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
-                  <span className="min-w-0 flex-1 break-words font-medium text-foreground text-xs">
-                    {destaques.topVendedor.nome}
-                  </span>
-                  <span className="num font-semibold text-foreground text-sm">
-                    {formatarMoeda(destaques.topVendedor.total)}
-                  </span>
-                </div>
-                <span className="text-[length:var(--texto-xs)] text-muted-foreground">
-                  {formatarPercentual(destaques.topVendedor.percentual, 1)} do faturamento
-                </span>
-              </div>
-            ) : null}
-
-            {!destaques.melhorDia && !destaques.maiorVenda && !destaques.topVendedor && (
+            {!destaques.melhorDia && !destaques.maiorVenda && (
               <div className="py-8 text-center text-xs text-muted-foreground">
                 Sem destaques para o período.
               </div>

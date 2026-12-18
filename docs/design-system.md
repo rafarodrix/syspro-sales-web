@@ -6,7 +6,7 @@ Engineering Core (engineering-quality e analytics-reporting) define a arquitetur
 
 Documento oficial de UI/UX do **SysproERP Reports**. Referência de **arquitetura visual**: Engineering Core; Brivel ERP (antigo AutoCar) como referência histórica, não fonte de CSS. **Identidade visual: Syspro** — copiamos padrões e disciplina, não cores nem CSS.
 
-> Regra de ouro: este documento manda. Componente novo que divergir daqui precisa atualizar este arquivo primeiro.
+> Regra de ouro: o Engineering Core governa os padrões transversais; este documento descreve a aplicação local. Divergências devem ser resolvidas explicitamente, não por duplicação de contratos.
 
 ---
 
@@ -16,7 +16,7 @@ Documento oficial de UI/UX do **SysproERP Reports**. Referência de **arquitetur
 2. **Um componente por papel.** Existe *uma* forma de mostrar métrica, *uma* de mostrar tabela, *uma* de filtrar. Variação é prop, não cópia.
 3. **Número alinhado é número legível.** Toda coluna numérica usa `tabular-nums` (classe `.num`), alinhada à direita.
 4. **Contexto sempre visível.** Empresa + período consultado aparecem juntos e permanecem ao rolar.
-5. **Detalhe não empurra conteúdo.** Detalhamento abre em drawer/painel lateral ou em linha expansível *fixa à esquerda*; nunca esconde a ação na última coluna.
+5. **Detalhe não empurra conteúdo.** Consultas de detalhes extensos usam `DetailDialog` centralizado no desktop e folha inferior adaptativa no celular. Expansão inline fica reservada a detalhes simples explicitamente configurados. Ações de abertura devem ter nome acessível e restaurar o foco.
 6. **Sem KPI duplicado.** Se a página já mostra Faturamento/Pedidos/Ticket/Margem, a aba não repete.
 7. **Gráfico só responde pergunta de negócio.** Relatório é tabular; gráfico vive em dashboard.
 8. **Cor nunca é o único sinal.** Tendência tem seta/sinal além da cor (acessibilidade).
@@ -76,7 +76,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 | Métrica de destaque | `analytics/action-metric-card.tsx` | Só dashboard |
 | Faixa de resumo de relatório | `relatorios/report-toolbar.tsx` (`ReportMetricStrip`) | Padrão oficial |
 | Alternância de visão | `relatorios/report-view-toggle.tsx` | Padrão oficial |
-| Detalhe de registro | `renderDetalhe` do `ReportTable` (chevron à esquerda) | Padrão oficial; drawer é evolução (UX09) |
+| Detalhe de registro | `renderDetalhe` do `ReportTable` (chevron à esquerda) | `detalheEm="dialog"` para consultas extensas; inline para detalhes simples |
 | Estado vazio/erro | `feedback-state.tsx` | Padrão oficial |
 | Carregamento | `ui/skeleton.tsx` | Usar por bloco, nunca spinner de página |
 | Exportação | `export-dropdown.tsx` (+ `ExportExtra`) | Padrão oficial — nada de botão solto |
@@ -236,9 +236,9 @@ Medido em 2026-11-26 sobre `src/` (215 arquivos TS/TSX, 82 componentes):
 | UX04 | Componentes compartilhados (`PageHeader`, `SearchToolbar`, `FiltrosPopover`) | P0 | ✅ base criada |
 | UX05 | Motor visual de tabelas | P0 | ✅ `ReportTable` (15 telas) — colunas essenciais ainda opcionais |
 | UX06 | Motor de filtros (`SearchToolbar` + popover + chips) | P0 | ✅ base completa em Vendas |
-| UX07 | **Relatório piloto: Vendas** | P0 | em andamento — cabeçalho, consulta, filtros e chips prontos; drawer de NF e `NumericCell` pendentes |
+| UX07 | **Relatório piloto: Vendas** | P0 | em andamento — cabeçalho, consulta, filtros e chips prontos; histórico: drawer de NF substituído por diálogo central; revisar `NumericCell` |
 | UX08 | Indicadores e dashboards | P1 | ⏳ |
-| UX09 | Gráficos e drill-down (drawer de contexto) | P1 | ⏳ |
+| UX09 | Gráficos e drill-down (diálogo contextual) | P1 | ⏳ |
 | UX10 | Loading, erro e vazio padronizados | P1 | parcial (`FeedbackState`) |
 | UX11 | Responsividade e acessibilidade | P1 | ⏳ |
 | UX12 | Performance de interface (cache, skeleton por bloco) | P1 | parcial (`useConsulta`) |
@@ -250,7 +250,7 @@ Medido em 2026-11-26 sobre `src/` (215 arquivos TS/TSX, 82 componentes):
 1. `PageHeader` compacto: título + empresa + período + `Consultar` em **uma linha**.
 2. Filtros em `SearchToolbar`: busca + chips, sem card de consulta gigante.
 3. Tabela com **8 colunas essenciais**; resto em *Colunas*.
-4. Detalhe da NF em drawer lateral (não expandir linha).
+4. Detalhe da NF em `DetailDialog` (não expandir linha).
 5. Estados: skeleton por bloco, vazio com próxima ação, erro com retry.
 6. Critério de aceite: cabeçalho ≤ 120 px, tabela sem rolagem horizontal em 1440 px, exportações idênticas em conteúdo.
 
@@ -274,7 +274,8 @@ O CSS global é a referência executável dos valores de tokens; não copiar val
 ## Web-first e troca de contexto
 
 - AppShell: sidebar desktop, navegação inferior mobile, Menu Mais via Drawer e catálogo central de navegação. Links analíticos não antecipam consultas pesadas.
-- Drawer: painel lateral no desktop e gaveta inferior no celular; reutilizar Base UI Dialog, preservar foco e áreas seguras. Controles primários por toque de 44px.
+- DetailDialog: detalhes somente de consulta, central no desktop e adaptativo na base no celular; corpo rolável, título e fechamento fixos, Escape e retorno do foco.
+- Drawer: painel lateral para edição, navegação e filtros no desktop e gaveta inferior no celular; reutilizar Base UI Dialog, preservar foco e áreas seguras. Controles primários por toque de 44px.
 - Dashboard: faturamento prioritário, valores e unidades separados, filtros explícitos em gaveta mobile; não duplicar métricas ou bordas decorativas.
 - Tokens de domínio em globals.css são distintos de sucesso/erro/alerta. Sua aplicação e contraste real ainda precisam de homologação.
 - EmpresaNavSelect: busca, seleção simples/múltipla, feedback de transição, persistência do contexto confirmado. O cliente recebe apenas id, cnpj e razaoSocial; credenciais ficam no servidor.

@@ -341,7 +341,7 @@ export function AbaCurvaABC({
                   </span>
                 </div>
               )}
-              detalheEm="drawer"
+              detalheEm="dialog"
               detalhePrimeiraColuna
               tituloDetalhe={item => [item.fornecedor,item.empresaNome].filter(Boolean).join(" · ")}
               modoDetalhe="fechado"

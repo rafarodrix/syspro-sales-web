@@ -4,7 +4,7 @@ import { Fragment, isValidElement, useEffect, useMemo, useRef, useState, type Re
 import { useTable, type RowData, functionalUpdate } from "@tanstack/react-table";
 import { reportFeatures, reportColumnDefs, type ReportValueColumn } from "@/lib/report-table-model";
 import { createPortal } from "react-dom";
-import { ChevronDown, LayoutList, Table2 } from "lucide-react";
+import { ChevronDown, ArrowUpRight, LayoutList, Table2 } from "lucide-react";
 import {
   TableBody,
   TableCell,
@@ -20,7 +20,7 @@ import { authClient } from "@/lib/auth-client";
 import { useTablePreferences } from "@/hooks/use-table-preferences";
 import { chavesPreferenciaTabela } from "@/lib/table-preference-identity";
 import { cn } from "@/lib/utils";
-import { Drawer } from "@/components/ui/drawer";
+import { DetailDialog } from "@/components/ui/dialog";
 import { ExportarVisao } from "./exportar-visao";
 import { useReportContext } from "./report-context";
 import { ReportToolbar } from "./report-toolbar";
@@ -136,11 +136,11 @@ export function ReportTable<T extends RowData>({
   modoDetalhe?: "aberto" | "fechado";
   /** Coloca o botão de detalhe na primeira coluna (sempre visível) em vez da última. */
   detalhePrimeiraColuna?: boolean;
-  /** Onde o detalhe aparece: expandindo a linha (padrão) ou em drawer lateral. */
-  detalheEm?: "linha" | "drawer";
-  /** Título do drawer de detalhe. */
+  /** Onde o detalhe aparece: expansão da linha (padrão) ou diálogo central adaptativo. */
+  detalheEm?: "linha" | "dialog";
+  /** Título do diálogo de detalhe. */
   tituloDetalhe?: (row: T) => React.ReactNode;
-  /** Linha de contexto sob o título do drawer. */
+  /** Linha de contexto sob o título do diálogo. */
   metaDetalhe?: (row: T) => React.ReactNode;
   /** Opt-in: células da tabela devem ser adequadas à leitura em lista. */
   listaDisponivel?: boolean;
@@ -152,7 +152,7 @@ export function ReportTable<T extends RowData>({
   const { data: session } = authClient.useSession();
   const usuarioId = session?.user.id;
   const [detalhesAbertos, setDetalhesAbertos] = useState<Record<string, boolean>>({});
-  const [chaveDrawer, setChaveDrawer] = useState<string | null>(null);
+  const [selecaoDetalhe, setSelecaoDetalhe] = useState<{chave:string;identidade:string} | null>(null);
   const [page, setPage] = useState(1);
   const [arraste, setArraste] = useState<{ identidade: string; id: string; largura: number } | null>(null);
   const gesto = useRef<{ identidade: string; id: string; ponteiro: number; x: number; largura: number } | null>(null);
@@ -176,7 +176,7 @@ export function ReportTable<T extends RowData>({
   useEffect(() => {
     let vigente = true;
     queueMicrotask(() => {
-      if (vigente) { setPage(1); setChaveDrawer(null); setDetalhesAbertos({}); }
+      if (vigente) { setPage(1); setSelecaoDetalhe(null); setDetalhesAbertos({}); }
     });
     return () => { vigente = false; };
   }, [identidadePreferencia, chaveCarregada]);
@@ -225,6 +225,8 @@ export function ReportTable<T extends RowData>({
   });
   const visibleColumns = selecionadas.length ? selecionadas : columns;
   const preferenciasProntas = preferencias.pronto;
+  const colunaOrdenacao = sort ? columns.find(c => c.id === sort.id && c.value) : undefined;
+  const ordenacaoOculta = colunaOrdenacao && !visibleColumns.some(c => c.id === colunaOrdenacao.id);
   function larguraColuna(id: string) {
     if (!preferenciasProntas) return undefined;
     return arraste?.identidade === identidadePreferencia && arraste.id === id ? arraste.largura : larguras[id];
@@ -248,7 +250,20 @@ export function ReportTable<T extends RowData>({
   const safePage = recorte.pagina;
   const modeloPagina = table.getRowModel();
   const rows = modeloPagina.rows;
-  const linhaDrawer = chaveDrawer === null ? undefined : rows.find(row => rowKey(row.original,row.index) === chaveDrawer)?.original;
+  const identidadeDetalhe = JSON.stringify([identidadePreferencia, report?.contexto.empresaNome, report?.contexto.cnpj, report?.contexto.periodo, report?.contexto.periodoComparacao, modoLista]);
+  const linhaDetalhe = selecaoDetalhe && selecaoDetalhe.identidade === identidadeDetalhe
+    ? rows.find(row => rowKey(row.original,row.index) === selecaoDetalhe.chave)?.original
+    : undefined;
+  useEffect(() => {
+    if (!selecaoDetalhe || linhaDetalhe !== undefined) return;
+    let vigente = true;
+    queueMicrotask(() => { if (vigente) setSelecaoDetalhe(atual => atual === selecaoDetalhe ? null : atual); });
+    return () => { vigente = false; };
+  }, [linhaDetalhe, selecaoDetalhe]);
+  function abrirDetalhe(chave:string, acionador?:HTMLElement|null) {
+    acionador?.focus({preventScroll:true});
+    setSelecaoDetalhe({chave,identidade:identidadeDetalhe});
+  }
   function classes(
     column: ReportColumn<T>,
     index: number,
@@ -272,8 +287,8 @@ export function ReportTable<T extends RowData>({
       stickyFirst &&
         index === 0 &&
         (header
-          ? `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8" : "sm:left-0"} z-20 bg-superficie-baixa border-r border-linha`
-          : `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8" : "sm:left-0"} z-10 bg-background border-r border-linha`),
+          ? `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8 sm:any-pointer-coarse:left-[3.25rem]" : "sm:left-0"} z-20 bg-superficie-baixa border-r border-linha`
+          : `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8 sm:any-pointer-coarse:left-[3.25rem]" : "sm:left-0"} z-10 bg-background border-r border-linha`),
     );
   }
   return (
@@ -281,7 +296,7 @@ export function ReportTable<T extends RowData>({
       {caption && !barra && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
       {temBarra && (() => { const conteudo = (
         <ReportToolbar acoes={acoes} compactarAcoes>
-          {listaDisponivel && <Button type="button" variant="outline" size="sm" className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9" aria-label={modoLista ? "Visualizar tabela" : "Visualizar lista"} title={modoLista ? "Visualizar tabela" : "Visualizar lista"} disabled={!preferenciasProntas} onClick={() => { preferencias.atualizar("modoVisualizacao", modoLista ? "tabela" : "lista"); setChaveDrawer(null); }}>
+          {listaDisponivel && <Button type="button" variant="outline" size="sm" className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9" aria-label={modoLista ? "Visualizar tabela" : "Visualizar lista"} title={modoLista ? "Visualizar tabela" : "Visualizar lista"} disabled={!preferenciasProntas} onClick={() => { preferencias.atualizar("modoVisualizacao", modoLista ? "tabela" : "lista"); setSelecaoDetalhe(null); }}>
             {modoLista ? <Table2 className="size-4" aria-hidden /> : <LayoutList className="size-4" aria-hidden />}
             <span className="hidden sm:inline">{modoLista ? "Tabela" : "Lista"}</span>
           </Button>}
@@ -313,14 +328,15 @@ export function ReportTable<T extends RowData>({
           {preferencias.status !== "salvando" && <Button type="button" variant="ghost" size="sm" onClick={preferencias.tentarNovamente}>{preferencias.status === "conflito" ? "Recarregar e descartar alterações locais" : "Tentar novamente"}</Button>}
         </div>
       )}
-      {sort && !visibleColumns.some(c => c.id === sort.id) && <div className="no-print flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>Ordenado por coluna oculta: {headerText(columns.find(c=>c.id===sort.id)?.header)} · {sort.descending ? "decrescente" : "crescente"}</span><Button type="button" variant="ghost" size="sm" disabled={!preferenciasProntas} onClick={()=>setSort(null)}>Limpar ordenação</Button></div>}
+      {sort && ordenacaoOculta && <div className="no-print flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span role="status">Ordenado por coluna oculta: {headerText(colunaOrdenacao?.header)} · {sort.descending ? "decrescente" : "crescente"}</span><Button type="button" variant="ghost" size="sm" disabled={!preferenciasProntas} onClick={()=>setSort(null)}>Limpar ordenação</Button></div>}
       {listaDisponivel && modoLista && <section aria-label={caption ?? `Lista de ${label}`} className="min-w-0">
         <div className="no-print flex flex-wrap items-center gap-2 pb-2">
-          <select disabled={!preferenciasProntas} aria-label="Ordenar lista por" className="min-h-11 min-w-0 max-w-full rounded-md border bg-background px-2 text-base sm:text-sm" value={sort && visibleColumns.some(c => c.id === sort.id && c.value) ? sort.id : ""} onChange={e => {setSort(e.target.value ? {id:e.target.value,descending:false} : null);}}>
+          <select disabled={!preferenciasProntas} aria-label="Ordenar lista por" className="min-h-11 min-w-0 max-w-full rounded-md border bg-background px-2 text-base sm:text-sm" value={colunaOrdenacao?.id ?? ""} onChange={e => {setSort(e.target.value ? {id:e.target.value,descending:false} : null);}}>
             <option value="">Ordem padrão</option>
+            {ordenacaoOculta && colunaOrdenacao && <option value={colunaOrdenacao.id}>{headerText(colunaOrdenacao.header)} (oculta)</option>}
             {visibleColumns.filter(c => c.value).map(c => <option key={c.id} value={c.id}>{headerText(c.header)}</option>)}
           </select>
-          {sort && visibleColumns.some(c => c.id === sort.id && c.value) && <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => {setSort({...sort,descending:!sort.descending});}}>{sort.descending ? "Decrescente" : "Crescente"}</Button>}
+          {sort && colunaOrdenacao && <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => {setSort({...sort,descending:!sort.descending});}}>{sort.descending ? "Decrescente" : "Crescente"}</Button>}
         </div>
         {rows.length ? <ul className="divide-y divide-linha">{rows.map((registro,rowIndex) => {
           const row = registro.original;
@@ -332,7 +348,7 @@ export function ReportTable<T extends RowData>({
                 <dd className="min-w-0 text-right [overflow-wrap:anywhere]">{column.cell(row,rowIndex)}</dd>
               </div>)}
             </dl>
-            {renderDetalhe && <Button type="button" variant="ghost" size="sm" className="no-print mt-1 min-h-11" aria-haspopup="dialog" onClick={() => setChaveDrawer(chave)}>Abrir detalhe</Button>}
+            {renderDetalhe && <Button type="button" variant="ghost" size="sm" className="no-print mt-1 min-h-11" aria-haspopup="dialog" data-detail-trigger="" onClick={evento => abrirDetalhe(chave,evento.currentTarget)}>Abrir detalhe</Button>}
           </li>;
         })}</ul> : <FeedbackState variant="empty" title="Nenhum resultado" description="Ajuste os filtros." compact />}
       </section>}
@@ -344,7 +360,7 @@ export function ReportTable<T extends RowData>({
             {renderDetalhe && detalhePrimeiraColuna ? (
               <TableHead
                 scope="col"
-                className={cn("w-12 px-1 sm:w-8", stickyFirst && "sticky left-0 z-20 bg-superficie-baixa")}
+                className={cn("w-12 px-1 sm:w-8 sm:any-pointer-coarse:w-[3.25rem]", stickyFirst && "sticky left-0 z-20 bg-superficie-baixa")}
                 aria-label="Detalhe"
               />
             ) : null}
@@ -442,7 +458,7 @@ export function ReportTable<T extends RowData>({
                 )}
               </TableHead>
             ))}
-            {renderDetalhe && !detalhePrimeiraColuna ? <TableHead scope="col" aria-label="Detalhe" className="w-12 px-1 sm:w-8" /> : null}
+            {renderDetalhe && !detalhePrimeiraColuna ? <TableHead scope="col" aria-label="Detalhe" className="w-12 px-1 sm:w-8 sm:any-pointer-coarse:w-[3.25rem]" /> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -451,35 +467,36 @@ export function ReportTable<T extends RowData>({
               const row = registro.original;
               const chave = rowKey(row, registro.index);
               const aberta = Object.hasOwn(detalhesAbertos, chave) ? detalhesAbertos[chave] : modoDetalhe === "aberto";
-              const emDrawer = detalheEm === "drawer";
-              const abrir = () => (emDrawer ? setChaveDrawer(chave) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !(Object.hasOwn(atual, chave) ? atual[chave] : modoDetalhe === "aberto") })));
+              const emDialog = detalheEm === "dialog";
+              const abrir = (acionador?:HTMLElement|null) => (emDialog ? abrirDetalhe(chave,acionador) : setDetalhesAbertos((atual) => ({ ...atual, [chave]: !(Object.hasOwn(atual, chave) ? atual[chave] : modoDetalhe === "aberto") })));
               return (
               <Fragment key={chave}>
               <TableRow
-                className={emDrawer && renderDetalhe ? "cursor-pointer transition-colors duration-150" : undefined}
-                onClick={emDrawer && renderDetalhe ? (evento) => {
-                  if (evento.target instanceof Element && evento.target.closest("button, a, input, select, textarea, [role=button]")) return;
-                  abrir();
+                className={emDialog && renderDetalhe ? "cursor-pointer transition-colors duration-150" : undefined}
+                onClick={emDialog && renderDetalhe ? (evento) => {
+                  if (evento.target instanceof Element && evento.target.closest("button, a, input, select, textarea, summary, label, [role=button], [role=link], [contenteditable=true]")) return;
+                  abrir(evento.currentTarget.querySelector<HTMLButtonElement>("[data-detail-trigger]"));
                 } : undefined}
 
               >
                 {renderDetalhe && detalhePrimeiraColuna ? (
-                  <TableCell className={cn("w-12 px-1 sm:w-8", stickyFirst && "sticky left-0 z-10 bg-background")}>
+                  <TableCell className={cn("w-12 px-1 sm:w-8 sm:any-pointer-coarse:w-[3.25rem]", stickyFirst && "sticky left-0 z-10 bg-background")}>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="size-11 p-0 sm:size-6"
-                      aria-expanded={emDrawer ? undefined : aberta}
-                      aria-haspopup={emDrawer ? "dialog" : undefined}
-                      aria-label={emDrawer ? "Abrir detalhe" : aberta ? "Recolher itens" : "Ver itens"}
-                      title={emDrawer ? "Abrir detalhe" : aberta ? "Recolher itens" : "Ver itens"}
+                      className="size-11 p-0 sm:size-6 any-pointer-coarse:size-11"
+                      data-detail-trigger=""
+                      aria-expanded={emDialog ? undefined : aberta}
+                      aria-haspopup={emDialog ? "dialog" : undefined}
+                      aria-label={emDialog ? "Abrir detalhe" : aberta ? "Recolher itens" : "Ver itens"}
+                      title={emDialog ? "Abrir detalhe" : aberta ? "Recolher itens" : "Ver itens"}
                       onClick={(evento) => {
                         evento.stopPropagation();
-                        abrir();
+                        abrir(evento.currentTarget);
                       }}
                     >
-                      <ChevronDown className={cn("size-3.5 motion-safe:transition-transform", aberta && "rotate-180")} />
+                      {emDialog ? <ArrowUpRight className="size-4" aria-hidden/> : <ChevronDown className={cn("size-3.5 motion-safe:transition-transform", aberta && "rotate-180")} aria-hidden/>}
                     </Button>
                   </TableCell>
                 ) : null}
@@ -489,27 +506,28 @@ export function ReportTable<T extends RowData>({
                   </TableCell>
                 ))}
                 {renderDetalhe && !detalhePrimeiraColuna ? (
-                  <TableCell className="w-12 px-1 sm:w-8">
+                  <TableCell className="w-12 px-1 sm:w-8 sm:any-pointer-coarse:w-[3.25rem]">
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="size-11 p-0 sm:size-6"
-                      aria-expanded={emDrawer ? undefined : aberta}
-                      aria-haspopup={emDrawer ? "dialog" : undefined}
-                      aria-label={emDrawer ? "Abrir detalhe" : aberta ? "Recolher detalhe" : "Expandir detalhe"}
-                      title={emDrawer ? "Abrir detalhe" : aberta ? "Recolher detalhe" : "Expandir detalhe"}
+                      className="size-11 p-0 sm:size-6 any-pointer-coarse:size-11"
+                      data-detail-trigger=""
+                      aria-expanded={emDialog ? undefined : aberta}
+                      aria-haspopup={emDialog ? "dialog" : undefined}
+                      aria-label={emDialog ? "Abrir detalhe" : aberta ? "Recolher detalhe" : "Expandir detalhe"}
+                      title={emDialog ? "Abrir detalhe" : aberta ? "Recolher detalhe" : "Expandir detalhe"}
                       onClick={(evento) => {
                         evento.stopPropagation();
-                        abrir();
+                        abrir(evento.currentTarget);
                       }}
                     >
-                      <ChevronDown className={cn("size-3.5 transition-transform", aberta && "rotate-180")} />
+                      {emDialog ? <ArrowUpRight className="size-4" aria-hidden/> : <ChevronDown className={cn("size-3.5 motion-safe:transition-transform", aberta && "rotate-180")} aria-hidden/>}
                     </Button>
                   </TableCell>
                 ) : null}
               </TableRow>
-              {renderDetalhe && !emDrawer && aberta ? (
+              {renderDetalhe && !emDialog && aberta ? (
                 <TableRow className="bg-muted/30 hover:bg-muted/30">
                   <TableCell colSpan={visibleColumns.length + 1} className="p-0">
                     {renderDetalhe(row)}
@@ -546,17 +564,17 @@ export function ReportTable<T extends RowData>({
           );
         })()
       ) : null}
-      {renderDetalhe && (detalheEm === "drawer" || (listaDisponivel && modoLista)) ? (
-        <Drawer
-          aberto={linhaDrawer !== undefined}
+      {renderDetalhe && (detalheEm === "dialog" || (listaDisponivel && modoLista)) ? (
+        <DetailDialog
+          aberto={linhaDetalhe !== undefined}
           onOpenChange={(aberto) => {
-            if (!aberto) setChaveDrawer(null);
+            if (!aberto) setSelecaoDetalhe(null);
           }}
-          titulo={linhaDrawer ? (tituloDetalhe?.(linhaDrawer) ?? "Detalhe") : "Detalhe"}
-          meta={linhaDrawer ? metaDetalhe?.(linhaDrawer) : null}
+          titulo={linhaDetalhe ? (tituloDetalhe?.(linhaDetalhe) ?? "Detalhe") : "Detalhe"}
+          meta={linhaDetalhe ? metaDetalhe?.(linhaDetalhe) : null}
         >
-          <div className="p-3">{linhaDrawer ? renderDetalhe(linhaDrawer) : null}</div>
-        </Drawer>
+          <div className="p-3">{linhaDetalhe ? renderDetalhe(linhaDetalhe) : null}</div>
+        </DetailDialog>
       ) : null}
       {pagination ? (
         <TablePagination

@@ -34,7 +34,7 @@ export function linhasComerciais360(resumo:ResumoVendas|null):Linha360[] {
  ["Comercial","Documentos faturados",formatarNumero(resumo.notas,0),"Chaves distintas de nota"],
  ["Comercial","Ticket médio",indicadores.ticket.status === "observed"?formatarMoeda(indicadores.ticket.value):"Indisponível","Receita por documento"],
  ["Comercial","Clientes identificados",indicadores.clientesIdentificados.status==="observed"?formatarNumero(indicadores.clientesIdentificados.value,0):"Indisponível","Identidade aproximada pelo nome"],
- ["Comercial","Produtos por pedido",indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"Indisponível","Média de produtos distintos por documento"],
+ ["Comercial","Produtos por documento",indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"Indisponível","Média de produtos distintos por documento"],
  ["Comercial","Lucro bruto coberto",indicadores.lucroBruto.status==="observed"?formatarMoeda(indicadores.lucroBruto.value):"Indisponível","Somente base com custo"],
  ["Comercial","Margem bruta coberta",indicadores.margemBruta.status==="observed"?formatarPercentual(indicadores.margemBruta.value,1):"Indisponível","Somente base com custo"],
  ["Comercial","Cobertura de custo",indicadores.coberturaCusto.status==="observed"?formatarPercentual(indicadores.coberturaCusto.value,1):"Indisponível","Não representa cobertura integral da fonte"],
@@ -60,9 +60,9 @@ export function ordenarAlertas360(alertas: readonly Alerta360[]): Alerta360[] {
 }
 
 export const COLUNAS_EXECUTIVAS_360=["Domínio","Indicador","Valor","Contexto"] as const;
-export const OBSERVACOES_EXECUTIVAS_360="Resumo dos indicadores e distribuições disponíveis. Valores de estoque e títulos restritos ao recorte; não representa balanço patrimonial ou fluxo de caixa. Séries e detalhes completos permanecem nos relatórios. Impactos de naturezas distintas não são somáveis.";
-export function linhasExecutivas360({empresa,periodo,comparacao,resumo,anterior,dominios,alertas}:{
- empresa:string;periodo:{inicial:string;final:string};comparacao:{inicial:string;final:string};resumo:ResumoVendas|null;anterior:ResumoVendas|null;dominios:readonly Dominio360Snapshot[];alertas:readonly Alerta360[];
+export const OBSERVACOES_EXECUTIVAS_360="Resumo dos indicadores e distribuições disponíveis. Valores de estoque e títulos restritos ao recorte; não representa balanço patrimonial ou fluxo de caixa. Séries e detalhes completos permanecem nos relatórios. A carteira de sinais e acompanhamentos é exclusiva da Central de oportunidades.";
+export function linhasExecutivas360({empresa,periodo,comparacao,resumo,anterior,dominios}:{
+ empresa:string;periodo:{inicial:string;final:string};comparacao:{inicial:string;final:string};resumo:ResumoVendas|null;anterior:ResumoVendas|null;dominios:readonly Dominio360Snapshot[];
 }):Linha360[]{
  const janela=(p:{inicial:string;final:string})=>p.inicial+" a "+p.final;
  return [
@@ -72,7 +72,6 @@ export function linhasExecutivas360({empresa,periodo,comparacao,resumo,anterior,
   ...linhasComerciais360(resumo),
   ...(anterior?linhasComerciais360(anterior).map(([,indicador,valor,contexto]):Linha360=>["Comercial — comparação",indicador,valor,contexto]):[]),
   ...linhasDominios360(dominios),
-  ...ordenarAlertas360(alertas).map((a):Linha360=>[a.dominio,a.titulo,a.nivel==="atencao"?"Atenção":"Informativo",[a.detalhe,a.acao?`Ação sugerida: ${a.acao}`:""].filter(Boolean).join(" · ")]),
   ["Consulta","Limitações","Resumo executivo",OBSERVACOES_EXECUTIVAS_360],
  ];
 }
