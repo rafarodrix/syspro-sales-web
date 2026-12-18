@@ -6,96 +6,15 @@ import {
   CartesianGrid,
   Cell,
   LabelList,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 
-import { classeTomGrafico, type TomGrafico, formatarValorGrafico, tooltipStyle } from "@/lib/chart-format";
+import { formatarValorGrafico, tooltipStyle } from "@/lib/chart-format";
 import { rotuloEixo } from "@/lib/chart-scale";
 import { ChartDataTable } from "./chart-data-table";
-
-export interface PontoGrafico {
-  rotulo: string;
-  valor: number;
-}
-
-/**
- * Gráfico de linha para leitura de tendência, com ponto clicável para
- * drill-down (o chamador filtra a tabela/visão pelo rótulo selecionado).
- */
-export function GraficoLinha({
-  dados,
-  rotulo = "Valor",
-  formato = "moeda",
-  onPontoSelecionado,
-  tom = "neutro",
-  altura = 240,
-}: {
-  dados: PontoGrafico[];
-  rotulo?: string;
-  formato?: "moeda" | "numero";
-  onPontoSelecionado?: (ponto: PontoGrafico) => void;
-  tom?: TomGrafico;
-  altura?: number;
-}) {
-  if (dados.length === 0) return null;
-  const formatar = (valor: number) =>
-    formatarValorGrafico(valor, formato);
-
-  return (
-    <div className="min-w-0 space-y-2"><div className={`w-full min-w-0 h-[var(--grafico-mobile)] sm:h-[var(--grafico-desktop)] ${classeTomGrafico(tom)}`} style={{ "--grafico-mobile": `${Math.min(altura,192)}px`, "--grafico-desktop": `${altura}px` } as React.CSSProperties}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart
-          data={dados}
-          margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
-          onClick={(estado) => {
-            // Recharts v3 não expõe `activePayload` no tipo do evento, mas ele vem no runtime.
-            const payload = (estado as unknown as { activePayload?: Array<{ payload: PontoGrafico }> })
-              .activePayload;
-            const ponto = payload?.[0]?.payload;
-            if (ponto) onPontoSelecionado?.(ponto);
-          }}
-        >
-          <CartesianGrid vertical={false} stroke="var(--linha)" strokeDasharray="0" />
-          <XAxis
-            dataKey="rotulo"
-            tickLine={false}
-            axisLine={false}
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-            minTickGap={24}
-          />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            width={64}
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-            tickFormatter={rotuloEixo}
-          />
-          <Tooltip
-            cursor={{ stroke: "var(--linha)" }}
-            contentStyle={tooltipStyle}
-            labelStyle={{ color: "var(--muted-foreground)", fontSize: 11 }}
-            formatter={(valor) => [formatarValorGrafico(valor, formato), rotulo]}
-          />
-          <Line
-            type="linear"
-            dataKey="valor"
-            stroke="currentColor"
-            strokeWidth={1.75}
-            dot={false}
-            activeDot={{ r: 3, strokeWidth: 0 }}
-            isAnimationActive={false}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-    <ChartDataTable titulo={rotulo} colunas={["Categoria", rotulo]} totalLinhas={dados.length} obterLinha={i=>{const p=dados[i];return {id:String(i),cells:[onPontoSelecionado ? <button type="button" className="min-h-11 text-primary underline" onClick={()=>onPontoSelecionado(p)}>{p.rotulo}</button>:p.rotulo,formatar(p.valor)]};}}/></div>
-  );
-}
 
 /**
  * Ranking em barras horizontais: responde "quem puxou o resultado".

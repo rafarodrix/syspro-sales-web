@@ -289,7 +289,7 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
             <ExportDropdown
               prepararCsv={async () => exportarMovimentos()}
               disabled={loading || !!erro || !periodoConsultado || movimentosFiltrados.length === 0}
-              label="Exportar movimentos"
+              label="Exportar todos os grupos"
             />
           }
         />
@@ -410,7 +410,10 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
                           stickyFirst
                           data={itens}
                           rowKey={(item, index) => `${grupo}-${item.documento}-${item.dataMovimento}-${item.produtoCodigoAuxiliar}-${index}`}
-                          showExport={false}
+                          listaDisponivel
+                          caption={`Movimentos — ${grupo}`}
+                          exportacao={periodoConsultado ? {titulo:`Kardex — ${codigoConsultado}`,contexto:{empresaNome:empresaAtual?.razaoSocial??"Empresa",quantidadeEmpresas:1,periodo:periodoConsultado}} : undefined}
+                          exportObservacoes={`Grupo de estoque: ${grupo}. Movimentos após os filtros aplicados.`}
                           columns={colunasMovimento}
                         />
                   </section>

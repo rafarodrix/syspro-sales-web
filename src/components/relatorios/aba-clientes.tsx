@@ -1,6 +1,5 @@
 import { useReportViewPreference } from "./use-report-view-preference";
 import { ReportIndicators } from "./report-indicators";
-import { ComparativoToggle } from "./comparativo-toggle";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 import { analiseClientes as calcularBaseComparativa } from "@/lib/vendas";
 import { VisaoComparativoDimensao, dimensaoComercial } from "./visao-comparativo-dimensao";
@@ -20,7 +19,7 @@ import {
 } from "@/lib/formatters";
 import type { ItemClienteAnalise, VendaAgrupada } from "@/lib/vendas";
 import { DataBarPercent } from "./data-bar-percent";
-import { ReportViewSelector } from "./report-view-toggle";
+import { ReportViewSelector, ReportDetailSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { DetalhamentoClientes } from "./detalhamento-clientes";
 import type { Periodo } from "@/lib/periodo";
@@ -99,7 +98,7 @@ export function AbaClientes({
     return notasAnteriores.filter(
       (nota) =>
         (classe === "todas" || nomesFiltrados.has(identidadeCliente(nota.itens[0]))) &&
-        corresponde([{valor: nota.cliente}, {valor: nota.cidade}, {valor: nota.uf}]),
+        corresponde([{valor: nota.cliente}, {valor: nota.cidade}, {valor: nota.uf}, {valor: nota.empresaNome}]),
     );
   }, [notasAnteriores, nomesFiltrados, classe, busca]);
   const notasFiltradas = useMemo(
@@ -128,30 +127,23 @@ export function AbaClientes({
         { value: "clientes", label: "Clientes", icon: Users },
         { value: "frequencia", label: "Frequência", icon: CalendarDays },
         { value: "rfm", label: "RFM", icon: LayoutList },
-        { value: "mix", label: "Pagamentos", icon: FileText },
+        { value: "mix", label: "Pagamentos por cliente", icon: FileText },
       ]}
       onViewChange={nova => {
         setComparativo(false);
+        if (nova === "rfm") onClasseChange("todas");
         escolherVisao(nova === "clientes" ? "sintetico" : nova);
       }}
     />
   );
   const seletorDetalhe = dimensaoAtiva === "clientes" ? (
-    <ReportViewSelector<"sintetico" | "analitico">
-      view={visao === "analitico" ? "analitico" : "sintetico"}
+    <ReportDetailSelector
+      view={comparativo ? "comparativo" : visao === "analitico" ? "analitico" : "sintetico"}
       ariaLabel="Detalhamento de clientes"
-      options={[
-        { value: "sintetico", label: "Sintético", icon: LayoutList },
-        { value: "analitico", label: "Analítico", icon: FileText },
-      ]}
       onViewChange={nova => {
-        setComparativo(false);
-        if (nova === "analitico") {
-          setOrigem("sintetico");
-          setClientesSelecionados([]);
-          setMesDetalhe("");
-          setJanelaDetalhe("atual");
-        }
+        setComparativo(nova === "comparativo");
+        if (nova === "comparativo") { setVisao("sintetico"); return; }
+        if (nova === "analitico") { setOrigem("sintetico"); setClientesSelecionados([]); setMesDetalhe(""); setJanelaDetalhe("atual"); }
         escolherVisao(nova);
       }}
     />
@@ -263,7 +255,7 @@ export function AbaClientes({
   }
 
   const barraVisao = (
-    <ReportBarraVisao controlesDireita={<>{seletorDetalhe}{visao === "sintetico" && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>}>{seletorVisao}</ReportBarraVisao>
+    <ReportBarraVisao controlesDireita={<>{seletorDetalhe}</>}>{seletorVisao}</ReportBarraVisao>
   );
 
   return (
@@ -271,7 +263,7 @@ export function AbaClientes({
     <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       {barraVisao}
       {visao === "sintetico" && !comparativo && <ReportIndicators incluirPeriodo />}
-      {<DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar cliente..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
+      {<DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Cliente, cidade ou empresa" temFiltrosAtivos={Boolean(busca.trim()) || (visao !== "rfm" && classe !== "todas")} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
         {visao !== "rfm" && <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />}
 
       </DataFilterBar>}

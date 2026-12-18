@@ -1,11 +1,11 @@
 import { identidadeCliente } from "@/lib/report-commercial-identity";
 import { ReportIndicators } from "./report-indicators";
-import { ReportTableFrame } from "./report-table";
+import { ReportTable, type ReportColumn } from "./report-table";
+import { ReportContext, useReportContext } from "./report-context";
 import { useMemo, useState } from "react";
 import { ArrowLeft, FileText, PackageSearch, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { TablePagination } from "@/components/table-pagination";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
 import { formatarDataInputParaBR, type VendaAgrupada } from "@/lib/vendas";
 import { produtosDasNotas } from "@/lib/clientes-produtos";
@@ -14,7 +14,7 @@ import {
   type FrequenciaCliente,
 } from "@/lib/clientes-frequencia";
 import type { Periodo } from "@/lib/periodo";
-import { ExportarVisao, type ContextoExportacao } from "./exportar-visao";
+import type { ContextoExportacao } from "./exportar-visao";
 import { ReportViewSelector } from "./report-view-toggle";
 import { SeletorMultiplo } from "./seletor-multiplo";
 import { FiltroRelatorio } from "./filtro-relatorio";
@@ -52,14 +52,13 @@ export function DetalhamentoClientes({
   rotuloVoltar: string;
 }) {
   const [visao, setVisao] = useState<"notas" | "produtos" | "mensal">("notas");
-  const [pagina, setPagina] = useState(1);
-  const [porPagina, setPorPagina] = useState(25);
+  const report = useReportContext();
   const fonte = janela === "anterior" ? anteriores : notas;
   const periodo =
     janela === "anterior" && periodoAnterior
       ? periodoAnterior
       : contexto.periodo;
-  const contextoVisao = { ...contexto, periodo };
+  const contextoVisao = { ...contexto, periodo, periodoComparacao: undefined, modoComparacao: undefined };
   const rotulos = useMemo(() => new Map([...notas,...anteriores].map(nota => [identidadeCliente(nota.itens[0]), contexto.quantidadeEmpresas === 1 ? nota.cliente : `${nota.cliente} · ${nota.empresaNome ?? nota.itens[0].empresa_codigo}`])), [notas,anteriores,contexto.quantidadeEmpresas]);
   const nomes = useMemo(() => [...rotulos.keys()].sort((a,b)=>(rotulos.get(a)??a).localeCompare(rotulos.get(b)??b,"pt-BR")), [rotulos]);
   const meses = useMemo(() => {
@@ -80,47 +79,30 @@ export function DetalhamentoClientes({
     );
   }, [fonte, selecionados, mes]);
   const produtos = useMemo(
-    () => produtosDasNotas(filtradas, visao === "mensal"),
+    () => visao === "notas" ? [] : produtosDasNotas(filtradas, visao === "mensal"),
     [filtradas, visao],
-  );
-  const paginaSegura = Math.min(
-    pagina,
-    Math.max(1, Math.ceil(produtos.length / porPagina)),
-  );
-  const exibidos = produtos.slice(
-    (paginaSegura - 1) * porPagina,
-    paginaSegura * porPagina,
   );
   const cliente =
     selecionados.length === 1
       ? clientes.find((item) => (item.chave ?? item.nome) === selecionados[0])
       : undefined;
-  const colunas = [
-    "Cliente",
-    ...(contexto.quantidadeEmpresas === 1 ? [] : ["Empresa"]),
-    ...(visao === "mensal" ? ["Mês"] : []),
-    "Código",
-    "Produto",
-    "Quantidade",
-    "Unidade",
-    "Notas",
-    "Descontos",
-    "Faturamento",
+  type Produto = ReturnType<typeof produtosDasNotas>[number];
+  const colunas: ReportColumn<Produto>[] = [
+    {id:"cliente",header:"Cliente",kind:"name",value:i=>i.cliente,cell:i=>i.cliente},
+    {id:"empresa",header:"Empresa",kind:"name",value:i=>i.empresa,cell:i=>i.empresa},
+    {id:"praca",header:"Praça",kind:"name",value:i=>i.praca,cell:i=>i.praca || "—"},
+    ...(visao === "mensal" ? [{id:"mes",header:"Mês",kind:"month" as const,value:(i:Produto)=>i.mes,cell:(i:Produto)=>i.mes === "Sem data" ? i.mes : i.mes.slice(5)+"/"+i.mes.slice(0,4)}] : []),
+    {id:"codigo",header:"Código",kind:"name",value:i=>i.codigo,cell:i=>i.codigo || "—"},
+    {id:"produto",header:"Produto",kind:"name",value:i=>i.produto,cell:i=>i.produto},
+    {id:"quantidade",header:"Quantidade",kind:"number",value:i=>i.quantidade,cell:i=>formatarNumero(i.quantidade,2)},
+    {id:"unidade",header:"Unidade",kind:"name",value:i=>i.unidade,cell:i=>i.unidade},
+    {id:"notas",header:"Notas",kind:"number",value:i=>i.notas,cell:i=>formatarNumero(i.notas,0)},
+    {id:"descontos",header:"Descontos",kind:"currency",value:i=>i.descontos,cell:i=>formatarMoeda(i.descontos)},
+    {id:"faturamento",header:"Faturamento",kind:"currency",value:i=>i.faturamento,cell:i=>formatarMoeda(i.faturamento)},
   ];
-  const linhas = produtos.map((item) => [
-    item.cliente,
-    ...(contexto.quantidadeEmpresas === 1 ? [] : [item.empresa]),
-    ...(visao === "mensal" ? [item.mes] : []),
-    item.codigo,
-    item.produto,
-    formatarNumero(item.quantidade, 2),
-    item.unidade,
-    item.notas,
-    formatarMoeda(item.descontos),
-    formatarMoeda(item.faturamento),
-  ]);
   return (
-    <div className="flex flex-col gap-3">
+    <ReportContext.Provider value={report ? {...report,contexto:contextoVisao} : {titulo:"Clientes",contexto:contextoVisao,preferenceScope:"clientes"}}>
+    <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
       {visao !== "notas" && <ReportIndicators itens={[
         {rotulo:"Faturamento do recorte",valor:formatarMoeda(filtradas.reduce((soma,n)=>soma+n.total,0)),definicao:"Valor líquido das notas do cliente e período selecionados, antes da paginação."},
         {rotulo:"Documentos",valor:formatarNumero(filtradas.length,0),definicao:"Documentos da seleção atual."},
@@ -137,7 +119,6 @@ export function DetalhamentoClientes({
           selecionados={selecionados}
           onChange={(nomes) => {
             onSelecionados(nomes);
-            setPagina(1);
           }}
           rotulo="Cliente"
         />
@@ -147,7 +128,6 @@ export function DetalhamentoClientes({
           onChange={(valor) => {
             onJanela(valor as "atual" | "anterior");
             onMes("");
-            setPagina(1);
           }}
           opcoes={[
             { valor: "atual", rotulo: "Período atual" },
@@ -163,7 +143,6 @@ export function DetalhamentoClientes({
           valor={mes || "todos"}
           onChange={(valor) => {
             onMes(valor === "todos" ? "" : valor);
-            setPagina(1);
           }}
           opcoes={[
             { valor: "todos", rotulo: "Todos os meses" },
@@ -208,7 +187,6 @@ export function DetalhamentoClientes({
         view={visao}
         onViewChange={(valor) => {
           setVisao(valor);
-          setPagina(1);
         }}
         options={[
           { value: "notas", label: "Notas", icon: FileText },
@@ -222,17 +200,8 @@ export function DetalhamentoClientes({
         ariaLabel="Visão do detalhamento"
       />
         </div>
-        {visao !== "notas" ? (
-          <ExportarVisao
-            titulo={`Clientes - ${visao === "mensal" ? "Produtos por mês" : "Produtos consolidados"}`}
-            contexto={contextoVisao}
-            colunas={colunas}
-            linhas={linhas}
-            observacoes={mes ? `Mês filtrado: ${mes}` : undefined}
-          />
-        ) : null}
       </div>
-      <div hidden={visao !== "notas"}>
+      {visao === "notas" ? (
         <VisaoAnaliticaNotas
           key={`${selecionados.join("|")}-${mes}-${janela}`}
           notas={filtradas}
@@ -247,72 +216,18 @@ export function DetalhamentoClientes({
           ocultarNavegacao
           expandirItens
         />
-      </div>
-      {visao !== "notas" ? (
-        <>
-          <ReportTableFrame>
-              <thead>
-                <tr className="border-b bg-muted/40 text-left">
-                  {colunas.map((coluna) => (
-                    <th key={coluna} className="whitespace-nowrap p-3">
-                      {coluna}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {exibidos.length ? (
-                  exibidos.map((item) => (
-                    <tr key={item.id} className="border-b last:border-0">
-                      <td className="p-3">{item.cliente}</td>
-                      {contexto.quantidadeEmpresas !== 1 && <td className="p-3">{item.empresa}</td>}
-                      {visao === "mensal" ? (
-                        <td className="whitespace-nowrap p-3">
-                          {item.mes === "Sem data"
-                            ? item.mes
-                            : `${item.mes.slice(5)}/${item.mes.slice(0, 4)}`}
-                        </td>
-                      ) : null}
-                      <td className="p-3">{item.codigo}</td>
-                      <td className="min-w-40 p-3">{item.produto}</td>
-                      <td className="p-3 text-right">
-                        {formatarNumero(item.quantidade, 2)}
-                      </td>
-                      <td className="p-3">{item.unidade}</td>
-                      <td className="p-3 text-right">{item.notas}</td>
-                      <td className="whitespace-nowrap p-3 text-right">
-                        {formatarMoeda(item.descontos)}
-                      </td>
-                      <td className="whitespace-nowrap p-3 text-right">
-                        {formatarMoeda(item.faturamento)}
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td
-                      colSpan={colunas.length}
-                      className="p-8 text-center text-muted-foreground"
-                    >
-                      Nenhum produto neste recorte.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </ReportTableFrame>
-          <TablePagination
-            paginaAtual={paginaSegura}
-            totalItens={produtos.length}
-            itensPorPagina={porPagina}
-            onPaginaChange={setPagina}
-            onItensPorPaginaChange={(valor) => {
-              setPorPagina(valor);
-              setPagina(1);
-            }}
-            labelItens="produtos"
-          />
-        </>
-      ) : null}
+      ) : (
+        <ReportTable<Produto> key={visao} preencherAltura listaDisponivel
+          caption={visao==="mensal" ? "Produtos por mês e cliente" : "Produtos consolidados por cliente"}
+          preferenceId={visao==="mensal" ? "clientes-produtos-mensais" : "clientes-produtos-consolidados"}
+          data={produtos} columns={colunas} rowKey={i=>i.id} label="combinações de produtos"
+          exportObservacoes={["Produtos agrupados por identidade de cliente, produto e unidade. Notas podem aparecer em várias combinações; quantidades de unidades diferentes não são somadas.",mes ? "Mês filtrado: "+mes : ""].filter(Boolean).join(" ")}
+          resumo={linhas=>({label:linhas.length+" combinações",itens:[
+            {rotulo:"Descontos",valor:formatarMoeda(linhas.reduce((s,i)=>s+i.descontos,0))},
+            {rotulo:"Faturamento",valor:formatarMoeda(linhas.reduce((s,i)=>s+i.faturamento,0))}
+          ]})}/>
+      )}
     </div>
+    </ReportContext.Provider>
   );
 }

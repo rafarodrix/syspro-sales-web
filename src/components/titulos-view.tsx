@@ -13,7 +13,6 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
 import { DateRangeFilter, periodoMesAtual, type Periodo } from "@/components/date-range-filter";
 import { FiltroRelatorio } from "@/components/relatorios/filtro-relatorio";
-import { ExportDropdown } from "@/components/export-dropdown";
 import { FeedbackState } from "@/components/feedback-state";
 import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
 import { ReportTable } from "@/components/relatorios/report-table";
@@ -360,10 +359,9 @@ export function TitulosView({
                 ],
               };
             }}
-            showExport={false}
-            acoesExtras={
-              <ExportDropdown prepararCsv={async () => exportar()} disabled={!itensVisiveis.length} label="Exportar" />
-            }
+            exportacao={{titulo,contexto:{empresaNome:dados.empresaNome,quantidadeEmpresas:1,periodo:dados.periodo}}}
+            exportObservacoes="Período de vencimento. Valores declarados pelo Syspro; coleção filtrada integral."
+            exportExtras={[{id:"titulos-csv-completo",titulo:"CSV completo de títulos",descricao:"Campos específicos, todas as linhas filtradas",prepararArquivo:async()=>exportar()}]}
             columns={[
               {
                 id: "participante",

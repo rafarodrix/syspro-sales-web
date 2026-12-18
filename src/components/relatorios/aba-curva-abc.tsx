@@ -6,14 +6,13 @@ import { ReportIndicators } from "./report-indicators";
 import { prepararPesquisa } from "@/lib/global-search";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 
-import { ComparativoToggle } from "./comparativo-toggle";
 
 
 import { useMemo, useState } from "react";
 import { VisaoAbcXyz } from "./visao-abc-xyz";
 import { useReportContext } from "./report-context";
 import { calcularCurvaABC } from "@/lib/vendas";
-import { Factory, Package, Grid3X3, LayoutList, Layers } from "lucide-react";
+import { Factory, Package, Grid3X3 } from "lucide-react";
 
 import { ReportTable } from "./report-table";
 import { ClasseBadge } from "./ui/classe-badge";
@@ -35,7 +34,7 @@ import { ReportDiagnostics, type DiagnosticoMetrica } from "./report-diagnostics
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FiltroRelatorio } from "./filtro-relatorio";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
-import { ReportViewSelector } from "./report-view-toggle";
+import { ReportViewSelector, ReportDetailSelector } from "./report-view-toggle";
 
 interface AbaCurvaABCProps {
   empresaId: string;
@@ -88,23 +87,23 @@ export function AbaCurvaABC({
   const [detalhamento,,setDetalhamento] = useReportViewPreference("detalhamento",["analitico","sintetico"] as const,"analitico");
   const sintetico = detalhamento === "sintetico";
   const [visao,,setVisao] = useReportViewPreference("dimensao",["produto","fornecedor","xyz"] as const,"produto");
-  const comparativo = comparacaoSolicitada && !sintetico && visao !== "xyz";
+  const comparativo = comparacaoSolicitada && visao !== "xyz";
 
   const contexto = useReportContext();
-  const curvaFornecedor = useMemo(() => curvaAbcPorFornecedor(vendas, metrica), [vendas, metrica]);
+  const curvaFornecedor = useMemo(() => curvaAbcPorFornecedor(visao === "fornecedor" ? vendas : [], metrica), [visao, vendas, metrica]);
   const fornecedoresFiltrados = useMemo(() => {
     const corresponde = prepararPesquisa(busca);
     return curvaFornecedor.itens.filter(item => (classe === "todas" || item.classe === classe) && corresponde([{valor:item.fornecedor}]));
   }, [curvaFornecedor.itens, busca, classe]);
 
-  const anteriorABC = useMemo(()=>comparacaoDisponivel && comparativo ? calcularCurvaABC(vendasAnteriores,metrica) : null,[comparacaoDisponivel,comparativo,vendasAnteriores,metrica]);
-  const anteriorFornecedor = useMemo(()=>comparacaoDisponivel && comparativo ? curvaAbcPorFornecedor(vendasAnteriores,metrica) : null,[comparacaoDisponivel,comparativo,vendasAnteriores,metrica]);
+  const anteriorABC = useMemo(()=>visao === "produto" && comparacaoDisponivel && comparativo ? calcularCurvaABC(vendasAnteriores,metrica) : null,[visao,comparacaoDisponivel,comparativo,vendasAnteriores,metrica]);
+  const anteriorFornecedor = useMemo(()=>visao === "fornecedor" && comparacaoDisponivel && comparativo ? curvaAbcPorFornecedor(vendasAnteriores,metrica) : null,[visao,comparacaoDisponivel,comparativo,vendasAnteriores,metrica]);
   type LinhaClasse = { chave:string; nome:string; classe:string; valor:number; participacao:number };
   const projetarProduto = (i:ItemCurvaABC):LinhaClasse => ({chave:i.chave ?? JSON.stringify([i.empresaId,i.id,i.un]),nome:[i.produto,i.codigoReferencia,i.empresaNome].filter(Boolean).join(" · "),classe:i.classe,valor:i.valorClassificacao,participacao:i.percentual});
   const projetarFornecedor = (i:typeof curvaFornecedor.itens[number]):LinhaClasse => ({chave:i.chave,nome:[i.fornecedor,i.empresaNome].filter(Boolean).join(" · "),classe:i.classe,valor:i.valorClassificacao,participacao:i.percentual});
   const atual = visao==="produto"?relatorioABC.itens.map(projetarProduto):curvaFornecedor.itens.map(projetarFornecedor);
   const anterior = visao==="produto"?(anteriorABC?.itens??[]).map(projetarProduto):(anteriorFornecedor?.itens??[]).map(projetarFornecedor);
-  const pares=filtrarParesComparativos(atual,anterior,i=>i.chave,i=>(classe==="todas"||i.classe===classe)&&correspondePesquisaComparativa(busca,i.nome));
+  const pares = comparativo && comparacaoDisponivel ? filtrarParesComparativos(atual,anterior,i=>i.chave,i=>(classe==="todas"||i.classe===classe)&&correspondePesquisaComparativa(busca,i.nome)) : {atual:[],anterior:[]};
   const mapaAtual=new Map(pares.atual.map(i=>[i.chave,i]));
   const mapaAnterior=new Map(pares.anterior.map(i=>[i.chave,i]));
   const linhasComparativas = [...new Set([...mapaAtual.keys(),...mapaAnterior.keys()])].map(chave=>{
@@ -132,7 +131,7 @@ export function AbaCurvaABC({
   return (
     <ReportVisaoProvider>
       <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
-        <ReportBarraVisao controlesDireita={visao!=="xyz"?<><ReportViewSelector view={sintetico ? "sintetico" : "analitico"} options={[{value:"analitico",label:"Analítico",icon:LayoutList},{value:"sintetico",label:"Sintético",icon:Layers}]} onViewChange={valor => { setDetalhamento(valor as "analitico" | "sintetico"); if (valor === "sintetico") setComparativo(false); }} ariaLabel="Detalhamento da curva ABC"/>{!sintetico && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>:null}>
+        <ReportBarraVisao controlesDireita={visao !== "xyz" ? <ReportDetailSelector view={comparativo ? "comparativo" : detalhamento} onViewChange={valor => { setComparativo(valor === "comparativo"); if (valor !== "comparativo") setDetalhamento(valor); }} ariaLabel="Detalhamento da curva ABC"/> : null}>
           <ReportViewSelector
             view={visao}
             options={[
@@ -140,7 +139,7 @@ export function AbaCurvaABC({
               { value: "fornecedor", label: "Fornecedores", icon: Factory },
               { value: "xyz", label: "ABC/XYZ", icon: Grid3X3 },
             ]}
-            onViewChange={(proxima) => { if (proxima !== visao) { setComparativo(false); setVisao(proxima as "produto" | "fornecedor" | "xyz"); } }}
+            onViewChange={(proxima) => { if (proxima !== visao) { setComparativo(false); onBuscaChange(""); onClasseChange("todas"); setVisao(proxima as "produto" | "fornecedor" | "xyz"); } }}
             ariaLabel="Curva ABC por"
           />
         </ReportBarraVisao>
@@ -153,7 +152,7 @@ export function AbaCurvaABC({
           {rotulo:"Classe A", valor:formatarNumero(atual.filter(i=>i.classe==="A").length,0), detalhe:atual.length ? formatarPercentual(atual.filter(i=>i.classe==="A").reduce((soma,i)=>soma+i.participacao,0),1) + " do universo" : undefined, definicao:"Quantidade de identidades da classe A e sua participação na métrica escolhida: " + ROTULOS_METRICA[metrica] + "."},
           {rotulo:"Concentração Top 10", valor:top10 && atual.length ? formatarPercentual(top10.percentualTop,1) : "—", definicao:"Participação dos dez maiores na métrica escolhida, no período completo."},
         ]}/>}
-        <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
+        <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder={visao === "fornecedor" ? "Fornecedor" : "Produto, código ou departamento"} temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
           <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />
           {visao !== "xyz" && <FiltroRelatorio
             rotulo="Classificar curva por"
@@ -166,7 +165,7 @@ export function AbaCurvaABC({
         </DataFilterBar>
 
         {visao === "xyz" ? (contexto ? <VisaoAbcXyz empresaId={empresaId} periodo={contexto.contexto.periodo} busca={busca} classe={classe} onClasseChange={onClasseChange}/> : <p>Período indisponível.</p>) : comparativo ? (comparacaoDisponivel ? <ReportTable preencherAltura caption="Evolução das classes ABC" preferenceId={`abc-comparativo-${visao}-${metrica}`} data={linhasComparativas} rowKey={i=>i.chave} exportObservacoes={`Classificação por ${ROTULOS_METRICA[metrica]} em cada período completo, antes dos filtros. Filtro de classe e pesquisa considera qualquer dos períodos, preservando ambos os lados.`} columns={[
-{id:"nome",header:"Item",kind:"name",value:i=>i.nome,cell:i=>i.nome},
+{id:"nome",header:produto?"Produto":"Fornecedor",kind:"name",value:i=>i.nome,cell:i=>i.nome},
 {id:"anterior",header:"Classe anterior",value:i=>i.anterior,cell:i=>i.anterior??"—"},
 {id:"atual",header:"Classe atual",value:i=>i.atual,cell:i=>i.atual??"—"},
 {id:"movimento",header:"Evolução",value:i=>i.movimento,cell:i=>i.movimento},

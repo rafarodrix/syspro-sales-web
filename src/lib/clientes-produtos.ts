@@ -1,3 +1,4 @@
+import { identidadeCliente, identidadeItem } from "./report-commercial-identity";
 import { dataCompraIso } from "./clientes-frequencia";
 import { paraNumero, valorItem, type VendaAgrupada } from "./vendas";
 
@@ -7,6 +8,7 @@ export function produtosDasNotas(notas: VendaAgrupada[], porMes: boolean) {
     {
       cliente: string;
       empresa: string;
+      praca: string;
       mes: string;
       codigo: string;
       produto: string;
@@ -24,16 +26,14 @@ export function produtosDasNotas(notas: VendaAgrupada[], porMes: boolean) {
         : "";
       const unidade = item.produto_un?.trim() || "—";
       const chave = JSON.stringify([
-        nota.empresaId ?? item.empresa_codigo,
-        nota.cliente,
-        item.produto_id,
-        item.produto_descricao,
-        unidade,
+        identidadeCliente(item),
+        identidadeItem(item),
         mes,
       ]);
       const atual = mapa.get(chave) ?? {
         cliente: nota.cliente,
         empresa: nota.empresaNome ?? item.empresa_codigo,
+        praca: [nota.cidade, nota.uf].filter(Boolean).join(" / "),
         mes,
         codigo: item.produto_codigo_auxiliar?.trim() || "",
         produto: item.produto_descricao,

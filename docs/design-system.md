@@ -65,7 +65,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 | Papel | Componente | Status |
 | --- | --- | --- |
 | Cabeçalho de página | `components/ui/page-header.tsx` | ✅ oficial (piloto Vendas) |
-| Consulta + filtros | `components/ui/search-toolbar.tsx` + `DateRangeFilter` | ✅ oficial; `AnalysisQueryCard` em retirada |
+| Consulta + filtros | `components/ui/search-toolbar.tsx` + `DateRangeFilter` | ✅ oficial; substitui `AnalysisQueryCard` |
 | Filtros secundários | `components/ui/filtros-popover.tsx` | ✅ oficial (popover com contador) |
 | Chips de filtro ativo | `components/ui/filtros-ativos.tsx` | ✅ oficial (remoção individual) |
 | Filtro de campo único | `relatorios/filtro-relatorio.tsx` | Padrão aprovado (28 usos) |
@@ -74,7 +74,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 | Tabela simples (config/usuários) | `ui/table.tsx` | Restrito a CRUD, nunca a relatório |
 | Métrica de topo | `analytics/metrics-strip.tsx` | Padrão oficial |
 | Métrica de destaque | `analytics/action-metric-card.tsx` | Só dashboard |
-| Faixa de resumo de relatório | `relatorios/report-toolbar.tsx` (`ReportMetricStrip`) | Padrão oficial |
+| Faixa de resumo de relatório | `relatorios/report-indicators.tsx` + `analytics/metrics-strip.tsx` | Padrão oficial |
 | Alternância de visão | `relatorios/report-view-toggle.tsx` | Padrão oficial |
 | Detalhe de registro | `renderDetalhe` do `ReportTable` (chevron à esquerda) | `detalheEm="dialog"` para consultas extensas; inline para detalhes simples |
 | Estado vazio/erro | `feedback-state.tsx` | Padrão oficial |
@@ -216,7 +216,7 @@ Medido em 2026-11-26 sobre `src/` (215 arquivos TS/TSX, 82 componentes):
 | Tamanhos de fonte arbitrários (`text-[Npx]`) | **172** ocorrências em 36 arquivos |
 | `rounded-*` / `shadow-*` / `border` / `bg-muted/*` dispersos | 149 / 65 / 80 / 92 |
 | Componentes de métrica diferentes | **8** (`kpi-card`, `action-metric-card`, `metrics-strip`, `report-metric-strip`, `ranking-card`, `pie-chart-card`, `estoque-metricas`, `ui/card`) |
-| Formas de filtrar | **4** (`date-range-filter`, `filtro-relatorio`, `data-filter-bar`, `analysis-query-card`) |
+| Formas de filtrar | **3** (`date-range-filter`, `filtro-relatorio`, `data-filter-bar`) |
 | `<table>` fora do `ReportTable` | **7** arquivos |
 | `<h1>` (cabeçalho não padronizado) | 5 arquivos |
 | Relatório com mais de 20 colunas | Análise de Compras (22) |
@@ -265,7 +265,7 @@ Medido em 2026-11-26 sobre `src/` (215 arquivos TS/TSX, 82 componentes):
 
 ## 7. Contrato de qualidade analítica
 
-O AppShell compartilha os menus entre desktop e mobile; não duplicar listas nem regras de visibilidade. O dashboard usa PageHeader e SearchToolbar; manter empresa e período aplicado visíveis. KpiCard é exclusivo de indicadores principais do dashboard, MetricsStrip é a faixa de contexto e ActionMetricCard é ação de decisão. Não duplicar métricas entre esses papéis.
+O AppShell compartilha os menus entre desktop e mobile; não duplicar listas nem regras de visibilidade. O dashboard usa PageHeader e SearchToolbar; manter empresa e período aplicado visíveis. KpiCard é exclusivo de indicadores principais do dashboard; MetricsStrip é a faixa de contexto e pode conter ações de decisão. Não duplicar métricas entre esses papéis.
 
 Séries temporais correspondem ao indicador e à granularidade. Omitir série sem dados apropriados; não substituir por outra métrica. Resultados negativos usam eixo com sinal, barras proporcionais e zero real; não inventar extremos por interpolação. Comparações de lucro exigem custos nos dois períodos. Usar tokens também em SVG. Ações usam botões nativos, foco visível e nomes acessíveis.
 
@@ -336,3 +336,7 @@ No Syspro Reports, persistir escolhas explícitas da dimensão e do detalhamento
 ### Indicadores contextuais dos relatórios
 
 Usar `ReportIndicators` para preencher a faixa única superior da visão ativa; reutiliza `MetricsStrip` com layout compacto e adaptativo. Priorizar 3–4 indicadores principais (até quatro), com definição e escopo; não duplicar um panorama global sob as ações. Valores textuais longos podem quebrar linha, valores monetários preservam alinhamento. Indicadores auxiliares ficam na análise complementar. Exportações e totalizadores mantêm seu contrato próprio.
+
+### Modos de análise e identidade da saída
+
+Use `ReportDetailSelector` quando a dimensão possuir as três visões mutuamente exclusivas (Analítico, Sintético e Comparativo). A comparação é transitória: não deve substituir a preferência de detalhamento salva. Em dimensões exclusivamente agregadas, use a ação de comparação somente quando houver uma base anterior disponível. Não exiba filtros sem aplicação à visão ativa. Uma tabela standalone pode fornecer `exportacao.contexto` ao `ReportTable`, preservando sua identidade de preferências e garantindo o escopo real das saídas PDF, XLSX e CSV. Exportações de universo ou granularidade diferente devem ser identificadas como ações adicionais.

@@ -1,6 +1,5 @@
 import { useReportViewPreference } from "./use-report-view-preference";
 import { ReportIndicators } from "./report-indicators";
-import { ComparativoToggle } from "./comparativo-toggle";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 import { analiseVendedores as calcularBaseComparativa } from "@/lib/vendas";
 import { VisaoComparativoDimensao, dimensaoComercial } from "./visao-comparativo-dimensao";
@@ -8,7 +7,6 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
 import {
-  FileText,
   LayoutList,
   MousePointerClick,
   PackageSearch,
@@ -20,7 +18,7 @@ import {
 } from "@/lib/formatters";
 import { DataBarPercent } from "./data-bar-percent";
 import { VisaoAnaliticaNotas } from "./visao-analitica-notas";
-import { ReportViewSelector } from "./report-view-toggle";
+import { ReportViewSelector, ReportDetailSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import type {
   ItemProdutoPorDimensao,
@@ -79,33 +77,32 @@ export function AbaVendedores({
       ariaLabel="Dimensão de vendedores"
       options={[
         { value: "vendedores", label: "Vendedores", icon: LayoutList },
-        { value: "produtos", label: "Itens", icon: PackageSearch },
-        { value: "mix", label: "Departamentos", icon: LayoutList },
+        { value: "produtos", label: "Itens por vendedor", icon: PackageSearch },
+        { value: "mix", label: "Departamentos por vendedor", icon: LayoutList },
       ]}
       onViewChange={nova => {
         setComparativo(false);
+        onBuscaChange("");
+        setVendedoresSelecionados([]);
         escolherVisao(nova === "vendedores" ? "sintetico" : nova);
       }}
     />
   );
   const seletorDetalhe = dimensaoAtiva === "vendedores" ? (
-    <ReportViewSelector<"sintetico" | "analitico">
-      view={visao === "analitico" ? "analitico" : "sintetico"}
+    <ReportDetailSelector
+      view={comparativo ? "comparativo" : visao === "analitico" ? "analitico" : "sintetico"}
       ariaLabel="Detalhamento de vendedores"
-      options={[
-        { value: "sintetico", label: "Sintético", icon: LayoutList },
-        { value: "analitico", label: "Analítico", icon: FileText },
-      ]}
       onViewChange={nova => {
-        setComparativo(false);
-        if (nova === "analitico") setVendedoresSelecionados([]);
+        setComparativo(nova === "comparativo");
+        if (nova === "comparativo") { setVisao("sintetico"); return; }
+        if (nova === "analitico") { setVendedoresSelecionados([]); }
         escolherVisao(nova);
       }}
     />
   ) : null;
 
   const barraVisao = (
-    <ReportBarraVisao controlesDireita={<>{seletorDetalhe}{visao === "sintetico" && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>}>
+    <ReportBarraVisao controlesDireita={<>{seletorDetalhe}</>}>
       {seletorVisao}
     </ReportBarraVisao>
   );
@@ -115,7 +112,7 @@ export function AbaVendedores({
     <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       {barraVisao}
       {visao === "sintetico" && !comparativo && <ReportIndicators incluirPeriodo />}
-      {(visao === "sintetico" || visao === "mix" || visao === "produtos" || visao === "analitico") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
+      {(visao === "sintetico" || visao === "mix" || visao === "produtos" || visao === "analitico") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder={visao === "analitico" ? "NF, cliente, vendedor ou cidade" : visao === "produtos" ? "Vendedor, produto ou código" : visao === "mix" ? "Vendedor ou departamento" : "Vendedor, empresa ou produto principal"} temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
 
       </DataFilterBar>}
 

@@ -10,7 +10,7 @@ import { criarItensPanoramaPeriodo } from "./relatorios/panorama-periodo";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { erroPeriodo } from "@/lib/periodo";
-import { REPORT_DEFINITIONS } from "./relatorios/report-definitions";
+import { REPORT_DEFINITIONS } from "@/lib/report-definitions";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import {
   consolidarProdutosVenda,
@@ -51,7 +51,6 @@ import {
 } from "@/components/relatorio-guia";
 
 import { FeedbackState } from "@/components/feedback-state";
-import { DataFilterBar } from "@/components/data-filter-bar";
 import { toast } from "sonner";
 import { escopoEmpresas, rotuloEscopoEmpresas } from "@/lib/report-company-scope";
 import { resolverEmpresaSelecionada } from "@/lib/empresa-selecao";
@@ -122,13 +121,6 @@ interface Props {
 }
 
 const relatoriosOpcoes = REPORT_DEFINITIONS;
-const abasComBusca = new Set([
-  "curva-abc",
-  "clientes",
-  "departamentos",
-  "vendedores",
-  "geografico",
-]);
 
 export function RelatoriosView(props: Props) {
   const empresaId = resolverEmpresaSelecionada(props.empresaInicial,props.empresas);
@@ -204,6 +196,7 @@ function RelatoriosViewContent({
   );
   const [indicadoresSlot, setIndicadoresSlot] = useState<HTMLElement | null>(null);
   const [abaAtiva] = useState(abaInicial || "curva-abc");
+  const usaComparacao = relatoriosOpcoes.find(r=>r.id===abaAtiva)?.comparaPeriodo !== false;
   const [revisaoMargens,setRevisaoMargens] = useState(0);
   const vendasClientes = useMemo(
     () => (abaAtiva === "clientes" ? normalizarClientes(vendas) : []),
@@ -681,7 +674,7 @@ function RelatoriosViewContent({
         // Margens é autoridade própria (inclui devoluções do Kardex); não carregar vendas brutas.
         if (mesmoRecorte && mesmaComparacao) setRevisaoMargens(v=>v+1);
       } else {
-        await consultarVendas({ empresaId, periodo: proximoPeriodo, periodoAnterior: proximoAnterior, forcarAtualizacao: mesmoRecorte && mesmaComparacao });
+        await consultarVendas({ empresaId, periodo: proximoPeriodo, periodoAnterior: usaComparacao ? proximoAnterior : null, forcarAtualizacao: mesmoRecorte && (!usaComparacao || mesmaComparacao) });
       }
       setPeriodoAnterior(proximoAnterior);
       setPeriodoConsultado({ ...proximoPeriodo });
@@ -736,8 +729,8 @@ function RelatoriosViewContent({
           quantidadeEmpresas: empresasSelecionadas.length,
           cnpj: modoConsolidado ? undefined : empresasSelecionadas[0]?.cnpj,
           periodo: periodoConsultado,
-          periodoComparacao: comparacaoDisponivel ? periodoAnterior ?? undefined : undefined,
-          modoComparacao: comparacaoDisponivel ? rotuloModoComparacao(modoConsultado) : undefined,
+          periodoComparacao: usaComparacao && comparacaoDisponivel ? periodoAnterior ?? undefined : undefined,
+          modoComparacao: usaComparacao && comparacaoDisponivel ? rotuloModoComparacao(modoConsultado) : undefined,
         },
       }}
     >
@@ -776,22 +769,22 @@ function RelatoriosViewContent({
         <PageHeader titulo={relatorioAtivo?.label ?? "Relatórios"} />
         <SearchToolbar recolherMobile filtros={<>
           <DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} compact persistirCookie={false} />
-          {<ComparacaoPeriodo periodo={periodo} modo={modoComparacao} personalizado={comparacaoPersonalizada} onModo={setModoComparacao} onPersonalizado={setComparacaoPersonalizada} loading={loading} />}
+          {usaComparacao && <ComparacaoPeriodo periodo={periodo} modo={modoComparacao} personalizado={comparacaoPersonalizada} onModo={setModoComparacao} onPersonalizado={setComparacaoPersonalizada} loading={loading} />}
         </>}
         acoes={<Button type="button" size="sm" className="min-h-11 sm:min-h-9" disabled={loading || !!erroPeriodo(periodo)} onClick={() => consultar()}>{loading ? "Consultando..." : "Consultar"}</Button>}
         />
         <div className="space-y-1 empty:hidden">
             {periodo.inicial !== periodoConsultado.inicial ||
             periodo.final !== periodoConsultado.final ||
-            modoComparacao !== modoConsultado ||
+            (usaComparacao && (modoComparacao !== modoConsultado ||
             (modoComparacao === "personalizado" &&
               (comparacaoPersonalizada.inicial !== periodoAnterior?.inicial ||
-                comparacaoPersonalizada.final !== periodoAnterior?.final)) ? (
+                comparacaoPersonalizada.final !== periodoAnterior?.final)))) ? (
               <p role="status" className="text-xs text-muted-foreground">
                 Filtros alterados. Resultados de {formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}. Consulte para atualizar.
               </p>
             ) : null}
-            {abaAtiva !== "margens" && !comparacaoDisponivel && !comparando && !loading && !erro ? (
+            {usaComparacao && abaAtiva !== "margens" && !comparacaoDisponivel && !comparando && !loading && !erro ? (
               <p className="text-[length:var(--texto-xs)] text-muted-foreground" role="status">
                 Comparativo indisponível.
               </p>
@@ -813,7 +806,7 @@ function RelatoriosViewContent({
               <FeedbackState variant="loading" title="Consultando relatórios" />
             ) : erro ? null : abaAtiva !== "margens" && vendas.length === 0 &&
               !(
-                ["clientes","vendedores","departamentos","geografico","curva-abc","fornecedores"].includes(abaAtiva) &&
+                ["clientes","vendedores","departamentos","geografico","curva-abc","fornecedores","financeiro"].includes(abaAtiva) &&
                 comparacaoDisponivel &&
                 vendasAnteriores.length > 0
               ) ? (
@@ -840,9 +833,6 @@ function RelatoriosViewContent({
                 <section aria-labelledby="resultados-relatorio" className="flex min-w-0 flex-col gap-3 lg:flex-1">
                   <h2 id="resultados-relatorio" className="sr-only">Resultados</h2>
 
-            {!["clientes", "curva-abc", "vendedores", "departamentos"].includes(abaAtiva) && abasComBusca.has(abaAtiva) ? (
-              <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
-            ) : null}
 
                 {/* Visão de resultados */}
                 {abaAtiva === "curva-abc" && (
@@ -969,6 +959,7 @@ function RelatoriosViewContent({
                   <AbaGeografico
                     vendas={vendas}
                     busca={busca}
+                    onBuscaChange={setBusca}
                     cidadesFiltradas={cidadesFiltradas}
                     ufsFiltradas={ufsFiltradas}
                     notasAgrupadas={notasAgrupadasRelatorio}
@@ -980,7 +971,7 @@ function RelatoriosViewContent({
                 )}
 
                 {abaAtiva === "financeiro" && (
-                  <AbaFinanceiro relatorioFinanceiro={relatorioFinanceiro} vendas={vendas} />
+                  <AbaFinanceiro relatorioFinanceiro={relatorioFinanceiro} vendas={vendas} vendasAnteriores={vendasAnteriores} comparacaoDisponivel={comparacaoDisponivel} rotuloPeriodoAnterior={rotuloPeriodoAnterior} busca={busca} onBuscaChange={setBusca} />
                 )}
 
                 </section>

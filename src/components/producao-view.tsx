@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DateRangeFilter, periodoMesAtual, type Periodo } from "@/components/date-range-filter";
-import { ExportDropdown } from "@/components/export-dropdown";
 import { FeedbackState } from "@/components/feedback-state";
 import { ReportTable } from "@/components/relatorios/report-table";
 import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
@@ -135,10 +134,8 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
             controlesTabela
             data={dados.itens}
             rowKey={(item, indice) => `${item.data ?? "sd"}-${item.codigo}-${indice}`}
-            showExport={false}
-            acoesExtras={
-              <ExportDropdown prepararCsv={async () => exportar()} disabled={!dados.itens.length} label="Exportar" />
-            }
+            exportacao={{titulo:"Produção",contexto:{empresaNome:dados.empresaNome,quantidadeEmpresas:1,periodo:dados.periodo}}}
+            exportExtras={[{id:"producao-csv-completo",titulo:"CSV completo de produção",descricao:"Campos específicos de produção",prepararArquivo:async()=>exportar()}]}
             columns={[
               {
                 id: "data",

@@ -61,6 +61,8 @@ test("Dashboard: dados completos, foco, reflow e CSV analítico",async({page,bro
     await page.getByRole("button",{name:/Menu da conta de/}).filter({visible:true}).click();
     // Em mobile os modos ficam no menu principal, sem submenu lateral.
     await page.getByRole("menuitemradio",{name:rotulo,exact:true}).click();
+    await expect(page.getByRole("menuitemradio",{name:rotulo,exact:true})).not.toBeVisible();
+    await expect(page.getByRole("button",{name:/Menu da conta de/}).filter({visible:true})).toBeEnabled();
    }
    await expect(root).toHaveAttribute("data-mode",modo);
   };

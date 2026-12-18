@@ -3,8 +3,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { RastreabilidadeIndicador } from "@/lib/analytics-contract";
-import { MetricsStrip } from "@/components/analytics/metrics-strip";
 
 export function ReportToolbar({
   children,
@@ -55,19 +53,3 @@ export function ReportFilters({
   );
 }
 
-export function ReportMetricStrip({
-  items,
-}: {
-  items: { label: string; value: ReactNode; attention?: boolean; rastreabilidade?: RastreabilidadeIndicador }[];
-}) {
-  return (
-    <MetricsStrip
-      itens={items.map((item) => ({
-        rotulo: item.label,
-        valor: typeof item.value === "string" ? item.value : String(item.value ?? ""),
-        attention: item.attention,
-        rastreabilidade: item.rastreabilidade,
-      }))}
-    />
-  );
-}

@@ -8,13 +8,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { erroPeriodo } from "@/lib/periodo";
 import { PageHeader } from "@/components/ui/page-header";
-import { MetricsStrip } from "@/components/analytics/metrics-strip";
+import { MetricsStrip, type MetricsStripItem } from "@/components/analytics/metrics-strip";
 import { StatusRelatorio } from "./relatorios/ui/status-relatorio";
-import { SecaoTitulo } from "./relatorios/ui/secao-titulo";
+import { ReportDiagnostics } from "./relatorios/report-diagnostics";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FiltrosPopover } from "@/components/ui/filtros-popover";
-import { ExportDropdown } from "@/components/export-dropdown";
 import { ReportTable } from "./relatorios/report-table";
 import type { ItemRelatorioCompras } from "@/lib/relatorio-compras";
 import { ClasseBadge } from "./relatorios/ui/classe-badge";
@@ -242,14 +241,7 @@ export function ComprasView({
         />
       ) : null}
 
-      {!loading && !erro && periodoConsultado ? (
-        <section className="space-y-2">
-          <SecaoTitulo
-            eyebrow="Ação"
-            titulo="Decisão de compra"
-          />
-          <MetricsStrip
-            itens={[
+      {!loading && !erro && periodoConsultado && <MetricsStrip layout="relatorio" itens={[
               {
                 rotulo: "Investimento sugerido (reposição)",
                 valor: resumoDecisao.produtosComSugestao === 0 || resumoDecisao.sugestoesComCustoReposicao > 0 ? formatarMoeda(resumoDecisao.custoSugestao) : "—",
@@ -267,72 +259,11 @@ export function ComprasView({
                 detalhe: "< 50% do alvo",
               },
               {
-                rotulo: "Abaixo do alvo",
-                valor: formatarNumero(resumoDecisao.abaixo, 0),
-                detalhe: "50% a 100% do alvo",
-              },
-              {
-                rotulo: "Saudáveis",
-                valor: formatarNumero(resumoDecisao.saudaveis, 0),
-                detalhe: "100% a 200% do alvo",
-              },
-              {
                 rotulo: "Capital parado (reposição)",
                 valor: resumoDecisao.excessoProdutos + resumoDecisao.semDemandaProdutos === 0 || resumoDecisao.capitalParadoComCustoReposicao > 0 ? formatarMoeda(resumoDecisao.excessoCapital + resumoDecisao.semDemandaCapital) : "—",
                 detalhe: `${resumoDecisao.capitalParadoComCustoReposicao}/${resumoDecisao.excessoProdutos + resumoDecisao.semDemandaProdutos} produtos com valor conhecido · excesso/sem demanda`,
                 definicao: "Saldo não negativo × custo de reposição médio; soma dos produtos em excesso e sem demanda, não apenas unidades excedentes.",
-              },
-            ]}
-          />
-        </section>
-      ) : null}
-
-      {!loading && !erro && periodoConsultado ? (
-        <section className="space-y-2">
-          <SecaoTitulo
-            eyebrow="Contexto"
-            titulo="Base do período"
-          />
-          <MetricsStrip
-            itens={[
-              {
-                rotulo: "Vendido",
-                valor: formatarMoeda(relatorio.resumo.valorVendido),
-                detalhe: `${formatarNumero(relatorio.resumo.quantidadeVendida, 0)} un`,
-              },
-              {
-                rotulo: "Devoluções de venda",
-                valor: formatarMoeda(relatorio.resumo.valorDevolvido),
-                detalhe: `${formatarPercentual(relatorio.resumo.taxaDevolucaoValor, 1)} do valor`,
-              },
-              {
-                rotulo: "Venda líquida",
-                valor: formatarMoeda(relatorio.resumo.valorVendaLiquida),
-                detalhe: `${formatarNumero(relatorio.resumo.quantidadeLiquidaReal, 0)} un líquidas`,
-              },
-              {
-                rotulo: "Lucro bruto estimado",
-                valor: custosPeriodo.produtosComCMV > 0 ? formatarMoeda(custosPeriodo.margemBruta) : "—",
-                detalhe: custosPeriodo.produtosComCMV > 0 ? `Margem ${custosPeriodo.receitaLiquidaComCustoReposicao > 0 ? formatarPercentual(custosPeriodo.margemBrutaPercentual, 1) : "—"} · ${formatarPercentual(custosPeriodo.coberturaCusto, 1)} da demanda com estimativa` : "Custo de reposição não informado",
-                definicao: "Receita líquida dos produtos com estimativa de CMV menos o CMV de reposição; exclui receita de produtos sem custo.",
-              },
-              {
-                rotulo: "Capital em estoque (reposição)",
-                valor: custosPeriodo.produtosValorizadosReposicao > 0 ? formatarMoeda(custosPeriodo.custoEstoqueReposicao) : "—",
-                detalhe: `${custosPeriodo.produtosValorizadosReposicao}/${custosPeriodo.produtosComSaldo} produtos com saldo e valor conhecido`,
-                definicao: "Saldo não negativo × custo histórico médio de reposição informado pelo Syspro, sem adicionar impostos novamente.",
-              },
-              {
-                rotulo: "Referência de aquisição do saldo",
-                valor: custosPeriodo.produtosValorizadosAquisicao > 0 ? formatarMoeda(custosPeriodo.custoEstoqueAquisicao) : "—",
-                detalhe: `${custosPeriodo.produtosValorizadosAquisicao}/${custosPeriodo.produtosComSaldo} produtos com saldo e valor conhecido`,
-                definicao: "Visão complementar para análise de compras; não representa o capital gerencial em estoque.",
-              },
-            ]}
-          />
-        </section>
-      ) : null}
-
+              },]} />}
       <section className="flex min-w-0 flex-col gap-3" aria-label="Resultados da análise de compras">
           {periodoConsultado && relatorio.itens.length > 0 ? (
           <DataFilterBar
@@ -413,18 +344,12 @@ export function ComprasView({
 
                   data={itensFiltrados}
                   rowKey={(item) => `${item.produtoId ?? item.codigo}-${item.produto}`}
-                  showExport={false}
+                  listaDisponivel
+                  exportacao={{titulo:"Análise de compras",contexto:{empresaNome,quantidadeEmpresas:1,periodo:periodoConsultado}}}
+                  exportObservacoes={`Cobertura alvo: ${alvoDias} dias. Custo gerencial: reposição; aquisição é referência de compras.`}
                   controlesTabela
                   stickyFirst
-                  acoesExtras={
-                    <ExportDropdown
-                      prepararCsv={async () => prepararCsvCompras()}
-                      snapshotExportacao={itensFiltrados}
-                      chaveExportacao={JSON.stringify([empresaId, periodoConsultado, alvoDias])}
-                      disabled={loading || !!erro || itensFiltrados.length === 0}
-                      label="Exportar CSV"
-                    />
-                  }
+                  exportExtras={[{id:"compras-csv-completo",titulo:"CSV completo de compras",descricao:"Campos específicos, todas as linhas filtradas",prepararArquivo:async()=>prepararCsvCompras()}]}
                   columns={[
                     {
                       id: "codigo",
@@ -706,6 +631,51 @@ export function ComprasView({
           )}
       </section>
 
+      {!loading && !erro && periodoConsultado && <ReportDiagnostics tema="Cobertura e custos · decisão no recorte filtrado; base comercial no período completo" metricas={([
+              {
+                rotulo: "Abaixo do alvo",
+                valor: formatarNumero(resumoDecisao.abaixo, 0),
+                detalhe: "50% a 100% do alvo",
+              },
+              {
+                rotulo: "Saudáveis",
+                valor: formatarNumero(resumoDecisao.saudaveis, 0),
+                detalhe: "100% a 200% do alvo",
+              },
+              {
+                rotulo: "Vendido",
+                valor: formatarMoeda(relatorio.resumo.valorVendido),
+                detalhe: `${formatarNumero(relatorio.resumo.quantidadeVendida, 0)} un`,
+              },
+              {
+                rotulo: "Devoluções de venda",
+                valor: formatarMoeda(relatorio.resumo.valorDevolvido),
+                detalhe: `${formatarPercentual(relatorio.resumo.taxaDevolucaoValor, 1)} do valor`,
+              },
+              {
+                rotulo: "Venda líquida",
+                valor: formatarMoeda(relatorio.resumo.valorVendaLiquida),
+                detalhe: `${formatarNumero(relatorio.resumo.quantidadeLiquidaReal, 0)} un líquidas`,
+              },
+              {
+                rotulo: "Lucro bruto estimado",
+                valor: custosPeriodo.produtosComCMV > 0 ? formatarMoeda(custosPeriodo.margemBruta) : "—",
+                detalhe: custosPeriodo.produtosComCMV > 0 ? `Margem ${custosPeriodo.receitaLiquidaComCustoReposicao > 0 ? formatarPercentual(custosPeriodo.margemBrutaPercentual, 1) : "—"} · ${formatarPercentual(custosPeriodo.coberturaCusto, 1)} da demanda com estimativa` : "Custo de reposição não informado",
+                definicao: "Receita líquida dos produtos com estimativa de CMV menos o CMV de reposição; exclui receita de produtos sem custo.",
+              },
+              {
+                rotulo: "Capital em estoque (reposição)",
+                valor: custosPeriodo.produtosValorizadosReposicao > 0 ? formatarMoeda(custosPeriodo.custoEstoqueReposicao) : "—",
+                detalhe: `${custosPeriodo.produtosValorizadosReposicao}/${custosPeriodo.produtosComSaldo} produtos com saldo e valor conhecido`,
+                definicao: "Saldo não negativo × custo histórico médio de reposição informado pelo Syspro, sem adicionar impostos novamente.",
+              },
+              {
+                rotulo: "Referência de aquisição do saldo",
+                valor: custosPeriodo.produtosValorizadosAquisicao > 0 ? formatarMoeda(custosPeriodo.custoEstoqueAquisicao) : "—",
+                detalhe: `${custosPeriodo.produtosValorizadosAquisicao}/${custosPeriodo.produtosComSaldo} produtos com saldo e valor conhecido`,
+                definicao: "Visão complementar para análise de compras; não representa o capital gerencial em estoque.",
+              },
+            ] as MetricsStripItem[]).map(i=>({label:i.rotulo,value:i.valor,detail:i.detalhe,definicao:i.definicao}))}/>}
       <GlossarioRelatorio
         itens={GUIAS_RELATORIOS.compras.glossario ?? []}
         guia={GUIAS_RELATORIOS.compras}

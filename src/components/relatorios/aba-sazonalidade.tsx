@@ -405,7 +405,7 @@ export function AbaSazonalidade({
                   type="button"
                   size="sm"
                   variant={detalharMes ? "secondary" : "outline"}
-                  className="h-9 text-xs"
+                  className="min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11 text-xs"
                   aria-pressed={detalharMes}
                   onClick={() => setDetalharMes((atual) => !atual)}
                 >
@@ -425,7 +425,7 @@ export function AbaSazonalidade({
               { valor: "quinzena", rotulo: "Quinzena" },
               { valor: "mes", rotulo: "Mês" },
             ]}
-            onChange={(valor) => setAgrupamento(valor as AgrupamentoSazonalidade)}
+            onChange={(valor) => {setAgrupamento(valor as AgrupamentoSazonalidade); if (valor !== "dia" && valor !== "dia-semana") setDiasSemana([]); if (valor !== "dia-semana") setDetalharMes(false);}}
           />
         </ReportBarraVisao>
         <ReportIndicators itens={[

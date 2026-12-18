@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import { ArrowLeftRight, FileText, LayoutList, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -54,4 +54,19 @@ export function ReportViewSelector<T extends string>({
       </div>
     </section>
   );
+}
+
+export type ReportDetailMode = "sintetico" | "analitico" | "comparativo";
+
+/** Comparação é uma perspectiva transitória, não um filtro nem um segundo modo ativo. */
+export function ReportDetailSelector({ view, onViewChange, ariaLabel }: {
+  view: ReportDetailMode;
+  onViewChange: (mode: ReportDetailMode) => void;
+  ariaLabel: string;
+}) {
+  return <ReportViewSelector<ReportDetailMode> view={view} onViewChange={onViewChange} ariaLabel={ariaLabel} options={[
+    { value: "sintetico", label: "Sintético", icon: LayoutList },
+    { value: "analitico", label: "Analítico", icon: FileText },
+    { value: "comparativo", label: "Comparativo", icon: ArrowLeftRight },
+  ]}/>;
 }

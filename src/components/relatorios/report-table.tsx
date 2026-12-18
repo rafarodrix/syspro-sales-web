@@ -21,7 +21,7 @@ import { useTablePreferences } from "@/hooks/use-table-preferences";
 import { chavesPreferenciaTabela } from "@/lib/table-preference-identity";
 import { cn } from "@/lib/utils";
 import { DetailDialog } from "@/components/ui/dialog";
-import { ExportarVisao } from "./exportar-visao";
+import { ExportarVisao, type ContextoExportacao } from "./exportar-visao";
 import { useReportContext } from "./report-context";
 import { ReportToolbar } from "./report-toolbar";
 import { useBarraRelatorio } from "./report-barra";
@@ -89,6 +89,7 @@ export function ReportTable<T extends RowData>({
   unavailableColumnIds = COLUNAS_VAZIAS,
   ordenacaoInicial = null,
   exportObservacoes,
+  exportacao,
   exportExtras,
   acoes,
   acoesExtras,
@@ -122,6 +123,8 @@ export function ReportTable<T extends RowData>({
   unavailableColumnIds?: string[];
   ordenacaoInicial?: { id: string; descending: boolean } | null;
   exportObservacoes?: string;
+  /** Tabelas autônomas usam contexto explícito de saída sem alterar a chave das preferências. */
+  exportacao?: { titulo: string; contexto: ContextoExportacao };
   /** Saídas extras no mesmo dropdown de exportação da tabela. */
   exportExtras?: import("@/components/export-dropdown").ExportExtra[];
   /** Controles renderizados à esquerda da barra da tabela (ex.: seletor de visão). */
@@ -149,6 +152,7 @@ export function ReportTable<T extends RowData>({
   listaDisponivel?: boolean;
 }) {
   const report = useReportContext();
+  const contextoSaida = exportacao?.contexto ?? report?.contexto;
   const quantidadeEmpresas = report?.contexto.quantidadeEmpresas;
   const columns = useMemo(() => colunasPorEscopo(colunasRecebidas, quantidadeEmpresas).filter(c => !unavailableColumnIds.includes(c.id)).map((c, index) => stickyFirst && index === 0 ? { ...c, required: true, fixed: true } : c), [colunasRecebidas, quantidadeEmpresas, unavailableColumnIds, stickyFirst]);
   const barra = useBarraRelatorio();
@@ -238,7 +242,7 @@ export function ReportTable<T extends RowData>({
     const width = larguraColuna(id);
     return width === undefined ? undefined : { width, minWidth: width, maxWidth: width };
   }
-  const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.length > 0 && visibleColumns.every(column => column.value);
+  const podeExportar = preferenciasProntas && showExport && Boolean(contextoSaida) && visibleColumns.length > 0 && visibleColumns.every(column => column.value);
   const temControles = Boolean(report) || controlesTabela;
   const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles || listaDisponivel);
   const modeloOrdenado = table.getSortedRowModel();
@@ -253,7 +257,7 @@ export function ReportTable<T extends RowData>({
   const safePage = recorte.pagina;
   const modeloPagina = table.getRowModel();
   const rows = modeloPagina.rows;
-  const identidadeDetalhe = JSON.stringify([identidadePreferencia, report?.contexto.empresaNome, report?.contexto.cnpj, report?.contexto.periodo, report?.contexto.periodoComparacao, modoLista]);
+  const identidadeDetalhe = JSON.stringify([identidadePreferencia, contextoSaida?.empresaNome, contextoSaida?.cnpj, contextoSaida?.periodo, contextoSaida?.periodoComparacao, modoLista]);
   const linhaDetalhe = selecaoDetalhe && selecaoDetalhe.identidade === identidadeDetalhe
     ? rows.find(row => rowKey(row.original,row.index) === selecaoDetalhe.chave)?.original
     : undefined;
@@ -303,11 +307,11 @@ export function ReportTable<T extends RowData>({
             {modoLista ? <Table2 className="size-4" aria-hidden /> : <LayoutList className="size-4" aria-hidden />}
             <span className="hidden sm:inline">{modoLista ? "Tabela" : "Lista"}</span>
           </Button>}
-          {podeExportar && report ? <ExportarVisao
+          {podeExportar && contextoSaida ? <ExportarVisao
               extras={exportExtras}
-            titulo={`${report.titulo} - ${caption ?? headerText(columns[0]?.header)}`}
+            titulo={`${exportacao?.titulo ?? report?.titulo ?? "Relatório"} - ${caption ?? headerText(columns[0]?.header)}`}
             rotulo="Exportar"
-            contexto={report.contexto}
+            contexto={contextoSaida}
             colunas={visibleColumns.map((column) => headerText(column.header))}
             observacoes={[exportObservacoes, resumo ? [totais.label,...(totais.itens??[]).map(item=>`${item.rotulo}: ${item.valor}`)].join(" · ") : undefined].filter(Boolean).join("\n")}
             snapshotExportacao={sorted}

@@ -12,6 +12,7 @@ export interface DiagnosticoMetrica {
   label: string;
   value: string;
   detail?: string;
+  definicao?: string;
   attention?: boolean;
 }
 
@@ -48,7 +49,7 @@ export function ReportDiagnostics({
         </DialogHeader>
         <section className="min-w-0 space-y-3">
       {metricas.length ? (
-        <MetricsStrip itens={metricas.map(item => ({ rotulo: item.label, valor: item.value, detalhe: item.detail, attention: item.attention }))} />
+        <MetricsStrip itens={metricas.map(item => ({ rotulo: item.label, valor: item.value, detalhe: item.detail, definicao:item.definicao, attention: item.attention }))} />
       ) : null}
 
       {crescimento.length > 0 || queda.length > 0 ? (

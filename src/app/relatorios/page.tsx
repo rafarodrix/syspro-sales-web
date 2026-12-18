@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavApp } from "@/components/nav-app";
+import { REPORT_DEFINITIONS } from "@/lib/report-definitions";
 import { RelatoriosView } from "@/components/relatorios-view";
 import { resolveServerPageContext, type ServerPageContextResult } from "@/lib/server-page-context";
 
@@ -41,6 +42,7 @@ export default async function RelatoriosPage({
 }
 
 function RelatoriosData({ ctx, params }: { ctx: ServerPageContextResult; params: { aba?: string; busca?: string; classe?: string; metrica?: string; margem?: string } }) {
+  const comparaPeriodo = REPORT_DEFINITIONS.find(r => r.id === ctx.abaParam)?.comparaPeriodo !== false;
   return (
       <RelatoriosView
         key={`${ctx.empresaSelecionada ?? "sem-empresa"}-${ctx.abaParam ?? "default"}`}
@@ -57,8 +59,8 @@ function RelatoriosData({ ctx, params }: { ctx: ServerPageContextResult; params:
         initialPeriodoAnterior={ctx.periodoAnterior}
         initialModoComparacao={ctx.modoComparacao}
         initialComparacaoPersonalizada={ctx.comparacaoPersonalizada}
-        initialComparacaoDisponivel={ctx.comparacaoDisponivel}
-        carregarComparacaoInicial={params.aba !== "margens" && Boolean(ctx.empresaSelecionada && ctx.periodoAnterior)}
+        initialComparacaoDisponivel={comparaPeriodo && ctx.comparacaoDisponivel}
+        carregarComparacaoInicial={comparaPeriodo && params.aba !== "margens" && Boolean(ctx.empresaSelecionada && ctx.periodoAnterior)}
         userId={ctx.userId}
         buscaInicial={params.busca}
         classeInicial={params.classe}

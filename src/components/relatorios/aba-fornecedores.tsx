@@ -74,9 +74,9 @@ export function AbaFornecedores({
   const [busca, setBusca] = useState("");
 
   const { linhas, resumo } = useMemo(() => analisarFornecedores(vendas), [vendas]);
-  const anterior = useMemo(() => analisarFornecedores(vendasAnteriores), [vendasAnteriores]);
+  const anterior = useMemo(() => analisarFornecedores(comparativo && comparacaoDisponivel ? vendasAnteriores : []), [comparativo,comparacaoDisponivel,vendasAnteriores]);
   const projetar = (l: LinhaFornecedor) => ({chave:l.chave,nome:[l.fornecedor,l.empresaNome].filter(Boolean).join(" · "),faturamento:l.valorLiquido,faturamentoComCusto:l.faturamentoComCusto,documentos:l.documentos,metricas:{pedidos:l.documentos?.length??null,ticket:l.documentos?.length?l.valorLiquido/l.documentos.length:null,cobertura:l.valorLiquido>0&&l.faturamentoComCusto!==undefined?l.faturamentoComCusto/l.valorLiquido*100:null,lucro:l.temCusto?l.lucro:null,margem:l.temCusto?l.margem:null}});
-  const pares = filtrarParesComparativos(linhas,anterior.linhas,i=>i.chave??i.fornecedor,i=>correspondePesquisaComparativa(busca,i.fornecedor,i.empresaNome));
+  const pares = useMemo(() => comparativo ? filtrarParesComparativos(linhas,anterior.linhas,i=>i.chave??i.fornecedor,i=>correspondePesquisaComparativa(busca,i.fornecedor,i.empresaNome)) : {atual:[],anterior:[]}, [comparativo,linhas,anterior.linhas,busca]);
   const produtos = useMemo(() => produtosPorFornecedor(vendas), [vendas]);
 
   // Base cujo SysproServer ainda não devolve fornecedor: nada a analisar.
@@ -164,11 +164,11 @@ export function AbaFornecedores({
           <ReportViewSelector
             view={visao}
             options={[
-              { value: "carteira", label: "Sintético", icon: Factory },
-              { value: "itens", label: "Itens", icon: Boxes },
-              { value: "mix", label: "Departamentos", icon: Factory },
+              { value: "carteira", label: "Fornecedores", icon: Factory },
+              { value: "itens", label: "Itens por fornecedor", icon: Boxes },
+              { value: "mix", label: "Departamentos por fornecedor", icon: Factory },
             ]}
-            onViewChange={(proxima) => { if (proxima !== visao) { setComparativo(false); setVisao(proxima as VisaoFornecedor); } }}
+            onViewChange={(proxima) => { if (proxima !== visao) { setComparativo(false); setBusca(""); setVisao(proxima as VisaoFornecedor); } }}
           />
         </ReportBarraVisao>
         {visao !== "mix" && !comparativo && <ReportIndicators itens={[
@@ -454,14 +454,14 @@ export function AbaFornecedores({
             />
           </div>
         ) : null}
-        <ReportDiagnostics tema="Carteira de fornecedores · período completo, antes dos filtros" metricas={[
+        {visao === "carteira" && !comparativo && <ReportDiagnostics tema="Carteira de fornecedores · período completo, antes dos filtros" metricas={[
           { label: "Fornecedores identificados", value: formatarNumero(resumo.fornecedoresAtivos, 0) },
           { label: "Concentração Top 5", value: formatarPercentual(resumo.participacaoTop5, 1) },
           { label: "Índice de concentração (HHI)", value: formatarNumero(resumo.concentracaoHhi, 0), detail: rotuloConcentracao(resumo.concentracaoHhi) },
           { label: "Fornecedores classe A", value: formatarNumero(fornecedoresClasseA, 0) },
           { label: "Fornecedores com margem negativa", value: formatarNumero(fornecedoresMargemNegativa, 0), attention: fornecedoresMargemNegativa > 0 },
           { label: "Itens sem fornecedor", value: formatarNumero(resumo.itensSemFornecedor, 0), attention: resumo.itensSemFornecedor > 0 },
-        ]} />
+        ]} />}
       </div>
     </ReportVisaoProvider>
   );

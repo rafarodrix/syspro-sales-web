@@ -62,8 +62,7 @@
       {
         "role": "query",
         "components": [
-          "SearchToolbar",
-          "AnalysisQueryCard"
+          "SearchToolbar"
         ]
       },
       {
@@ -71,8 +70,7 @@
         "components": [
           "MetricValue",
           "KpiCard",
-          "MetricsStrip",
-          "ActionMetricCard"
+          "MetricsStrip"
         ]
       }
     ]

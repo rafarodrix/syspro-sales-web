@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { REPORT_DEFINITIONS } from "./report-definitions";
+import { relatoriosVendas } from "./navigation";
 import { buscarComandos, criarLinkNavegacao, breadcrumbNavegacao, rotaAtiva, gruposRelatoriosPermitidos } from "./navigation";
 
 describe("Navigation Core", () => {
@@ -31,6 +33,12 @@ describe("Navigation Core", () => {
 });
 
 describe("catálogo e navegação ativa", () => {
+  it("usa o mesmo catálogo no menu e nas visões de relatórios", () => {
+    expect(relatoriosVendas.map(r=>r.id)).toEqual(REPORT_DEFINITIONS.map(r=>r.id));
+    expect(new Set(relatoriosVendas.map(r=>r.href)).size).toBe(REPORT_DEFINITIONS.length);
+    expect(buscarComandos("admin","financeiro fiscal").map(i=>i.id)).toEqual(["financeiro"]);
+    expect(REPORT_DEFINITIONS.filter(r=>r.comparaPeriodo===false).map(r=>r.id)).toEqual(["sazonalidade"]);
+  });
   it("distingue abas do mesmo relatório", () => {
     expect(rotaAtiva("/relatorios?aba=clientes", "/relatorios", "clientes")).toBe(true);
     expect(rotaAtiva("/relatorios?aba=clientes", "/relatorios", "margens")).toBe(false);

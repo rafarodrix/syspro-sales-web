@@ -67,6 +67,12 @@ test("Curva ABC: rodapé curto, ações complementares únicas e paginação rec
     await page.getByRole("button", { name: "Sintético", exact: true }).click();
     await expect(total).toContainText("1–3 de 3 classes");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    const modos=page.getByRole("group",{name:"Detalhamento da curva ABC"});
+    await modos.getByRole("button",{name:"Comparativo",exact:true}).click();
+    await expect(modos.getByRole("button",{pressed:true})).toHaveCount(1);
+    await expect(page.getByRole("region",{name:"Evolução das classes ABC"})).toBeVisible();
+    await expect(tabela).toHaveCount(0);
+    // A comparação é transitória: recarregar recupera o sintético salvo.
     await page.reload();
     await page.getByRole("region", { name: "Consulta e filtros" }).getByRole("button", { name: "Consultar", exact: true }).click();
     await expect(page.getByRole("group", { name: "Curva ABC por" }).getByRole("button", { name: "Fornecedores", exact: true })).toHaveAttribute("aria-pressed","true");

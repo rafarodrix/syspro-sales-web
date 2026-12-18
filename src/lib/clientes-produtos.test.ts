@@ -63,6 +63,10 @@ describe("produtos do detalhe de clientes", () => {
     ]);
     expect(produtosDasNotas(notas, false)).toHaveLength(4);
   });
+  it("não consolida homônimos de praças diferentes", () => {
+    const notas = agruparVendasPorNota([base, {...base,nf_numero:"11",cliente_cidade:"Campinas"}]);
+    expect(produtosDasNotas(notas,false).map(i=>i.praca).sort()).toEqual(["Campinas / SP","São Paulo / SP"]);
+  });
   it("mantém a soma entre a visão mensal e consolidada, inclusive datas BR e inválidas", () => {
     const notas = agruparVendasPorNota([
       base,

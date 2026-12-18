@@ -42,6 +42,11 @@ test("Indicadores: faixa superior única acompanha a dimensão e preserva o espa
       expect(indicadores.y).toBeGreaterThanOrEqual(consulta.y + consulta.height - 1);
       expect(indicadores.y + indicadores.height).toBeLessThanOrEqual(barra.y + 1);
     }
+    const detalhe=page.getByRole("group",{name:"Detalhamento dos produtos"});
+    await detalhe.getByRole("button",{name:"Comparativo",exact:true}).click();
+    await expect(detalhe.getByRole("button",{pressed:true})).toHaveCount(1);
+    await expect(page.getByRole("region",{name:"Comparativo — Produto",exact:true})).toBeVisible();
+    await expect(page.locator('[data-metrics-strip="relatorio"]')).toHaveCount(1);
     await dimensao.getByRole("button", {name:"Departamentos", exact:true}).click();
     await expect(faixa.getByText("Departamento líder", {exact:true})).toBeVisible();
     await expect(faixa.getByText("Produtos distintos", {exact:true})).toHaveCount(0);
@@ -51,6 +56,17 @@ test("Indicadores: faixa superior única acompanha a dimensão e preserva o espa
     await expect(faixa.getByText("Departamento líder", {exact:true})).toHaveCount(0);
     await expect(page.locator('[data-metrics-strip="relatorio"]')).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await page.goto("/relatorios?aba=clientes&empresa=" + encodeURIComponent(empresaId) + "&periodoInicial=2026-12-01&periodoFinal=2026-12-17");
+    await page.getByRole("group",{name:"Dimensão de clientes"}).getByRole("button",{name:"Clientes",exact:true}).click();
+    await page.getByRole("group",{name:"Detalhamento de clientes"}).getByRole("button",{name:"Analítico",exact:true}).click();
+    const detalhamento = page.getByRole("group",{name:"Visão do detalhamento"});
+    await detalhamento.getByRole("button",{name:"Produtos consolidados",exact:true}).click();
+    await expect(page.getByRole("region",{name:"Produtos consolidados por cliente",exact:true})).toBeVisible();
+    await expect(page.getByRole("region",{name:"Notas por cliente",exact:true})).toHaveCount(0);
+    await expect(page.locator('[data-metrics-strip="relatorio"]')).toHaveCount(1);
+    await detalhamento.getByRole("button",{name:"Produtos por mês",exact:true}).click();
+    await expect(page.getByRole("region",{name:"Produtos por mês e cliente",exact:true})).toBeVisible();
+    await expect(page.getByRole("region",{name:"Produtos consolidados por cliente",exact:true})).toHaveCount(0);
   } finally {
     fixture("delete-dashboard");
   }

@@ -8,14 +8,14 @@ import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra
 import { useMemo, useState } from "react";
 import { useConsultaPedidos } from "@/hooks/use-consulta-pedidos";
 import { PageHeader } from "@/components/ui/page-header";
-import { MetricsStrip } from "@/components/analytics/metrics-strip";
+import { MetricsStrip, type MetricsStripItem } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FeedbackState } from "@/components/feedback-state";
 import { GlossarioRelatorio, GUIAS_RELATORIOS } from "@/components/relatorio-guia";
 import { ReportContext } from "./relatorios/report-context";
 import { ReportTable } from "./relatorios/report-table";
 import { FiltroRelatorio } from "./relatorios/filtro-relatorio";
-import { SecaoTitulo } from "./relatorios/ui/secao-titulo";
+import { ReportDiagnostics } from "./relatorios/report-diagnostics";
 import {
   DateRangeFilter,
   type Periodo,
@@ -200,11 +200,7 @@ export function EntregasView({
         />
       ) : null}
 
-      {!loading && !erro && periodoConsultado ? (
-        <section className="space-y-2">
-          <SecaoTitulo titulo="Operação" />
-          <MetricsStrip
-            itens={[
+      {!loading && !erro && periodoConsultado && <MetricsStrip layout="relatorio" itens={visao==="analitico" ? [
               {
                 rotulo: "Em aberto",
                 valor: formatarNumero(resumoPeriodo.total - resumoPeriodo.entregues - resumoPeriodo.cancelados, 0),
@@ -231,54 +227,12 @@ export function EntregasView({
                 attention: resumoPeriodo.desistenciasComSaida > 0,
                 definicao: "Pedidos cancelados após saída; não representa quantidade de viagens únicas.",
               },
-            ]}
-          />
-        </section>
-      ) : null}
-
-      {!loading && !erro && periodoConsultado ? (
-        <section className="space-y-2">
-          <SecaoTitulo titulo="Tempos médios" />
-          <MetricsStrip
-            itens={[
-              {
-                rotulo: "Venda → separado",
-                valor: formatarDuracaoMinutos(resumoPeriodo.separacao.media),
-                detalhe: resumoPeriodo.separacao.percentualNoPrazo === null
-                  ? "sem dado"
-                  : `${formatarPercentual(resumoPeriodo.separacao.percentualNoPrazo, 0)} no prazo`,
-                attention: resumoPeriodo.separacao.fora > 0,
-                definicao: "Fórmula: separado (H) − venda (D). Limite 15 min. Cobre separação + conferência, porque o Syspro não registra o início da separação.",
-              },
-              {
-                rotulo: "Separado → saída",
-                valor: formatarDuracaoMinutos(resumoPeriodo.saida.media),
-                detalhe: resumoPeriodo.saida.percentualNoPrazo === null
-                  ? "sem dado"
-                  : `${formatarPercentual(resumoPeriodo.saida.percentualNoPrazo, 0)} no prazo`,
-                attention: resumoPeriodo.saida.fora > 0,
-                definicao: "Fórmula: saída para entrega (J) − separado (H). Limite 30 min.",
-              },
-              {
-                rotulo: "Saída → fechamento",
-                valor: formatarDuracaoMinutos(resumoPeriodo.fechamento.media),
-                detalhe: resumoPeriodo.fechamento.percentualNoPrazo === null
-                  ? "sem dado"
-                  : `${formatarPercentual(resumoPeriodo.fechamento.percentualNoPrazo, 0)} no prazo`,
-                attention: resumoPeriodo.fechamento.fora > 0,
-                definicao: "Fórmula: fechamento (L) − saída (J). Limite provisório de 50 min.",
-              },
-              {
-                rotulo: "Venda → saída",
-                valor: formatarDuracaoMinutos(resumoPeriodo.totalExpedicao.media),
-                definicao: "Fórmula: saída (J) − venda (D). Sem limite: mede o tempo total até a mercadoria sair.",
-              },
-
-            ]}
-          />
-        </section>
-      ) : null}
-
+            ] : [
+        {rotulo:"Pedidos",valor:formatarNumero(ranking.reduce((s,i)=>s+i.pedidos,0),0),definicao:"Pedidos do ranking de entregadores, após pesquisa."},
+        {rotulo:"Entregues",valor:formatarNumero(ranking.reduce((s,i)=>s+i.entregues,0),0)},
+        {rotulo:"Em rota",valor:formatarNumero(ranking.reduce((s,i)=>s+i.emRota,0),0)},
+        {rotulo:"Desistências após saída",valor:formatarNumero(ranking.reduce((s,i)=>s+i.desistencias,0),0)},
+      ]}/>}
       <section className="flex min-w-0 flex-col gap-2" aria-label="Resultados de entrega">
         <ReportBarraVisao><ReportViewSelector view={visao} onViewChange={v=>{setVisao(v);setResponsavel(null);setBusca("");if(v==="sintetico"){setDocumento("pedido");setAtendimento("entrega");}setStatus(v==="sintetico"?"todos":"aberto");setLegenda("todas");setApenasEstourados(false);}} options={[{value:"analitico",label:"Analítico",icon:FileText},{value:"sintetico",label:"Sintético",icon:LayoutList}]}/></ReportBarraVisao>
         {responsavel && <button type="button" className="self-start text-xs text-primary underline" onClick={()=>setResponsavel(null)}>Limpar entregador ×</button>}
@@ -503,6 +457,41 @@ export function EntregasView({
           )}
       </section>
 
+      {!loading && !erro && periodoConsultado && <ReportDiagnostics tema="Tempos médios da operação · universo de documento e atendimento antes dos filtros locais" metricas={([
+              {
+                rotulo: "Venda → separado",
+                valor: formatarDuracaoMinutos(resumoPeriodo.separacao.media),
+                detalhe: resumoPeriodo.separacao.percentualNoPrazo === null
+                  ? "sem dado"
+                  : `${formatarPercentual(resumoPeriodo.separacao.percentualNoPrazo, 0)} no prazo`,
+                attention: resumoPeriodo.separacao.fora > 0,
+                definicao: "Fórmula: separado (H) − venda (D). Limite 15 min. Cobre separação + conferência, porque o Syspro não registra o início da separação.",
+              },
+              {
+                rotulo: "Separado → saída",
+                valor: formatarDuracaoMinutos(resumoPeriodo.saida.media),
+                detalhe: resumoPeriodo.saida.percentualNoPrazo === null
+                  ? "sem dado"
+                  : `${formatarPercentual(resumoPeriodo.saida.percentualNoPrazo, 0)} no prazo`,
+                attention: resumoPeriodo.saida.fora > 0,
+                definicao: "Fórmula: saída para entrega (J) − separado (H). Limite 30 min.",
+              },
+              {
+                rotulo: "Saída → fechamento",
+                valor: formatarDuracaoMinutos(resumoPeriodo.fechamento.media),
+                detalhe: resumoPeriodo.fechamento.percentualNoPrazo === null
+                  ? "sem dado"
+                  : `${formatarPercentual(resumoPeriodo.fechamento.percentualNoPrazo, 0)} no prazo`,
+                attention: resumoPeriodo.fechamento.fora > 0,
+                definicao: "Fórmula: fechamento (L) − saída (J). Limite provisório de 50 min.",
+              },
+              {
+                rotulo: "Venda → saída",
+                valor: formatarDuracaoMinutos(resumoPeriodo.totalExpedicao.media),
+                definicao: "Fórmula: saída (J) − venda (D). Sem limite: mede o tempo total até a mercadoria sair.",
+              },
+
+            ] as MetricsStripItem[]).map(i=>({label:i.rotulo,value:i.valor,detail:i.detalhe,definicao:i.definicao,attention:i.attention}))}/>}
       <GlossarioRelatorio
         itens={GUIAS_RELATORIOS.entregas.glossario ?? []}
         guia={GUIAS_RELATORIOS.entregas}

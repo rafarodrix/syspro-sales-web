@@ -2,24 +2,20 @@
 
 import { METRICAS, rastrearIndicador, type ContextoIndicador, type IndicadorComercialId } from "@/lib/analytics-contract";
 import type { ResumoVendas } from "@/lib/vendas";
-import type { ReactNode } from "react";
 import type { VariacoesPeriodoVendas, VariacaoMetrica } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
-import { MetricsStrip, type MetricsStripItem } from "@/components/analytics/metrics-strip";
+import type { MetricsStripItem } from "@/components/analytics/metrics-strip";
 
-interface PanoramaPeriodoProps {
+interface PanoramaPeriodoInput {
   variacoes: VariacoesPeriodoVendas;
   resumo?: ResumoVendas;
   contexto?: ContextoIndicador;
-  rotuloPeriodoAnterior?: string;
-  compacto?: boolean;
   comparacaoDisponivel?: boolean;
   mostrarClientes?: boolean;
   /** Indicadores pertinentes à tela; ausência preserva consumidores existentes. */
   indicadores?: readonly IndicadorComercialId[];
   /** Indicadores extras exibidos na mesma faixa (ex.: devoluções, descontos). */
   itensExtra?: MetricsStripItem[];
-  metricaExtra?: ReactNode;
 }
 
 /** Texto curto da variação para a faixa de indicadores. */
@@ -35,7 +31,7 @@ function textoVariacao(variacao: VariacaoMetrica): string | null {
  */
 export function criarItensPanoramaPeriodo({
   variacoes, resumo, contexto, comparacaoDisponivel = true, mostrarClientes = true, indicadores, itensExtra,
-}: Pick<PanoramaPeriodoProps, "variacoes" | "resumo" | "contexto" | "comparacaoDisponivel" | "mostrarClientes" | "indicadores" | "itensExtra">): MetricsStripItem[] {
+}: PanoramaPeriodoInput): MetricsStripItem[] {
   const semComparativo = !comparacaoDisponivel || !variacoes.temAnterior;
 
   const itens: MetricsStripItem[] = [
@@ -122,31 +118,3 @@ export function criarItensPanoramaPeriodo({
   return [...selecionados, ...(itensExtra ?? [])];
 }
 
-export function PanoramaPeriodo({ rotuloPeriodoAnterior, compacto = false, metricaExtra, ...props }: PanoramaPeriodoProps) {
-  const comparacaoDisponivel = props.comparacaoDisponivel ?? true;
-  const semComparativo = !comparacaoDisponivel || !props.variacoes.temAnterior;
-  const visiveis = criarItensPanoramaPeriodo(props);
-
-  if (visiveis.length === 0 && !metricaExtra) return null;
-
-  return (
-    <div className="min-w-0 space-y-2">
-      {semComparativo && comparacaoDisponivel ? (
-        <p className="text-xs text-muted-foreground">
-          Sem vendas no período comparado{rotuloPeriodoAnterior ? ` (${rotuloPeriodoAnterior})` : ""}.
-        </p>
-      ) : null}
-
-      {!compacto ? (
-        <div className="flex items-center justify-between gap-2 px-1">
-          <span className="text-[length:var(--texto-xs)] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-            Resumo executivo
-          </span>
-        </div>
-      ) : null}
-
-      <MetricsStrip itens={visiveis} />
-      {metricaExtra ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{metricaExtra}</div> : null}
-    </div>
-  );
-}
