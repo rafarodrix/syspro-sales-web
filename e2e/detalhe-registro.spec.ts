@@ -27,8 +27,20 @@ test("Detalhe da nota: diálogo acessível, contexto e retorno de foco", async (
 
     const barra=page.getByRole("region",{name:"Controles da visão",exact:true});
     const acoes=barra.getByRole("button",{name:"Ações",exact:true});
-    if (test.info().project.name === "mobile") await acoes.click();
-    await expect(barra.getByRole("button",{name:"Exportar",exact:true})).toBeVisible();
+    const exportar=barra.getByRole("button",{name:"Exportar",exact:true});
+    const viewport = page.viewportSize();
+    if (!viewport) throw Error("Viewport ausente");
+    // ReportToolbar recolhe ações abaixo de sm, independentemente do projeto Playwright.
+    // A mesma spec cobre Chromium mobile e WebKit/iPhone.
+    if (viewport.width < 640) {
+      await expect(acoes).toHaveAttribute("aria-expanded","false");
+      await expect(exportar).toBeHidden();
+      await acoes.click();
+      await expect(acoes).toHaveAttribute("aria-expanded","true");
+    } else {
+      await expect(acoes).toBeHidden();
+    }
+    await expect(exportar).toBeVisible();
     const busca=page.getByRole("region",{name:"Busca e filtros dos resultados",exact:true});
     await expect.poll(async()=>{const a=await barra.boundingBox(),b=await busca.boundingBox();return Boolean(a&&b&&a.y+a.height<=b.y+1);}).toBe(true);
     const tabela = page.getByRole("region", { name: "Notas fiscais emitidas", exact: true });
@@ -41,8 +53,6 @@ test("Detalhe da nota: diálogo acessível, contexto e retorno de foco", async (
     await expect(dialogo).toBeVisible();
     await expect(dialogo).toHaveAttribute("data-detail-dialog", "");
     await expect(dialogo.getByRole("region", { name: "Itens da nota fiscal", exact: true })).toBeVisible();
-    const viewport = page.viewportSize();
-    if (!viewport) throw Error("Viewport ausente");
     await expect.poll(async () => {
       const box = await dialogo.boundingBox();
       if (!box) return Infinity;
