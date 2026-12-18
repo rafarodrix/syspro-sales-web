@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { linkDetalheItensVendas } from "@/lib/drilldown-vendas";
 import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
@@ -10,30 +10,21 @@ import {
   formatarNumero,
   formatarPercentual,
   formatarK,
-  formatarDataVisual,
+  formatarDataBr,
 } from "@/lib/formatters";
 import type { PontoEvolucaoDashboard } from "@/lib/dashboard-series";
 import { ChartDataTable } from "@/components/analytics/chart-data-table";
 import { formatarValorGrafico } from "@/lib/chart-format";
+import { caminhoLinear, diaMaisProximo, escalaLinear, indicesDeEixo, posicaoDia, rotuloEixo, valorObservado } from "@/lib/chart-scale";
 import { Badge } from "@/components/ui/badge";
 
 type FormatoDoGrafico = "moeda" | "numero";
 
-// Linear interpolation avoids inventing extrema between observed daily values.
-function generateLinearPath(points: { x: number; y: number | null }[]): string {
-  let previous = false;
-  return points.map(p => {
-    if (p.y === null) { previous = false; return ""; }
-    const command = previous ? "L" : "M";
-    previous = true;
-    return `${command} ${p.x},${p.y}`;
-  }).join(" ");
-}
-
+/** Evolução diária: um cursor por posição temporal, seleção por toque e teclado. */
 export function GraficoFaturamento({
   dados,
   formato = "moeda",
-  rotuloMetrica,
+  rotuloMetrica = "Evolução diária de vendas",
   temComparacao = false,
 }: {
   dados: PontoEvolucaoDashboard[];
@@ -41,282 +32,79 @@ export function GraficoFaturamento({
   rotuloMetrica?: string;
   temComparacao?: boolean;
 }) {
-  const [pontoSelecionado, setPontoSelecionado] = useState<string | null>(null);
-  const [pontoTeclado,setPontoTeclado]=useState<string|null>(null);
-  type PontoInterativo = {
-    x: number;
-    y: number;
-    item: PontoEvolucaoDashboard;
-    indice: number;
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const botoes = useRef<Array<HTMLButtonElement | null>>([]);
+  const { pontos, escala, caminhoAtual, caminhoAnterior, zeroY } = useMemo(() => {
+    const valores = dados.flatMap(p => temComparacao ? [p.total,p.totalAnterior] : [p.total]);
+    const escala = escalaLinear(valores, formato === "numero");
+    const y = (v:unknown) => valorObservado(v) ? 88 - (v-escala.minimo)/(escala.maximo-escala.minimo)*76 : null;
+    const pontos = dados.map((item,indice)=>({item,indice,x:posicaoDia(indice,dados.length),atual:y(item.total),anterior:temComparacao?y(item.totalAnterior):null}));
+    return { pontos,escala,zeroY:y(0)!,caminhoAtual:caminhoLinear(pontos.map(p=>({x:p.x,y:p.atual}))),caminhoAnterior:caminhoLinear(pontos.map(p=>({x:p.x,y:p.anterior}))) };
+  },[dados,formato,temComparacao]);
+  const escolha = pontos.find(p=>p.item.data===selecionado) ?? pontos[0];
+  const ativo = pontos.find(p=>p.item.data===hover) ?? escolha;
+  const data = (valor?:string) => valor ? formatarDataBr(valor) : "Sem dia equivalente";
+  const temDatasAnteriores = temComparacao && dados.some(p=>p.dataAnterior!==undefined);
+  const temLacunas = dados.some(p=>!valorObservado(p.total)||(temComparacao&&!valorObservado(p.totalAnterior)));
+  const selecionarIndice = (indice:number,focar=false) => {
+    const p=pontos[indice];
+    if(!p)return;
+    setHover(null);
+    setSelecionado(p.item.data);
+    if(focar)botoes.current[indice]?.focus({preventScroll:true});
   };
-  const selecionar = (p: PontoInterativo | null) => setPontoSelecionado(p?.item.data ?? null);
+  if(!dados.length)return <EstadoVazio/>;
+  const marcasDesktop=indicesDeEixo(dados.length,5);
+  const marcasMobile=new Set(indicesDeEixo(dados.length,3));
+  const indices=[...new Set([...marcasDesktop,...marcasMobile])].sort((a,b)=>a-b);
 
-  const { pontosArray, pontosAnterioresArray, yLabels, zeroY } = useMemo(() => {
-    if (!dados.length)
-      return { pontosArray: [], pontosAnterioresArray: [], yLabels: [], zeroY: 88 };
-
-    const values = dados.flatMap((item) => temComparacao
-      ? [item.total, item.totalAnterior] : [item.total]).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
-    const {min,max}=values.reduce((limites,v)=>({min:Math.min(limites.min,v),max:Math.max(limites.max,v)}),{min:0,max:0});
-    const step = Math.max(1, Math.ceil((max - min) / 4));
-    const lower = Math.floor(min / step) * step;
-    const upper = Math.max(lower + step * 4, Math.ceil(max / step) * step);
-    const toY = (value: number) => 88 - ((value - lower) / (upper - lower)) * 76;
-    const labels = [0, 1, 2, 3, 4].map((i) => lower + (upper - lower) * i / 4);
-
-    const pontosArray = dados.map((item, indice) => {
-      const x = dados.length === 1 ? 50 : (indice / (dados.length - 1)) * 100;
-      const y = item.total===null||!Number.isFinite(item.total)?null:toY(item.total);
-      return { x, y, item, indice };
-    });
-
-    const pontosAnterioresArray = dados.map((item, indice) => {
-      const x = dados.length === 1 ? 50 : (indice / (dados.length - 1)) * 100;
-      const totalAnt = item.totalAnterior;
-      const y = typeof totalAnt!=="number"||!Number.isFinite(totalAnt)?null:toY(totalAnt);
-      return { x, y, total: totalAnt };
-    });
-
-    return { pontosArray, pontosAnterioresArray, yLabels: labels, zeroY: toY(0) };
-  }, [dados, temComparacao]);
-
-  const temDatasAnteriores=temComparacao&&dados.some(p=>p.dataAnterior!==undefined);
-  const interativos=pontosArray.filter((p):p is PontoInterativo=>p.y!==null);
-  const pontoTab=interativos.some(p=>p.item.data===pontoTeclado)?pontoTeclado:interativos[0]?.item.data;
-  const pontoHover = interativos.find(p => p.item.data === pontoSelecionado) ?? null;
-  const smoothCurrentPath = useMemo(
-    () => generateLinearPath(pontosArray),
-    [pontosArray],
-  );
-
-  const smoothPreviousPath = useMemo(
-    () => generateLinearPath(pontosAnterioresArray),
-    [pontosAnterioresArray],
-  );
-
-  const smoothAreaCurrent = useMemo(() => {
-    if (pontosArray.length <= 1 || pontosArray.some(p=>p.y===null)) return "";
-    return `${smoothCurrentPath} L 100,${zeroY} L 0,${zeroY} Z`;
-  }, [smoothCurrentPath, pontosArray, zeroY]);
-
-  const dateTicks = useMemo(() => {
-    if (dados.length <= 5) return dados;
-    const step = Math.ceil(dados.length / 4);
-    return dados.filter(
-      (_, index) => index % step === 0 || index === dados.length - 1,
-    );
-  }, [dados]);
-
-  if (!dados.length) return <EstadoVazio />;
-
-  return (
-    <div
-      className="flex min-w-0 flex-col gap-2 sm:gap-3.5"
-      aria-label={rotuloMetrica ?? "Evolução diária de vendas"}
-    >
-      <div className="relative flex h-48 min-w-0 w-full pt-2 sm:h-72">
-        {/* Y Axis Labels */}
-        <div className="relative w-12 shrink-0 pr-2 sm:w-16 sm:pr-3 text-right text-[length:var(--texto-xs)] font-mono font-semibold text-muted-foreground select-none">
-          {yLabels.map((val, index) => (
-            <span key={`${val}-${index}`} className="absolute right-2 -translate-y-1/2 sm:right-3 leading-none" style={{ top: `${88 - index * 19}%` }}>
-              {formato === "moeda" ? formatarK(val) : val}
-            </span>
-          ))}
-        </div>
-
-        {/* SVG Chart Area */}
-        <div className="relative min-w-0 flex-1 overflow-visible">
-          <svg
-            className="size-full overflow-visible select-none"
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            role="group" aria-label={rotuloMetrica ?? "Evolução de vendas"}
-          >
-
-
-            {/* Linhas de Grade Sutis */}
-            {[12, 31, 50, 69, 88].map((y) => (
-              <line
-                key={y}
-                x1="0"
-                x2="100"
-                y1={y}
-                y2={y}
-                stroke="currentColor"
-                className="text-border/50"
-                strokeDasharray="3 3"
-                strokeWidth="0.35"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-
-            {/* Preenchimento de Área com Curva Suave (Current Period) */}
-            {smoothAreaCurrent && (
-              <path
-                d={smoothAreaCurrent}
-                fill="var(--primary)"
-                fillOpacity="0.08"
-                className="motion-safe:transition-all motion-safe:duration-300"
-              />
-            )}
-
-            {/* Linha Comparativa do Período Anterior (Dashed) */}
-            {temComparacao && smoothPreviousPath && (
-              <path
-                d={smoothPreviousPath}
-                fill="none"
-                stroke="var(--muted-foreground)"
-                strokeWidth="1.5"
-                strokeDasharray="4 4"
-                opacity="0.9"
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-
-            {/* Linha Principal com Curva Suave e Glow (Current Period) */}
-            {smoothCurrentPath && (
-              <path
-                d={smoothCurrentPath}
-                fill="none"
-                stroke="var(--primary)"
-                strokeWidth="2.4"
-                vectorEffect="non-scaling-stroke"
-                className="motion-safe:transition-all motion-safe:duration-300"
-              />
-            )}
-
-            {/* Linha Guia Vertical no Hover */}
-            {pontoHover && (
-              <line
-                x1={pontoHover.x}
-                x2={pontoHover.x}
-                y1={12}
-                y2={88}
-                stroke="var(--primary)"
-                strokeWidth="1"
-                strokeDasharray="2 2"
-                opacity="0.6"
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-
-            {/* Marcadores de Nós Interativos (Bklit style) */}
-            {interativos.map((p,i) => {
-              const isHovered = pontoHover?.indice === p.indice;
-              return (
-                <g
-                  key={p.item.data}
-                  className="cursor-pointer focus-visible:outline-none"
-                  role="button"
-                  data-ponto-evolucao
-                  tabIndex={p.item.data===pontoTab?0:-1}
-                  aria-label={`${formatarDataVisual(p.item.data)}: ${formatarValorGrafico(p.item.total,formato)}${temComparacao ? `; período anterior${p.item.dataAnterior?" "+formatarDataVisual(p.item.dataAnterior):""}: ${formatarValorGrafico(p.item.totalAnterior,formato)}` : ""}`}
-                  onFocus={() => {setPontoTeclado(p.item.data);selecionar(p);}}
-                  onBlur={() => selecionar(null)}
-                  onClick={event => {event.currentTarget.focus();selecionar(p);}}
-                  onKeyDown={(event) => {
-                    const destino=event.key==="ArrowRight"?Math.min(i+1,interativos.length-1):event.key==="ArrowLeft"?Math.max(i-1,0):event.key==="Home"?0:event.key==="End"?interativos.length-1:null;
-                    if(destino!==null){event.preventDefault();event.currentTarget.ownerSVGElement?.querySelectorAll<SVGGElement>("[data-ponto-evolucao]")[destino]?.focus();return;}
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      selecionar(p);
-                    }
-                  }}
-                >
-                  {/* Ponto externo / anel no hover */}
-                  {isHovered && (
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r="4.2"
-                      fill="var(--primary)"
-                      opacity="0.25"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  )}
-                  {/* Ponto principal */}
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={isHovered ? "2.8" : "1.6"}
-                    className="fill-background stroke-primary motion-safe:transition-all motion-safe:duration-200"
-                    strokeWidth={isHovered ? "1.8" : "1"}
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  {/* Alvo de toque/mouse ampliado */}
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r="8"
-                    fill="transparent"
-                    onMouseEnter={() => selecionar(p)}
-                    onMouseLeave={() => selecionar(null)}
-                  />
-                </g>
-              );
-            })}
-          </svg>
-
-          {/* Tooltip Card Bklit Glassmorphism */}
-          {pontoHover && (
-            <div
-              className="pointer-events-none absolute z-30 -translate-y-full rounded-lg border bg-popover p-2.5 text-xs w-44 max-w-full"
-              style={{
-                left: `clamp(0px, calc(${pontoHover.x}% - 5.5rem), calc(100% - min(11rem, 100%)))`,
-                top: `calc(${pontoHover.y}% - 12px)`,
-              }}
-            >
-              <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-1.5 font-bold text-foreground">
-                <span>{formatarDataVisual(pontoHover.item.data)}</span>
-              </div>
-
-              <div className="mt-1.5 flex items-center justify-between gap-3">
-                <span className="text-[length:var(--texto-xs)] font-medium text-muted-foreground">Atual:</span>
-                <span className="font-mono font-extrabold text-primary text-xs">
-                  {formatarValorGrafico(pontoHover.item.total,formato)}
-                </span>
-              </div>
-
-              {temComparacao && (
-                <div className="mt-1 flex items-center justify-between gap-3 border-t border-border/40 pt-1 text-[length:var(--texto-xs)]">
-                  <span className="text-muted-foreground">Anterior{pontoHover.item.dataAnterior?" "+formatarDataVisual(pontoHover.item.dataAnterior):""}:</span>
-                  <span className="font-mono font-semibold text-muted-foreground">
-                    {formatarValorGrafico(pontoHover.item.totalAnterior,formato)}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+  return <div className="min-w-0 space-y-3" aria-label={rotuloMetrica}>
+    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+      <span className="font-medium">{formato==="moeda"?"R$":"Documentos"}</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-4 bg-primary"/>Atual</span>
+      {temComparacao&&<span className="inline-flex items-center gap-1.5"><span aria-hidden className="w-4 border-b-2 border-dashed border-muted-foreground"/>Anterior</span>}
+    </div>
+    <div className="relative flex h-48 min-w-0 sm:h-72">
+      <div aria-hidden className="relative w-14 shrink-0 pr-2 text-right text-[length:var(--texto-xs)] text-muted-foreground num sm:w-[4.5rem]">
+        {escala.marcas.map((v,i)=><span key={i} className="absolute right-2 -translate-y-1/2 leading-none" style={{top:`${88-(v-escala.minimo)/(escala.maximo-escala.minimo)*76}%`}}>{rotuloEixo(v)}</span>)}
       </div>
-
-      {dados.some(p=>p.total===null||temComparacao&&p.totalAnterior===null)&&<p className="text-xs text-muted-foreground">Lacunas indicam dias sem base para calcular a métrica, não valor zero.</p>}
-      <ChartDataTable titulo={rotuloMetrica ?? "Evolução de vendas"} colunas={temComparacao ? temDatasAnteriores?["Data atual","Atual","Data anterior","Anterior"]:["Data","Atual","Anterior"] : ["Data","Atual"]} alinharEsquerda={temDatasAnteriores?[0,2]:[0]} totalLinhas={dados.length} obterLinha={i=>{const item=dados[i];return {id:item.data,cells:[formatarDataVisual(item.data),formatarValorGrafico(item.total,formato),...(temDatasAnteriores?[item.dataAnterior?formatarDataVisual(item.dataAnterior):"—"]:[]),...(temComparacao?[formatarValorGrafico(item.totalAnterior,formato)]:[])]};}}/>
-      {/* X Axis Ticks */}
-      <div className="flex justify-between gap-1 pl-12 pr-1 text-[length:var(--texto-2xs)] sm:pl-16 sm:text-xs num text-muted-foreground">
-        {dateTicks.map((tick) => (
-          <span key={tick.data}>{formatarDataVisual(tick.data)}</span>
-        ))}
-      </div>
-
-      {/* Legenda Executiva Estilo Bklit UI */}
-      <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:gap-6 text-xs text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <span className="size-2 rounded-full bg-primary shadow-xs" />
-          <span className="font-semibold text-foreground">
-            {rotuloMetrica ??
-              (formato === "moeda" ? "Faturamento realizado" : "Pedidos / NF")}
-          </span>
-        </div>
-        {temComparacao && (
-          <div className="flex items-center gap-2">
-            <span className="h-0.5 w-4 border-b-2 border-dashed border-muted-foreground" />
-            <span>Período Anterior</span>
-          </div>
-        )}
+      <div data-evolution-plot className="relative min-w-0 flex-1 cursor-crosshair"
+        onPointerMove={e=>{if(e.pointerType!=="mouse")return;const r=e.currentTarget.getBoundingClientRect();if(r.width>0){const p=pontos[diaMaisProximo((e.clientX-r.left)/r.width*100,pontos.length)];if(p)setHover(p.item.data);}}}
+        onPointerLeave={()=>setHover(null)}
+        onClick={e=>{if((e.target as Element).closest("button"))return;const r=e.currentTarget.getBoundingClientRect();if(r.width>0)selecionarIndice(diaMaisProximo((e.clientX-r.left)/r.width*100,pontos.length),true);}}>
+        <svg aria-hidden="true" className="size-full overflow-visible select-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+          {escala.marcas.map((v,i)=>{const y=88-(v-escala.minimo)/(escala.maximo-escala.minimo)*76;return <line key={i} x1="0" x2="100" y1={y} y2={y} stroke={v===0?"var(--muted-foreground)":"var(--linha)"} opacity={v===0?"0.75":"0.65"} strokeWidth={v===0?1:0.75} vectorEffect="non-scaling-stroke"/>;})}
+          {temComparacao&&caminhoAnterior&&<path d={caminhoAnterior} fill="none" stroke="var(--muted-foreground)" strokeWidth="1.8" strokeDasharray="5 4" vectorEffect="non-scaling-stroke"/>}
+          {caminhoAtual&&<path d={caminhoAtual} fill="none" stroke="var(--primary)" strokeWidth="2.2" vectorEffect="non-scaling-stroke"/>}
+          {ativo&&<line x1={ativo.x} x2={ativo.x} y1="8" y2="92" stroke="var(--ring)" strokeWidth="1" strokeDasharray="2 3" vectorEffect="non-scaling-stroke"/>}
+        </svg>
+        {/* Alvos de teclado não se sobrepõem aos alvos de toque. A área inteira seleciona pelo dia mais próximo. */}
+        {pontos.map(p=><button key={p.item.data} ref={el=>{botoes.current[p.indice]=el;}} type="button"
+          data-ponto-evolucao="" tabIndex={p.item.data===escolha?.item.data?0:-1}
+          aria-label={`${data(p.item.data)}: ${formatarValorGrafico(p.item.total,formato)}${temComparacao?`; anterior ${data(p.item.dataAnterior)}: ${formatarValorGrafico(p.item.totalAnterior,formato)}`:""}`}
+          className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          style={{left:`${p.x}%`,top:`${p.atual??p.anterior??zeroY}%`}}
+          onFocus={()=>{setHover(null);setSelecionado(p.item.data);}}
+          onClick={()=>selecionarIndice(p.indice)}
+          onKeyDown={e=>{const destino=e.key==="ArrowRight"?Math.min(p.indice+1,pontos.length-1):e.key==="ArrowLeft"?Math.max(p.indice-1,0):e.key==="Home"?0:e.key==="End"?pontos.length-1:null;if(destino!==null){e.preventDefault();selecionarIndice(destino,true);}}}/>)}
+        {pontos.map(p=>p.atual!==null&&(pontos.length<=31||(pontos[p.indice-1]?.atual==null&&pontos[p.indice+1]?.atual==null))?<span key={p.item.data} aria-hidden className="pointer-events-none absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" style={{left:`${p.x}%`,top:`${p.atual}%`}}/>:null)}
+        {pontos.map(p=>p.anterior!==null&&(pontos.length<=31||(pontos[p.indice-1]?.anterior==null&&pontos[p.indice+1]?.anterior==null))?<span key={p.item.data} aria-hidden className="pointer-events-none absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-muted-foreground bg-background" style={{left:`${p.x}%`,top:`${p.anterior}%`}}/>:null)}
+        {ativo?.anterior!==null&&ativo?.anterior!==undefined&&<span aria-hidden className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-muted-foreground bg-background" style={{left:`${ativo.x}%`,top:`${ativo.anterior}%`}}/>}
+        {ativo?.atual!==null&&ativo?.atual!==undefined&&<span aria-hidden className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary ring-1 ring-primary" style={{left:`${ativo.x}%`,top:`${ativo.atual}%`}}/>}
       </div>
     </div>
-  );
+    <div aria-hidden className="relative ml-14 h-5 text-[length:var(--texto-xs)] text-muted-foreground num sm:ml-[4.5rem]">
+      {indices.map(i=>{const p=pontos[i];const inicio=i===0,fim=i===pontos.length-1;return <span key={i} className={`absolute whitespace-nowrap ${marcasMobile.has(i)?"":"hidden sm:inline"} ${marcasDesktop.includes(i)?"":"sm:hidden"} ${inicio&&fim?"-translate-x-1/2":inicio?"":fim?"-translate-x-full":"-translate-x-1/2"}`} style={{left:`${p.x}%`}}>{data(p.item.data).slice(0,5)}</span>;})}
+    </div>
+    {ativo&&<div data-chart-inspection className="grid min-w-0 grid-cols-2 gap-2 rounded-md border border-linha bg-muted/25 p-3 text-xs sm:grid-cols-3">
+      <div className="min-w-0"><p className="text-muted-foreground">Dia selecionado</p><p className="num font-medium">{data(ativo.item.data)}</p></div>
+      <div className="min-w-0"><p className="text-muted-foreground">Atual</p><p className="num break-words font-semibold text-foreground">{formatarValorGrafico(ativo.item.total,formato)}</p></div>
+      {temComparacao&&<div className="col-span-2 min-w-0 sm:col-span-1"><p className="text-muted-foreground">Anterior · {data(ativo.item.dataAnterior)}</p><p className="num break-words font-semibold">{formatarValorGrafico(ativo.item.totalAnterior,formato)}</p></div>}
+    </div>}
+    {temLacunas&&<p className="text-xs text-muted-foreground">Lacunas representam ausência de base ou dia equivalente, não valor zero.</p>}
+    <ChartDataTable titulo={rotuloMetrica} colunas={temComparacao ? temDatasAnteriores?["Data atual","Atual","Data anterior","Anterior"]:["Data","Atual","Anterior"] : ["Data","Atual"]} alinharEsquerda={temDatasAnteriores?[0,2]:[0]} totalLinhas={dados.length} obterLinha={i=>{const item=dados[i];return {id:item.data,cells:[data(item.data),formatarValorGrafico(item.total,formato),...(temDatasAnteriores?[data(item.dataAnterior)]:[]),...(temComparacao?[formatarValorGrafico(item.totalAnterior,formato)]:[])]};}}/>
+  </div>;
 }
 
 /**

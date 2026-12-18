@@ -1,3 +1,4 @@
+import { distribuicaoGrafico } from "@/lib/distribuicao-grafico";
 import { analises360 } from "@/lib/visao-360-analytics";
 import { agregarMetricasDiarias, rankearProdutosConsolidados, analiseEmpresas, calcularDestaques, type ProdutoConsolidado, type ResumoVendas } from "@/lib/vendas";
 import { serieEvolucaoDashboard } from "@/lib/dashboard-series";
@@ -93,9 +94,11 @@ export function linhasDetalhes360(c:ContextoDetalhes360):LinhaDetalhe360[]{
  const destaques=calcularDestaques(vendas,resumo);
  if(destaques.melhorDia){add("Destaques",destaques.melhorDia.data,"Melhor dia — faturamento",destaques.melhorDia.total,"BRL");add("Destaques",destaques.melhorDia.data,"Documentos",destaques.melhorDia.pedidos,"documentos");}
  if(destaques.maiorVenda)add("Destaques",destaques.maiorVenda.cliente,"Maior documento faturado",destaques.maiorVenda.total,"BRL",empresa,destaques.maiorVenda.numero);
- for(const [painel,itens] of [["Departamentos",resumo.porDepartamento],["Vendedores",resumo.porVendedor],["Formas de pagamento",resumo.porFormaPagamento]] as const){
+ for(const [painel,itens] of [["Departamentos",resumo.porDepartamento],["Vendedores",resumo.porVendedor]] as const){
    for(const i of itens){add(painel,i.nome,"Faturamento",i.total,"BRL");add(painel,i.nome,"Participação",i.percentual,"%");}
  }
+ const pagamentos=distribuicaoGrafico(resumo.porFormaPagamento);
+ for(const i of resumo.porFormaPagamento){add("Formas de pagamento",i.nome,"Faturamento",i.total,"BRL");add("Formas de pagamento",i.nome,"Participação",pagamentos.percentual(i.total),"%");}
  return linhas;
 }
 

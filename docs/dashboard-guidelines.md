@@ -83,3 +83,11 @@ Benchmark `benchmark:dashboard` integrado ao gate de alinhamento: 30, 365, 1k, 1
 - Rankings são a referência para classificação de vendedores; não duplicar o primeiro colocado em destaques.
 - A Central calcula alertas comerciais quando ativa; as projeções dos domínios reutilizam o cache de consulta autorizado.
 - Detalhes de leitura usam diálogo central; preservam recorte aplicado e retornam o foco ao acionador.
+
+
+### Evolução temporal e composição (COREUX)
+
+- A evolução diária usa posições reais por data, escala explícita e marcas compactas; atual e anterior usam traços distintos. Ausência de observação não é zero: interromper a linha e manter pontos isolados. O foco via setas/Home/End e o toque selecionam o dia, com valores exatos na faixa de inspeção, sem sobreposição de alvos invisíveis. Tabela acessível carrega linhas quando aberta.
+- A análise avançada não repete a evolução de receita: oferece lucro e margem, com lacunas de cobertura de custo de reposição e preferência da métrica. A receita continua disponível no detalhamento integral.
+- Pagamentos representam faturamento classificado pela forma declarada na nota, não recebimento financeiro. Uma ou duas categorias positivas: barras; três ou mais: rosca, com agrupamento explicitado e detalhe integral. Saldos negativos ou denominador não positivo não constituem composição; mostrar dados, sem percentual artificial para denominador zero.
+- Sparklines decorativos usam SVG leve; não executar cálculos da visão 360 na Central de Oportunidades. Preservar exportação integral e autoridade de métricas. Testes de escalas, composição, interação e desempenho browser devem integrar a validação final; não foram executados nesta etapa.

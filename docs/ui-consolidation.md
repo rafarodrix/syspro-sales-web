@@ -81,3 +81,8 @@ Inventário de consumidores: Vendas, Oportunidades, Fornecedores, Curva ABC, ABC
 - COREUX10/11: `ReportFooterContext` é o ponto único das ações Ajuda e definições + Análise complementar. Nenhuma fórmula, exportador, API ou persistência alterada.
 - COREUX09/13/14: segurança/cache, desempenho real e reconciliação com ERP continuam pendentes, tal como paridade completa de PDF/XLSX e testes de isolamento do COREUX07/08.
 - Evidências preparadas: regressão unitária de limites e E2E de ABC/Compras em Chromium e WebKit, incluindo disposição, foco, recuperação dos controles, toque e reflow. Ainda não executadas.
+
+
+## COREUX — revisão dos gráficos do Dashboard
+
+COREUX06/11/12/13: evolução diária com escala e datas coerentes, seleção acessível, composição de pagamentos válida, sparklines leves, tabelas de dados sob demanda e cálculo de detalhes apenas na rotina que os utiliza. Vista avançada prioriza rentabilidade, sem gráfico concorrente de receita. COREUX08: métrica de rentabilidade persistida com fallback compatível. COREUX07/14: ajustes dos detalhes de pagamentos e cobertura de custo não substituem homologação PDF/XLSX nem conciliação ERP. Regressões preparadas, execução consolidada pendente. Sem novas dependências.
