@@ -8,13 +8,16 @@ test("Central de oportunidades: indicadores compactos, filtros e toque", async (
   const filtros=carteira.getByRole("button",{name:"Filtros da carteira",exact:true});
   await expect(filtros).toBeEnabled();
   await filtros.tap();
-  await expect(filtros).toHaveAttribute("aria-expanded","true");
   const dialogo=page.getByRole("dialog",{name:"Filtros da carteira",exact:true});
   await expect(dialogo).toBeVisible();
+  // The modal hides the background from the accessibility tree while open.
+  const acionador = page.getByRole("button",{name:"Filtros da carteira",exact:true,includeHidden:true});
+  await expect(acionador).toHaveAttribute("aria-expanded","true");
   await expect(dialogo.getByLabel("Domínio",{exact:true})).toBeVisible();
   await expect(dialogo.getByLabel("Responsável",{exact:true})).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialogo).not.toBeVisible();
   await expect(filtros).toBeFocused();
+  await expect(filtros).toHaveAttribute("aria-expanded","false");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });

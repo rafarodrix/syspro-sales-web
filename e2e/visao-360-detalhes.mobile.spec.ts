@@ -21,15 +21,23 @@ test("Dashboard: dados completos, foco, reflow e CSV analítico",async({page,bro
    await page.route(pattern,route=>route.fulfill({status:503,json:{error:"Domínio indisponível na fixture"}}));
   }
   await page.goto("/dashboard?empresa="+encodeURIComponent(empresaId)+"&periodoInicial=2026-12-01&periodoFinal=2026-12-17");
-  await page.getByRole("button",{name:"Filtros e período",exact:true}).click();
+  const filtros=page.getByRole("button",{name:"Filtros e período",exact:true});
+  await filtros.click();
+  const dialogo=page.getByRole("dialog",{name:"Filtros e período",exact:true});
+  await expect(dialogo).toBeVisible();
   const inicio=Date.now();
-  await page.getByRole("button",{name:"Aplicar filtros",exact:true}).click();
+  await dialogo.getByRole("button",{name:"Aplicar filtros",exact:true}).click();
+  await expect(dialogo).not.toBeVisible();
+  await expect(filtros).toBeFocused();
+  await expect(page.getByText("Atualizando o recorte aplicado.",{exact:false})).not.toBeVisible();
+  await expect(page.getByText("Carregando comparativo…",{exact:true})).not.toBeVisible();
   await expect(page.getByText("Evolução diária",{exact:true})).toBeVisible();
   const tempoConsulta=Date.now()-inicio;
   const pontos=page.locator("[data-ponto-evolucao]");
   await expect(page.locator("[data-ponto-evolucao][tabindex='0']")).toHaveCount(1);
   await pontos.first().focus();
-  await page.keyboard.press("ArrowRight");
+  await expect(pontos.first()).toBeFocused();
+  await pontos.first().press("ArrowRight");
   await expect(pontos.nth(1)).toBeFocused();
   await expect(page.locator("[data-chart-inspection]")).toContainText("02/12/2026");
   const plot=page.locator("[data-evolution-plot]");

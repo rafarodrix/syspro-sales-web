@@ -433,6 +433,7 @@ function DashboardViewContent({
   }
 
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const acionadorFiltros = useRef<HTMLButtonElement>(null);
   const filtrosPendentes = periodo.inicial !== periodoConsultado.inicial ||
     periodo.final !== periodoConsultado.final || modoComparacao !== modoConsultado ||
     (modoComparacao === "personalizado" && (comparacaoPersonalizada.inicial !== periodoAnterior.inicial ||
@@ -519,7 +520,7 @@ function DashboardViewContent({
         }
         acoes={<>
           <div className="md:hidden">
-            <Button variant="outline" size="sm" className="min-h-11" onClick={() => setFiltrosAbertos(true)} aria-haspopup="dialog">
+            <Button ref={acionadorFiltros} disabled={!pronto} variant="outline" size="sm" className="min-h-11" onClick={() => setFiltrosAbertos(true)} aria-haspopup="dialog" aria-expanded={filtrosAbertos}>
               Filtros e período
             </Button>
           </div>
@@ -548,16 +549,16 @@ function DashboardViewContent({
 
       <div className="hidden md:block">
         <SearchToolbar filtros={renderFiltros()} acoes={
-          <Button size="sm" disabled={consultando || !!erroPeriodo(periodo)} onClick={() => consultar()}>
+          <Button size="sm" disabled={!pronto || consultando || !!erroPeriodo(periodo)} onClick={() => consultar()}>
             {consultando ? "Consultando..." : "Consultar"}
           </Button>
         } aviso={filtrosPendentes ? <span role="status">Alterações pendentes. Clique em Consultar.</span> : null} />
       </div>
       {filtrosPendentes && <span role="status" className="text-xs text-muted-foreground md:hidden">Alterações pendentes</span>}
-      <Drawer aberto={filtrosAbertos} onOpenChange={setFiltrosAbertos} titulo="Filtros e período">
+      <Drawer aberto={filtrosAbertos} onOpenChange={setFiltrosAbertos} titulo="Filtros e período" retornoFoco={acionadorFiltros}>
         <div className="space-y-4 p-4">
           {renderFiltros(true)}
-          <Button className="min-h-11 w-full" disabled={consultando || !!erroPeriodo(periodo)} onClick={() => {
+          <Button className="min-h-11 w-full" disabled={!pronto || consultando || !!erroPeriodo(periodo)} onClick={() => {
             setFiltrosAbertos(false);
             void consultar();
           }}>{consultando ? "Consultando..." : "Aplicar filtros"}</Button>
