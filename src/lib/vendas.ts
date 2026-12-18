@@ -353,7 +353,7 @@ function novoAcumuladorRentabilidade(): AcumuladorRentabilidade {
 function acumularRentabilidade(
   acumulador: AcumuladorRentabilidade,
   venda: VendaProduto,
-  ): void {
+): void {
   acumularMargemCalculada(acumulador, calcularMargemItem(venda));
 }
 
