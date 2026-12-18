@@ -76,7 +76,7 @@ export function AbaClientes({
 }: AbaClientesProps) {
   const [comparativo, setComparativo] = useState(false);
   const pares = useMemo(()=>comparativo ? filtrarParesComparativos(calcularBaseComparativa(vendas).itens,clientesAnteriores,i=>i.chave??i.nome,i=>(classe==="todas"||i.classe===classe)&&correspondePesquisaComparativa(busca,i.nome,i.cidade,i.uf,i.empresaNome)) : {atual:[],anterior:[]},[comparativo,vendas,clientesAnteriores,busca,classe]);
-  const [visao,setVisao,escolherVisao] = useReportViewPreference("dimensao",["sintetico","analitico","frequencia","rfm","mix"] as const,"sintetico");
+  const [visao,setVisao,escolherVisao,visaoPronta] = useReportViewPreference("dimensao",["sintetico","analitico","frequencia","rfm","mix"] as const,"sintetico");
   const [origem, setOrigem] = useState<"sintetico" | "frequencia">("sintetico");
   const [mesDetalhe, setMesDetalhe] = useState("");
   const [janelaDetalhe, setJanelaDetalhe] = useState<"atual" | "anterior">(
@@ -122,6 +122,7 @@ export function AbaClientes({
   const seletorVisao = (
     <ReportViewSelector<"clientes" | "frequencia" | "rfm" | "mix">
       view={dimensaoAtiva}
+      pronto={visaoPronta}
       ariaLabel="Dimensão de clientes"
       options={[
         { value: "clientes", label: "Clientes", icon: Users },
@@ -139,6 +140,7 @@ export function AbaClientes({
   const seletorDetalhe = dimensaoAtiva === "clientes" ? (
     <ReportDetailSelector
       view={comparativo ? "comparativo" : visao === "analitico" ? "analitico" : "sintetico"}
+      pronto={visaoPronta}
       ariaLabel="Detalhamento de clientes"
       onViewChange={nova => {
         setComparativo(nova === "comparativo");

@@ -52,4 +52,3 @@ export function ReportFilters({
     </details>
   );
 }
-

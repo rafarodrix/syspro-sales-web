@@ -70,7 +70,7 @@ export function AbaFornecedores({
   rotuloPeriodoAnterior?: string;
 }) {
   const [comparativo, setComparativo] = useState(false);
-  const [visao,,setVisao] = useReportViewPreference<VisaoFornecedor>("dimensao",["carteira","itens","mix"],"carteira");
+  const [visao,,setVisao,visaoPronta] = useReportViewPreference<VisaoFornecedor>("dimensao",["carteira","itens","mix"],"carteira");
   const [busca, setBusca] = useState("");
 
   const { linhas, resumo } = useMemo(() => analisarFornecedores(vendas), [vendas]);
@@ -162,6 +162,7 @@ export function AbaFornecedores({
       <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
         <ReportBarraVisao controlesDireita={visao === "carteira" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>:null}>
           <ReportViewSelector
+            pronto={visaoPronta}
             view={visao}
             options={[
               { value: "carteira", label: "Fornecedores", icon: Factory },

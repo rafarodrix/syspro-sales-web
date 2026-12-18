@@ -1,20 +1,18 @@
 "use client";
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { carregarFavoritos, salvarFavoritos } from "@/app/actions/workspace";
 import { PreferenceQueue } from "@/lib/preference-queue";
 import { itensRelatorios } from "@/lib/navigation";
 import { temPermissao } from "@/lib/role-permissions";
+import { useClientReady } from "@/hooks/use-client-ready";
 import { toast } from "sonner";
 
 const fila = new PreferenceQueue();
 const Contexto = createContext<{ favoritos:string[]; pronto:boolean; alternar:(id:string)=>void } | null>(null);
 const vazio: string[] = [];
-const subscribeHydration = () => () => {};
-const clientSnapshot = () => true;
-const serverSnapshot = () => false;
 export function useReportFavorites() {
   const contexto = useContext(Contexto);
-  const hidratado = useSyncExternalStore(subscribeHydration, clientSnapshot, serverSnapshot);
+  const hidratado = useClientReady();
   return contexto && hidratado ? contexto : contexto ? { ...contexto, favoritos: vazio, pronto: false } : null;
 }
 

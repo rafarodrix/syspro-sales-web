@@ -9,6 +9,7 @@ const Visao360Charts = dynamic(()=>import("@/components/analytics/visao-360-char
 import { Visao360Dominios, type Acessos360 } from "@/components/visao-360-dominios";
 import { coberturaRentabilidade, indicadoresComerciais, rastrearIndicador } from "@/lib/analytics-contract";
 import { useMemo, useState, useEffect, useRef, useCallback } from "react";
+import { useClientReady } from "@/hooks/use-client-ready";
 import { useDashboardPreferences } from "@/hooks/use-dashboard-preferences";
 import { PREFERENCIAS_DASHBOARD_PADRAO } from "@/lib/dashboard-preferences";
 import Link from "next/link";
@@ -133,6 +134,7 @@ function DashboardViewContent({
   carregarComparacaoInicial = false,
 }: Props & { empresaId: string }) {
   const central = pagina === "oportunidades";
+  const pronto = useClientReady();
   const queryClient = useQueryClient();
 
   const [periodo, setPeriodo] = useState<Periodo>(
@@ -825,7 +827,7 @@ function DashboardViewContent({
       </section>
 
       </>}
-      {!loading && (diferida?<section className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-linha pt-3" aria-label="Visão integrada"><div className="min-w-0"><h2 className="titulo-secao">Visão integrada da empresa</h2><p className="text-xs text-muted-foreground">Consulte estoque, entregas e financeiro quando necessário. O resumo executivo depende dessas bases.</p></div><Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11" onClick={()=>setIntegradaSolicitada(true)}>Carregar visão integrada</Button></section>:<Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>)}
+      {!loading && (diferida?<section className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-linha pt-3" aria-label="Visão integrada"><div className="min-w-0"><h2 className="titulo-secao">Visão integrada da empresa</h2><p className="text-xs text-muted-foreground">Consulte estoque, entregas e financeiro quando necessário. O resumo executivo depende dessas bases.</p></div><Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11" disabled={!pronto} onClick={()=>setIntegradaSolicitada(true)}>Carregar visão integrada</Button></section>:<Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>)}
       {!loading&&!erro&&vendas.length>0&&<>
       {/* Quebra Executiva por Empresa (Modo Consolidado) */}
       {quantidadeEmpresas > 1 && rankingPorEmpresa.length > 1 && (

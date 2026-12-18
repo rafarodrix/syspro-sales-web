@@ -20,6 +20,7 @@ function Drawer({
   acoes,
   children,
   largura = "420px",
+  retornoFoco,
 }: {
   aberto: boolean;
   onOpenChange: (aberto: boolean) => void;
@@ -28,6 +29,7 @@ function Drawer({
   acoes?: React.ReactNode;
   children: React.ReactNode;
   largura?: string;
+  retornoFoco?: React.RefObject<HTMLElement | null>;
 }) {
   const focoAnterior = React.useRef<HTMLElement | null>(null);
   return (
@@ -41,7 +43,7 @@ function Drawer({
             return true;
           }}
           finalFocus={() => {
-            const alvo = focoAnterior.current;
+            const alvo = retornoFoco?.current ?? focoAnterior.current;
             return alvo?.isConnected && !alvo.matches(":disabled") ? alvo : true;
           }}
           aria-describedby={undefined}

@@ -55,7 +55,7 @@ export function AbaDepartamentos({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao,setVisao,escolherVisao] = useReportViewPreference("dimensao",["departamentos","sintetico","analitico","marcas"] as const,"sintetico");
+  const [visao,setVisao,escolherVisao,visaoPronta] = useReportViewPreference("dimensao",["departamentos","sintetico","analitico","marcas"] as const,"sintetico");
   const [comparativo, setComparativo] = useState(false);
   const [selecionado, setSelecionado] = useState<{tipo:"departamento"|"marca";nome:string} | null>(null);
   const [itemSelecionado,setItemSelecionado] = useState<string|null>(null);
@@ -94,6 +94,7 @@ export function AbaDepartamentos({
   const seletorVisao = (
     <ReportViewSelector<"produtos" | "departamentos" | "marcas">
       view={dimensaoAtiva}
+      pronto={visaoPronta}
       ariaLabel="Dimensão de itens vendidos"
       options={[
         { value: "produtos", label: "Produtos", icon: LayoutList },
@@ -114,7 +115,8 @@ export function AbaDepartamentos({
     <ReportBarraVisao controlesDireita={<>
       {dimensaoAtiva === "produtos" ? <ReportDetailSelector
         view={comparar ? "comparativo" : visao === "analitico" ? "analitico" : "sintetico"}
-        ariaLabel="Detalhamento dos produtos"
+        pronto={visaoPronta}
+      ariaLabel="Detalhamento dos produtos"
         onViewChange={nova => {
           setComparativo(nova === "comparativo");
           setItemSelecionado(null);

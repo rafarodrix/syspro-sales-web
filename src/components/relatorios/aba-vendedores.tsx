@@ -57,7 +57,7 @@ export function AbaVendedores({
 }: AbaVendedoresProps) {
   const [comparativo, setComparativo] = useState(false);
   const pares = useMemo(()=>comparativo ? filtrarParesComparativos(calcularBaseComparativa(vendas),vendedoresAnteriores,i=>i.chave??i.nome,i=>correspondePesquisaComparativa(busca,i.nome,i.empresaNome,i.principalProduto)) : {atual:[],anterior:[]},[comparativo,vendas,vendedoresAnteriores,busca]);
-  const [visao,setVisao,escolherVisao] = useReportViewPreference<VisaoVendedores>("dimensao",["sintetico","produtos","analitico","mix"],"sintetico");
+  const [visao,setVisao,escolherVisao,visaoPronta] = useReportViewPreference<VisaoVendedores>("dimensao",["sintetico","produtos","analitico","mix"],"sintetico");
   const [vendedoresSelecionados, setVendedoresSelecionados] = useState<
     string[]
   >([]);
@@ -73,6 +73,7 @@ export function AbaVendedores({
   const dimensaoAtiva = visao === "analitico" || visao === "sintetico" ? "vendedores" : visao;
   const seletorVisao = (
     <ReportViewSelector<"vendedores" | "produtos" | "mix">
+      pronto={visaoPronta}
       view={dimensaoAtiva}
       ariaLabel="Dimensão de vendedores"
       options={[
@@ -90,6 +91,7 @@ export function AbaVendedores({
   );
   const seletorDetalhe = dimensaoAtiva === "vendedores" ? (
     <ReportDetailSelector
+      pronto={visaoPronta}
       view={comparativo ? "comparativo" : visao === "analitico" ? "analitico" : "sintetico"}
       ariaLabel="Detalhamento de vendedores"
       onViewChange={nova => {

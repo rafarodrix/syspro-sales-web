@@ -131,6 +131,12 @@ test("Core: evidência visual, foco e reflow nas rotas representativas", async (
         await expect(root(page)).toHaveAttribute("data-mode",c.theme);
         await expect(root(page)).toHaveClass(new RegExp("\\b"+c.theme+"\\b"));
         const field=page.locator(visual.fieldSelectors[c.route].campo);
+        if(c.route==="/estoque" && Number(c.viewport.split("x")[0])<640){
+          const filtros=page.getByRole("button",{name:"Filtros e período",exact:true});
+          await filtros.click();
+          await expect(filtros).toHaveAttribute("aria-expanded","true");
+        }
+        await expect(field).toBeVisible();
         await expect(field).toHaveAccessibleName(c.route==="/oportunidades"?"Buscar oportunidades, responsáveis ou evidências…":logged?"Código auxiliar do produto":"E-mail");
         return {route:new URL(page.url()).pathname,theme:await root(page).getAttribute("data-mode")};
       },

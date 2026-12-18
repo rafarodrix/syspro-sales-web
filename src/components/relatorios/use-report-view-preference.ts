@@ -11,10 +11,10 @@ export function useReportViewPreference<T extends string>(campo:string,opcoes:re
   const contexto=useReportContext();
   const chave=contexto?chaveVisaoRelatorio(contexto.preferenceScope,campo):null;
   const serverKey = contexto?.userId ? reportPresentationKey(contexto.preferenceScope, contexto.userId, campo) : null;
-  const [salva,salvar]=usePresentationPreference(contexto?.userId, serverKey, chave);
+  const [salva,salvar,pronto]=usePresentationPreference(contexto?.userId, serverKey, chave);
   const [temporaria,setTemporaria]=useState<{chave:string|null;valor:T}|null>(()=>contexto?.visaoPadraoNaEntrada?{chave,valor:padrao}:null);
   const visao=resolverVisaoSalva(temporaria && temporaria.chave===chave?temporaria.valor:salva,opcoes,padrao);
   const navegar=(valor:T)=>{if(opcoes.includes(valor))setTemporaria({chave,valor});};
   const escolher=(valor:T)=>{if(opcoes.includes(valor)){setTemporaria(null);salvar(valor);}};
-  return [visao,navegar,escolher] as const;
+  return [visao,navegar,escolher,pronto] as const;
 }

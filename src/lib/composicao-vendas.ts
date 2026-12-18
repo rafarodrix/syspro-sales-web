@@ -40,4 +40,3 @@ export function comporVendas(vendas: readonly VendaProduto[], visao: ComposicaoV
     };
   }).sort((a, b) => b.faturamento - a.faturamento || a.chave.localeCompare(b.chave, "pt-BR"));
 }
-

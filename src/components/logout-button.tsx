@@ -31,4 +31,3 @@ export function useLogout() {
 
   return { loading, sair: handleLogout };
 }
-

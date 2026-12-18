@@ -50,7 +50,7 @@ export function AbaGeografico({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao,setVisao,escolherVisao] = useReportViewPreference("dimensao",["uf","cidade","analitico","mix"] as const,"uf");
+  const [visao,setVisao,escolherVisao,visaoPronta] = useReportViewPreference("dimensao",["uf","cidade","analitico","mix"] as const,"uf");
   const [comparativo, setComparativo] = useState(false);
   const [uf, setUf] = useState<string | null>(null);
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
@@ -72,7 +72,8 @@ export function AbaGeografico({
   const seletorVisao = (
       <ReportViewSelector<"uf" | "cidade" | "mix">
         view={visao === "analitico" ? "cidade" : visao}
-        ariaLabel="Dimensão geográfica"
+        pronto={visaoPronta}
+      ariaLabel="Dimensão geográfica"
         options={[
           { value: "uf", label: "Estados", icon: Map },
           { value: "cidade", label: "Cidades", icon: LayoutList },
@@ -93,6 +94,7 @@ export function AbaGeografico({
   const lider = recorte.reduce<typeof recorte[number] | undefined>((maior,i)=>i.faturamento > 0 && (!maior || i.faturamento > maior.faturamento) ? i : maior, undefined);
   const barraVisao = (
     <ReportBarraVisao controlesDireita={visao === "uf" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : visao === "cidade" || visao === "analitico" ? <ReportDetailSelector
+      pronto={visaoPronta}
       ariaLabel="Detalhamento por cidade" view={comparativo ? "comparativo" : visao === "analitico" ? "analitico" : "sintetico"}
       onViewChange={nova => { setComparativo(nova === "comparativo"); setSelecionadas([]); if (nova === "comparativo") setVisao("cidade"); else escolherVisao(nova === "analitico" ? "analitico" : "cidade"); }}
     /> : null}>{seletorVisao}</ReportBarraVisao>

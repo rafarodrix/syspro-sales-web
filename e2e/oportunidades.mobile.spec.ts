@@ -6,7 +6,9 @@ test("Central de oportunidades: indicadores compactos, filtros e toque", async (
   await expect(carteira).toBeVisible();
   await expect(carteira.locator("[data-metrics-strip=relatorio] [data-metric-label]")).toHaveCount(4);
   const filtros=carteira.getByRole("button",{name:"Filtros da carteira",exact:true});
+  await expect(filtros).toBeEnabled();
   await filtros.tap();
+  await expect(filtros).toHaveAttribute("aria-expanded","true");
   const dialogo=page.getByRole("dialog",{name:"Filtros da carteira",exact:true});
   await expect(dialogo).toBeVisible();
   await expect(dialogo.getByLabel("Domínio",{exact:true})).toBeVisible();

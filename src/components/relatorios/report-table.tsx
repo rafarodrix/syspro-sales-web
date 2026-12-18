@@ -156,7 +156,7 @@ export function ReportTable<T extends RowData>({
   const quantidadeEmpresas = report?.contexto.quantidadeEmpresas;
   const columns = useMemo(() => colunasPorEscopo(colunasRecebidas, quantidadeEmpresas).filter(c => !unavailableColumnIds.includes(c.id)).map((c, index) => stickyFirst && index === 0 ? { ...c, required: true, fixed: true } : c), [colunasRecebidas, quantidadeEmpresas, unavailableColumnIds, stickyFirst]);
   const barra = useBarraRelatorio();
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending: sessaoPendente } = authClient.useSession();
   const usuarioId = session?.user.id;
   const [detalhesAbertos, setDetalhesAbertos] = useState<Record<string, boolean>>({});
   const [selecaoDetalhe, setSelecaoDetalhe] = useState<{chave:string;identidade:string} | null>(null);
@@ -183,7 +183,7 @@ export function ReportTable<T extends RowData>({
   useEffect(() => {
     let vigente = true;
     queueMicrotask(() => {
-      if (vigente) { setPage(1); setSelecaoDetalhe(null); setDetalhesAbertos({}); }
+      if (vigente) { setPage(1); setDetalhesAbertos({}); }
     });
     return () => { vigente = false; };
   }, [identidadePreferencia, chaveCarregada]);
@@ -231,7 +231,7 @@ export function ReportTable<T extends RowData>({
     return coluna ? [coluna] : [];
   });
   const visibleColumns = selecionadas.length ? selecionadas : columns;
-  const preferenciasProntas = preferencias.pronto;
+  const preferenciasProntas = preferencias.pronto && !sessaoPendente;
   const colunaOrdenacao = sort ? columns.find(c => c.id === sort.id && c.value) : undefined;
   const ordenacaoOculta = colunaOrdenacao && !visibleColumns.some(c => c.id === colunaOrdenacao.id);
   function larguraColuna(id: string) {
@@ -268,6 +268,7 @@ export function ReportTable<T extends RowData>({
     return () => { vigente = false; };
   }, [linhaDetalhe, selecaoDetalhe]);
   function abrirDetalhe(chave:string, acionador?:HTMLElement|null) {
+    if (!preferenciasProntas) return;
     acionador?.focus({preventScroll:true});
     setSelecaoDetalhe({chave,identidade:identidadeDetalhe});
   }
@@ -355,7 +356,7 @@ export function ReportTable<T extends RowData>({
                 <dd className="min-w-0 text-right [overflow-wrap:anywhere]">{column.cell(row,rowIndex)}</dd>
               </div>)}
             </dl>
-            {renderDetalhe && <Button type="button" variant="ghost" size="sm" className="no-print mt-1 min-h-11" aria-haspopup="dialog" data-detail-trigger="" onClick={evento => abrirDetalhe(chave,evento.currentTarget)}>Abrir detalhe</Button>}
+            {renderDetalhe && <Button type="button" variant="ghost" size="sm" className="no-print mt-1 min-h-11" aria-haspopup="dialog" disabled={!preferenciasProntas} data-detail-trigger="" onClick={evento => abrirDetalhe(chave,evento.currentTarget)}>Abrir detalhe</Button>}
           </li>;
         })}</ul> : <FeedbackState variant="empty" title="Nenhum resultado" description="Ajuste os filtros." compact />}
       </section>}
@@ -494,6 +495,7 @@ export function ReportTable<T extends RowData>({
                       size="sm"
                       className="size-11 p-0 sm:size-6 any-pointer-coarse:size-11"
                       data-detail-trigger=""
+                      disabled={emDialog && !preferenciasProntas}
                       aria-expanded={emDialog ? undefined : aberta}
                       aria-haspopup={emDialog ? "dialog" : undefined}
                       aria-label={emDialog ? "Abrir detalhe" : aberta ? "Recolher itens" : "Ver itens"}
@@ -520,6 +522,7 @@ export function ReportTable<T extends RowData>({
                       size="sm"
                       className="size-11 p-0 sm:size-6 any-pointer-coarse:size-11"
                       data-detail-trigger=""
+                      disabled={emDialog && !preferenciasProntas}
                       aria-expanded={emDialog ? undefined : aberta}
                       aria-haspopup={emDialog ? "dialog" : undefined}
                       aria-label={emDialog ? "Abrir detalhe" : aberta ? "Recolher detalhe" : "Expandir detalhe"}

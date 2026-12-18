@@ -150,3 +150,9 @@ Evidência neste ambiente descartável: Node 24.24.0/npm 11.21.3 (projeto exige 
 - XYZ aguarda a preferência antes da consulta independente do histórico (8/12/26 semanas). Participantes mantém filtros ausentes do período e permite limpá-los explicitamente. Preferências de navegação explícita permanecem transitórias.
 - Dashboard: indicadores complementares de eficiência passam ao diagnóstico avançado; Central de Oportunidades sinaliza carteira individual ainda não confirmada como parcial. Rodapés permitem quebra de informações no mobile. Curva ABC analítica separa unidade e quantidade para preservar a semântica de PDF/Excel e valores numéricos no XLSX.
 - FINAL06–08: a matriz de aparência de 32 combinações, testes de navegador e scorecard existentes continuam sendo os gates; validar no runtime do projeto (Node 26.15+/npm 12.2.3+). Não considerar fixture como homologação do ERP, nem ausência de execução como aprovação.
+
+### Correções da validação FINAL (18/12/2026)
+
+- Consulta, seletores e filtros aguardam hidratação; seletores persistentes aguardam a resolução da preferência antes de aceitar alterações; diálogos de linha preservam a identidade do recorte e devolvem foco ao acionador.
+- A auditoria associa SearchToolbar ao DataFilterBar, wrapper real de pesquisa. O contrato visual abre o painel de filtros do Kardex em viewport móvel antes de medir o campo. O teste de clientes usa o seletor nativo móvel, preservando as mesmas verificações de conteúdo.
+- Reexecutar os gates na revisão corrigida; resultados do candidato anterior não equivalem a aprovação do novo HEAD.

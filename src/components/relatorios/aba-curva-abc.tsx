@@ -84,9 +84,9 @@ export function AbaCurvaABC({
   vendas = [],
 }: AbaCurvaABCProps) {
   const [comparacaoSolicitada,setComparativo] = useState(false);
-  const [detalhamento,,setDetalhamento] = useReportViewPreference("detalhamento",["analitico","sintetico"] as const,"analitico");
+  const [detalhamento,,setDetalhamento,detalhamentoPronto] = useReportViewPreference("detalhamento",["analitico","sintetico"] as const,"analitico");
   const sintetico = detalhamento === "sintetico";
-  const [visao,,setVisao] = useReportViewPreference("dimensao",["produto","fornecedor","xyz"] as const,"produto");
+  const [visao,,setVisao,visaoPronta] = useReportViewPreference("dimensao",["produto","fornecedor","xyz"] as const,"produto");
   const comparativo = comparacaoSolicitada && visao !== "xyz";
 
   const contexto = useReportContext();
@@ -131,8 +131,9 @@ export function AbaCurvaABC({
   return (
     <ReportVisaoProvider>
       <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
-        <ReportBarraVisao controlesDireita={visao !== "xyz" ? <ReportDetailSelector view={comparativo ? "comparativo" : detalhamento} onViewChange={valor => { setComparativo(valor === "comparativo"); if (valor !== "comparativo") setDetalhamento(valor); }} ariaLabel="Detalhamento da curva ABC"/> : null}>
+        <ReportBarraVisao controlesDireita={visao !== "xyz" ? <ReportDetailSelector pronto={visaoPronta && detalhamentoPronto} view={comparativo ? "comparativo" : detalhamento} onViewChange={valor => { setComparativo(valor === "comparativo"); if (valor !== "comparativo") setDetalhamento(valor); }} ariaLabel="Detalhamento da curva ABC"/> : null}>
           <ReportViewSelector
+            pronto={visaoPronta}
             view={visao}
             options={[
               { value: "produto", label: "Itens", icon: Package },

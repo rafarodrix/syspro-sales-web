@@ -117,4 +117,3 @@ export function criarItensPanoramaPeriodo({
     : itens;
   return [...selecionados, ...(itensExtra ?? [])];
 }
-

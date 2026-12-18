@@ -348,7 +348,7 @@ export function AbaSazonalidade({
   relatorioSazonalidade,
   relatorioEvolucao,
 }: AbaSazonalidadeProps) {
-  const [agrupamento,,setAgrupamento] = useReportViewPreference<AgrupamentoSazonalidade>("agrupamento",["dia","dia-semana","quinzena","mes"],"dia");
+  const [agrupamento,,setAgrupamento,agrupamentoPronto] = useReportViewPreference<AgrupamentoSazonalidade>("agrupamento",["dia","dia-semana","quinzena","mes"],"dia");
   const [diasSemana, setDiasSemana] = useState<string[]>([]);
   const [detalharMes, setDetalharMes] = useState(false);
 
@@ -417,6 +417,7 @@ export function AbaSazonalidade({
         >
           <FiltroRelatorio
             rotulo="Agrupar por"
+            pronto={agrupamentoPronto}
             largura="w-40"
             valor={agrupamento}
             opcoes={[

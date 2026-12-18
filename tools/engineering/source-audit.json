@@ -62,7 +62,8 @@
       {
         "role": "query",
         "components": [
-          "SearchToolbar"
+          "SearchToolbar",
+          "DataFilterBar"
         ]
       },
       {

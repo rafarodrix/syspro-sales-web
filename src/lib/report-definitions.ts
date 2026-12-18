@@ -109,4 +109,3 @@ export const REPORT_DEFINITIONS: readonly ReportDefinition[] = [
     desc: "Formas de pagamento declaradas e documentos fiscais",
   },
 ] as const;
-

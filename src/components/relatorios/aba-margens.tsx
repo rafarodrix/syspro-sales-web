@@ -113,7 +113,7 @@ export function AbaMargens({
     atualizar();
     if(comparativo)atualizarAnterior();
   },[revisaoConsulta,atualizar,comparativo,atualizarAnterior]);
-  const [visao,,setVisao] = useReportViewPreference<VisaoMargem>("dimensao",["produto","faixa"],"produto");
+  const [visao,,setVisao,visaoPronta] = useReportViewPreference<VisaoMargem>("dimensao",["produto","faixa"],"produto");
   const [produtoChave, setProdutoChave] = useState<string | null>(null);
   const produtoSelecionado = dados?.itens.find(item => JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]) === produtoChave);
   const [curva, setCurva] = useState<"todas" | "A" | "B" | "C">("todas");
@@ -175,6 +175,7 @@ export function AbaMargens({
 
   const seletorVisao = (
     <ReportViewSelector
+      pronto={visaoPronta}
       view={visao}
       options={[
         { value: "produto", label: "Itens", icon: LayoutList },

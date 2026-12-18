@@ -28,6 +28,7 @@ test("Detalhe da nota: diálogo acessível, contexto e retorno de foco", async (
     const tabela = page.getByRole("region", { name: "Notas fiscais emitidas", exact: true });
     const abrir = tabela.getByRole("button", { name: "Abrir detalhe", exact: true }).first();
     await expect(abrir).toBeVisible();
+    await expect(abrir).toBeEnabled();
     await abrir.focus();
     await page.keyboard.press("Enter");
     const dialogo = page.getByRole("dialog", { name: /^NF / });

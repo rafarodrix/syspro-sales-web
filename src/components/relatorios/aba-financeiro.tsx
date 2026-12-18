@@ -133,7 +133,7 @@ function TabelaFinanceira({
 }
 
 export function AbaFinanceiro({ relatorioFinanceiro, vendas, vendasAnteriores, comparacaoDisponivel, rotuloPeriodoAnterior, busca, onBuscaChange }: AbaFinanceiroProps) {
-  const [visao,,setVisao] = useReportViewPreference<VisaoFinanceira>("dimensao",["pagamento","documento","mix"],"pagamento");
+  const [visao,,setVisao,visaoPronta] = useReportViewPreference<VisaoFinanceira>("dimensao",["pagamento","documento","mix"],"pagamento");
   const [comparativo, setComparativo] = useState(false);
   const exibePagamentos = visao === "pagamento";
   const base = exibePagamentos ? relatorioFinanceiro.formasPagamento : relatorioFinanceiro.modelosDocumento;
@@ -151,6 +151,7 @@ export function AbaFinanceiro({ relatorioFinanceiro, vendas, vendasAnteriores, c
 
   const seletorVisao = (
     <ReportViewSelector
+      pronto={visaoPronta}
       view={visao}
       onViewChange={nova => {setComparativo(false);onBuscaChange("");setVisao(nova);}}
       options={[
