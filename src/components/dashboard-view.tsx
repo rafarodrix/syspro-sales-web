@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useQueryClient } from "@tanstack/react-query";
-import { linhasExecutivas360, COLUNAS_EXECUTIVAS_360, OBSERVACOES_EXECUTIVAS_360, type Dominio360Snapshot, type Alerta360 } from "@/lib/visao-360-export";
+import { indicadoresEficiencia360, linhasExecutivas360, COLUNAS_EXECUTIVAS_360, OBSERVACOES_EXECUTIVAS_360, type Dominio360Snapshot, type Alerta360 } from "@/lib/visao-360-export";
 const Visao360Charts = dynamic(()=>import("@/components/analytics/visao-360-charts").then(m=>m.Visao360Charts),{ssr:false,loading:()=> <Skeleton className="h-40"/>});
 import { Visao360Dominios, type Acessos360 } from "@/components/visao-360-dominios";
 import { coberturaRentabilidade, indicadoresComerciais, rastrearIndicador } from "@/lib/analytics-contract";
@@ -261,10 +261,8 @@ export function DashboardView({
   );
 
   const produtosConsolidados = useMemo(() => consolidarProdutosVenda(vendas), [vendas]);
-  const topProdutos = useMemo(
-    () => rankearProdutosConsolidados(produtosConsolidados, 5, metricaTopProdutos),
-    [produtosConsolidados, metricaTopProdutos],
-  );
+  const rankingProdutosCompleto=useMemo(()=>rankearProdutosConsolidados(metricaTopProdutos==="lucro"?produtosConsolidados.filter(p=>p.faturamentoComCusto>0):produtosConsolidados,Number.MAX_SAFE_INTEGER,metricaTopProdutos),[produtosConsolidados,metricaTopProdutos]);
+  const topProdutos=useMemo(()=>rankingProdutosCompleto.slice(0,5),[rankingProdutosCompleto]);
   const destaques = useMemo(() => calcularDestaques(vendas, resumo), [vendas, resumo]);
   const sparklines = useMemo(() => ({
     faturamento: metricasDiarias.map(p => p.faturamento),
@@ -474,6 +472,16 @@ export function DashboardView({
     const {prepararArquivoXlsx}=await import("@/lib/exportar-xlsx");
     return prepararArquivoXlsx("visao-360-executiva",[...COLUNAS_EXECUTIVAS_360],linhas);
   }
+  async function prepararDetalhes(formato:"csv"|"xlsx"|"pdf"){
+    if(executivoPendente||erro||!vendas.length)return;
+    const {linhasDetalhes360,celulasDetalhes360,COLUNAS_DETALHES_360}=await import("@/lib/visao-360-detalhes");
+    const linhas=celulasDetalhes360(linhasDetalhes360({empresa:nomeEmpresa,periodo:periodoConsultado,comparacao:periodoAnterior,vendas,anteriores:comparacaoDisponivel?vendasAnteriores:null,produtos:produtosConsolidados,resumo,resumoAnterior}),formato);
+    const colunas=[...COLUNAS_DETALHES_360];
+    const nome="visao-360-analises-"+periodoConsultado.inicial+"-"+periodoConsultado.final;
+    if(formato==="csv"){const {prepararArquivoCsv}=await import("@/lib/exportar-csv");return prepararArquivoCsv(nome,colunas,linhas);}
+    if(formato==="xlsx"){const {prepararArquivoXlsx}=await import("@/lib/exportar-xlsx");return prepararArquivoXlsx(nome,colunas,linhas);}
+    return exportarPdfAnalitico({modo:"arquivo",titulo:"Visão 360 - Séries e análises comerciais",contexto:{empresaNome:nomeEmpresa,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined},colunas,linhas,orientacao:"landscape",observacoes:"Coleção integral das análises comerciais do dashboard, inclusive categorias elegíveis além do top visual. Não contém documentos brutos. Indicadores de naturezas distintas não são somáveis. O detalhamento de domínios operacionais permanece nos relatórios de origem."});
+  }
   async function exportar360(){
     if(executivoPendente||exportando360)return;
     setExportando360(true);
@@ -506,7 +514,7 @@ export function DashboardView({
           </div>
           {!central&&<Button variant="outline" size="sm" className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9" aria-label="Preferências do dashboard" title="Preferências do dashboard" onClick={()=>setPreferenciasAbertas(true)} aria-haspopup="dialog"><Settings2 className="size-4" aria-hidden/></Button>}
           {!central&&<ExportDropdown
-            extras={[{id:"pdf-executivo",titulo:"PDF executivo",descricao:"Resumo completo da Visão 360°",onSelect:()=>void exportar360(),disabled:executivoPendente||exportando360}]}
+            extras={[{id:"pdf-executivo",titulo:"PDF executivo",descricao:"Resumo completo da Visão 360°",onSelect:()=>void exportar360(),disabled:executivoPendente||exportando360},...(["xlsx","csv","pdf"] as const).map(formato=>({id:"detalhes-"+formato,titulo:formato==="xlsx"?"Excel de análises (.xlsx)":formato==="csv"?"CSV de análises":"PDF de análises",descricao:"Séries e categorias comerciais completas",prepararArquivo:()=>prepararDetalhes(formato),disabled:executivoPendente||!!erro||vendas.length===0}))]}
             prepararPdf={()=>handleExportarPdf("arquivo")}
             prepararCsv={()=>prepararExecutivo("csv")}
             prepararExcel={()=>prepararExecutivo("xlsx")}
@@ -619,6 +627,32 @@ export function DashboardView({
             />
 
             <KpiCard
+              titulo="Lucro bruto coberto"
+              rastreabilidade={rastrearIndicador("lucroBruto", resumo, contextoKpi, podeVerVendas)}
+              valor={indicadores.lucroBruto.status === "observed" ? formatarMoeda(indicadores.lucroBruto.value) : "—"}
+              subtitulo={resumo.faturamentoComCusto > 0
+                ? `${coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" ? "" : "Base parcial ou não confirmada · "}Cobertura ${formatarPercentual(resumo.coberturaCusto, 1)}`
+                : "Custos de reposição não informados"}
+              variacao={variacaoLucroBruto?.texto}
+              valorAnterior={resumoAnterior?.faturamentoComCusto
+                ? formatarMoeda(resumoAnterior.lucroBruto)
+                : undefined}
+              periodoComparado={periodoAnteriorFormatado}
+              tendenciaPositiva={variacaoLucroBruto?.positivo}
+              neutro={variacaoLucroBruto?.neutro || variacaoLucroBruto?.semBase}
+              icone={Percent}
+            />
+            <KpiCard
+              titulo="Margem bruta coberta"
+              rastreabilidade={rastrearIndicador("margemBruta", resumo, contextoKpi, podeVerVendas)}
+              valor={indicadores.margemBruta.status==="observed"?formatarPercentual(indicadores.margemBruta.value,1):"—"}
+              subtitulo={indicadores.coberturaCusto.status==="observed"?"Cobertura de custo "+formatarPercentual(indicadores.coberturaCusto.value,1):"Custo de reposição indisponível"}
+              valorAnterior={indicadoresAnteriores?.margemBruta.status==="observed"&&resumoAnterior&&coberturaRentabilidade(resumoAnterior.coberturaCusto,resumoAnterior.faturamentoComCusto)==="complete"?formatarPercentual(indicadoresAnteriores.margemBruta.value,1):undefined}
+              periodoComparado={periodoAnteriorFormatado}
+              icone={Percent}
+            />
+
+            <KpiCard
               titulo="Documentos faturados"
               rastreabilidade={rastrearIndicador("notas", resumo, contextoKpi, podeVerVendas)}
               valor={indicadores.notas.status === "observed" ? formatarNumero(indicadores.notas.value, 0) : "—"}
@@ -665,50 +699,25 @@ export function DashboardView({
               icone={UsersRound}
             />
 
-            <KpiCard
-              titulo="Margem bruta"
-              rastreabilidade={rastrearIndicador("margemBruta", resumo, contextoKpi, podeVerVendas)}
-              valor={indicadores.margemBruta.status==="observed"?formatarPercentual(indicadores.margemBruta.value,1):"—"}
-              subtitulo={indicadores.coberturaCusto.status==="observed"?"Cobertura de custo "+formatarPercentual(indicadores.coberturaCusto.value,1):"Custo de reposição indisponível"}
-              valorAnterior={indicadoresAnteriores?.margemBruta.status==="observed"&&resumoAnterior&&coberturaRentabilidade(resumoAnterior.coberturaCusto,resumoAnterior.faturamentoComCusto)==="complete"?formatarPercentual(indicadoresAnteriores.margemBruta.value,1):undefined}
-              periodoComparado={periodoAnteriorFormatado}
-              icone={Percent}
-            />
 
-            <KpiCard
-              titulo="Lucro Bruto"
-              rastreabilidade={rastrearIndicador("lucroBruto", resumo, contextoKpi, podeVerVendas)}
-              valor={indicadores.lucroBruto.status === "observed" ? formatarMoeda(indicadores.lucroBruto.value) : "—"}
-              subtitulo={resumo.faturamentoComCusto > 0
-                ? `${coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" ? "" : "Base parcial ou não confirmada · "}Cobertura ${formatarPercentual(resumo.coberturaCusto, 1)}`
-                : "Custos de reposição não informados"}
-              variacao={variacaoLucroBruto?.texto}
-              valorAnterior={resumoAnterior?.faturamentoComCusto
-                ? formatarMoeda(resumoAnterior.lucroBruto)
-                : undefined}
-              periodoComparado={periodoAnteriorFormatado}
-              tendenciaPositiva={variacaoLucroBruto?.positivo}
-              neutro={variacaoLucroBruto?.neutro || variacaoLucroBruto?.semBase}
-              icone={Percent}
-            />
           </>
         )}
       </section>}
 
+      {!loading && (dominiosEsperados>0||acessos360.relatorios)&&<DashboardAlerts href={hrefOportunidades} alertas={alertas360} pendentes={pendentes360} indisponiveis={indisponiveis360}/> }
+
       {/* Mini-Indicadores de Eficiência Comercial & Operacional */}
       {!loading && !erro && vendas.length > 0 && (
         <MetricsStrip itens={[
-          { rotulo: "Produtos por documento", valor: indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"—" },
-          { rotulo: "Taxa de desconto", valor: formatarPercentual(resumo.taxaDesconto, 1), detalhe: formatarMoeda(resumo.descontos) },
-          { rotulo: "Clientes recorrentes", valor: formatarPercentual(resumo.percentualRecorrencia, 1), detalhe: `${resumo.clientesRecorrentes} de ${resumo.clientesIdentificados} identificados` },
-          { rotulo: "Impacto do frete", valor: formatarPercentual(resumo.taxaFrete, 1), detalhe: formatarMoeda(resumo.frete) },
+          { rotulo: "Produtos por documento", valor: indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"—",definicao:"Média de produtos distintos por documento faturado." },
+          ...indicadoresEficiencia360(resumo),
         ]} />
       )}
 
 
 
-      {!loading && (dominiosEsperados>0||acessos360.relatorios)&&<DashboardAlerts href={hrefOportunidades} alertas={alertas360} pendentes={pendentes360} indisponiveis={indisponiveis360}/> }
-      {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>}
+
+
 
       {!loading && !erro && vendas.length > 0 && <>
       <section className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-12">
@@ -727,7 +736,7 @@ export function DashboardView({
             </div>
 
 
-            <div className="flex w-full min-w-0 flex-wrap items-center gap-1 rounded-lg bg-muted/40 p-1 sm:w-auto sm:self-auto">
+            <div role="group" aria-label="Métrica da evolução diária" className="flex w-full min-w-0 flex-wrap items-center gap-1 rounded-lg bg-muted/40 p-1 sm:w-auto sm:self-auto">
               {[
                 { id: "faturamento", label: "Faturamento" },
                 { id: "notas", label: "Documentos faturados" },
@@ -796,7 +805,7 @@ export function DashboardView({
 
             {destaques.maiorVenda ? (
               <div className="px-3 py-2.5">
-                <span className="text-[length:var(--texto-xs)] font-bold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-medium text-muted-foreground">
                   Maior documento faturado
                 </span>
                 <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
@@ -841,6 +850,9 @@ export function DashboardView({
         </Card>
       </section>
 
+      </>}
+      {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>}
+      {!loading&&!erro&&vendas.length>0&&<>
       {/* Quebra Executiva por Empresa (Modo Consolidado) */}
       {quantidadeEmpresas > 1 && rankingPorEmpresa.length > 1 && (
         <Card className="border-0 shadow-none">
@@ -859,13 +871,8 @@ export function DashboardView({
           </CardHeader>
           <CardContent>
             <div className="divide-y divide-linha">
-              {rankingPorEmpresa.map((emp) => (
-                <Link
-                  key={emp.id}
-                  prefetch={false}
-                  href={`/vendas?${new URLSearchParams({empresa:emp.id,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final})}`}
-                  className="group flex min-w-0 flex-col gap-2 px-1 py-3 hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-primary"
-                >
+              {rankingPorEmpresa.map((emp) => {
+                const conteudo=<div className="group flex min-w-0 flex-col gap-2 px-1 py-3">
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-bold text-xs text-foreground group-hover:text-primary transition-colors break-words min-w-0">
                       {emp.nome}
@@ -889,8 +896,9 @@ export function DashboardView({
                       style={{ width: `${Math.min(100, Math.max(0, emp.percentual))}%` }}
                     />
                   </div>}
-                </Link>
-              ))}
+                </div>;
+                return podeVerVendas?<Link key={emp.id} prefetch={false} href={"/vendas?"+new URLSearchParams({empresa:emp.id,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final})} className="block rounded-md hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-ring">{conteudo}</Link>:<div key={emp.id}>{conteudo}</div>;
+              })}
             </div>
           </CardContent>
         </Card>
@@ -913,17 +921,20 @@ export function DashboardView({
                   onChange={(valor) => setMetricaTopProdutos(valor as "faturamento" | "lucro")}
                   opcoes={[
                     { valor: "faturamento", rotulo: "Faturamento" },
-                    { valor: "lucro", rotulo: "Lucro bruto" },
+                    { valor: "lucro", rotulo: "Lucro bruto coberto" },
                   ]}
                 />
               </div>
             </CardHeader>
             <CardContent>
+              {metricaTopProdutos==="lucro"&&<p className="mb-2 text-xs text-muted-foreground">Somente produtos com receita coberta por custo de reposição. Base parcial é identificada no detalhe.</p>}
               <GraficoProdutos
                 dados={topProdutos}
-                empresaId={empresaId}
+                dadosDetalhe={rankingProdutosCompleto}
+                detalharItens
+                empresaId={podeVerVendas?empresaId:undefined}
                 periodo={periodoConsultado}
-                rotuloMetrica={metricaTopProdutos === "lucro" ? "lucro bruto" : "faturamento"}
+                rotuloMetrica={metricaTopProdutos === "lucro" ? "lucro bruto coberto" : "faturamento"}
               />
             </CardContent>
           </Card>
@@ -935,8 +946,9 @@ export function DashboardView({
             descricao="Participação de cada departamento no faturamento."
             itens={resumo.porDepartamento}
             titulo="Departamentos"
-            empresaId={empresaId}
-                periodo={periodoConsultado}
+            detalharItens
+            empresaId={podeVerVendas?empresaId:undefined}
+            periodo={periodoConsultado}
             drilldownParam="departamento"
           />
         </div>
@@ -947,8 +959,9 @@ export function DashboardView({
             descricao="Participação no faturamento."
             itens={resumo.porVendedor}
             titulo="Vendedores"
-            empresaId={empresaId}
-                periodo={periodoConsultado}
+            detalharItens
+            empresaId={podeVerVendas?empresaId:undefined}
+            periodo={periodoConsultado}
             drilldownParam="vendedor"
           />
         </div>
@@ -959,8 +972,9 @@ export function DashboardView({
             descricao="Distribuição dos recebimentos declarados nas notas."
             itens={resumo.porFormaPagamento}
             titulo="Formas de Pagamento"
-            empresaId={empresaId}
-                periodo={periodoConsultado}
+            detalharItens
+            empresaId={podeVerVendas?empresaId:undefined}
+            periodo={periodoConsultado}
             drilldownParam="formaPagamento"
           />
         </div>

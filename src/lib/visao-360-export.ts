@@ -19,6 +19,13 @@ export type Alerta360 = {
   totalEvidencias?:number;
 };
 export type Dominio360Snapshot = {id:string;titulo:string;estado:"loading"|"error"|"ok"|"not-applicable";linhas:Linha360[];alertas:Alerta360[]};
+export function indicadoresEficiencia360(resumo:ResumoVendas){
+ return [
+  {rotulo:"Taxa de desconto",valor:resumo.faturamentoBruto>0?formatarPercentual(resumo.taxaDesconto,1):"Indisponível",detalhe:formatarMoeda(resumo.descontos),definicao:"Descontos divididos pelo faturamento bruto, com base positiva."},
+  {rotulo:"Clientes recorrentes",valor:resumo.clientesIdentificados>0?formatarPercentual(resumo.percentualRecorrencia,1):"Indisponível",detalhe:`${resumo.clientesRecorrentes} de ${resumo.clientesIdentificados} identificados`,definicao:"Clientes identificados com duas ou mais notas no recorte, divididos pelos clientes identificados."},
+  {rotulo:"Impacto do frete",valor:resumo.faturamento>0?formatarPercentual(resumo.taxaFrete,1):"Indisponível",detalhe:formatarMoeda(resumo.frete),definicao:"Frete dividido pelo faturamento, com base positiva."},
+ ];
+}
 export function linhasComerciais360(resumo:ResumoVendas|null):Linha360[] {
  if(!resumo)return [["Comercial","Disponibilidade","Indisponível","Consulta de vendas sem resultado válido"]];
  const indicadores = indicadoresComerciais(resumo);
@@ -30,7 +37,8 @@ export function linhasComerciais360(resumo:ResumoVendas|null):Linha360[] {
  ["Comercial","Produtos por pedido",indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"Indisponível","Média de produtos distintos por documento"],
  ["Comercial","Lucro bruto coberto",indicadores.lucroBruto.status==="observed"?formatarMoeda(indicadores.lucroBruto.value):"Indisponível","Somente base com custo"],
  ["Comercial","Margem bruta coberta",indicadores.margemBruta.status==="observed"?formatarPercentual(indicadores.margemBruta.value,1):"Indisponível","Somente base com custo"],
- ["Comercial","Cobertura de custo",indicadores.coberturaCusto.status==="observed"?formatarPercentual(indicadores.coberturaCusto.value,1):"Indisponível","Não representa cobertura integral da fonte"]
+ ["Comercial","Cobertura de custo",indicadores.coberturaCusto.status==="observed"?formatarPercentual(indicadores.coberturaCusto.value,1):"Indisponível","Não representa cobertura integral da fonte"],
+ ...indicadoresEficiencia360(resumo).map((i):Linha360=>["Comercial",i.rotulo,i.valor,i.definicao+" · "+i.detalhe])
  ];
 }
 export function linhasDominios360(dominos:readonly Dominio360Snapshot[]):Linha360[]{

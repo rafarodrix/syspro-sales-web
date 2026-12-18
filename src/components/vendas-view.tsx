@@ -1,5 +1,6 @@
 "use client";
 
+import { lerDetalheItem,filtrarItensDetalhe,rotuloDetalheItem } from "@/lib/drilldown-vendas";
 import { prepararPesquisa } from "@/lib/global-search";
 
 import { useMemo, useState } from "react";
@@ -75,6 +76,13 @@ export function VendasView({
 
 
   // Filtros
+  const [detalheItem,setDetalheItem]=useState(()=>lerDetalheItem(searchParams));
+  function limparDetalheItem(){
+    setDetalheItem(null);
+    const params=new URLSearchParams(window.location.search);
+    params.delete("detalheItem");params.delete("valorItem");
+    window.history.replaceState(null,"",window.location.pathname+(params.size?"?"+params.toString():""));
+  }
   const [buscaVenda, setBuscaVenda] = useState(() => searchParams.get("busca") ?? "");
   const [filtroEmpresa, setFiltroEmpresa] = useState<string>("todos");
   const [filtroVendedor, setFiltroVendedor] = useState<string>(() => searchParams.get("vendedor") ?? "todos");
@@ -97,7 +105,9 @@ export function VendasView({
     [empresas, empresaId],
   );
 
-  const notas = useMemo(() => agruparVendasPorNota(vendas), [vendas]);
+  const vendasDetalhadas=useMemo(()=>filtrarItensDetalhe(vendas,detalheItem),[vendas,detalheItem]);
+  const rotuloDetalhe=detalheItem?rotuloDetalheItem(detalheItem,vendasDetalhadas):undefined;
+  const notas = useMemo(() => agruparVendasPorNota(vendasDetalhadas), [vendasDetalhadas]);
 
   // Opções para os selects de filtro
   const opcoesFiltro = useMemo(() => {
@@ -107,7 +117,7 @@ export function VendasView({
     const formasPagto = new Set<string>();
     const modelos = new Set<string>();
 
-    for (const v of vendas) {
+    for (const v of vendasDetalhadas) {
       const vEmp = v as VendaComEmpresa;
       if (vEmp.empresa_id && vEmp.empresa_nome) {
         empresasMap.set(vEmp.empresa_id, vEmp.empresa_nome);
@@ -125,7 +135,7 @@ export function VendasView({
       formasPagto: Array.from(formasPagto).sort(),
       modelos: Array.from(modelos).sort(),
     };
-  }, [vendas]);
+  }, [vendasDetalhadas]);
 
   // Filtragem
   const notasFiltradas = useMemo(() => {
@@ -203,6 +213,7 @@ export function VendasView({
 
 
   function limparTodosFiltros() {
+    if(detalheItem)limparDetalheItem();
     setBuscaVenda("");
     setFiltroEmpresa("todos");
     setFiltroVendedor("todos");
@@ -247,6 +258,7 @@ export function VendasView({
         periodo: periodoConsultado,
       },
       notas: notasFiltradas,
+      escopoItens:rotuloDetalhe,
       modo,
     });
     if(modo==="arquivo")return arquivo;
@@ -259,7 +271,7 @@ export function VendasView({
   }
 
   const temFiltrosAtivos =
-    Boolean(buscaVenda.trim()) ||
+    Boolean(detalheItem)||Boolean(buscaVenda.trim()) ||
     filtroEmpresa !== "todos" ||
     filtroVendedor !== "todos" ||
     filtroDepartamento !== "todos" ||
@@ -268,6 +280,7 @@ export function VendasView({
     filtroMargem !== "todas";
 
   const filtrosAtivos = [
+    ...(detalheItem?[{rotulo:"Itens do recorte",valor:rotuloDetalhe??"Recorte selecionado",onRemover:limparDetalheItem}]:[]),
     ...(filtroEmpresa !== "todos" ? [{rotulo: "Empresa", valor: empresas.find(e => e.id === filtroEmpresa)?.razaoSocial ?? filtroEmpresa, onRemover: () => setFiltroEmpresa("todos")}] : []),
     ...(buscaVenda.trim() ? [{ rotulo: "Busca", valor: buscaVenda.trim(), onRemover: () => setBuscaVenda("") }] : []),
     ...(filtroVendedor !== "todos"
@@ -333,6 +346,7 @@ export function VendasView({
         />
       ) : null}
 
+      {detalheItem&&<p role="status" className="text-xs text-muted-foreground">{rotuloDetalhe}. {detalheItem.dimensao==="invalido"?"Remova o filtro para retornar à consulta de vendas.":"Os valores representam apenas os itens correspondentes, não o total das notas fiscais."}</p>}
       {/* Tabela Principal de Vendas */}
       <section aria-label="Resultados de vendas" className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-col gap-2">
@@ -341,8 +355,9 @@ export function VendasView({
               <div className="no-print flex flex-wrap items-center gap-2">
                 <ExportDropdown
                   prepararPdf={()=>handleExportarPdf("arquivo")}
-                  chaveExportacao={JSON.stringify([empresaId,periodoConsultado,buscaVenda,filtroEmpresa,filtroVendedor,filtroDepartamento,filtroFormaPagto,filtroModelo,filtroMargem,notasFiltradas.length])}
-                  prepararCsv={async () => exportarCsv(notasFiltradas.flatMap((nota) => nota.itens))}
+                  snapshotExportacao={notasFiltradas}
+                  chaveExportacao={JSON.stringify([empresaId,periodoConsultado,detalheItem,buscaVenda,filtroEmpresa,filtroVendedor,filtroDepartamento,filtroFormaPagto,filtroModelo,filtroMargem,notasFiltradas.length])}
+                  prepararCsv={async () => exportarCsv(notasFiltradas.flatMap((nota) => nota.itens),!!detalheItem)}
                   onImprimir={() => handleExportarPdf("imprimir")}
                   disabled={loading || !!erro || notasFiltradas.length === 0}
                   label="Exportar"
@@ -703,7 +718,7 @@ export function VendasView({
 }
 
 
-function exportarCsv(vendas: VendaProduto[]) {
+function exportarCsv(vendas: VendaProduto[],recorteItens=false) {
   const cabecalho = [
     "Empresa",
     "NF",
@@ -765,7 +780,7 @@ function exportarCsv(vendas: VendaProduto[]) {
     valorItem(venda),
     ];
   });
-  return prepararArquivoCsv(`vendas-syspro-${new Date().toISOString().slice(0, 10)}`, cabecalho, linhas);
+  return prepararArquivoCsv(`vendas-syspro-${recorteItens?"itens-recorte-":""}${new Date().toISOString().slice(0, 10)}`, cabecalho, linhas);
 }
 
 
