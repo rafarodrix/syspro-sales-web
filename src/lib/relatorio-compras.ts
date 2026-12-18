@@ -1,3 +1,4 @@
+import { resumirCustosCompras, valorizarSaldoSyspro } from "@/lib/custos-syspro";
 import { acumularVendaComercial, agregarDevolucoesComerciais, calcularIndicadoresComerciais, ehEdvNoPeriodo } from "@/lib/comercial-core";
 import { movimentoNoGrupoConfigurado, normalizarGrupoEstoque } from "@/lib/grupo-estoque";
 import type { MovimentoKardex } from "@/lib/kardex";
@@ -52,9 +53,9 @@ export interface ItemRelatorioCompras {
   custoTotalMercadorias?: number | null;
   /** (venda líquida real − custo total mercadorias) / venda líquida real × 100. */
   margemBrutaPercentual?: number | null;
-  /** Custo de aquisição médio × estoque atual (capital imobilizado). */
+  /** Referência de aquisição: custo médio × saldo não negativo; não é capital gerencial. */
   custoEstoqueAquisicao?: number | null;
-  /** Custo de reposição médio × estoque atual (valor de reposição do estoque). */
+  /** Capital gerencial: custo de reposição médio × saldo não negativo. */
   custoEstoqueReposicao?: number | null;
 }
 
@@ -72,14 +73,19 @@ export interface ResumoRelatorioCompras {
   produtosSemSaldo: number;
   produtosSemSaldoLocalizado: number;
   custoTotalMercadorias: number;
+  receitaLiquidaComCustoReposicao: number;
+  produtosComCMV: number;
   margemBruta: number;
   margemBrutaPercentual: number;
-  /** Percentual da demanda de compras que possui custo informado pela API. */
+  /** Percentual da demanda de produtos com estimativa de custo de reposição. */
   coberturaCusto: number;
   /** Soma do estoque atual valorizado pelo custo de aquisição. */
   custoEstoqueAquisicao: number;
   /** Soma do estoque atual valorizado pelo custo de reposição. */
   custoEstoqueReposicao: number;
+  produtosValorizadosAquisicao: number;
+  produtosValorizadosReposicao: number;
+  produtosComSaldo: number;
 }
 
 export interface RelatorioCompras {
@@ -268,12 +274,8 @@ export function montarRelatorioCompras(
     const demanda = limite ? Math.max(0, (demandaHistorica.get(produtoId) ?? 0) - (devolucoesHistoricas.get(produtoId)?.quantidadeDevolvida ?? 0)) : item.demandaLiquida;
     item.mediaDiaria = baseDias > 0 ? demanda / baseDias : 0;
     item.coberturaDias = calcularCoberturaEstoque(item.estoqueAtual, demanda, baseDias);
-    item.custoEstoqueAquisicao = item.estoqueAtual === null || item.custoAquisicaoMedio == null
-      ? null
-      : item.custoAquisicaoMedio * item.estoqueAtual;
-    item.custoEstoqueReposicao = item.estoqueAtual === null || item.custoReposicaoMedio == null
-      ? null
-      : item.custoReposicaoMedio * item.estoqueAtual;
+    item.custoEstoqueAquisicao = valorizarSaldoSyspro(item.estoqueAtual, item.custoAquisicaoMedio);
+    item.custoEstoqueReposicao = valorizarSaldoSyspro(item.estoqueAtual, item.custoReposicaoMedio);
   }
 
   const ordenados = [...porProduto.values()].sort(
@@ -325,26 +327,9 @@ export function montarRelatorioCompras(
     };
   });
 
-  const totalCustoEstoqueAquisicao = itens.reduce(
-    (total, item) => total + (item.custoEstoqueAquisicao ?? 0),
-    0,
-  );
-  const totalCustoEstoqueReposicao = itens.reduce(
-    (total, item) => total + (item.custoEstoqueReposicao ?? 0),
-    0,
-  );
-
-  const totalCustoMercadorias = itens.reduce(
-    (total, item) => total + (item.custoTotalMercadorias ?? 0),
-    0,
-  );
   const totalVendaLiquida = totalValorVendido - totalValorDevolvido;
   const totalQuantidadeLiquida = totalVendido - totalDevolvido;
-  const quantidadeLiquidaComCusto = itens.reduce(
-    (total, item) => total + (item.custoTotalMercadorias == null ? 0 : item.demandaLiquida),
-    0,
-  );
-  const margemBruta = totalVendaLiquida - totalCustoMercadorias;
+  const custos = resumirCustosCompras(itens);
 
   return {
     itens,
@@ -361,12 +346,7 @@ export function montarRelatorioCompras(
       taxaDevolucaoValor: calcularPercentual(totalValorDevolvido, totalValorVendido),
       produtosSemSaldo: itens.filter((item) => item.estoqueAtual !== null && item.estoqueAtual <= 0).length,
       produtosSemSaldoLocalizado: itens.filter((item) => item.estoqueAtual === null).length,
-      custoTotalMercadorias: totalCustoMercadorias,
-      margemBruta,
-      margemBrutaPercentual: totalVendaLiquida > 0 ? (margemBruta / totalVendaLiquida) * 100 : 0,
-      coberturaCusto: calcularPercentual(quantidadeLiquidaComCusto, totalDemandaLiquida),
-      custoEstoqueAquisicao: totalCustoEstoqueAquisicao,
-      custoEstoqueReposicao: totalCustoEstoqueReposicao,
+      ...custos,
     },
   };
 }

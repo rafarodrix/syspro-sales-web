@@ -80,7 +80,7 @@ export function KpiCard({
         <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
           {variacao ? (
             <span
-              className={`num inline-flex items-center gap-0.5 text-[11px] font-semibold ${corVariacao}`}
+              className={`num inline-flex items-center gap-0.5 text-[length:var(--texto-xs)] font-semibold ${corVariacao}`}
               title={
                 periodoComparado
                   ? `Variação sobre o período anterior (${periodoComparado})`

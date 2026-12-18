@@ -29,7 +29,12 @@
     "engineering:validate:full": "npm run engineering:validate && npm run ui:check && npm run check && npm run test:coverage:critical && npm run build && npm audit --omit=dev --audit-level=high",
     "groups:preflight": "tsx prisma/migrar-grupos.ts",
     "groups:migrate": "tsx prisma/migrar-grupos.ts --apply",
-    "ui:check": "node scripts/check-ui-legacy.mjs"
+    "ui:check": "node scripts/check-ui-legacy.mjs",
+    "ui:source-audit": "node scripts/core-ui-quality.mjs source",
+    "test:e2e:core": "playwright test --config playwright.core.config.ts",
+    "ui:scorecard": "node scripts/core-ui-quality.mjs scorecard",
+    "benchmark:table": "tsx scripts/benchmark-report-table.ts",
+    "engineering:validate:alignment": "node scripts/validate-alignment.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

@@ -8,6 +8,7 @@ import {
   CreditCard,
   Layers,
   LayoutDashboard,
+  Target,
   MapPin,
   PackageSearch,
   PackageCheck,
@@ -39,6 +40,7 @@ export interface ItemNavegacao {
 
 export const itensGerais: ItemNavegacao[] = [
   { id: "dashboard", breadcrumb: { secao: "Visão Geral", pagina: "Visão 360°" }, label: "Dashboard", titulo: "Dashboard Executivo", categoria: "Navegação", href: "/dashboard", icone: LayoutDashboard, permissao: "dashboard:visualizar" },
+  { id: "oportunidades", breadcrumb: { secao: "Visão Geral", pagina: "Central de oportunidades" }, label: "Oportunidades", titulo: "Central de oportunidades", categoria: "Navegação", href: "/oportunidades", icone: Target, permissao: "dashboard:visualizar" },
   { id: "vendas", breadcrumb: { secao: "Comercial", pagina: "Consulta de Vendas" }, label: "Vendas", titulo: "Consulta Analítica de Vendas", categoria: "Navegação", href: "/vendas", icone: ShoppingCart, permissao: "vendas:visualizar" },
   { id: "estoque", breadcrumb: { secao: "Estoque", pagina: "Movimentações / Kardex" }, label: "Estoque", titulo: "Movimentações / Kardex", categoria: "Navegação", href: "/estoque", icone: PackageSearch, permissao: "estoque:visualizar" },
   { id: "producao", breadcrumb: { secao: "Geral", pagina: "Produção" }, label: "Produção", titulo: "Produção", categoria: "Navegação", href: "/producao", icone: Factory, permissao: "relatorios:visualizar" },
@@ -79,8 +81,8 @@ export const comandosNavegacao = [
 // Mantém o ícone disponível para consumidores que exibem a central de relatórios.
 export const iconeCentralRelatorios = BarChart3;
 
-const rotasOrigemPeriodo = new Set(["/dashboard", "/vendas", "/relatorios"]);
-const rotasDestinoPeriodo = new Set(["/dashboard", "/vendas", "/relatorios", "/relatorios/compras", "/relatorios/entregas", "/relatorios/separacao", "/financeiro/pagar", "/financeiro/receber"]);
+const rotasOrigemPeriodo = new Set(["/dashboard", "/oportunidades", "/vendas", "/relatorios"]);
+const rotasDestinoPeriodo = new Set(["/dashboard", "/oportunidades", "/vendas", "/relatorios", "/relatorios/compras", "/relatorios/entregas", "/relatorios/separacao", "/financeiro/pagar", "/financeiro/receber"]);
 
 export function criarLinkNavegacao(href: string, contexto: { pathname: string; empresa?: string; searchParams: Pick<URLSearchParams, "get"> }): string {
   const [path, query] = href.split("?");

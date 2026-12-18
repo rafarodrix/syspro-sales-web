@@ -1,5 +1,5 @@
 import { describe,it,expect } from "vitest";
-import { linhasDominios360, linhasComerciais360, ordenarAlertas360 } from "./visao-360-export";
+import { linhasDominios360, linhasComerciais360, ordenarAlertas360, linhasExecutivas360, COLUNAS_EXECUTIVAS_360 } from "./visao-360-export";
 import { obterPerfisAcesso, temPermissao } from "./role-permissions";
 import { faixasAging, normalizarTitulo, resumirTitulos } from "./titulos";
 describe("gates da Visão 360",()=>{
@@ -16,4 +16,14 @@ it("preserva faixas globais e classifica riscos legados",()=>{
   {...base,id:"financeiro",prioridade:"alta",score:NaN},
  ]);
  expect(alertas.map(a=>[a.id,a.score])).toEqual([["financeiro",300],["estoque",200],["comercial",199]]);
+});
+
+it("gera um único resumo executivo com recorte, disponibilidade e alertas",()=>{
+ const periodo={inicial:"2026-12-01",final:"2026-12-17"};
+ const linhas=linhasExecutivas360({empresa:"Empresa A",periodo,comparacao:{inicial:"2026-11-01",final:"2026-11-17"},resumo:null,anterior:null,dominios:[{id:"pagar",titulo:"Pagar",estado:"error",linhas:[],alertas:[]}],alertas:[{id:"sinal",titulo:"Sinal",detalhe:"Contexto",nivel:"atencao",dominio:"Comercial",href:"/dashboard"}]});
+ expect(linhas.every(l=>l.length===COLUNAS_EXECUTIVAS_360.length)).toBe(true);
+ expect(linhas).toContainEqual(["Consulta","Empresa","Empresa A","Escopo aplicado"]);
+ expect(linhas).toContainEqual(["Consulta","Período de comparação","2026-11-01 a 2026-11-17","Indisponível"]);
+ expect(linhas).toContainEqual(["Pagar","Disponibilidade","Indisponível","Sem valor confirmado"]);
+ expect(linhas).toContainEqual(["Comercial","Sinal","Atenção","Contexto"]);
 });

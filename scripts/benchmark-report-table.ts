@@ -2,6 +2,7 @@ import { performance } from "node:perf_hooks";
 import { renderReportTableModel } from "../src/lib/report-table-test-support";
 import { reportFeatures, reportColumnDefs } from "../src/lib/report-table-model";
 import { ordenarRegistros } from "../src/lib/table-engine";
+import { linhasExportacaoRelatorio } from "../src/lib/report-table-export";
 import { prepararPesquisa } from "../src/lib/global-search";
 
 type Linha = { id: number; nome: string; valor: number | null };
@@ -35,6 +36,9 @@ for (const quantidade of [1000, 10000, 100000]) {
   const primeira = tabela.getRowModel().rows;
   if (primeira.length !== Math.min(25,quantidade) || primeira.some((r,i)=>r.original.id!==esperado[i].id)) throw new Error("Divergencia de paginacao");
   const corresponde = prepararPesquisa("produto 12");
+  const integral = tabela.getSortedRowModel().rows.map(r=>r.original);
+  const exportado = linhasExportacaoRelatorio(integral, columns, true);
+  if (exportado.length !== quantidade || exportado.some((r,i)=>r[0]!==esperado[i].nome || r[1] !== (esperado[i].valor ?? "—"))) throw new Error("Divergencia na exportacao integral");
   const resultado = {
     quantidade,
     legado: medir(()=>{ordenarRegistros(data,columns,{id:"valor",descending:false});}),
@@ -50,7 +54,7 @@ for (const quantidade of [1000, 10000, 100000]) {
     }),
     paginaCacheAquecido: medir(()=>{tabela.getRowModel();}),
     pesquisa: medir(()=>{data.filter(r=>corresponde([{valor:r.nome}]));}),
-    extracaoIntegral: medir(()=>{tabela.getSortedRowModel().rows.map(r=>[r.original.nome,r.original.valor]);}),
+    extracaoIntegral: medir(()=>{linhasExportacaoRelatorio(tabela.getSortedRowModel().rows.map(r=>r.original), columns, true);}),
   };
   console.log(JSON.stringify(resultado));
 }

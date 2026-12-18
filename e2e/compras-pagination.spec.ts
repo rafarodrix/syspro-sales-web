@@ -47,11 +47,14 @@ const relatorio: RelatorioCompras = {
     produtosSemSaldo: 0,
     produtosSemSaldoLocalizado: 0,
     custoTotalMercadorias: quantidade * 60,
+    receitaLiquidaComCustoReposicao: quantidade * 100,
+    produtosComCMV: quantidade,
     margemBruta: quantidade * 40,
     margemBrutaPercentual: 40,
     coberturaCusto: 100,
     custoEstoqueAquisicao: quantidade * 25,
     custoEstoqueReposicao: quantidade * 30,
+    produtosValorizadosAquisicao: quantidade, produtosValorizadosReposicao: quantidade, produtosComSaldo: quantidade,
   },
 };
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { prepararPesquisa } from "@/lib/global-search";
+
 import { FileText, LayoutList } from "lucide-react";
 import { ReportViewSelector } from "./relatorios/report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
@@ -108,7 +110,7 @@ export function EntregasView({
   const [atendimento, setAtendimento] = useState<FiltroAtendimento>("entrega");
 
   const linhasFiltradas = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
+    const corresponde = prepararPesquisa(busca);
     const prioridade: Record<SituacaoPedido, number> = {
       pendente: 0,
       "em-rota": 1,
@@ -131,12 +133,7 @@ export function EntregasView({
         ) {
           return false;
         }
-        if (!termo) return true;
-        return (
-          linha.numero.toLowerCase().includes(termo) ||
-          linha.cliente.toLowerCase().includes(termo) ||
-          (linha.entregador ?? "").toLowerCase().includes(termo)
-        );
+        return corresponde([{valor:linha.numero,tipo:"codigo"},{valor:linha.cliente},{valor:linha.entregador}]);
       })
       .sort((a, b) => {
         const porSituacao = prioridade[situacaoPedido(a)] - prioridade[situacaoPedido(b)];
@@ -159,7 +156,7 @@ export function EntregasView({
     [linhas, documento, atendimento],
   );
   const entregadores = useMemo(()=>visao==="sintetico"?resumirEntregadores(linhasEscopo):[],[linhasEscopo,visao]);
-  const ranking = useMemo(()=>entregadores.filter(p=>!busca.trim() || p.entregador.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))),[entregadores,busca]);
+  const ranking = useMemo(()=>{ const corresponde = prepararPesquisa(busca); return entregadores.filter(p=>corresponde([{valor:p.entregador}])); },[entregadores,busca]);
 
   const resumoPeriodo = useMemo(() => resumirPedidos(linhasEscopo, { hoje }), [linhasEscopo, hoje]);
   const totalLancamento = useMemo(

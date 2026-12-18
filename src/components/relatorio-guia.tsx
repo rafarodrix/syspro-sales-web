@@ -162,11 +162,12 @@ export const GUIAS_RELATORIOS: Record<string, GuiaRelatorio> = {
       { termo: "Cobertura alvo", definicao: "Premissa informada na tela (15, 30, 45, 60 ou 90 dias). Não vem do Syspro: é o horizonte de atendimento desejado para a compra." },
       { termo: "Situação de estoque", definicao: "Ruptura = estoque ≤ 0 com demanda; Crítica = cobertura abaixo de metade da alvo; Abaixo do alvo = cobertura menor que a alvo; Saudável = entre a alvo e o dobro; Excesso = acima do dobro da alvo; Sem demanda = nenhuma demanda no período; Sem base de estoque = Kardex sem saldo positivo em nenhum dia do período (base sem controle de estoque); Sem saldo = Kardex sem saldo para o produto." },
       { termo: "Sugestão de compra (un)", definicao: "Fórmula: arredonda para cima (média diária × cobertura alvo − estoque atual), nunca abaixo de zero. Produto com dias em ruptura é projetado no ritmo de quando havia estoque, mas só quando essa base tem pelo menos 15 dias; abaixo disso vale o período avaliado." },
-      { termo: "Custo sugestão", definicao: "Fórmula: sugestão de compra × custo de reposição médio. Estimativa do investimento para atingir a cobertura alvo." },
-      { termo: "Custo aquisição / reposição (médio)", definicao: "Média ponderada do custo por unidade vendida no período (produto_vlr_custo_aquisicao e produto_vlr_custo_reposicao). Aquisição é o custo puro do item; reposição inclui impostos, frete e demais despesas." },
-      { termo: "Estoque a custo aquisição / reposição", definicao: "Fórmula: custo médio (aquisição ou reposição) × estoque atual. Valoriza o saldo parado nas duas óticas; o total aparece no rodapé da tabela." },
+      { termo: "Custo sugestão", definicao: "Fórmula: sugestão de compra × custo de reposição médio. Estimativa gerencial do investimento para atingir a cobertura alvo, não cotação do fornecedor. Sem custo de reposição, o valor fica indisponível (exceto quando não há sugestão)." },
+      { termo: "Custo aquisição / reposição (médio)", definicao: "Média ponderada do custo por unidade vendida no período (produto_vlr_custo_aquisicao e produto_vlr_custo_reposicao). Aquisição refere-se ao valor junto ao fornecedor; reposição é o custo efetivo informado pelo Syspro, incluindo impostos e despesas incorporados. Não substituir um pelo outro, nem adicionar esses componentes novamente." },
+      { termo: "Estoque a custo aquisição / reposição", definicao: "Fórmula: custo médio × saldo não negativo. Reposição é o capital gerencial; aquisição é apenas referência complementar para compras. Sem custo válido ou saldo localizado, a valorização fica indisponível." },
       { termo: "Venda líquida real", definicao: "Fórmula: valor vendido − valor devolvido em EDV, usando o total líquido do item (desconto abatido, frete/outros somados)." },
-      { termo: "Margem", definicao: "Fórmula: (venda líquida real − custo de reposição × quantidade líquida) ÷ venda líquida real. Usa reposição porque é o custo de repor o que foi vendido." },
+      { termo: "Margem", definicao: "Fórmula: (venda líquida real − custo de reposição × quantidade líquida) ÷ venda líquida real. Usa apenas reposição. No agregado, a margem usa somente a receita líquida dos produtos com estimativa de CMV; a cobertura da demanda mostra a base estimada, não a cobertura de linhas de venda." },
+      { termo: "CMV gerencial (reposição)", definicao: "Fórmula: custo de reposição médio × quantidade líquida real (considera EDV). É uma estimativa gerencial pelo custo das vendas no período, não o CMV contábil. Não usa aquisição como fallback." },
       { termo: "Capital parado", definicao: "Soma do estoque a custo de reposição dos produtos em excesso e sem demanda. É dinheiro imobilizado sem giro no período." },
       { termo: "Devoluções EDV", definicao: "Somente o grupo EDV (emissão de devolução de venda) reduz quantidade e valor vendidos. EDC é devolução de compra e não abate vendas." },
       { termo: "Vínculo venda ↔ Kardex", definicao: "Feito exclusivamente pelo ID interno do produto (produto_id ↔ produto_id_produto). Código auxiliar e descrição aparecem na tela, mas não são usados para casar registros." },
@@ -286,7 +287,7 @@ export function TermoExplicado({
     <span className="group relative inline-flex cursor-help items-center gap-1 border-b border-dotted border-muted-foreground/50">
       {termo}
       <Icone className="size-3 text-muted-foreground" />
-      <span className="pointer-events-none absolute bottom-full left-1/2 z-[100] mb-2 hidden w-72 max-w-[calc(100vw-2rem)] -translate-x-1/2 whitespace-normal rounded-lg border border-border bg-popover p-3 text-[11px] font-normal leading-relaxed text-popover-foreground shadow-xl group-hover:block">
+      <span className="pointer-events-none absolute bottom-full left-1/2 z-[100] mb-2 hidden w-72 max-w-[calc(100vw-2rem)] -translate-x-1/2 whitespace-normal rounded-lg border border-border bg-popover p-3 text-[length:var(--texto-xs)] font-normal leading-relaxed text-popover-foreground shadow-xl group-hover:block">
         {definicao}
       </span>
     </span>

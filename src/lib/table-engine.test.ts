@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { limitarLargura, ordenarRegistros, reconciliarPreferencias, ordenarColunas, moverColuna, alternarColuna } from "./table-engine";
+import { limitarLargura, ordenarRegistros, reconciliarPreferencias, ordenarColunas, moverColuna, alternarColuna, restaurarVisualizacao, conciliarOrdemFixa } from "./table-engine";
 import type { ConfiguracaoTabela } from "./preferencias-tabela";
 
 const columns = [{ id: "nome", value: (row: { nome: string; valor: number | null }) => row.nome }, { id: "valor", value: (row: { nome: string; valor: number | null }) => row.valor }, { id: "novo" }];
@@ -31,14 +31,23 @@ describe("motor de tabela", () => {
   it("impede que todas as colunas fiquem invisíveis", () => {
     expect(reconciliarPreferencias(columns, [], null, { ...saved, hiddenColumnIds: ["nome", "valor", "novo"] }).visibleColumnIds).toEqual(["nome", "valor", "novo"]);
   });
+  it("restaura visibilidade padrão sem reexibir todas as colunas ocultas", () => {
+    const corrompida = { ...saved, hiddenColumnIds: ["nome", "valor", "novo"] };
+    expect(reconciliarPreferencias(columns, ["novo"], null, corrompida).visibleColumnIds).toEqual(["nome", "valor"]);
+    expect(reconciliarPreferencias(columns, ["nome", "valor", "novo"], null, corrompida).visibleColumnIds).toEqual(["nome"]);
+  });
   it("mantém limites de largura", () => {
     expect([limitarLargura(30), limitarLargura(120.4), limitarLargura(900)]).toEqual([80, 120, 720]);
+    expect([NaN, Infinity, -Infinity].map(limitarLargura)).toEqual([80, 80, 80]);
   });
 });
 
 describe("operações de colunas", () => {
   it("preserva a ordem declarada de novas colunas", () => {
     expect(ordenarColunas([{id:"a"},{id:"b"},{id:"c"}], ["b"]).map(c => c.id)).toEqual(["b","a","c"]);
+  });
+  it("ordena IDs duplicados pela primeira ocorrência", () => {
+    expect(ordenarColunas([{id:"a"},{id:"b"},{id:"c"}], ["b","a","b"]).map(c=>c.id)).toEqual(["b","a","c"]);
   });
   it("move uma coluna sem modificar a ordem original", () => {
     const ordem = ["a","b","c"];
@@ -77,4 +86,22 @@ it("preserva zero e negativos e mantém valores não finitos no final", () => {
   const cols = [{ id: "valor", value: (row: number | null) => row }];
   expect(ordenarRegistros(rows, cols, {id:"valor",descending:false})).toEqual([-2,0,5,NaN,Infinity,-Infinity,null]);
   expect(ordenarRegistros(rows, cols, {id:"valor",descending:true})).toEqual([5,0,-2,NaN,Infinity,-Infinity,null]);
+});
+
+describe("TABLECORE14", () => {
+  it("restaura apenas configuração visual e mantém ordenação, tamanho e modo de consulta", () => {
+    const atual = reconciliarPreferencias(columns, [], null, { ...saved, sort: { id: "valor", descending: true }, size: 100, modoVisualizacao: "lista" });
+    const padrao = reconciliarPreferencias(columns, ["novo"], null, null);
+    expect(restaurarVisualizacao(atual, padrao)).toEqual({ ...padrao, sort: atual.sort, size: 100, modoVisualizacao: "lista" });
+  });
+  it("reconcilia ordem e visibilidade de colunas protegidas mesmo em preferências antigas", () => {
+    const catalogo = [{ ...columns[0], required: true, fixed: true }, columns[1], columns[2]];
+    const estado = reconciliarPreferencias(catalogo, ["nome"], null, saved);
+    expect(estado.visibleColumnIds).toContain("nome");
+    expect(estado.ordemColunas[0]).toBe("nome");
+    expect(conciliarOrdemFixa(catalogo, ["novo", "valor", "nome"])).toEqual(["nome", "novo", "valor"]);
+  });
+  it("detecta identidades duplicadas em vez de aplicar uma preferência ambígua", () => {
+    expect(() => reconciliarPreferencias([columns[0], columns[0]], [], null, null)).toThrow("Identificadores de colunas duplicados");
+  });
 });

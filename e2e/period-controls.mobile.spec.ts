@@ -21,9 +21,12 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
       const inicial = page.getByLabel("Data inicial", { exact: true });
       const final = page.getByLabel("Data final", { exact: true });
       await expect(seletor).toBeVisible();
-      const altura = width >= 640 ? 36 : 44;
+      const toque = await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches);
+      expect(toque).toBe(true);
+      const altura = 44;
       for (const controle of [seletor, inicial, final]) {
-        await expect.poll(async () => Math.round((await controle.boundingBox())?.height ?? 0)).toBe(altura);
+        await expect.poll(async () => Math.round((await controle.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(altura);
+        expect(await controle.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
       }
       await seletor.focus();
       await page.keyboard.press("Enter");

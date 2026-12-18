@@ -129,7 +129,7 @@ export function AlterarSenhaDialog({ compacto = false, aberto: abertoControlado,
               disabled={salvando}
               required
             />
-            <p className="text-[11px] text-muted-foreground">Mínimo de {SENHA_MINIMA} caracteres.</p>
+            <p className="text-[length:var(--texto-xs)] text-muted-foreground">Mínimo de {SENHA_MINIMA} caracteres.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="senha-confirmacao">Confirmar nova senha</Label>

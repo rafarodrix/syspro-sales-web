@@ -1,4 +1,6 @@
 "use client";
+
+import { prepararPesquisa } from "@/lib/global-search";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 
 import { ComparativoToggle } from "./comparativo-toggle";
@@ -86,8 +88,8 @@ export function AbaCurvaABC({
   const contexto = useReportContext();
   const curvaFornecedor = useMemo(() => curvaAbcPorFornecedor(vendas, metrica), [vendas, metrica]);
   const fornecedoresFiltrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    return curvaFornecedor.itens.filter(item => (classe === "todas" || item.classe === classe) && (!termo || item.fornecedor.toLowerCase().includes(termo)));
+    const corresponde = prepararPesquisa(busca);
+    return curvaFornecedor.itens.filter(item => (classe === "todas" || item.classe === classe) && corresponde([{valor:item.fornecedor}]));
   }, [curvaFornecedor.itens, busca, classe]);
 
   const anteriorABC = useMemo(()=>comparacaoDisponivel && comparativo ? calcularCurvaABC(vendasAnteriores,metrica) : null,[comparacaoDisponivel,comparativo,vendasAnteriores,metrica]);
@@ -169,7 +171,7 @@ export function AbaCurvaABC({
         ) : visao === "produto" ? (
           <>
             <ReportTable
-              caption="Curva ABC de produtos"
+              caption="Curva ABC de produtos" preferenceId="abc-produtos" legacyPreferenceId="Curva ABC de produtos"
               hiddenColumnIds={["precoMedio"]}
               data={itensFiltrados}
               rowKey={(item) => item.chave ?? `${item.id}-${item.produto}-${item.un}`}
@@ -262,7 +264,7 @@ export function AbaCurvaABC({
         ) : (
           <>
             <ReportTable
-              caption="Curva ABC de fornecedores"
+              caption="Curva ABC de fornecedores" preferenceId="abc-fornecedores" legacyPreferenceId="Curva ABC de fornecedores"
               data={fornecedoresFiltrados}
               rowKey={(item) => item.chave}
               stickyFirst
@@ -325,7 +327,7 @@ export function AbaCurvaABC({
                 },
               ]}
               renderDetalhe={(item) => (
-                <div className="flex flex-wrap gap-4 px-3 py-2 text-[11px] text-muted-foreground">
+                <div className="flex flex-wrap gap-4 px-3 py-2 text-[length:var(--texto-xs)] text-muted-foreground">
                   <span>
                     Faturamento:{" "}
                     <strong className="num text-foreground">{formatarMoeda(item.faturamento)}</strong>

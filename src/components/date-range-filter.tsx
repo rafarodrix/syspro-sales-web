@@ -134,7 +134,7 @@ export function DateRangeFilter({
           if (!consultaDesabilitada && !(semLimiteDias ? erroPeriodoSemLimite(preset.value) : erroPeriodo(preset.value))) onConsultar?.(preset.value);
         }}
       >
-        <SelectTrigger aria-label="Atalhos de período" className="w-32 text-base sm:text-xs" disabled={loading}>
+        <SelectTrigger aria-label="Atalhos de período" className="w-32 text-base sm:text-xs any-pointer-coarse:text-base" disabled={loading}>
           <SelectValue placeholder="Personalizado" />
         </SelectTrigger>
         <SelectContent position="popper" align="start">
@@ -151,7 +151,7 @@ export function DateRangeFilter({
           aria-describedby={erro ? id + "-erro" : undefined}
           value={value.inicial}
           onChange={event => onChange({ ...value, inicial: event.target.value })}
-          className="w-full min-w-0 max-w-full text-base tabular-nums sm:w-[138px] sm:flex-none sm:text-xs"
+          className="w-full min-w-0 max-w-full text-base tabular-nums sm:w-[138px] any-pointer-coarse:sm:w-[160px] sm:flex-none sm:text-xs any-pointer-coarse:text-base"
           onKeyDown={event => {
             if (event.key === "Enter" && onConsultar && !erro && !loading && !consultaDesabilitada) consultar(value);
           }}
@@ -165,7 +165,7 @@ export function DateRangeFilter({
           aria-describedby={erro ? id + "-erro" : undefined}
           value={value.final}
           onChange={event => onChange({ ...value, final: event.target.value })}
-          className="w-full min-w-0 max-w-full text-base tabular-nums sm:w-[138px] sm:flex-none sm:text-xs"
+          className="w-full min-w-0 max-w-full text-base tabular-nums sm:w-[138px] any-pointer-coarse:sm:w-[160px] sm:flex-none sm:text-xs any-pointer-coarse:text-base"
           onKeyDown={event => {
             if (event.key === "Enter" && onConsultar && !erro && !loading && !consultaDesabilitada) consultar(value);
           }}

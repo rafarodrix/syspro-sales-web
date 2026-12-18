@@ -27,13 +27,17 @@ interface AbaFinanceiroProps {
 function TabelaFinanceira({
   itens,
   rotulo,
+  dimensao,
 }: {
   itens: ItemFinanceiroAnalise[];
   rotulo: string;
+  dimensao: "pagamento" | "documento";
 }) {
   return (
     <ReportTable
       caption={rotulo}
+      preferenceId={`financeiro-${dimensao}`}
+      legacyPreferenceId={dimensao === "pagamento" ? "Forma de pagamento" : "Documento fiscal"}
               hiddenColumnIds={["taxaDesconto"]}
       data={itens}
       rowKey={(item) => item.nome}
@@ -147,7 +151,7 @@ export function AbaFinanceiro({ relatorioFinanceiro, vendas }: AbaFinanceiroProp
       {visao === "mix" ? (
         <VisaoComposicaoVendas vendas={vendas} visao="financeiro" />
       ) : (
-        <TabelaFinanceira key={visao} itens={itens} rotulo={exibePagamentos ? "Forma de pagamento" : "Documento fiscal"} />
+        <TabelaFinanceira key={visao} dimensao={exibePagamentos ? "pagamento" : "documento"} itens={itens} rotulo={exibePagamentos ? "Forma de pagamento" : "Documento fiscal"} />
       )}
     </div>
     </ReportVisaoProvider>

@@ -10,6 +10,7 @@ export type ContextoExportacao = Parameters<
 
 interface BaseProps {
   titulo: string;
+  snapshotExportacao?: unknown;
   /** Saídas específicas da tela, exibidas no mesmo menu de exportação. */
   extras?: import("@/components/export-dropdown").ExportExtra[];
   contexto: ContextoExportacao;
@@ -29,6 +30,7 @@ type Props = BaseProps & (
 /** Recebe a coleção filtrada completa, independentemente da página da tabela. */
 export function ExportarVisao({
   titulo,
+  snapshotExportacao,
   extras,
   contexto,
   colunas,
@@ -100,6 +102,7 @@ export function ExportarVisao({
         }
       }}
       prepararPdf={()=>pdf("arquivo")}
+      snapshotExportacao={snapshotExportacao ?? linhas}
       chaveExportacao={JSON.stringify([titulo,contexto,colunas,quantidade ?? linhas?.length])}
       onImprimir={() => pdf("imprimir")}
     />

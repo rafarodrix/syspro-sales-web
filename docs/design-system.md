@@ -33,6 +33,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 | --- | --- | --- | --- |
 | Fundo da aplicação | `--background` | `oklch(0.99 0 0)` | `oklch(0.135 0.008 260)` |
 | Superfície (card/tabela) | `--card` | `oklch(1 0 0)` | `oklch(0.200 0.010 260)` |
+| Cabeçalho rebaixado da tabela | `--superficie-baixa` (`bg-superficie-baixa`) | `oklch(0.964 0.003 250)` | `oklch(0.125 0.008 260)` |
 | Superfície secundária | `--muted` | `oklch(0.965 0 0)` | `oklch(0.235 0.010 260)` |
 | Borda | `--border` | `oklch(0.91 0 0)` | `oklch(1 0 0 / 18%)` |
 | Borda forte | `--borda-forte` | mistura de `--border` + `--foreground` | idem |
@@ -69,7 +70,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 | Chips de filtro ativo | `components/ui/filtros-ativos.tsx` | ✅ oficial (remoção individual) |
 | Filtro de campo único | `relatorios/filtro-relatorio.tsx` | Padrão aprovado (28 usos) |
 | Busca em tabela | `DataFilterBar` | Padrão aprovado (7 usos) |
-| Tabela analítica | `relatorios/report-table.tsx` | **Padrão oficial** (15 usos) |
+| Tabela analítica | `relatorios/report-table.tsx` | **Padrão oficial** (38 usos inventariados em 17/12/2026) |
 | Tabela simples (config/usuários) | `ui/table.tsx` | Restrito a CRUD, nunca a relatório |
 | Métrica de topo | `analytics/metrics-strip.tsx` | Padrão oficial |
 | Métrica de destaque | `analytics/action-metric-card.tsx` | Só dashboard |
@@ -85,6 +86,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 1. Primeira coluna = identificação e **sticky**; com detalhe, o chevron vem **antes** dela (`detalhePrimeiraColuna`).
 2. Toda coluna declara `kind` (`name`, `number`, `currency`, `percent`, `date`, `month`) — isso define alinhamento e formato de export.
 3. Exportar sempre reflete **a coleção filtrada completa**, não a página.
+   Cada `ReportTable` declara `preferenceId` estável; `caption` e `label` são apenas apresentação. Para uma chave histórica usar `legacyPreferenceId` explícito e congelado; não derivar de título, tradução ou nome do arquivo. Preferências v3/v4 são vinculadas à conta autenticada e mantêm seus recortes anteriores.
 4. Máximo prático: **8 colunas visíveis** por padrão; o resto atrás de *Colunas* (persistido em `hiddenColumnIds`).
 5. Cabeçalho fixo ao rolar (o `Card` pai **não** pode ter `overflow-hidden`).
 6. Nenhum totalizador próprio: o rodapé é o padrão do componente.
@@ -100,7 +102,7 @@ Valores ficam em `src/app/globals.css`. Componentes usam **token semântico**, n
 
 ## 3.3 Decisões de bibliotecas (Syspro Reports)
 
-Antes de instalar qualquer coisa: **o que já existe no `package.json` resolve?** Instalado hoje: Next 16.5.3, React 19.3.1, Tailwind 4, `@base-ui/react` 1.9.0 (Radix temporário até limpeza do lockfile), `lucide-react`, `recharts` 3, TanStack Query 5, TanStack Table 9, `clsx` + `tailwind-merge`, `sonner`, `zod`.
+Antes de instalar qualquer coisa: **o que já existe no `package.json` resolve?** Instalado hoje: Next 16.5.3, React 19.3.1, Tailwind 4, `@base-ui/react` 1.9.0 (Radix não consta como dependência direta no manifesto atual; verificar imports e lock transitivo), `lucide-react`, `recharts` 3, TanStack Query 5, TanStack Table 9, `clsx` + `tailwind-merge`, `sonner`, `zod`.
 
 | Biblioteca | Decisão | Motivo |
 | --- | --- | --- |
@@ -124,7 +126,7 @@ Regra: nova dependência de UI exige justificativa escrita aqui e ganho que o co
 
 O PR #31 adota `@base-ui/react` 1.9.0 e `base-nova` no components.json. Badge, Button, Dialog, Drawer, Dropdown Menu, Select e TableControls foram migrados. Label e demais elementos nativos permanecem. Os wrappers preservam os contratos locais de composição, sem exigir alterações indiscriminadas nos consumidores.
 
-A presença temporária de Radix no manifesto não implica uso em produção. Antes da remoção, executar `npm run ui:check`, eliminar referências detectadas e regenerar o lockfile pelo npm. Não remover dependências transitivas utilizadas por outros pacotes.
+Radix não consta como dependência direta no manifesto atual. O registro histórico de retirada não autoriza reintrodução. Antes da remoção, executar `npm run ui:check`, eliminar referências detectadas e regenerar o lockfile pelo npm. Não remover dependências transitivas utilizadas por outros pacotes.
 
 Homologação pendente: foco, teclado, Escape, links compostos, valores e rótulos dos selects, menu de conta, exportações, preferências da tabela, mobile, temas, reduced motion, typecheck, testes e build. A auditoria de imports não substitui esses testes.
 
@@ -257,7 +259,7 @@ Medido em 2026-11-26 sobre `src/` (215 arquivos TS/TSX, 82 componentes):
 ## 6. Governança
 
 - Toda tela nova usa os componentes da seção 3. Componente que já existe **não** é recriado.
-- Alterou padrão? Atualiza este arquivo **e** a skill antes do commit.
+- Alterou padrão local? Atualize este documento canônico; ajuste a skill apenas se mudar seu gatilho, roteiro ou exceção específica.
 - `npm run engineering:validate:full` e `npm run test:e2e` antes de considerar pronto; deploy é uma decisão separada.
 - Comparação antes/depois obrigatória em mudança de layout (print + medida de altura/largura).
 
@@ -311,3 +313,12 @@ Modo light/dark/system é pessoal, persistido em User.appearanceMode; visitante 
 
 ## Base institucional independente
 Configurações → Aparência possui base Original, Slate, Zinc, Stone (famílias inspiradas em Tailwind, valores locais), acento primário e prévia nos dois modos. SystemSettings.appearanceBase persiste a base por instalação; original preserva as superfícies da versão anterior. Salvar base e acento atomicamente, com permissão administrativa, sem alterar modo pessoal. Root aplica data-base e data-palette antes da hidratação. Catálogo conforme Engineering Core theme-catalog.md; homologar todas as 32 combinações efetivas (4 bases × 4 acentos × 2 modos), inclusive sistema, mobile e componentes. Não declarar contraste aprovado sem execução.
+
+## Contratos locais de implementação e evidência visual
+
+- Catálogo da seção 3 é proprietário dos componentes; quando a função não existir, criar uma única implementação compartilhada e registrar o papel. Período usa DateRangeFilter; ExportDropdown admite ExportExtra. Preservar os contratos atuais dos wrappers.
+- Uma página tem um h1; blocos usam h2/CardTitle. Números usam .num e kind, tokens semânticos em vez de hex. As regras de tabela e tipografia das seções 2 e 3 prevalecem sobre exemplos históricos.
+- Preferências de coluna: preservar hiddenColumnIds para não ocultar automaticamente uma coluna nova; somente gravar após carregar a preferência correspondente (chaveCarregada ou controle equivalente atual). Preservar ao menos uma coluna elegível, limites de largura, isolamento e erros explícitos de leitura; não restaurar dados inválidos como sucesso.
+- Detalhe acessível à esquerda em tabelas largas; revisar kind e seleção padrão de colunas antes de aumentar a densidade. Preservar sticky sem overflow-hidden em ancestrais incompatíveis. Não criar rodapé ou totalizador concorrente. Usar exportação compartilhada, com conteúdo integral; a apresentação da ação deve respeitar o fluxo e espaço disponível, sem duplicar controles.
+- Composição analítica: consulta/contexto, indicadores, resultados (filtros, tabela, totais e paginação), diagnósticos e GlossarioRelatorio independente e recolhido. Compras é referência histórica, não autoridade concorrente. Não agrupar interpretação dentro do card da tabela. Preservar fórmulas, escopo, cobertura e definição; não apresentar comparação pendente como zero.
+- Em mudança visual, registrar antes/depois, altura até primeiro dado, colunas visíveis e relação scrollWidth/innerWidth (meta histórica de tabela <=1 em 1440px, exceção justificada por conteúdo); nunca impedir rolagem interna necessária nem zoom. Validar teclado, temas, desktop e touch, inclusive viewport amplo quando pertinente. Executar check/build e fluxo Playwright afetado conforme qualidade analítica; não declarar teste não executado como aprovado.

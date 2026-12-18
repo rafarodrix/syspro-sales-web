@@ -31,7 +31,7 @@ export function DataFilterBar({
           type="search"
           value={busca}
           onChange={(evento) => onBuscaChange(evento.target.value)}
-          className="min-h-11 pl-9 pr-12 text-base sm:min-h-9 sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
+          className="min-h-11 pl-9 pr-12 text-base sm:min-h-9 sm:text-sm any-pointer-coarse:min-h-11 any-pointer-coarse:text-base [&::-webkit-search-cancel-button]:appearance-none"
           aria-label={placeholder}
           placeholder={placeholder.replace(/\.{3}$/,"")}
         />
@@ -39,7 +39,7 @@ export function DataFilterBar({
           <button
             type="button"
             onClick={() => onBuscaChange("")}
-            className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:size-9"
+            className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:size-9 any-pointer-coarse:size-11"
             title="Limpar busca"
             aria-label="Limpar busca"
           >

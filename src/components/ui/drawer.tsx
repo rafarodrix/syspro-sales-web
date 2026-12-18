@@ -63,7 +63,7 @@ function Drawer({
             <div className="flex max-w-[50%] shrink-0 flex-wrap items-center justify-end gap-1">
               {acoes}
               <DialogPrimitive.Close
-                className="inline-flex size-11 lg:size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                className="inline-flex size-11 lg:size-8 any-pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
                 aria-label="Fechar" title="Fechar"
               >
                 <X className="size-4" />

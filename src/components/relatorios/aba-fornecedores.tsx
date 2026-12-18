@@ -1,4 +1,6 @@
 "use client";
+
+import { prepararPesquisa } from "@/lib/global-search";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 
 import { ComparativoToggle } from "./comparativo-toggle";
@@ -78,9 +80,8 @@ export function AbaFornecedores({
   const somenteSemFornecedor = vendas.length > 0 && resumo.fornecedoresAtivos === 0;
 
   const filtradas = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    if (!termo) return linhas;
-    return linhas.filter((linha) => linha.fornecedor.toLowerCase().includes(termo));
+    const corresponde = prepararPesquisa(busca);
+    return linhas.filter(linha => corresponde([{valor:linha.fornecedor},{valor:linha.empresaNome}]));
   }, [linhas, busca]);
 
   const itensLista = useMemo(() => {
@@ -92,14 +93,8 @@ export function AbaFornecedores({
   }, [produtos]);
 
   const itensFiltrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    if (!termo) return itensLista;
-    return itensLista.filter(
-      (item) =>
-        item.produto.toLowerCase().includes(termo) ||
-        item.fornecedor.toLowerCase().includes(termo) ||
-        item.codigo.toLowerCase().includes(termo),
-    );
+    const corresponde = prepararPesquisa(busca);
+    return itensLista.filter(item => corresponde([{valor:item.produto},{valor:item.fornecedor},{valor:item.codigo,tipo:"codigo"}]));
   }, [itensLista, busca]);
 
   const fornecedoresClasseA = useMemo(
@@ -125,10 +120,10 @@ export function AbaFornecedores({
         produto.codigo,
         produto.produto,
         produto.quantidade,
-        produto.custoAquisicao,
-        produto.custoReposicao,
+        produto.custoAquisicao ?? "",
+        produto.custoReposicao ?? "",
         produto.venda,
-        produto.margem === null ? "" : produto.lucro,
+        produto.lucro ?? "",
         produto.margem === null ? "" : produto.margem,
       ]);
     }
@@ -139,8 +134,8 @@ export function AbaFornecedores({
         "Código",
         "Produto",
         "Quantidade",
-        "Custo aquisição",
-        "Custo reposição",
+        "Custo de aquisição (referência)",
+        "CMV de reposição (base coberta)",
         "Venda líquida",
         "Lucro",
         "Margem %",
@@ -183,9 +178,9 @@ export function AbaFornecedores({
             <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
               {null}
             </DataFilterBar>
-            {comparativo ? <VisaoComparativoDimensao rotuloDimensao="Fornecedor" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={comparacaoDisponivel && !(vendasAnteriores.length>0 && anterior.resumo.fornecedoresAtivos===0)} rotuloPeriodoAnterior={rotuloPeriodoAnterior} metricas={["pedidos","ticket","lucro","margem"]}/> : <ReportTable
+            {comparativo ? <VisaoComparativoDimensao dimensaoId="fornecedor" rotuloDimensao="Fornecedor" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={comparacaoDisponivel && !(vendasAnteriores.length>0 && anterior.resumo.fornecedoresAtivos===0)} rotuloPeriodoAnterior={rotuloPeriodoAnterior} metricas={["pedidos","ticket","lucro","margem"]}/> : <ReportTable
               label="carteira de fornecedores"
-              caption="Carteira completa de fornecedores"
+              caption="Carteira completa de fornecedores" preferenceId="fornecedores-carteira" legacyPreferenceId="Carteira completa de fornecedores"
               hiddenColumnIds={["custoAquisicao","vendaBruta","descontos","acrescimos","clientes"]}
               data={filtradas}
               rowKey={(linha) => linha.chave ?? linha.fornecedor}
@@ -221,30 +216,30 @@ export function AbaFornecedores({
                 {
                   id: "custoAquisicao",
                   header: (
-                    <span title="Custo de aquisição dos itens vendidos (custo unitário × quantidade)">
+                    <span title="Referência do fornecedor nos itens vendidos (custo de aquisição informado × quantidade)">
                       Custo aquis.
                     </span>
                   ),
                   kind: "currency" as const,
                   value: (linha: LinhaFornecedor) => linha.custoAquisicao,
-                  cell: (linha: LinhaFornecedor) => <>{formatarMoeda(linha.custoAquisicao)}</>,
+                  cell: (linha: LinhaFornecedor) => <>{linha.custoAquisicao === null ? "—" : formatarMoeda(linha.custoAquisicao)}</>,
                 },
                 {
                   id: "custoReposicao",
                   header: (
-                    <span title="Custo de reposição dos itens vendidos (custo unitário × quantidade)">
-                      Custo repos.
+                    <span title="CMV dos itens com custo de reposição convertido válido; mesma base do lucro">
+                      CMV repos.
                     </span>
                   ),
                   kind: "currency" as const,
                   value: (linha: LinhaFornecedor) => linha.custoReposicao,
-                  cell: (linha: LinhaFornecedor) => <>{formatarMoeda(linha.custoReposicao)}</>,
+                  cell: (linha: LinhaFornecedor) => <>{linha.custoReposicao === null ? "—" : formatarMoeda(linha.custoReposicao)}</>,
                 },
                 {
                   id: "lucro",
                   header: <>Lucro</>,
                   kind: "currency" as const,
-                  value: (linha: LinhaFornecedor) => linha.lucro,
+                  value: (linha: LinhaFornecedor) => linha.temCusto ? linha.lucro : null,
                   cell: (linha: LinhaFornecedor) =>
                     linha.temCusto ? (
                       <span className={linha.lucro < 0 ? "font-semibold text-negativo" : ""}>
@@ -327,8 +322,9 @@ export function AbaFornecedores({
               resumo={(lista) => ({
                 label: `${formatarNumero(lista.length, 0)} de ${formatarNumero(linhas.length, 0)} fornecedor(es)`,
                 itens: [
-                  { rotulo: "Custo aquis.", valor: formatarMoeda(lista.reduce((t, l) => t + l.custoAquisicao, 0)) },
-                  { rotulo: "Lucro", valor: formatarMoeda(lista.reduce((t, l) => t + (l.lucro ?? 0), 0)) },
+                  { rotulo: "Custo aquis. (ref.)", valor: lista.some(l => l.custoAquisicao !== null) ? formatarMoeda(lista.reduce((t, l) => t + (l.custoAquisicao ?? 0), 0)) : "—" },
+                  { rotulo: "CMV repos.", valor: lista.some(l => l.custoReposicao !== null) ? formatarMoeda(lista.reduce((t, l) => t + (l.custoReposicao ?? 0), 0)) : "—" },
+                  { rotulo: "Lucro (base coberta)", valor: lista.some(l => l.temCusto) ? formatarMoeda(lista.reduce((t, l) => t + (l.temCusto ? l.lucro : 0), 0)) : "—" },
                   { rotulo: "Venda líquida", valor: formatarMoeda(lista.reduce((t, l) => t + l.valorLiquido, 0)) },
                 ],
               })}
@@ -350,7 +346,7 @@ export function AbaFornecedores({
             </DataFilterBar>
             <ReportTable
               label="itens por fornecedor"
-              caption="Itens vendidos por fornecedor"
+              caption="Itens vendidos por fornecedor" preferenceId="fornecedores-itens" legacyPreferenceId="Itens vendidos por fornecedor"
               hiddenColumnIds={["custoAquisicao"]}
               data={itensFiltrados}
               rowKey={(item) => JSON.stringify([item.fornecedorChave,item.chave ?? item.codigo])}
@@ -399,24 +395,24 @@ export function AbaFornecedores({
                 {
                   id: "custoAquisicao",
                   header: (
-                    <span title="Custo de aquisição dos itens vendidos (custo unitário × quantidade)">
+                    <span title="Referência do fornecedor nos itens vendidos (custo de aquisição informado × quantidade)">
                       Custo aquis.
                     </span>
                   ),
                   kind: "currency" as const,
                   value: (item) => item.custoAquisicao,
-                  cell: (item) => <>{formatarMoeda(item.custoAquisicao)}</>,
+                  cell: (item) => <>{item.custoAquisicao === null ? "—" : formatarMoeda(item.custoAquisicao)}</>,
                 },
                 {
                   id: "custoReposicao",
                   header: (
-                    <span title="Custo de reposição dos itens vendidos (custo unitário × quantidade)">
-                      Custo repos.
+                    <span title="CMV dos itens com custo de reposição convertido válido; mesma base do lucro">
+                      CMV repos.
                     </span>
                   ),
                   kind: "currency" as const,
                   value: (item) => item.custoReposicao,
-                  cell: (item) => <>{formatarMoeda(item.custoReposicao)}</>,
+                  cell: (item) => <>{item.custoReposicao === null ? "—" : formatarMoeda(item.custoReposicao)}</>,
                 },
                 {
                   id: "venda",
@@ -431,8 +427,8 @@ export function AbaFornecedores({
                   kind: "currency" as const,
                   value: (item) => item.lucro,
                   cell: (item) => (
-                    <span className={item.lucro < 0 ? "font-semibold text-negativo" : ""}>
-                      {formatarMoeda(item.lucro)}
+                    <span className={item.lucro !== null && item.lucro < 0 ? "font-semibold text-negativo" : ""}>
+                      {item.lucro === null ? "—" : formatarMoeda(item.lucro)}
                     </span>
                   ),
                 },
@@ -467,14 +463,14 @@ export function AbaFornecedores({
 /** Produtos do fornecedor, abertos na própria linha da tabela. */
 function DetalheProdutos({ lista }: { lista: ProdutoDoFornecedor[] }) {
   if (!lista.length) {
-    return <p className="px-1 py-2 text-[11px] text-muted-foreground">Sem produtos no período.</p>;
+    return <p className="px-1 py-2 text-[length:var(--texto-xs)] text-muted-foreground">Sem produtos no período.</p>;
   }
   return (
     <div className="space-y-1.5">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+      <p className="text-[length:var(--texto-2xs)] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
         Produtos do fornecedor ({formatarNumero(lista.length, 0)})
       </p>
-      <table className="w-full table-fixed text-[11px]">
+      <table className="w-full table-fixed text-[length:var(--texto-xs)]">
         <thead className="text-muted-foreground">
           <tr>
             <th className="w-auto py-1 text-left font-medium">Produto</th>
@@ -489,7 +485,7 @@ function DetalheProdutos({ lista }: { lista: ProdutoDoFornecedor[] }) {
               <td className="py-1 pr-2 break-words">{produto.produto}</td>
               <td className="num py-1 text-right">{formatarNumero(produto.quantidade, 2)}</td>
               <td className="num py-1 text-right">{formatarMoeda(produto.venda)}</td>
-              <td className={`num py-1 text-right ${produto.lucro < 0 ? "text-negativo" : ""}`}>
+              <td className={`num py-1 text-right ${produto.lucro !== null && produto.lucro < 0 ? "text-negativo" : ""}`}>
                 {produto.margem === null ? "—" : formatarPercentual(produto.margem, 1)}
               </td>
             </tr>
@@ -497,7 +493,7 @@ function DetalheProdutos({ lista }: { lista: ProdutoDoFornecedor[] }) {
         </tbody>
       </table>
       {lista.length > 40 ? (
-        <p className="pt-1 text-[11px] text-muted-foreground">
+        <p className="pt-1 text-[length:var(--texto-xs)] text-muted-foreground">
           Exibindo 40 de {formatarNumero(lista.length, 0)} produtos.
         </p>
       ) : null}

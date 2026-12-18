@@ -424,7 +424,7 @@ function CampoDias({
           onChange={(evento) => onChange(Number(evento.target.value))}
           required className="pr-12 num text-base sm:text-sm"
         />
-        <span className="pointer-events-none absolute right-3 top-2.5 text-[11px] text-muted-foreground">dias</span>
+        <span className="pointer-events-none absolute right-3 top-2.5 text-[length:var(--texto-xs)] text-muted-foreground">dias</span>
       </div>
     </div>
   );

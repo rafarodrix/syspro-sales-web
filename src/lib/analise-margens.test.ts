@@ -75,11 +75,16 @@ function relatorio(): RelatorioCompras {
       produtosSemSaldo: 0,
       produtosSemSaldoLocalizado: 1,
       custoTotalMercadorias: 80,
+      receitaLiquidaComCustoReposicao: 150,
+      produtosComCMV: 1,
       margemBruta: 70,
       margemBrutaPercentual: 46.67,
       coberturaCusto: 60,
       custoEstoqueAquisicao: 0,
       custoEstoqueReposicao: 40,
+      produtosValorizadosAquisicao: 0,
+      produtosValorizadosReposicao: 1,
+      produtosComSaldo: 1,
     },
   };
 }

@@ -9,15 +9,23 @@ Aplicação **web local** (roda no servidor do cliente, não em nuvem) para cons
 
 **Produto:** `SysproERP Reports` (dev em `npm run dev`, porta 3000)
 
+## Referências locais por tarefa
+- Rotas, autorização e persistência: [arquitetura local](references/architecture-local.md).
+- Renderização e bundle: [performance](references/frontend-performance.md).
+- Testes e CI: [testes locais](references/testing-ci.md).
+- Consultas, cache e operação: [escalabilidade](references/scalability-observability.md).
+Carregar somente a referência pertinente; as regras transversais pertencem à Governance e Quality.
+
 ## Stack
 
 | Camada | Tecnologia |
 |---|---|
 | Frontend/Backend | Next.js **16** (App Router, Turbopack) + React 19 + TypeScript estrito |
-| UI | Tailwind v4 + shadcn/ui (radix, preset nova) |
+| UI | Tailwind v4 + shadcn/ui com Base UI; conferir consumidores e lock antes de remover legado |
 | Auth | Better Auth 1.x (email/senha, cookie HttpOnly) + RBAC por permissões |
 | Dados | Prisma **7** + SQLite (arquivo `./dev.db` na **raiz**) |
 | Fonte externa | API de exportação do Syspro (ver skill `syspro-api-exporta`) |
+| Consultas e tabelas | TanStack Query 5 e TanStack Table 9; preservar contratos locais |
 
 ## Estrutura
 
@@ -69,13 +77,13 @@ npm run roles:normalize # migra perfis legados para os valores canônicos
 6. **npm no Windows** bloqueia install-scripts: `npm install-scripts approve <pkg>` (better-sqlite3 precisa do build nativo).
 - **Empresa cadastrada** tem CNPJ + `empresaCodigo` que DEVE bater com o valor real do Syspro (`"1"`, `"2"` — não `"002"`). Código errado → filtro retorna 0 itens silenciosamente.
 - **Identificação de produtos:** `produto_id` (vendas) e `produto_id_produto` (Kardex) formam a chave única e absoluta do relacionamento. Não faça vínculo por código ou descrição. O ID é estritamente interno e não deve aparecer em telas ou relatórios. O código auxiliar (`produto_cd_auxiliar`/`produto_codigo_auxiliar`) é o código exibido ao usuário.
-- **Custos e margem:** custo de aquisição é o custo puro do item e serve para análises de compras/fornecedores. Custo de reposição inclui impostos, frete e demais despesas; toda margem de venda deve ser calculada exclusivamente pelo custo de reposição.
+- **Custos e margem (regra específica do domínio Syspro, não do Engineering Core):** aquisição é o valor da mercadoria junto ao fornecedor, para análise de compras, comparação de fornecedores e evolução dos preços pagos. Reposição é o custo efetivo informado pelo Syspro, com impostos e demais despesas incorporados; usar reposição no estoque gerencial, capital investido/parado, margem, rentabilidade, CMV gerencial e formação de preços. Nunca substituir um pelo outro nem somar novamente impostos/despesas já incorporados. Sem custo de reposição válido, indicar indisponibilidade ou cobertura parcial. Consulte [contrato local de custos](../../docs/custos-syspro.md).
 - **Formato de data:** a API Syspro exige `DD/MM/AAAA`, mas os cálculos internos (janelas do Kardex, comparação de período, detecção de EDV) trabalham em `AAAA-MM-DD`. Normalize com `normalizarDataIso` antes de dividir janelas — data BR sem normalizar gera janela vazia e o Kardex volta sem saldo/marca, silenciosamente.
 - **Devoluções:** `EDV` é devolução de venda e reduz quantidade/valor vendido. `EDC` é devolução de compra e nunca deve reduzir vendas. A rota `produto/venda` pode não retornar EDV; consulte o Kardex para obter essas devoluções.
 - **O que é venda:** apenas `EVP` (cupom/PDV) e `EVD` (venda direta). `ENP` é reemissão fiscal (NF-e de uma venda já registrada) — categoria `fiscal`, nunca soma em venda, senão duplica receita e quantidade nos relatórios.
 - **Custos de venda:** `produto_vlr_custo_aquisicao` e `produto_vlr_custo_reposicao` são preservados pelo normalizador e exibidos como custos médios no relatório de Compras; não tratar esses campos como preço de venda.
 - **Limite de resposta da API:** respostas grandes são divididas recursivamente em janelas menores pelo utilitário consultarSysproAdaptativamente. Esse comportamento já é padrão em `obterVendas` e `obterMovimentosEstoque`; não implemente outro divisor dentro de telas ou rotas. O detector percorre a cadeia de `cause`, pois integrações podem embrulhar o `SysproApiError` original.
-- **Relatório de Compras:** `demandaLiquida` = `max(0, vendida − devolvida)` alimenta curva ABC e cobertura e é a única coluna de quantidade exibida; `quantidadeLiquidaReal` (vendida − devolvida, pode ser negativa) permanece só no payload. `custoTotalMercadorias` = custo de reposição médio × quantidade líquida real, `margemBrutaPercentual` deriva dele e `coberturaCusto` mede a fatia da demanda com custo informado (máx. 100%, denominador = demanda).
+- **Relatório de Compras:** `demandaLiquida` = `max(0, vendida − devolvida)` alimenta curva ABC e cobertura e é a única coluna de quantidade exibida; `quantidadeLiquidaReal` (vendida − devolvida, pode ser negativa) permanece só no payload. `custoTotalMercadorias` = custo de reposição médio × quantidade líquida real, `margemBrutaPercentual` deriva dele e `coberturaCusto` mede a fatia da demanda dos produtos com estimativa de reposição (máx. 100%, denominador = demanda; não cobertura de linhas de venda). O lucro e a margem agregados usam somente receita líquida dos produtos com CMV estimado; saldo negativo não reduz capital gerencial.
 - **Exportação:** `src/lib/exportar-compras.ts` concentra colunas/linhas (código e unidade em colunas próprias) e `exportarParaCSV` gera CSV UTF-8 com BOM e `;`. Números saem no padrão pt-BR (`1234,56`), sem separador de milhar, e o sanitizador de CSV injection libera números negativos (`-12,5`) — sem isso o Excel trata o valor como texto.
 - **Decisão de compra (`src/lib/compras-compra.ts`):** `sugestaoCompra` = `max(0, médiaDiária × alvoDias − estoqueAtual)`, `situacaoEstoque` classifica em ruptura/crítica/abaixo/saudável/excesso/sem-demanda/sem-saldo e `resumirDecisaoCompra` soma sugestão, rupturas e capital parado. A cobertura alvo (15–90 dias) é parâmetro da tela, não vem do Syspro — sempre exibir que é premissa.
 
@@ -107,13 +115,8 @@ npm run roles:normalize # migra perfis legados para os valores canônicos
 - **Gráficos:** Recharts via `src/components/analytics/grafico.tsx` (`Sparkline`, `GraficoLinha` e `GraficoBarras` com drill-down por clique; barras com `LabelList` no valor e rótulo de categoria em 190px). `isAnimationActive={false}` para não piscar em atualização; grade só horizontal em `var(--linha)`.
 - **Stack decidida:** Recharts e animações CSS com tw-animate-css; Motion removido. TanStack Table 9 sustenta ReportTable e TanStack Query 5 sustenta as consultas autenticadas; consolidar os wrappers existentes sem caches paralelos. Kibo UI como referência de bloco, não dependência.
 
-## Cache de consulta cliente (`cache-consulta.ts` + `useConsulta`)
-- **Toda consulta pesada feita no cliente passa por `useConsulta`** (`src/lib/use-consulta.ts`): cache com TTL, dedupe de requisições simultâneas, `atualizar()` manual e chave por usuário/empresa/período. Não escreva `Map` local no componente nem `useEffect` + `fetch` solto.
-- **Chave = o que muda o resultado.** Ordenação, busca, curva, situação e visão são filtros locais: aplicar `useMemo` sobre `dados`, nunca dentro da chave.
-- **Nunca abortar a consulta ao desmontar**: deixe terminar para o cache esquentar. Abortar perdia ~20s de trabalho a cada troca de aba.
-- **`loading` só quando não há dado**: `carregando && !dados` mostra skeleton; com dado em cache a tela abre preenchida. Estado inicial `loading=true` + early-return no efeito deixa a aba presa em skeleton (bug real que existia aqui).
-- **Escopo do usuário**: chame `definirUsuarioDoCache(userId)`; trocar de usuário limpa o cache inteiro.
-- **Servidor também não deve consultar o que a aba não usa**: `/relatorios` aceita `semVendas` e a aba `margens` (consulta própria) não carrega vendas — era 8,7 MB / 5,5 s por navegação contra 79 KB / 2,2 s.
+## Cache de consulta cliente
+Aplicar [escalabilidade e observabilidade](references/scalability-observability.md) para as fronteiras QueryClient/servidor, chaves, cancelamento e atualização manual. Não recriar cache manual. Filtros de apresentação que não alteram a consulta remota ficam fora da chave; distinguir carregamento inicial de atualização com dados já disponíveis. O servidor não deve consultar o que a aba não usa: `/relatorios` aceita `semVendas` para margens com consulta própria (medição histórica: 8,7 MB / 5,5 s versus 79 KB / 2,2 s; revalidar no candidato).
 
 ## Autoatendimento do usuário (senha)
 - **O usuário troca a própria senha** pelo rodapé da sidebar (`AlterarSenhaDialog`, ícone de chave ao lado de "Sair"), com senha atual + nova + confirmação, mínimo de 8 e `revokeOtherSessions: true`.
@@ -142,9 +145,6 @@ npm run roles:normalize # migra perfis legados para os valores canônicos
 - **Controles mutuamente exclusivos** (presets de data, seletor de visão, densidade) são pílulas segmentadas: container `rounded-lg bg-muted/40 p-0.5`, item ativo `bg-background shadow-2xs`, inativos `ghost` sem borda.
 - **`MetricsStrip` é grade com separadores de 1px** (`grid gap-px bg-border/50`, colunas `minmax(9.5rem,1fr)`), não células com borda: colunas alinhadas e sem borda acumulada.
 - **Período e Comparação lado a lado a partir de `lg`** (não `xl`), com `Comparar com` sem rótulo duplicado e sem repetir o intervalo — o intervalo comparado já aparece no rodapé. Botão `Consultar` com largura natural (`lg:w-auto lg:self-end`), nunca esticado.
-
-## Cache de consulta pesada
-- Aba que dispara consulta custosa ao montar (ex.: **Vendas & Margem**, que roda vendas + Kardex sem saldo) precisa de cache em memória por `empresa+período` com TTL e botão **Atualizar**. Sem isso, cada troca de visão refaz a consulta e a tela pisca por dezenas de segundos. Implementação: `Map` no módulo + estado derivado durante o render (evita `setState` dentro de `useEffect`, que o lint bloqueia).
 
 ## `ReportTable` é a tabela única do app
 Capacidades da `src/components/relatorios/report-table.tsx` — use antes de montar `<Table>` na mão:
@@ -200,7 +200,7 @@ Não existe no payload de vendas. Vem do Kardex pela rota `/api/relatorios/marge
 
 ### ReportTable: preferência de colunas
 
-A visibilidade fica no `localStorage` por `preferenceScope` + `caption`. Guardar a lista de colunas **visíveis** esconde colunas novas (a lista antiga não as contém) — foi o que sumiu com Fornecedor/SKUs/Faturamento na curva por fornecedor. O padrão correto é guardar `hiddenColumnIds` e, antes de gravar, exigir que a preferência **daquela** tabela já tenha sido carregada (`chaveCarregada === preferenceKey`); ao trocar de visão o efeito de salvar rodava primeiro e gravava a lista da visão anterior.
+Preferências de `ReportTable` são persistidas no servidor por conta e chave da tabela (v3 para relatório, v4 para avulsa). `preferenceId` é obrigatório e independente de título, e `legacyPreferenceId` deve ser um alias histórico explícito quando necessário. A chave atual tem precedência; migração copia a origem válida somente quando o destino não existe, sem apagar nem sobrescrever registros. Guardar `hiddenColumnIds` evita ocultar colunas novas; reconciliar apenas após carregar a identidade correspondente impede gravar o estado da visão anterior.
 
 ### Curva ABC: Produto × Fornecedor
 

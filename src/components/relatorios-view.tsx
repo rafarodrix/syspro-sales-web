@@ -460,19 +460,12 @@ export function RelatoriosView({
 
   // Itens ABC filtrados
   const itensAbcFiltrados = useMemo(() => {
+    const corresponde = prepararPesquisa(busca);
     return relatorioABC.itens.filter((item) => {
       if (filtroClasseAbc !== "todas" && item.classe !== filtroClasseAbc) {
         return false;
       }
-      if (busca.trim()) {
-        const termo = busca.toLowerCase().trim();
-        return (
-          item.produto.toLowerCase().includes(termo) ||
-          item.codigoReferencia.toLowerCase().includes(termo) ||
-          item.departamento.toLowerCase().includes(termo)
-        );
-      }
-      return true;
+      return corresponde([{valor:item.produto},{valor:item.codigoReferencia,tipo:"codigo"},{valor:item.departamento}]);
     });
   }, [relatorioABC.itens, filtroClasseAbc, busca]);
 
@@ -493,6 +486,11 @@ export function RelatoriosView({
     const corresponde = prepararPesquisa(busca);
     return relatorioDeptos.filter(d => corresponde([{valor:d.nome}]));
   }, [relatorioDeptos, busca]);
+
+  const ufsFiltradas = useMemo(() => {
+    const corresponde = prepararPesquisa(busca);
+    return relatorioUFs.filter(item => corresponde([{valor:item.uf}]));
+  }, [relatorioUFs,busca]);
 
   const cidadesFiltradas = useMemo(() => {
     const corresponde = prepararPesquisa(busca);
@@ -1026,13 +1024,7 @@ export function RelatoriosView({
                     vendas={vendas}
                     busca={busca}
                     cidadesFiltradas={cidadesFiltradas}
-                    ufsFiltradas={relatorioUFs.filter(
-                      (item) =>
-                        !busca.trim() ||
-                        item.uf
-                          .toLowerCase()
-                          .includes(busca.toLowerCase().trim()),
-                    )}
+                    ufsFiltradas={ufsFiltradas}
                     notasAgrupadas={notasAgrupadasRelatorio}
                     ufsAnteriores={ufsAnteriores}
                     cidadesAnteriores={cidadesAnteriores}

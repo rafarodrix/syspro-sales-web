@@ -76,7 +76,7 @@ function DriverList({
   const Icon = positivo ? ArrowUpRight : ArrowDownRight;
   return (
     <div className="min-w-0 border-t border-linha pt-3">
-      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-foreground">
+      <div className="mb-2 flex items-center gap-1.5 text-[length:var(--texto-xs)] font-bold text-foreground">
         <Icon
           className={
             positivo
@@ -110,7 +110,7 @@ function DriverList({
           ))}
         </ol>
       ) : (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[length:var(--texto-xs)] text-muted-foreground">
           Nenhum movimento relevante neste recorte.
         </p>
       )}

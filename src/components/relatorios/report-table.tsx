@@ -18,6 +18,7 @@ import { FeedbackState } from "@/components/feedback-state";
 import { TableEmptyState } from "@/components/table-empty-state";
 import { authClient } from "@/lib/auth-client";
 import { useTablePreferences } from "@/hooks/use-table-preferences";
+import { chavesPreferenciaTabela } from "@/lib/table-preference-identity";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import { ExportarVisao } from "./exportar-visao";
@@ -29,7 +30,7 @@ import { linhasExportacaoRelatorio } from "@/lib/report-table-export";
 import { Button } from "@/components/ui/button";
 import { TableControls } from "./table-controls";
 
-import { MIN_LARGURA, MAX_LARGURA, limitarLargura } from "@/lib/table-engine";
+import { MIN_LARGURA, MAX_LARGURA, limitarLargura, reconciliarPreferencias, conciliarOrdemFixa } from "@/lib/table-engine";
 
 const COLUNAS_VAZIAS: string[] = [];
 
@@ -78,6 +79,7 @@ export function ReportTable<T extends RowData>({
   label = "registros",
   caption,
   preferenceId,
+  legacyPreferenceId,
   stickyFirst = false,
   pagination = true,
   showExport = true,
@@ -103,8 +105,10 @@ export function ReportTable<T extends RowData>({
   rowKey: (row: T, index: number) => string;
   label?: string;
   caption?: string;
-  /** Identidade estável para tabelas fora de ReportContext. */
-  preferenceId?: string;
+  /** Identidade persistente, independente do título e obrigatória para toda tabela. */
+  preferenceId: string;
+  /** Chave histórica congelada, usada somente para migração de tabelas do relatório. */
+  legacyPreferenceId?: string;
   stickyFirst?: boolean;
   pagination?: boolean;
   showExport?: boolean;
@@ -143,7 +147,7 @@ export function ReportTable<T extends RowData>({
 }) {
   const report = useReportContext();
   const quantidadeEmpresas = report?.contexto.quantidadeEmpresas;
-  const columns = useMemo(() => colunasPorEscopo(colunasRecebidas, quantidadeEmpresas).filter(c => !unavailableColumnIds.includes(c.id)), [colunasRecebidas, quantidadeEmpresas, unavailableColumnIds]);
+  const columns = useMemo(() => colunasPorEscopo(colunasRecebidas, quantidadeEmpresas).filter(c => !unavailableColumnIds.includes(c.id)).map((c, index) => stickyFirst && index === 0 ? { ...c, required: true, fixed: true } : c), [colunasRecebidas, quantidadeEmpresas, unavailableColumnIds, stickyFirst]);
   const barra = useBarraRelatorio();
   const { data: session } = authClient.useSession();
   const usuarioId = session?.user.id;
@@ -152,13 +156,11 @@ export function ReportTable<T extends RowData>({
   const [page, setPage] = useState(1);
   const [arraste, setArraste] = useState<{ identidade: string; id: string; largura: number } | null>(null);
   const gesto = useRef<{ identidade: string; id: string; ponteiro: number; x: number; largura: number } | null>(null);
-  const preferenceKey = report
-    ? `syspro:report-table:v3:${report.preferenceScope}:${preferenceId ?? caption ?? label}${quantidadeEmpresas === 1 ? ":unidade" : ""}`
-    : preferenceId && usuarioId ? `syspro:report-table:v4:${JSON.stringify([usuarioId, preferenceId])}` : null;
-  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, caption ?? label, columns.map(c => c.id), [...hiddenColumnIds].sort()]);
-  const idsPadrao = columns.filter(column => !hiddenColumnIds.includes(column.id)).map(column => column.id);
-  const visibilidadePadrao = idsPadrao.length ? idsPadrao : columns.map(column => column.id);
-  const preferencias = useTablePreferences({ usuarioId, preferenceKey, identidade: identidadePreferencia, columns, hiddenColumnIds, ordenacaoInicial });
+  const { preferenceKey, legacyPreferenceKey } = chavesPreferenciaTabela({ usuarioId, preferenceId, legacyPreferenceId, reportScope: report?.preferenceScope, unidade: quantidadeEmpresas === 1 });
+  const identidadePreferencia = JSON.stringify([usuarioId, preferenceKey, legacyPreferenceKey, preferenceId, columns.map(c => [c.id, !!c.required, !!c.fixed]), [...hiddenColumnIds].sort(), ordenacaoInicial]);
+  const padraoVisual = reconciliarPreferencias(columns, hiddenColumnIds, ordenacaoInicial, null);
+  const visibilidadePadrao = padraoVisual.visibleColumnIds;
+  const preferencias = useTablePreferences({ usuarioId, preferenceKey, legacyPreferenceKey, identidade: identidadePreferencia, columns, hiddenColumnIds, ordenacaoInicial });
   const { sort, size, density, visibleColumnIds, ordemColunas, larguras } = preferencias.estado;
   const { chaveCarregada } = preferencias;
   const modoLista = listaDisponivel && preferencias.pronto && preferencias.estado.modoVisualizacao === "lista";
@@ -206,21 +208,17 @@ export function ReportTable<T extends RowData>({
       else setPage(next.pageIndex + 1);
     },
     onColumnOrderChange: updater => {
-      preferencias.atualizar("ordemColunas", functionalUpdate(updater, ordemAtual));
+      preferencias.atualizar("ordemColunas", conciliarOrdemFixa(columns, functionalUpdate(updater, ordemAtual)));
     },
     onColumnVisibilityChange: updater => {
       const next = functionalUpdate(updater, columnVisibility);
-      const ids = columns.filter(c => next[c.id] !== false).map(c => c.id);
+      const ids = columns.filter(c => c.required || c.fixed || next[c.id] !== false).map(c => c.id);
       if (ids.length) preferencias.atualizar("visibleColumnIds", ids);
     },
     autoResetPageIndex: false,
     manualPagination: !pagination,
   });
   const porId = new Map(columns.map(c => [c.id, c]));
-  const colunasOrdenadas = table.getAllLeafColumns().flatMap(c => {
-    const coluna = porId.get(c.id);
-    return coluna ? [coluna] : [];
-  });
   const selecionadas = table.getVisibleLeafColumns().flatMap(c => {
     const coluna = porId.get(c.id);
     return coluna ? [coluna] : [];
@@ -235,7 +233,7 @@ export function ReportTable<T extends RowData>({
     const width = larguraColuna(id);
     return width === undefined ? undefined : { width, minWidth: width, maxWidth: width };
   }
-  const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.every(column => column.value);
+  const podeExportar = preferenciasProntas && showExport && Boolean(report) && visibleColumns.length > 0 && visibleColumns.every(column => column.value);
   const temControles = Boolean(report) || controlesTabela;
   const temBarra = Boolean(acoes || acoesExtras || podeExportar || temControles || listaDisponivel);
   const modeloOrdenado = table.getSortedRowModel();
@@ -274,7 +272,7 @@ export function ReportTable<T extends RowData>({
       stickyFirst &&
         index === 0 &&
         (header
-          ? `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8" : "sm:left-0"} z-20 bg-background border-r border-linha`
+          ? `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8" : "sm:left-0"} z-20 bg-superficie-baixa border-r border-linha`
           : `sm:sticky ${renderDetalhe && detalhePrimeiraColuna ? "sm:left-8" : "sm:left-0"} z-10 bg-background border-r border-linha`),
     );
   }
@@ -294,27 +292,28 @@ export function ReportTable<T extends RowData>({
             contexto={report.contexto}
             colunas={visibleColumns.map((column) => headerText(column.header))}
             observacoes={[exportObservacoes, resumo ? [totais.label,...(totais.itens??[]).map(item=>`${item.rotulo}: ${item.valor}`)].join(" · ") : undefined].filter(Boolean).join("\n")}
+            snapshotExportacao={sorted}
             quantidade={sorted.length}
             obterLinhasExcel={() => linhasExportacaoRelatorio(sorted, visibleColumns, true)}
             obterLinhas={() => linhasExportacaoRelatorio(sorted, visibleColumns)}
           /> : null}
-          {temControles && <TableControls
+          {temControles && <TableControls key={identidadePreferencia}
             pronto={preferenciasProntas}
-            density={density}
-            columns={colunasOrdenadas.map(column => ({ id: column.id, label: headerText(column.header) }))}
-            visibleIds={visibleColumns.map(column => column.id)}
+            atual={{ density, ordemColunas, visibleColumnIds, larguras }}
+            padrao={{ density: padraoVisual.density, ordemColunas: padraoVisual.ordemColunas, visibleColumnIds: padraoVisual.visibleColumnIds, larguras: padraoVisual.larguras }}
+            columns={columns.map(column => ({ id: column.id, label: headerText(column.header), required: column.required, fixed: column.fixed }))}
             onApply={preferencias.aplicarVisualizacao}
-            onReset={() => { preferencias.restaurarPadrao(); setPage(1); }}
           />}
           {acoesExtras}
         </ReportToolbar>
         ); return barra?.slot ? createPortal(conteudo, barra.slot) : conteudo; })()}
-      {(preferencias.status === "erro-leitura" || preferencias.status === "erro-gravacao") && (
+      {(preferencias.status === "erro-leitura" || preferencias.status === "erro-gravacao" || preferencias.status === "conflito" || preferencias.status === "salvando") && (
         <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>{preferencias.status === "erro-leitura" ? "Preferências indisponíveis. Alterações não serão salvas nesta sessão." : "Preferências não salvas."}</span>
-          <Button type="button" variant="ghost" size="sm" onClick={preferencias.tentarNovamente}>Tentar novamente</Button>
+          <span>{preferencias.status === "erro-leitura" ? "Preferências indisponíveis. Alterações não serão salvas nesta sessão." : preferencias.status === "conflito" ? "Preferências alteradas em outra sessão. Suas alterações locais não foram salvas." : preferencias.status === "salvando" ? "Salvando preferências…" : "Preferências não salvas."}</span>
+          {preferencias.status !== "salvando" && <Button type="button" variant="ghost" size="sm" onClick={preferencias.tentarNovamente}>{preferencias.status === "conflito" ? "Recarregar e descartar alterações locais" : "Tentar novamente"}</Button>}
         </div>
       )}
+      {sort && !visibleColumns.some(c => c.id === sort.id) && <div className="no-print flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>Ordenado por coluna oculta: {headerText(columns.find(c=>c.id===sort.id)?.header)} · {sort.descending ? "decrescente" : "crescente"}</span><Button type="button" variant="ghost" size="sm" disabled={!preferenciasProntas} onClick={()=>setSort(null)}>Limpar ordenação</Button></div>}
       {listaDisponivel && modoLista && <section aria-label={caption ?? `Lista de ${label}`} className="min-w-0">
         <div className="no-print flex flex-wrap items-center gap-2 pb-2">
           <select disabled={!preferenciasProntas} aria-label="Ordenar lista por" className="min-h-11 min-w-0 max-w-full rounded-md border bg-background px-2 text-base sm:text-sm" value={sort && visibleColumns.some(c => c.id === sort.id && c.value) ? sort.id : ""} onChange={e => {setSort(e.target.value ? {id:e.target.value,descending:false} : null);}}>
@@ -340,12 +339,12 @@ export function ReportTable<T extends RowData>({
       {!modoLista && <div className="min-w-0">
       <ReportTableFrame label={caption ?? `Tabela de ${label}`}>
         {caption ? <caption className="sr-only">{caption}</caption> : null}
-        <TableHeader className="bg-[var(--superficie-baixa)]">
-          <TableRow>
+        <TableHeader className="bg-superficie-baixa">
+          <TableRow className="hover:bg-superficie-baixa">
             {renderDetalhe && detalhePrimeiraColuna ? (
               <TableHead
                 scope="col"
-                className={cn("w-12 px-1 sm:w-8", stickyFirst && "sticky left-0 z-20 bg-background")}
+                className={cn("w-12 px-1 sm:w-8", stickyFirst && "sticky left-0 z-20 bg-superficie-baixa")}
                 aria-label="Detalhe"
               />
             ) : null}
@@ -353,7 +352,7 @@ export function ReportTable<T extends RowData>({
               <TableHead
                 key={column.id}
                 scope="col"
-                className={cn(classes(column, index, true), "relative", temControles && "pr-4")}
+                className={cn(classes(column, index, true), "relative", temControles && "pr-7")}
                 style={estiloColuna(column.id)}
                 aria-sort={
                   sort?.id === column.id
@@ -369,7 +368,7 @@ export function ReportTable<T extends RowData>({
                   <button
                     type="button"
                     disabled={!preferenciasProntas}
-                    className="group report-table-sort min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
+                    className="group report-table-sort min-h-11 w-full cursor-pointer text-inherit sm:min-h-6 any-pointer-coarse:min-h-11 [text-align:inherit] focus-visible:outline-2 focus-visible:outline-primary"
                     onClick={() => {
                       setSort({
                         id: column.id,
@@ -381,7 +380,7 @@ export function ReportTable<T extends RowData>({
                     {column.header}
                     <span
                       aria-hidden="true"
-                      className={cn("report-table-sort-icon ml-1", sort?.id === column.id ? "text-foreground" : "text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100")}
+                      className={cn("report-table-sort-icon ml-1", sort?.id === column.id ? "text-foreground" : "text-muted-foreground")}
                     >
                       {sort?.id === column.id
                         ? sort.descending
@@ -401,9 +400,10 @@ export function ReportTable<T extends RowData>({
                     aria-valuemin={MIN_LARGURA}
                     aria-valuemax={MAX_LARGURA}
                     aria-valuenow={larguraColuna(column.id)}
+                    aria-valuetext={larguraColuna(column.id) === undefined ? "Largura automática" : `${larguraColuna(column.id)} pixels`}
                     tabIndex={0}
                     title="Arraste ou use as setas para ajustar a largura"
-                    className="no-print absolute inset-y-0 right-0 z-30 w-3 cursor-col-resize touch-none select-none hover:bg-primary/15 focus-visible:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary"
+                    className="no-print absolute inset-y-0 right-0 z-30 flex w-6 cursor-col-resize touch-none select-none items-center justify-center rounded-sm after:h-4 after:w-px after:bg-muted-foreground hover:bg-primary/15 hover:after:bg-primary focus-visible:bg-primary/15 focus-visible:outline-2 focus-visible:outline-ring"
                     onPointerDown={event => {
                       if (event.button !== 0 || !event.isPrimary) return;
                       event.preventDefault();
@@ -433,8 +433,9 @@ export function ReportTable<T extends RowData>({
                     onKeyDown={event => {
                       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                       event.preventDefault();
-                      const largura = event.currentTarget.parentElement!.getBoundingClientRect().width;
-                      const proxima = event.key === "Home" ? MIN_LARGURA : event.key === "End" ? MAX_LARGURA : largura + (event.key === "ArrowRight" ? 16 : -16);
+                      const largura = larguras[column.id] ?? event.currentTarget.parentElement!.getBoundingClientRect().width;
+                      const passo = event.shiftKey ? 32 : 16;
+                      const proxima = event.key === "Home" ? MIN_LARGURA : event.key === "End" ? MAX_LARGURA : largura + (event.key === "ArrowRight" ? passo : -passo);
                       setLarguras(atual => ({ ...atual, [column.id]: limitarLargura(proxima) }));
                     }}
                   />

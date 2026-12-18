@@ -235,9 +235,9 @@ export function AbaMargens({
         />
       </DataFilterBar>
 
-      {visao === "produto" && comparativo ? (anterior.erro ? <FeedbackState variant="error" title="Falha no comparativo de margens" description={anterior.erro} onRetry={anterior.atualizar}/> : anterior.carregando || anterior.atualizando ? <p role="status">Consultando margens do período anterior…</p> : <VisaoComparativoDimensao rotuloDimensao="Produto" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={Boolean(anterior.dados && periodoAnterior)} rotuloPeriodoAnterior={periodoAnterior ? `${periodoAnterior.inicial} a ${periodoAnterior.final}` : undefined} metricas={["lucro","margem"]}/>) : visao === "produto" ? (
+      {visao === "produto" && comparativo ? (anterior.erro ? <FeedbackState variant="error" title="Falha no comparativo de margens" description={anterior.erro} onRetry={anterior.atualizar}/> : anterior.carregando || anterior.atualizando ? <p role="status">Consultando margens do período anterior…</p> : <VisaoComparativoDimensao dimensaoId="produto" rotuloDimensao="Produto" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={Boolean(anterior.dados && periodoAnterior)} rotuloPeriodoAnterior={periodoAnterior ? `${periodoAnterior.inicial} a ${periodoAnterior.final}` : undefined} metricas={["lucro","margem"]}/>) : visao === "produto" ? (
         <ReportTable<ItemAnaliseMargem>
-          caption="Margem por produto antes e depois das devoluções"
+          caption="Margem por produto antes e depois das devoluções" preferenceId="margens-produto" legacyPreferenceId="Margem por produto antes e depois das devoluções"
               hiddenColumnIds={[]}
           label="produtos"
           data={itens}
@@ -246,7 +246,7 @@ export function AbaMargens({
           stickyFirst
           exportObservacoes="Margens calculadas exclusivamente com custo de reposição. A devolução é vinculada por ID interno do produto (não exportado); o Kardex não permite atribuir devolução a vendedor ou cliente."
           columns={[
-            { id: "produto", header: <>Produto</>, kind: "name", value: (item) => item.produto, exportValue: (item) => item.produto, cell: (item) => <button type="button" className="min-h-11 text-left break-words hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8" onClick={() => setProdutoChave(JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]))}><span className="block font-medium">{item.produto}</span><span className="block font-mono text-[11px] text-muted-foreground">{item.codigo || "Sem código auxiliar"}</span></button> },
+            { id: "produto", header: <>Produto</>, kind: "name", value: (item) => item.produto, exportValue: (item) => item.produto, cell: (item) => <button type="button" className="min-h-11 text-left break-words hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8" onClick={() => setProdutoChave(JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]))}><span className="block font-medium">{item.produto}</span><span className="block font-mono text-[length:var(--texto-xs)] text-muted-foreground">{item.codigo || "Sem código auxiliar"}</span></button> },
             { id: "empresa", header: <>Empresa</>, kind: "name", value: (item) => item.empresaNome, cell: (item) => <>{item.empresaNome}</> },
             { id: "faturamento", header: <>Venda total</>, kind: "currency", value: (item) => item.valorVendido, cell: (item) => <>{formatarMoeda(item.valorVendido)}</> },
             { id: "edv", header: <>Devoluções de venda</>, kind: "currency", value: (item) => item.valorDevolvido, cell: (item) => <>{formatarMoeda(item.valorDevolvido)}</> },
@@ -259,7 +259,7 @@ export function AbaMargens({
         />
       ) : (
       <ReportTable<LinhaAgregadaMargem>
-        caption="Margem por faixa de margem"
+        caption="Margem por faixa de margem" preferenceId="margens-faixa" legacyPreferenceId="Margem por faixa de margem"
         label="faixas"
         data={agregado}
         rowKey={(linha) => linha.chave}

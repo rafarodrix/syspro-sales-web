@@ -22,9 +22,10 @@ export function classificarXyz(vendas:readonly VendaComEmpresa[],periodo:Periodo
  }
  return [...mapa.values()].map(i=>{const media=i.semanas.reduce((a,b)=>a+b,0)/semanas;const cv=Math.sqrt(i.semanas.reduce((a,b)=>a+(b-media)**2,0)/semanas)/media;return {...i,media,cv,xyz:cv<=0.5?"X" as const:cv<=1?"Y" as const:"Z" as const};});
 }
-export function calcularGmroi(lucroBruto:number|null,estoqueMedioAquisicao:number|null,baseCompleta:boolean){
- if(!baseCompleta||lucroBruto===null||estoqueMedioAquisicao===null||!Number.isFinite(lucroBruto)||!Number.isFinite(estoqueMedioAquisicao)||estoqueMedioAquisicao<=0)return null;
- return lucroBruto/estoqueMedioAquisicao;
+/** Indicador gerencial Syspro: lucro de reposição / estoque médio na mesma base. Não ativar sem histórico completo. */
+export function calcularGmroi(lucroBruto:number|null,estoqueMedioReposicao:number|null,baseCompleta:boolean){
+ if(!baseCompleta||lucroBruto===null||estoqueMedioReposicao===null||!Number.isFinite(lucroBruto)||!Number.isFinite(estoqueMedioReposicao)||estoqueMedioReposicao<=0)return null;
+ return lucroBruto/estoqueMedioReposicao;
 }
 export type EstoqueTransferencia={empresa:string;identidadeHomologada:string;unidade:string;saldo:number;alvo:number;baseCompleta:boolean};
 /** Só recebe identidade comum homologada e saldos comparáveis. Não movimenta ERP. */

@@ -118,6 +118,21 @@ for (const rota of rotas) {
   });
 }
 
+test("aviso de conexão acompanha offline e retorno sem recarregar", async ({ page, context }) => {
+  await page.goto("/dashboard");
+  const aviso = page.getByRole("status").filter({ hasText: "Sem conexão · Dados exibidos podem estar desatualizados." });
+  try {
+    await context.setOffline(true);
+    await expect(aviso).toBeVisible();
+    await expect(aviso).toHaveAttribute("aria-live", "polite");
+    await expect(page.locator("main")).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+  await expect(aviso).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard/);
+});
+
 test("manifesto e ícones públicos não exigem sessão", async ({ playwright, baseURL }) => {
   const request = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   try {

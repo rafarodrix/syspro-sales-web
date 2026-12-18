@@ -31,7 +31,14 @@ export function dimensaoComercial(item: { nome:string; chave?:string; empresaNom
   };
 }
 
+// Identificadores históricos congelados: não derivar de texto da interface.
+const DIMENSOES_LEGADAS = {
+  cliente: "Cliente", vendedor: "Vendedor", fornecedor: "Fornecedor",
+  marca: "Marca", departamento: "Departamento", produto: "Produto", uf: "UF", cidade: "Cidade",
+} as const;
+
 interface VisaoComparativoDimensaoProps {
+  dimensaoId: keyof typeof DIMENSOES_LEGADAS;
   /** Rótulo da dimensão comparada (Departamento, UF, Forma de pagamento...). */
   rotuloDimensao: string;
   itensAtuais: ItemDimensaoFaturamento[];
@@ -51,6 +58,7 @@ interface VisaoComparativoDimensaoProps {
  * (mix) — o que a tabela de participação simples não responde.
  */
 export function VisaoComparativoDimensao({
+  dimensaoId,
   rotuloDimensao,
   itensAtuais,
   itensAnteriores,
@@ -59,7 +67,7 @@ export function VisaoComparativoDimensao({
   metricas = [],
 }: VisaoComparativoDimensaoProps) {
   const contexto = useReportContext();
-  const chavePreferencia = contexto ? `syspro:comparativo:v2:${JSON.stringify([contexto.preferenceScope,contexto.contexto.cnpj??"consolidado",contexto.contexto.empresaNome,rotuloDimensao])}` : null;
+  const chavePreferencia = contexto ? `syspro:comparativo:v2:${JSON.stringify([contexto.preferenceScope,contexto.contexto.cnpj??"consolidado",contexto.contexto.empresaNome,DIMENSOES_LEGADAS[dimensaoId]])}` : null;
   const [preferenciaSalva, salvarPreferencia] = useLocalReportPreference(chavePreferencia);
   const { ordenacao, metrica } = useMemo(() => {
     const padrao: { ordenacao: OrdenacaoComparativo; metrica: MetricaComparativa | "faturamento" } = {ordenacao:"impacto",metrica:"faturamento"};
@@ -148,7 +156,8 @@ export function VisaoComparativoDimensao({
       <ReportTable listaDisponivel
         data={ordenadas}
         caption={`Comparativo — ${rotuloDimensao}`}
-        preferenceId={`comparativo-${rotuloDimensao}-${ativa ?? "faturamento"}`}
+        preferenceId={`comparativo-${dimensaoId}-${ativa ?? "faturamento"}`}
+        legacyPreferenceId={`comparativo-${DIMENSOES_LEGADAS[dimensaoId]}-${ativa ?? "faturamento"}`}
         exportObservacoes={`Período anterior: ${rotuloPeriodoAnterior ?? "ver cabeçalho"}. Totais do recorte filtrado. Participação calculada antes da seleção de quedas. Margens e tickets não são somados; ausência de custo ou base é indicada por traço.`}
         resumo={lista=>{
           const t=resumirComparativo(lista);

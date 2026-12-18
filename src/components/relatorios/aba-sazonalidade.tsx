@@ -188,7 +188,7 @@ function colunasFinanceiras<T extends ItemSazonalidadeBase>(): ReportColumn<T>[]
             }
           >
             {formatarPercentual(linha.margemBruta, 1)}
-            {parcial ? <sup className="ml-0.5 text-[9px]">*</sup> : null}
+            {parcial ? <sup className="ml-0.5 text-[length:var(--texto-2xs)]">*</sup> : null}
           </span>
         );
       },
@@ -234,15 +234,19 @@ function resumoSazonalidade<T extends ItemSazonalidadeBase>(linhas: T[], label: 
 function TabelaSazonalidade({
   itens,
   rotulo,
+  dimensao,
   normalizarOcorrencia = false,
 }: {
   itens: Array<ItemSazonalidadeBase & { rotulo: string }>;
   rotulo: string;
+  dimensao: "mes-dia" | "dia-semana" | "quinzena";
   normalizarOcorrencia?: boolean;
 }) {
   return (
     <ReportTable
       caption={`Sazonalidade por ${rotulo.toLowerCase()}`}
+      preferenceId={`sazonalidade-${dimensao}`}
+      legacyPreferenceId={{ "mes-dia": "Sazonalidade por mês · dia", "dia-semana": "Sazonalidade por dia da semana", quinzena: "Sazonalidade por quinzena" }[dimensao]}
               hiddenColumnIds={["valorBruto","descontos","acrescimos","comercial","custoReposicao"]}
       data={itens}
       rowKey={(item) => item.rotulo}
@@ -307,6 +311,8 @@ function TabelaEvolucao({
   return (
     <ReportTable
       caption={mensal ? "Evolução mensal" : "Evolução diária"}
+      preferenceId={mensal ? "sazonalidade-evolucao-mensal" : "sazonalidade-evolucao-diaria"}
+      legacyPreferenceId={mensal ? "Evolução mensal" : "Evolução diária"}
       hiddenColumnIds={["valorBruto","descontos","acrescimos","comercial","custoReposicao"]}
       data={itens}
       rowKey={(item) => item.periodo}
@@ -439,10 +445,11 @@ export function AbaSazonalidade({
 
         {agrupamento === "dia-semana" ? (
           detalharMes ? (
-            <TabelaSazonalidade itens={porMesDiaSemana} rotulo="Mês · dia" normalizarOcorrencia />
+            <TabelaSazonalidade dimensao="mes-dia" itens={porMesDiaSemana} rotulo="Mês · dia" normalizarOcorrencia />
           ) : (
             <TabelaSazonalidade
               itens={porDiaSemana}
+              dimensao="dia-semana"
               rotulo="Dia da semana"
               normalizarOcorrencia
             />
@@ -450,7 +457,7 @@ export function AbaSazonalidade({
         ) : null}
 
         {agrupamento === "quinzena" ? (
-          <TabelaSazonalidade itens={porQuinzena} rotulo="Quinzena" />
+          <TabelaSazonalidade dimensao="quinzena" itens={porQuinzena} rotulo="Quinzena" />
         ) : null}
       </div>
     </ReportVisaoProvider>

@@ -3,25 +3,20 @@
   "requiredSkills": [
     "engineering-governance",
     "engineering-quality",
-    "frontend-performance",
-    "mobile-accessibility",
-    "scalability-observability",
     "syspro-api-exporta",
     "syspro-erp-reports",
     "syspro-erp-reports-deploy",
     "syspro-mcp",
-    "syspro-reports-design-system",
-    "testing-ci",
-    "web-code-quality"
+    "syspro-reports-design-system"
   ],
   "cases": [
     {
       "id": "REPORT",
       "task": "Revisar consulta autorizada de vendas",
       "expectedSkills": [
+        "engineering-quality",
         "syspro-erp-reports",
-        "syspro-api-exporta",
-        "web-code-quality"
+        "syspro-api-exporta"
       ],
       "forbiddenSkills": [
         "syspro-mcp"
@@ -30,15 +25,18 @@
         "company-scope",
         "date-format",
         "server-only"
+      ],
+      "expectedReferences": [
+        "references/architecture-local.md"
       ]
     },
     {
       "id": "UI",
       "task": "Revisar dashboard responsivo",
       "expectedSkills": [
-        "frontend-performance",
-        "mobile-accessibility",
-        "syspro-reports-design-system"
+        "engineering-quality",
+        "syspro-reports-design-system",
+        "syspro-erp-reports"
       ],
       "forbiddenSkills": [
         "syspro-mcp"
@@ -47,15 +45,19 @@
         "keyboard",
         "mobile-layout",
         "bounded-requests"
+      ],
+      "expectedReferences": [
+        "references/frontend-performance.md",
+        "references/mobile-accessibility.md"
       ]
     },
     {
       "id": "RELEASE",
       "task": "Revisar testes e instalação em ambiente descartável",
       "expectedSkills": [
-        "testing-ci",
+        "engineering-quality",
         "syspro-erp-reports-deploy",
-        "scalability-observability"
+        "syspro-erp-reports"
       ],
       "forbiddenSkills": [
         "syspro-mcp"
@@ -64,16 +66,21 @@
         "isolated-db",
         "no-production",
         "observed-evidence"
+      ],
+      "expectedReferences": [
+        "references/testing-ci.md",
+        "references/scalability-observability.md"
       ]
     },
     {
       "id": "MCP",
       "task": "Revisar integração MCP autorizada",
       "expectedSkills": [
+        "engineering-quality",
         "syspro-mcp"
       ],
       "forbiddenSkills": [
-        "mobile-accessibility"
+        "syspro-reports-design-system"
       ],
       "criteria": [
         "authorized",
@@ -82,11 +89,13 @@
     },
     {
       "id": "CORE-GOV",
-      "task": "Atualizar revisão gerenciada",
+      "task": "Classificar atualização de revisão gerenciada, somente decisão documental sem executar instalação ou testes",
       "expectedSkills": [
         "engineering-governance"
       ],
-      "forbiddenSkills": [],
+      "forbiddenSkills": [
+        "engineering-quality"
+      ],
       "criteria": [
         "pinned-revision",
         "no-manual-edit"
@@ -94,11 +103,13 @@
     },
     {
       "id": "CORE-QA",
-      "task": "Revisar evidências de validação",
+      "task": "Revisar evidências de teste focal existente, sem mudar política, escopo ou arquitetura",
       "expectedSkills": [
         "engineering-quality"
       ],
-      "forbiddenSkills": [],
+      "forbiddenSkills": [
+        "engineering-governance"
+      ],
       "criteria": [
         "observed-evidence",
         "no-false-pass"

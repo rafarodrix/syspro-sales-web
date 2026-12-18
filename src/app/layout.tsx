@@ -1,3 +1,4 @@
+import { PWA_LIGHT_BACKGROUND, PWA_DARK_BACKGROUND } from "@/lib/brand-appearance";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
@@ -22,7 +23,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#fafafa" }, { media: "(prefers-color-scheme: dark)", color: "#080d15" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: PWA_LIGHT_BACKGROUND }, { media: "(prefers-color-scheme: dark)", color: PWA_DARK_BACKGROUND }],
 };
 
 export default async function RootLayout({

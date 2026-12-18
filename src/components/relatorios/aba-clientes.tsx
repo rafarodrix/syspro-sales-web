@@ -10,7 +10,7 @@ import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
 import { CalendarDays, FileText, LayoutList } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { ClasseBadge } from "./ui/classe-badge";
 import {
   formatarMoeda,
   formatarNumero,
@@ -279,7 +279,7 @@ export function AbaClientes({
 
       {visao === "mix" && <VisaoComposicaoVendas vendas={notasFiltradas.flatMap(nota => nota.itens)} visao="clientes" />}
       {visao === "sintetico" && comparativo ? <VisaoComparativoDimensao
-          rotuloDimensao="Cliente"
+          dimensaoId="cliente" rotuloDimensao="Cliente"
           itensAtuais={pares.atual.map(dimensaoComercial)}
           itensAnteriores={pares.anterior.map(dimensaoComercial)}
           comparacaoDisponivel={comparacaoDisponivel}
@@ -294,7 +294,7 @@ export function AbaClientes({
             ordenacaoInicial={{id:"faturamento",descending:true}}
             rowKey={(cli) => cli.chave ?? cli.nome}
             label="clientes"
-            caption="Ranking de clientes"
+            caption="Ranking de clientes" preferenceId="clientes-ranking" legacyPreferenceId="Ranking de clientes"
               hiddenColumnIds={["praca","dias-compra","produtosDistintos","descontos","lucroBruto","coberturaCusto","acumulado"]}
             exportObservacoes="Classe e participação calculadas sobre toda a carteira do período. Dias com compra excluem consumidor genérico. Clientes agrupados por empresa, nome e localização. Acumulado segue o ranking original de faturamento."
             columns={[
@@ -305,24 +305,7 @@ export function AbaClientes({
                 kind: "number",
                 value: (cli) => cli.classe,
                 cell: (cli) => (
-                  <Badge
-                    variant={
-                      cli.classe === "A"
-                        ? "default"
-                        : cli.classe === "B"
-                          ? "secondary"
-                          : "outline"
-                    }
-                    className={`font-bold ${
-                      cli.classe === "A"
-                        ? "bg-emerald-600 text-white"
-                        : cli.classe === "B"
-                          ? "bg-blue-600 text-white"
-                          : "text-amber-700 dark:text-amber-400 border-amber-500/40"
-                    }`}
-                  >
-                    {cli.classe}
-                  </Badge>
+                  <ClasseBadge classe={cli.classe} />
                 ),
               },
               {
@@ -441,10 +424,10 @@ export function AbaClientes({
                     percentual={cli.percentual}
                     cor={
                       cli.classe === "A"
-                        ? "bg-emerald-500/20"
+                        ? "bg-positivo/20"
                         : cli.classe === "B"
-                          ? "bg-blue-500/20"
-                          : "bg-amber-500/20"
+                          ? "bg-informacao/20"
+                          : "bg-atencao/20"
                     }
                   />
                 ),

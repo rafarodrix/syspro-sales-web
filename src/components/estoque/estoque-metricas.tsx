@@ -45,9 +45,9 @@ export function EstoqueMetricas({
             acaoTitulo="Mostrar produtos críticos e em atenção"
           />
           <ActionMetricCard
-            titulo="Capital em excesso"
-            valor={formatarMoeda(resumo.capitalExcesso)}
-            descricao={`${formatarNumero(resumo.excesso)} acima de ${limites.excessoDias} dias · ${formatarNumero(resumo.semGiro)} sem saída`}
+            titulo="Capital em excesso (reposição)"
+            valor={resumo.excesso === 0 || resumo.excessoComCustoReposicao > 0 ? formatarMoeda(resumo.capitalExcesso) : "—"}
+            descricao={`${formatarNumero(resumo.excesso)} acima de ${limites.excessoDias} dias · ${resumo.excessoComCustoReposicao}/${resumo.excesso} com custo · ${formatarNumero(resumo.semGiro)} sem saída`}
             onClick={onExcesso}
             acaoTitulo="Mostrar produtos com estoque em excesso"
           />
@@ -71,14 +71,16 @@ export function EstoqueMetricas({
         <MetricsStrip
           itens={[
             {
-              rotulo: "Capital em aquisição",
-              valor: formatarMoeda(resumo.valorAquisicao),
-              detalhe: `${formatarPercentual(resumo.coberturaCustoAquisicao)} dos produtos com custo`,
+              rotulo: "Capital em estoque (reposição)",
+              valor: resumo.produtosComCustoReposicao > 0 ? formatarMoeda(resumo.valorReposicao) : "—",
+              detalhe: `${formatarPercentual(resumo.coberturaCustoReposicao)} dos produtos com custo`,
+              definicao: "Saldo positivo × custo de reposição médio informado no período.",
             },
             {
-              rotulo: "Valor de reposição",
-              valor: formatarMoeda(resumo.valorReposicao),
-              detalhe: `${formatarPercentual(resumo.coberturaCustoReposicao)} dos produtos com custo`,
+              rotulo: "Referência de aquisição do saldo",
+              valor: resumo.produtosComCustoAquisicao > 0 ? formatarMoeda(resumo.valorAquisicao) : "—",
+              detalhe: `${formatarPercentual(resumo.coberturaCustoAquisicao)} dos produtos com custo`,
+              definicao: "Visão complementar para análise de compras; não representa capital gerencial.",
             },
             {
               rotulo: "Produtos analisados",

@@ -2,14 +2,15 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { aplicarLimite, autenticarApi, buscarEmpresaAutorizada, respostaErro, validarJson } from "@/lib/api-route";
 import { prisma } from "@/lib/database";
-import { ESTADOS_OPORTUNIDADE, permissaoOportunidade } from "@/lib/oportunidades-acompanhamento";
+import { ESTADOS_OPORTUNIDADE, permissaoOportunidade, interpretarRecorteOportunidade } from "@/lib/oportunidades-acompanhamento";
 import { temPermissao, temAcessoTodasEmpresas } from "@/lib/role-permissions";
 import { erroPeriodo } from "@/lib/periodo";
 
 const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const base = z.object({empresaId:z.string().min(1).max(128), inicial:data, final:data, anteriorInicial:data.optional(), anteriorFinal:data.optional()});
 const schema = z.discriminatedUnion("operacao",[
-  base.extend({operacao:z.literal("listar")}),
+  base.extend({operacao:z.literal("listar"), incluirAnteriores:z.boolean().optional()}),
+  z.object({operacao:z.literal("listar-consolidado"),empresasIds:z.array(z.string().min(1).max(128)).min(1).max(200)}),
   base.extend({operacao:z.literal("historico"),sinal:z.string().max(80)}),
   base.extend({operacao:z.literal("responsaveis"),sinal:z.string().max(80)}),
   base.extend({operacao:z.literal("registrar"),sinal:z.string().max(80),estado:z.enum(ESTADOS_OPORTUNIDADE),observacao:z.string().trim().max(1000).default(""),responsavelId:z.string().min(1).max(128).nullable().optional(),prazo:data.nullable().optional(),versao:z.number().int().min(0).max(2147483646)}),
@@ -24,19 +25,37 @@ export async function POST(request:Request) {
   const parsed=await validarJson(request,schema,"Dados inválidos.");
   if(!parsed.ok)return parsed.response;
   const p=parsed.value;
+  const permitido=(sinal:string)=>{const perm=permissaoOportunidade(sinal);return perm!==null&&temPermissao(session.user.role,perm);};
+  const responder=(dados:unknown)=>NextResponse.json(dados,{headers:{"Cache-Control":"private, no-store"}});
+  if(p.operacao==="listar-consolidado"){
+    const ids=[...new Set(p.empresasIds)];
+    const empresas=await prisma.empresa.findMany({where:{id:{in:ids},ativa:true,...(temAcessoTodasEmpresas(session.user.role)?{}:{usuarios:{some:{userId:session.user.id}}})},select:{id:true,razaoSocial:true}});
+    // Uma solicitação parcialmente autorizada não é uma carteira consolidada válida.
+    if(empresas.length!==ids.length)return respostaErro("Uma ou mais empresas não estão liberadas.",403);
+    const registros=await prisma.oportunidadeAcompanhamento.findMany({where:{empresaId:{in:ids},estado:{not:"resolvida"}},select:{...selecionar,empresaId:true,recorte:true}});
+    const autorizados=registros.flatMap(r=>{const janela=interpretarRecorteOportunidade(r.recorte);return janela&&permitido(r.sinal)?[{...r,janela}]:[];});
+    const responsaveisIds=[...new Set(autorizados.flatMap(r=>r.responsavelId?[r.responsavelId]:[]))];
+    const usuarios=await prisma.user.findMany({where:{id:{in:responsaveisIds},OR:[{role:"admin"},{empresas:{some:{empresaId:{in:ids}}}}]},select:{id:true,name:true,role:true,empresas:{where:{empresaId:{in:ids}},select:{empresaId:true}}}});
+    const porId=new Map(usuarios.map(u=>[u.id,u]));
+    const nomes=new Map(empresas.map(e=>[e.id,e.razaoSocial]));
+    return responder({registros:autorizados.map(r=>{
+      const usuario=r.responsavelId?porId.get(r.responsavelId):undefined;
+      const nome=usuario&&(temAcessoTodasEmpresas(usuario.role)||usuario.empresas.some(e=>e.empresaId===r.empresaId))?usuario.name:null;
+      return {...r,empresaNome:nomes.get(r.empresaId),responsavelNome:r.responsavelId?nome??"Responsável indisponível":null};
+    })});
+  }
   if(erroPeriodo({inicial:p.inicial,final:p.final}) || Boolean(p.anteriorInicial)!==Boolean(p.anteriorFinal) || (p.anteriorInicial && p.anteriorFinal && erroPeriodo({inicial:p.anteriorInicial,final:p.anteriorFinal})))return respostaErro("Período inválido.",400);
   const empresa=await buscarEmpresaAutorizada(session,p.empresaId);
   if(!empresa)return respostaErro("Empresa não liberada.",403);
   const recorte=JSON.stringify([p.inicial,p.final,p.anteriorInicial??null,p.anteriorFinal??null]);
-  const permitido=(sinal:string)=>{const perm=permissaoOportunidade(sinal);return perm!==null&&temPermissao(session.user.role,perm);};
-  const responder=(dados:unknown)=>NextResponse.json(dados,{headers:{"Cache-Control":"private, no-store"}});
   if(p.operacao==="listar"){
-    const registros=await prisma.oportunidadeAcompanhamento.findMany({where:{empresaId:empresa.id,recorte},select:selecionar});
-    const autorizados=registros.filter(r=>permitido(r.sinal));
+    const registros=await prisma.oportunidadeAcompanhamento.findMany({where:{empresaId:empresa.id,OR:[{recorte},...(p.incluirAnteriores?[{recorte:{not:recorte},estado:{not:"resolvida"}}]:[])]},select:{...selecionar,recorte:true}});
+    const autorizados=registros.filter(r=>permitido(r.sinal)&&interpretarRecorteOportunidade(r.recorte)!==null);
     const ids=[...new Set(autorizados.flatMap(r=>r.responsavelId?[r.responsavelId]:[]))];
     const usuarios=await prisma.user.findMany({where:{id:{in:ids},OR:[{role:"admin"},{empresas:{some:{empresaId:empresa.id}}}]},select:{id:true,name:true}});
     const nomes=Object.fromEntries(usuarios.map(u=>[u.id,u.name]));
-    return responder({registros:autorizados.map(r=>({...r,responsavelNome:r.responsavelId?nomes[r.responsavelId]??"Responsável indisponível":null}))});
+    const comNome=autorizados.map(r=>({...r,responsavelNome:r.responsavelId?nomes[r.responsavelId]??"Responsável indisponível":null}));
+    return responder({registros:comNome.filter(r=>r.recorte===recorte),anteriores:comNome.filter(r=>r.recorte!==recorte).flatMap(r=>{const janela=interpretarRecorteOportunidade(r.recorte);return janela?[{...r,janela}]:[];})});
   }
   if(!permitido(p.sinal))return respostaErro("Sinal não permitido.",403);
   const permissao = permissaoOportunidade(p.sinal)!;

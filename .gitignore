@@ -69,3 +69,6 @@ tmp/
 /backups/
 *.backup.sqlite
 *.backup.sqlite.partial
+
+# Core: evidências locais de testes sintéticos, screenshots e revisão por SHA.
+/.engineering-evidence/

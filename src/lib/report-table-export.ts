@@ -8,8 +8,12 @@ export function linhasExportacaoRelatorio<T>(rows: readonly T[], columns: readon
   return rows.map(row => columns.map(column => {
     const value = column.value?.(row);
     if (typeof value === "number" && !Number.isFinite(value)) return "—";
-    if (excel) return typeof value === "number" ? value : column.exportValue?.(row) ?? value ?? "—";
-    if (column.exportValue) return column.exportValue(row);
+    if (excel && typeof value === "number") return value;
+    if (column.exportValue) {
+      const projetado = column.exportValue(row);
+      return typeof projetado === "number" && !Number.isFinite(projetado) ? "—" : projetado;
+    }
+    if (excel) return value ?? "—";
     if (value == null) return "—";
     if (column.kind === "currency" && typeof value === "number") return formatarMoeda(value);
     if (column.kind === "percent" && typeof value === "number") return formatarPercentual(value, 2);

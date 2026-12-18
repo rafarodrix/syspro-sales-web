@@ -118,7 +118,7 @@ export function AbaVendedores({
 
 
       {visao === "sintetico" && comparativo ? <VisaoComparativoDimensao
-          rotuloDimensao="Vendedor"
+          dimensaoId="vendedor" rotuloDimensao="Vendedor"
           itensAtuais={pares.atual.map(dimensaoComercial)}
           itensAnteriores={pares.anterior.map(dimensaoComercial)}
           comparacaoDisponivel={comparacaoDisponivel}
@@ -128,7 +128,7 @@ export function AbaVendedores({
         <>
           {/* Tabela de Ranking Sintético */}
           <ReportTable
-            caption="Resumo por vendedor"
+            caption="Resumo por vendedor" preferenceId="vendedores-resumo" legacyPreferenceId="Resumo por vendedor"
               hiddenColumnIds={["produtosDistintos","taxaDesconto","lucroBruto","coberturaCusto","principalProduto"]}
             data={vendedoresFiltrados}
              ordenacaoInicial={{id:"faturamento",descending:true}}
@@ -239,7 +239,7 @@ export function AbaVendedores({
                     <DataBarPercent
                       valor={formatarPercentual(vendedor.percentual, 1)}
                       percentual={vendedor.percentual}
-                      cor="bg-violet-500/20"
+                      cor="bg-primary/20"
                     />
                   </>
                 ),
@@ -262,6 +262,7 @@ export function AbaVendedores({
           busca={busca}
           dimensaoRotulo="Vendedor"
           dimensaoPlural="vendedores"
+          preferenceId="produtos-por-vendedores"
         />
       ) : (
         <VisaoAnaliticaNotas

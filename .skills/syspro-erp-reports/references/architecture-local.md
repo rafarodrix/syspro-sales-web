@@ -1,11 +1,6 @@
----
-name: web-code-quality
-description: Use para o fluxo de desenvolvimento e fronteiras Next.js/TypeScript/Prisma do SysproERP Reports.
----
-
 # Desenvolvimento Reports
 
-Para metodologia geral, consultar [arquitetura](../engineering-governance/references/architecture.md), [evidências](../engineering-quality/references/evidence.md) e [contrato API](../engineering-quality/templates/api-contract.md).
+Metodologia transversal pertence às skills gerenciadas; selecionar arquitetura somente quando houver decisão de fronteira e Quality para implementação. Para alteração de API, aplicar [contrato API](../../engineering-quality/templates/api-contract.md).
 
 ## Fronteiras locais
 - Tela: app/<rota>/page.tsx (Server Component); interação: components/<nome>-client.tsx.
@@ -17,4 +12,4 @@ Para metodologia geral, consultar [arquitetura](../engineering-governance/refere
 - Consultar syspro-erp-reports para armadilhas Prisma 7/adapter e contratos reais.
 
 ## Validação
-Usar testing-ci para check/build/E2E isolado e mobile-accessibility para QA visual. Fluxo real com Syspro somente em ambiente autorizado. Commit/push conforme solicitação; nunca executar deploy como check genérico.
+Usar [testes locais](testing-ci.md) para check/build/E2E isolado e [ergonomia local](../../syspro-reports-design-system/references/mobile-accessibility.md) para QA visual. Fluxo real com Syspro somente em ambiente autorizado. Commit/push conforme solicitação; nunca executar deploy como check genérico.

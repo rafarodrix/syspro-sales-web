@@ -1,5 +1,7 @@
 "use client";
 
+import { prepararPesquisa } from "@/lib/global-search";
+
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
@@ -127,6 +129,7 @@ export function VendasView({
 
   // Filtragem
   const notasFiltradas = useMemo(() => {
+    const corresponde = prepararPesquisa(buscaVenda);
     return notas.filter((n) => {
       // Filtro Empresa
       if (filtroEmpresa !== "todos" && n.empresaId !== filtroEmpresa) {
@@ -134,19 +137,10 @@ export function VendasView({
       }
 
       // Busca textual
-      if (buscaVenda.trim()) {
-        const termo = buscaVenda.toLowerCase().trim();
-        const bateu =
-          n.numero.toLowerCase().includes(termo) ||
-          n.cliente.toLowerCase().includes(termo) ||
-          n.cidade?.toLowerCase().includes(termo) ||
-          (n.empresaNome && n.empresaNome.toLowerCase().includes(termo)) ||
-          n.itens.some((item) =>
-            item.produto_descricao?.toLowerCase().includes(termo) ||
-            item.produto_codigo_auxiliar?.toLowerCase().includes(termo)
-          );
-        if (!bateu) return false;
-      }
+      if (buscaVenda.trim() && !corresponde([
+        {valor:n.numero,tipo:"codigo"},{valor:n.cliente},{valor:n.cidade},{valor:n.empresaNome},
+        ...n.itens.flatMap(item=>[{valor:item.produto_descricao},{valor:item.produto_codigo_auxiliar,tipo:"codigo" as const}]),
+      ])) return false;
 
       // Filtro Vendedor
       if (filtroVendedor !== "todos" && n.vendedor !== filtroVendedor) {
@@ -648,7 +642,7 @@ export function VendasView({
                             {nota.cliente}
                           </div>
                           {nota.cidade || nota.uf ? (
-                            <div className="text-[11px] text-muted-foreground">
+                            <div className="text-[length:var(--texto-xs)] text-muted-foreground">
                               {[nota.cidade, nota.uf].filter(Boolean).join(" · ")}
                             </div>
                           ) : null}
@@ -801,7 +795,7 @@ function TabelaItens({ itens }: { itens: VendaProduto[] }) {
               key={`${item.produto_id}-${indice}`}
               className="border-b last:border-0 hover:bg-muted/20"
             >
-              <td className="p-2.5 font-mono text-muted-foreground text-[11px]">
+              <td className="p-2.5 font-mono text-muted-foreground text-[length:var(--texto-xs)]">
                 {item.produto_codigo_auxiliar || "—"}
               </td>
               <td className="p-2.5 font-semibold text-foreground">

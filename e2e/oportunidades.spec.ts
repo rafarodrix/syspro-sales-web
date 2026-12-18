@@ -1,0 +1,16 @@
+import { test, expect } from "@playwright/test";
+test("Oportunidades é uma página independente e preserva o período na navegação",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("/dashboard?periodoInicial=2026-12-01&periodoFinal=2026-12-17");
+ await expect(page.getByRole("heading",{name:"Visão 360°",exact:true})).toBeVisible();
+ await page.getByRole("link",{name:"Oportunidades",exact:true}).filter({visible:true}).click();
+ await expect(page).toHaveURL(/\/oportunidades\?/);
+ await expect(page.getByRole("heading",{name:"Central de oportunidades",exact:true})).toBeVisible();
+ expect(new URL(page.url()).searchParams.get("periodoInicial")).toBe("2026-12-01");
+ await expect(page.getByRole("region",{name:"Carteira de oportunidades",exact:true}).first()).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Evolução diária",exact:true})).toHaveCount(0);
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:900});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+ }
+});

@@ -5,6 +5,7 @@
  * A cobertura alvo é um parâmetro do usuário (dias de atendimento desejados);
  * ela não vem do Syspro e por isso fica explícita na tela.
  */
+import { valorConhecido } from "@/lib/custos-syspro";
 import type { ItemRelatorioCompras } from "@/lib/relatorio-compras";
 
 export type SituacaoCompra =
@@ -55,8 +56,11 @@ export function sugestaoCompra(item: ItemRelatorioCompras, alvoDias: number): nu
 
 /** Custo de reposição estimado para a quantidade sugerida. */
 export function custoSugestaoCompra(item: ItemRelatorioCompras, alvoDias: number): number | null {
-  if (item.custoReposicaoMedio == null) return null;
-  return sugestaoCompra(item, alvoDias) * item.custoReposicaoMedio;
+  const quantidade = sugestaoCompra(item, alvoDias);
+  if (quantidade === 0) return 0;
+  if (!valorConhecido(item.custoReposicaoMedio) || item.custoReposicaoMedio <= 0) return null;
+  const valor = quantidade * item.custoReposicaoMedio;
+  return Number.isFinite(valor) ? valor : null;
 }
 
 export function situacaoEstoque(
@@ -130,6 +134,8 @@ export function ordenarItensCompras(
 export interface ResumoComprasDecisao {
   unidadesSugeridas: number;
   custoSugestao: number;
+  produtosComSugestao: number;
+  sugestoesComCustoReposicao: number;
   rupturas: number;
   criticos: number;
   abaixo: number;
@@ -138,6 +144,7 @@ export interface ResumoComprasDecisao {
   excessoProdutos: number;
   semDemandaCapital: number;
   semDemandaProdutos: number;
+  capitalParadoComCustoReposicao: number;
 }
 
 export function resumirDecisaoCompra(
@@ -147,6 +154,8 @@ export function resumirDecisaoCompra(
   const resumo: ResumoComprasDecisao = {
     unidadesSugeridas: 0,
     custoSugestao: 0,
+    produtosComSugestao: 0,
+    sugestoesComCustoReposicao: 0,
     rupturas: 0,
     criticos: 0,
     abaixo: 0,
@@ -155,11 +164,20 @@ export function resumirDecisaoCompra(
     excessoProdutos: 0,
     semDemandaCapital: 0,
     semDemandaProdutos: 0,
+    capitalParadoComCustoReposicao: 0,
   };
 
   for (const item of itens) {
-    resumo.unidadesSugeridas += sugestaoCompra(item, alvoDias);
-    resumo.custoSugestao += custoSugestaoCompra(item, alvoDias) ?? 0;
+    const quantidade = sugestaoCompra(item, alvoDias);
+    const custo = custoSugestaoCompra(item, alvoDias);
+    resumo.unidadesSugeridas += quantidade;
+    if (quantidade > 0) {
+      resumo.produtosComSugestao++;
+      if (custo !== null) {
+        resumo.sugestoesComCustoReposicao++;
+        resumo.custoSugestao += custo;
+      }
+    }
 
     const situacao = situacaoEstoque(item, alvoDias);
     if (situacao === "ruptura") resumo.rupturas += 1;
@@ -168,11 +186,17 @@ export function resumirDecisaoCompra(
     if (situacao === "saudavel") resumo.saudaveis += 1;
     if (situacao === "excesso") {
       resumo.excessoProdutos += 1;
-      resumo.excessoCapital += item.custoEstoqueReposicao ?? 0;
+      if (valorConhecido(item.custoEstoqueReposicao) && item.custoEstoqueReposicao >= 0) {
+        resumo.excessoCapital += item.custoEstoqueReposicao;
+        resumo.capitalParadoComCustoReposicao++;
+      }
     }
     if (situacao === "sem-demanda") {
       resumo.semDemandaProdutos += 1;
-      resumo.semDemandaCapital += item.custoEstoqueReposicao ?? 0;
+      if (valorConhecido(item.custoEstoqueReposicao) && item.custoEstoqueReposicao >= 0) {
+        resumo.semDemandaCapital += item.custoEstoqueReposicao;
+        resumo.capitalParadoComCustoReposicao++;
+      }
     }
   }
 
