@@ -1,5 +1,7 @@
 "use client";
 
+import { useReportViewPreference } from "./use-report-view-preference";
+
 import { prepararPesquisa } from "@/lib/global-search";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 
@@ -81,9 +83,11 @@ export function AbaCurvaABC({
   onMetricaChange,
   vendas = [],
 }: AbaCurvaABCProps) {
-  const [comparativo,setComparativo] = useState(false);
-  const [sintetico, setSintetico] = useState(false);
-  const [visao, setVisao] = useState<"produto" | "fornecedor" | "xyz">("produto");
+  const [comparacaoSolicitada,setComparativo] = useState(false);
+  const [detalhamento,,setDetalhamento] = useReportViewPreference("detalhamento",["analitico","sintetico"] as const,"analitico");
+  const sintetico = detalhamento === "sintetico";
+  const [visao,,setVisao] = useReportViewPreference("dimensao",["produto","fornecedor","xyz"] as const,"produto");
+  const comparativo = comparacaoSolicitada && !sintetico && visao !== "xyz";
 
   const contexto = useReportContext();
   const curvaFornecedor = useMemo(() => curvaAbcPorFornecedor(vendas, metrica), [vendas, metrica]);
@@ -128,7 +132,7 @@ export function AbaCurvaABC({
   return (
     <ReportVisaoProvider>
       <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
-        <ReportBarraVisao controlesDireita={visao!=="xyz"?<><ReportViewSelector view={sintetico ? "sintetico" : "analitico"} options={[{value:"analitico",label:"Analítico",icon:LayoutList},{value:"sintetico",label:"Sintético",icon:Layers}]} onViewChange={valor => { setSintetico(valor === "sintetico"); if (valor === "sintetico") setComparativo(false); }} ariaLabel="Detalhamento da curva ABC"/>{!sintetico && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>:null}>
+        <ReportBarraVisao controlesDireita={visao!=="xyz"?<><ReportViewSelector view={sintetico ? "sintetico" : "analitico"} options={[{value:"analitico",label:"Analítico",icon:LayoutList},{value:"sintetico",label:"Sintético",icon:Layers}]} onViewChange={valor => { setDetalhamento(valor as "analitico" | "sintetico"); if (valor === "sintetico") setComparativo(false); }} ariaLabel="Detalhamento da curva ABC"/>{!sintetico && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>:null}>
           <ReportViewSelector
             view={visao}
             options={[

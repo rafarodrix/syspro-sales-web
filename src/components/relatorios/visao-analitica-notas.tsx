@@ -137,7 +137,7 @@ export function VisaoAnaliticaNotas({
   }
 
   return (
-    <div className="min-w-0 space-y-2">
+    <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
       {!ocultarNavegacao && <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1 text-xs sm:min-h-9" onClick={onVoltar}>
           <ArrowLeft className="size-3.5" aria-hidden/> Voltar ao sintético
@@ -149,7 +149,7 @@ export function VisaoAnaliticaNotas({
         colunas={["Cliente","NF","Modelo","Emissão","Empresa",dimensaoRotulo,"Cidade","SKUs distintos","Bruto","Desconto","Líquido"]}
         linhas={notasFiltradas.map(nota => {const v=valoresDaNota(nota);return [nota.cliente,nota.numero,nota.modelo,nota.emissao,nota.empresaNome??"—",String(nota[dimensaoChave]),nota.cidade,skusDaNota(nota),formatarMoeda(v.bruto),formatarMoeda(v.desconto),formatarMoeda(v.liquido)];})}/>
         : <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9" onClick={exportarCsv} disabled={!notasFiltradas.length}><Download className="size-4" aria-hidden/> CSV</Button>)}
-      <ReportTable<VendaAgrupada> caption={`Notas por ${dimensaoRotulo.toLowerCase()}`} preferenceId={IDS_TABELA_NOTAS[dimensaoChave]}
+      <ReportTable<VendaAgrupada> preencherAltura caption={`Notas por ${dimensaoRotulo.toLowerCase()}`} preferenceId={IDS_TABELA_NOTAS[dimensaoChave]}
         data={notasFiltradas} rowKey={nota=>nota.id} label="notas" controlesTabela listaDisponivel
         hiddenColumnIds={["modelo","uf","skus","bruto"]}
         unavailableColumnIds={dimensaoTemColunaPropria || dimensaoChave === "cliente" || dimensaoChave === "cidade" ? ["dimensao"] : []}

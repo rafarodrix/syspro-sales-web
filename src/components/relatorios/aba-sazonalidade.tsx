@@ -1,3 +1,4 @@
+import { useReportViewPreference } from "./use-report-view-preference";
 import type { Periodo } from "@/lib/periodo";
 import { Button } from "@/components/ui/button";
 import { SeletorMultiplo } from "./seletor-multiplo";
@@ -30,7 +31,6 @@ function formatarMes(mes: string): string {
   const indice = Number(numeroMes) - 1;
   return `${nomes[indice] ?? mes}/${ano.slice(2)}`;
 }
-type MetricaSazonalidade = "faturamento" | "lucro";
 
 interface ItemSazonalidadeBase {
   pedidos: number;
@@ -243,7 +243,7 @@ function TabelaSazonalidade({
   normalizarOcorrencia?: boolean;
 }) {
   return (
-    <ReportTable
+    <ReportTable preencherAltura
       caption={`Sazonalidade por ${rotulo.toLowerCase()}`}
       preferenceId={`sazonalidade-${dimensao}`}
       legacyPreferenceId={{ "mes-dia": "Sazonalidade por mês · dia", "dia-semana": "Sazonalidade por dia da semana", quinzena: "Sazonalidade por quinzena" }[dimensao]}
@@ -309,7 +309,7 @@ function TabelaEvolucao({
   mensal: boolean;
 }) {
   return (
-    <ReportTable
+    <ReportTable preencherAltura
       caption={mensal ? "Evolução mensal" : "Evolução diária"}
       preferenceId={mensal ? "sazonalidade-evolucao-mensal" : "sazonalidade-evolucao-diaria"}
       legacyPreferenceId={mensal ? "Evolução mensal" : "Evolução diária"}
@@ -347,10 +347,9 @@ export function AbaSazonalidade({
   relatorioSazonalidade,
   relatorioEvolucao,
 }: AbaSazonalidadeProps) {
-  const [agrupamento, setAgrupamento] = useState<AgrupamentoSazonalidade>("dia");
+  const [agrupamento,,setAgrupamento] = useReportViewPreference<AgrupamentoSazonalidade>("agrupamento",["dia","dia-semana","quinzena","mes"],"dia");
   const [diasSemana, setDiasSemana] = useState<string[]>([]);
   const [detalharMes, setDetalharMes] = useState(false);
-  const [metrica, setMetrica] = useState<MetricaSazonalidade>("faturamento");
 
   const filtraDia = (rotuloDia: string) =>
     diasSemana.length === 0 || diasSemana.includes(rotuloDia);
@@ -379,7 +378,7 @@ export function AbaSazonalidade({
 
   return (
     <ReportVisaoProvider>
-      <div className="space-y-4">
+      <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
         <ReportBarraVisao
           controlesDireita={
             <>
@@ -408,16 +407,6 @@ export function AbaSazonalidade({
                   Por mês
                 </Button>
               ) : null}
-              <FiltroRelatorio
-                rotulo="Métrica do gráfico"
-                largura="w-36"
-                valor={metrica}
-                opcoes={[
-                  { valor: "faturamento", rotulo: "Faturamento" },
-                  { valor: "lucro", rotulo: "Lucro bruto" },
-                ]}
-                onChange={(valor) => setMetrica(valor as MetricaSazonalidade)}
-              />
             </>
           }
         >

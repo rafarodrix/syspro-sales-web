@@ -756,6 +756,7 @@ export function RelatoriosView({
       value={{
         titulo: relatorioAtivo?.label ?? "Relatório",
         preferenceScope: `${userId}:${abaAtiva}`,
+        visaoPadraoNaEntrada: Boolean(buscaInicial || classeInicial || metricaInicial || margemInicial),
         contexto: {
           empresaNome: rotuloEmpresa,
           quantidadeEmpresas: empresasSelecionadas.length,
@@ -878,7 +879,7 @@ export function RelatoriosView({
                   </section>
                 ) : null}
 
-                <section aria-labelledby="resultados-relatorio" className={abaAtiva === "curva-abc" ? "flex min-w-0 flex-col gap-3 lg:flex-1" : "min-w-0 space-y-3"}>
+                <section aria-labelledby="resultados-relatorio" className="flex min-w-0 flex-col gap-3 lg:flex-1">
                   <h2 id="resultados-relatorio" className="sr-only">Resultados</h2>
 
             {!["clientes", "curva-abc", "vendedores", "departamentos"].includes(abaAtiva) && abasComBusca.has(abaAtiva) ? (

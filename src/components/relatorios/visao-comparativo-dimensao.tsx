@@ -107,7 +107,7 @@ export function VisaoComparativoDimensao({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
       <MetricsStrip
         itens={[
           {
@@ -153,7 +153,7 @@ export function VisaoComparativoDimensao({
         </span>
       </div>
 
-      <ReportTable listaDisponivel
+      <ReportTable preencherAltura listaDisponivel
         data={ordenadas}
         caption={`Comparativo — ${rotuloDimensao}`}
         preferenceId={`comparativo-${dimensaoId}-${ativa ?? "faturamento"}`}

@@ -26,7 +26,7 @@ export function VisaoProdutosPorDimensao({ itens, dimensaoRotulo, dimensaoPlural
       corresponde([item.dimensao, item.codigoReferencia, item.produto, item.departamento, item.un].map(valor => ({ valor }))));
   }, [itens, dimensaoSelecionada, busca]);
   return (
-    <div className="min-w-0 space-y-2">
+    <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
       <select value={dimensaoSelecionada} onChange={event => setDimensaoSelecionada(event.target.value)}
         className="min-h-11 w-full max-w-full rounded-lg border bg-background px-2 text-xs sm:min-h-9 sm:w-auto"
         aria-label={`Filtrar por ${dimensaoRotulo}`}>
@@ -36,7 +36,7 @@ export function VisaoProdutosPorDimensao({ itens, dimensaoRotulo, dimensaoPlural
       {!report && contextoExportacao && <ExportarVisao titulo={`${dimensaoPlural} - Produtos`} contexto={contextoExportacao}
         colunas={[dimensaoRotulo, "Código", "Produto", "Departamento", "Notas", "Quantidade", "Unidade", "Desconto", "Faturamento", "Custo reposição", "Lucro bruto", "Margem", "Cobertura custo"]}
         linhas={dados.map(i => [i.dimensao,i.codigoReferencia,i.produto,i.departamento,i.pedidos,formatarNumero(i.quantidade,2),i.un,formatarMoeda(i.descontos),formatarMoeda(i.faturamento),i.coberturaCusto>0?formatarMoeda(i.custoReposicao):"—",i.coberturaCusto>0?formatarMoeda(i.lucroBruto):"—",i.coberturaCusto>0?formatarPercentual(i.margemBruta,1):"—",formatarPercentual(i.coberturaCusto,1)])}/>}
-      <ReportTable caption={`Produtos por ${dimensaoRotulo.toLowerCase()}`} preferenceId={preferenceId}
+      <ReportTable preencherAltura caption={`Produtos por ${dimensaoRotulo.toLowerCase()}`} preferenceId={preferenceId}
         data={dados} label="produtos" controlesTabela listaDisponivel
         rowKey={i => JSON.stringify([i.dimensao,i.produtoId,i.codigoReferencia,i.produto,i.un])}
         hiddenColumnIds={["departamento","pedidos","desconto","custoReposicao","cobertura"]}

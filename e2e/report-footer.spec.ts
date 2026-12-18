@@ -67,6 +67,11 @@ test("Curva ABC: rodapé curto, ações complementares únicas e paginação rec
     await page.getByRole("button", { name: "Sintético", exact: true }).click();
     await expect(total).toContainText("1–3 de 3 classes");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await page.reload();
+    await page.getByRole("region", { name: "Consulta e filtros" }).getByRole("button", { name: "Consultar", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Fornecedores", exact: true })).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByRole("button", { name: "Sintético", exact: true })).toHaveAttribute("aria-pressed","true");
+    await expect(total).toContainText("1–3 de 3 classes");
   } finally {
     fixture("delete-dashboard");
   }

@@ -1,4 +1,6 @@
 "use client";
+
+import { useReportViewPreference } from "./use-report-view-preference";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 
 import { ComparativoToggle } from "./comparativo-toggle";
@@ -101,7 +103,7 @@ export function AbaMargens({
     return json;
   },[empresaId,inicioAnterior,fimAnterior]);
   const anterior = useConsulta<AnaliseMargens>({chave:chaveConsulta({relatorio:"margens",usuario:usuarioId,empresa:empresaId,inicial:inicioAnterior ?? "",final:fimAnterior ?? ""}),buscar:buscarAnterior,habilitado:Boolean(comparativo && empresaId && inicioAnterior && fimAnterior),usuarioId});
-  const [visao, setVisao] = useState<VisaoMargem>("produto");
+  const [visao,,setVisao] = useReportViewPreference<VisaoMargem>("dimensao",["produto","faixa"],"produto");
   const [produtoChave, setProdutoChave] = useState<string | null>(null);
   const produtoSelecionado = dados?.itens.find(item => JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]) === produtoChave);
   const [curva, setCurva] = useState<"todas" | "A" | "B" | "C">("todas");
@@ -174,7 +176,7 @@ export function AbaMargens({
 
   return (
     <ReportVisaoProvider>
-    <div className="space-y-4">
+    <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       <ReportBarraVisao controlesDireita={visao==="produto"?<ComparativoToggle ativo={comparativo} onChange={setComparativo}/>:null}>{seletorVisao}</ReportBarraVisao>
 
       <ReportMetricStrip items={[
@@ -236,7 +238,7 @@ export function AbaMargens({
       </DataFilterBar>
 
       {visao === "produto" && comparativo ? (anterior.erro ? <FeedbackState variant="error" title="Falha no comparativo de margens" description={anterior.erro} onRetry={anterior.atualizar}/> : anterior.carregando || anterior.atualizando ? <p role="status">Consultando margens do período anterior…</p> : <VisaoComparativoDimensao dimensaoId="produto" rotuloDimensao="Produto" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={Boolean(anterior.dados && periodoAnterior)} rotuloPeriodoAnterior={periodoAnterior ? `${periodoAnterior.inicial} a ${periodoAnterior.final}` : undefined} metricas={["lucro","margem"]}/>) : visao === "produto" ? (
-        <ReportTable<ItemAnaliseMargem>
+        <ReportTable<ItemAnaliseMargem> preencherAltura
           caption="Margem por produto antes e depois das devoluções" preferenceId="margens-produto" legacyPreferenceId="Margem por produto antes e depois das devoluções"
               hiddenColumnIds={[]}
           label="produtos"
@@ -258,7 +260,7 @@ export function AbaMargens({
           ]}
         />
       ) : (
-      <ReportTable<LinhaAgregadaMargem>
+      <ReportTable<LinhaAgregadaMargem> preencherAltura
         caption="Margem por faixa de margem" preferenceId="margens-faixa" legacyPreferenceId="Margem por faixa de margem"
         label="faixas"
         data={agregado}

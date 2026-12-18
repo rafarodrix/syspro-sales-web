@@ -86,3 +86,9 @@ Inventário de consumidores: Vendas, Oportunidades, Fornecedores, Curva ABC, ABC
 ## COREUX — revisão dos gráficos do Dashboard
 
 COREUX06/11/12/13: evolução diária com escala e datas coerentes, seleção acessível, composição de pagamentos válida, sparklines leves, tabelas de dados sob demanda e cálculo de detalhes apenas na rotina que os utiliza. Vista avançada prioriza rentabilidade, sem gráfico concorrente de receita. COREUX08: métrica de rentabilidade persistida com fallback compatível. COREUX07/14: ajustes dos detalhes de pagamentos e cobertura de custo não substituem homologação PDF/XLSX nem conciliação ERP. Regressões preparadas, execução consolidada pendente. Sem novas dependências.
+
+### COREUX08/10/11: organização transversal dos relatórios
+
+- Preferência explícita de dimensão e detalhamento em ABC, Fornecedores, Clientes, Vendedores, Departamentos, Geográfico, Financeiro e Margens, além do agrupamento de Sazonalidade, por conta/relatório/campo, usando o mecanismo local existente. Valores inválidos retornam ao padrão, sem apagar preferências de colunas/favoritos. Navegação de drill-down é temporária; filtros explícitos de entrada têm precedência sobre a visão salva, sem substituí-la. Storage bloqueado mantém funcionamento na sessão. Sincronização entre dispositivos e homologação de isolamento continuam pendentes.
+- Aplicar o rodapé de paginação adaptativo às tabelas das visões principais de relatórios, inclusive comparativos, composição, detalhes principais, ABC/XYZ e Participantes. Tabelas secundárias em detalhes e outros contextos conservam seu próprio fluxo; agregados ficam junto aos dados. Remover seletor de métrica de Sazonalidade que não alimentava gráfico nem tabela. Verificar geometria de cada visão na validação final.
+- Sem alteração de fórmulas ou APIs. Regressões preparadas para restauração de dimensão/detalhamento e validação de IDs. Testes não executados.

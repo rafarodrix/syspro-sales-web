@@ -327,3 +327,8 @@ Configurações → Aparência possui base Original, Slate, Zinc, Stone (famíli
 ### Ações complementares e atalhos
 
 O AppShell possui slots de ajuda e análise complementar no rodapé, nesta ordem visual e de teclado. `GlossarioRelatorio` e `ReportDiagnostics` reutilizam estes slots; sem destino, retornam ao fluxo normal. A análise usa os dados autorizados da visão atual, sem novo fetch. O cabeçalho dos relatórios não exibe estrela de favorito. Preferências da tabela e atalhos de navegação são contratos distintos; não apagar os favoritos existentes nem remover o comando no menu de navegação por causa desta mudança.
+
+
+### Visões de relatório
+
+No Syspro Reports, persistir escolhas explícitas da dimensão e do detalhamento por IDs estáveis e validados, em escopo de usuário e rotina. Drill-down temporário ou entrada com filtros explícitos não altera o padrão salvo. Preferências de colunas/visões e favoritos são independentes. A paginação da tabela principal pode usar `preencherAltura` em uma coluna flexível desktop, sem espaçar as linhas ou separar o totalizador dos dados. Tabelas secundárias conservam seu fluxo. Preferências de dimensão usam o armazenamento local existente; sincronização entre dispositivos ainda não é prometida.
