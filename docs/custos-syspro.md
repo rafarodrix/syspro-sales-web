@@ -41,3 +41,20 @@ Verificação realizada: 16 asserções isoladas em Node 24.24.0 nos módulos ef
 - **Curva ABC, rankings, comparativos e exportações**: verificar paridade com os agregadores de `vendas.ts` e `analise-fornecedores.ts`; base de receita coberta deve permanecer explícita.
 - Indicadores candidatos, sem inclusão indiscriminada no Dashboard: (1) cobertura de receita com custo de reposição conhecido (já existente), (2) diferença pareada reposição/aquisição por fornecedor (incluído), (3) participação de vendas com margem negativa e seu impacto financeiro, (4) margem por departamento/vendedor após validação da base, (5) sensibilidade do resultado a custos ausentes, sem projetar margem como fato, (6) taxa de devolução e lucro antes/depois EDV, já parcialmente existentes.
 - Antes do merge: revisão de regras de unidade especial (fator explícito), testes legados de unidades, validação de valores de devolução/quantidades negativas, comparativos, exportação CSV/XLSX/PDF e reconciliação com Syspro.
+
+## Auditoria de duplicidade por relatório (PR #41)
+**Resultado:** não havia fórmula central aplicada a todos os consumidores. Inventário das rotinas de domínio em `src/lib` e das principais visões:
+| Visão | Fonte efetiva | Situação |
+| --- | --- | --- |
+| Vendas (notas, produtos, vendedores, departamentos, descontos e evolução) | `vendas.ts` → `calcularMargemItem` → `custoTotalLinhaSyspro(reposicao)` | Compartilhada na branch |
+| Dashboard, ABC, Sazonalidade e Visão 360 | Agregadores de `vendas.ts` | Compartilhada; Sazonalidade ainda invoca resolvedor legado de unidade, cujo fator não altera o total calculado |
+| Fornecedores (carteira, detalhe e ABC) | `analise-fornecedores.ts` → função central para aquisição e `calcularMargemItem` para reposição | Compartilhada na branch |
+| Compras (média, estoque, CMV estimado, sugestão) | `comercial-core.ts` acumula custo por venda com função central; média ponderada e saldo são cálculos específicos | Distinta por definição: não substituir por CMV observado de Vendas |
+| Margens antes/depois EDV | `analise-margens.ts` usa média de reposição × quantidade antes/depois da devolução | Distinta por definição: é estimativa baseada em custo médio, não custo histórico exato por documento devolvido |
+| Saúde do Estoque | `estoque-saude.ts` antes tinha multiplicação local, agora usa função central em aquisição e reposição | Duplicação corrigida na branch |
+| Estoque / Produto 360 / Oportunidades operacionais | Consomem médias/valorização `valorizarSaldoSyspro` ou `custoEstoqueReposicao` | Sem fórmula independente de custo da linha |
+| PDF/CSV/XLSX | Recebem resultados agregados e células dos relatórios | Verificar paridade na validação; não devem recalcular CMV |
+
+**Lacunas conhecidas:** `unidades.ts` conserva a heurística antiga para outros usos/testes; o custo gerencial na branch deixou de consultá-la, mas `criarResolverFatores` ainda é executado para a Sazonalidade, sem efeito no custo calculado. Investigar remoção do legado após confirmar contrato de unidade/embalagem e regressões. A base de custos do estoque é a média histórica das vendas, não um registro de custo de compra ou saldo monetário contábil instantâneo. As fórmulas de devolução EDV são estimativas e exigem conciliação própria.
+
+**Status:** mudanças registradas no PR; sem execução de teste, build ou validação com dados reais nesta sessão. Não declarar paridade homologada.
