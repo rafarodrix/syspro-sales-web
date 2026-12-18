@@ -48,10 +48,13 @@ describe("diferença entre custos de aquisição e reposição", () => {
     expect(linhas[0].itensCustosComparaveis).toBe(1);
     expect(resumo.diferencaCustosComparaveis).toBe(10);
     expect(resumo.itensCustosComparaveis).toBe(1);
+    expect(resumo.coberturaCustosComparaveis).toBeCloseTo(100 / 3);
+    expect(linhas[0].coberturaCustosComparaveis).toBeCloseTo(100 / 3);
   });
   it("não apresenta diferença sem custo pareado", () => {
     const { resumo, linhas } = analisarFornecedores([venda({ produto_vlr_custo_aquisicao: null })]);
     expect(resumo.diferencaCustosComparaveis).toBeNull();
+    expect(resumo.coberturaCustosComparaveis).toBe(0);
     expect(linhas[0].diferencaCustosComparaveis).toBeNull();
   });
 });
