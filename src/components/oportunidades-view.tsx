@@ -9,9 +9,9 @@ import { ReportTable, type ReportColumn } from "@/components/relatorios/report-t
 import { ReportContext } from "@/components/relatorios/report-context";
 import type { ContextoExportacao } from "@/components/relatorios/exportar-visao";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
-import { EditorAcompanhamento, useAcompanhamento } from "@/components/oportunidades-acompanhamento";
+import { EditorAcompanhamento, useAcompanhamento, useCarteiraConsolidada } from "@/components/oportunidades-acompanhamento";
 import {
-  FILTROS_CARTEIRA_PADRAO, montarCarteiraOportunidades, filtrarCarteiraOportunidades, rotuloPrioridade,
+  FILTROS_CARTEIRA_PADRAO, montarCarteiraOportunidades, montarCarteiraConsolidada, filtrarCarteiraOportunidades, rotuloPrioridade,
   rotuloEstadoCarteira, ROTULOS_ORIGEM, chaveResponsavelCarteira, estadoPrazoCarteira, type FiltrosCarteira, type LinhaOportunidade,
 } from "@/lib/oportunidades-carteira";
 import { ROTULOS_ESTADO_OPORTUNIDADE, permissaoOportunidade, type EscopoOportunidade } from "@/lib/oportunidades-acompanhamento";
@@ -44,25 +44,32 @@ const colunas:ReportColumn<LinhaOportunidade>[]=[
  {id:"evidencia",header:"Contexto do sinal",kind:"name",value:l=>l.alerta?.detalhe,cell:l=>l.alerta?.detalhe??"—"},
 ];
 const ESCONDIDAS=["impacto","tipo-impacto","sinal","acao","observacao","evidencia"];
-export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponiveis,podeAcompanhar,comparando,temDominios,atualizando=false,revisao=0}:{
+export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponiveis,podeAcompanhar,comparando,temDominios,atualizando=false,revisao=0,empresasConsolidadas=[]}:{
  alertas:Alerta360[];escopo:EscopoOportunidade;contexto:ContextoExportacao;pendentes:number;indisponiveis:number;
- podeAcompanhar:boolean;comparando:boolean;temDominios:boolean;atualizando?:boolean;revisao?:number;
+ podeAcompanhar:boolean;comparando:boolean;temDominios:boolean;atualizando?:boolean;revisao?:number;empresasConsolidadas?:string[];
 }){
+ const consolidado=empresasConsolidadas.length>0&&temDominios;
+ const carteiraConsolidada=useCarteiraConsolidada(consolidado?empresasConsolidadas:[],revisao);
  const acompanhamento=useAcompanhamento(podeAcompanhar&&(!comparando||escopo.anterior)?escopo:undefined,true,revisao);
  const [filtros,setFiltros]=useState<FiltrosCarteira>(FILTROS_CARTEIRA_PADRAO);
  const definir=(campo:keyof FiltrosCarteira,valor:string)=>setFiltros(f=>({...f,[campo]:valor}));
- const linhas=montarCarteiraOportunidades(alertas,acompanhamento.registros,acompanhamento.anteriores,escopo,acompanhamento.pronto);
+ const linhas=consolidado?montarCarteiraConsolidada(alertas,carteiraConsolidada.registros,escopo,contexto.empresaNome):montarCarteiraOportunidades(alertas,acompanhamento.registros,acompanhamento.anteriores,escopo,acompanhamento.pronto);
  const hoje=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
  const filtradas=filtrarCarteiraOportunidades(linhas,filtros,hoje);
  const responsaveis=[...new Map(linhas.filter(l=>l.acompanhamentoConhecido&&l.registro?.responsavelId).map(l=>[chaveResponsavelCarteira(l),responsavel(l)])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR"));
- const gestao=resumirGestao([...acompanhamento.registros,...acompanhamento.anteriores],hoje);
- const confirmada=acompanhamento.pronto;
- const parcial=pendentes>0||indisponiveis>0||comparando||atualizando;
+ const gestao=resumirGestao(consolidado?carteiraConsolidada.registros:[...acompanhamento.registros,...acompanhamento.anteriores],hoje);
+ const confirmada=consolidado?carteiraConsolidada.pronto:acompanhamento.pronto;
+ const parcial=pendentes>0||indisponiveis>0||comparando||atualizando||(consolidado&&!confirmada);
+ const colunasVisao:ReportColumn<LinhaOportunidade>[]=consolidado?[colunas[0],{id:"empresa",header:"Empresa",kind:"name",required:true,value:l=>l.empresaNome,cell:l=>l.empresaNome??"—"},...colunas.slice(1)]:colunas;
+ const empresasVisiveis=[...new Map(linhas.map(l=>["id:"+l.escopo.empresaId,l.empresaNome??contexto.empresaNome])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR"));
  const dominios=[...new Set(linhas.map(l=>l.dominio))].sort();
  const filtrosAtivos=Object.entries(filtros).some(([k,v])=>v!==FILTROS_CARTEIRA_PADRAO[k as keyof FiltrosCarteira]);
  return <section aria-label="Carteira de oportunidades" className="min-w-0 space-y-4">
   {!temDominios&&<p role="status" className="text-sm text-muted-foreground">Seu perfil não possui acesso aos domínios de oportunidades.</p>}
-  {!podeAcompanhar&&temDominios&&<p role="status" className="text-sm text-muted-foreground">Selecione uma empresa individual para consultar e acompanhar sua carteira. Na consolidação, somente sinais comerciais disponíveis são exibidos.</p>}
+  {!podeAcompanhar&&!consolidado&&temDominios&&<p role="status" className="text-sm text-muted-foreground">Selecione uma empresa individual para consultar e acompanhar sua carteira. Na consolidação, somente sinais comerciais disponíveis são exibidos.</p>}
+  {consolidado&&<p className="text-sm text-muted-foreground">Carteira aberta das empresas selecionadas e sinais comerciais consolidados, sem associação automática entre eles. Abra a empresa de origem para editar.</p>}
+  {consolidado&&!confirmada&&!carteiraConsolidada.erro&&<p role="status" className="text-xs text-muted-foreground">Consultando carteiras abertas das empresas…</p>}
+  {carteiraConsolidada.erro&&<div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{carteiraConsolidada.erro}<Button variant="outline" size="sm" onClick={carteiraConsolidada.recarregar}>Repetir carteiras</Button></div>}
   {parcial&&<p role="status" className="text-xs text-muted-foreground">{pendentes?pendentes+" domínios consultando. ":""}{indisponiveis?indisponiveis+" domínios indisponíveis. ":""}{comparando?"Comparação em andamento. ":""}{atualizando?"Resultados anteriores em exibição. ":""}Sinais exibidos podem ser parciais.</p>}
   {podeAcompanhar&&!comparando&&!confirmada&&!acompanhamento.erro&&<p role="status" className="text-xs text-muted-foreground">Carregando acompanhamentos registrados…</p>}
   {acompanhamento.erro&&<div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{acompanhamento.erro}<Button type="button" size="sm" variant="outline" onClick={acompanhamento.recarregar}>Repetir acompanhamentos</Button></div>}
@@ -70,10 +77,11 @@ export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponive
    {rotulo:parcial?"Sinais observados (parcial)":"Sinais atuais",valor:temDominios?formatarNumero(alertas.length,0):"—",detalhe:"No recorte consultado"},
    {rotulo:"Acompanhamentos abertos",valor:confirmada?formatarNumero(gestao.abertas,0):"—",detalhe:"Inclui outros recortes"},
    {rotulo:"Prazos vencidos",valor:confirmada?formatarNumero(gestao.atrasadas,0):"—",attention:confirmada&&gestao.atrasadas>0},
-   {rotulo:"Resolvidas no recorte",valor:confirmada?formatarNumero(gestao.resolvidas,0):"—"},
+   ...(consolidado?[]:[{rotulo:"Resolvidas no recorte",valor:confirmada?formatarNumero(gestao.resolvidas,0):"—"}]),
   ]}/>
   {confirmada&&gestao.atrasadas>0&&<Button type="button" variant="outline" size="sm" onClick={()=>setFiltros({...FILTROS_CARTEIRA_PADRAO,prazo:"vencido"})}>Ver acompanhamentos vencidos ({gestao.atrasadas})</Button>}
   <DataFilterBar busca={filtros.busca} onBuscaChange={v=>definir("busca",v)} placeholder="Buscar oportunidades, responsáveis ou evidências…" temFiltrosAtivos={filtrosAtivos} onLimpar={()=>setFiltros(FILTROS_CARTEIRA_PADRAO)}>
+   {consolidado&&<FiltroRelatorio rotulo="Empresa da oportunidade" valor={filtros.empresa} onChange={v=>definir("empresa",v)} opcoes={[{valor:"todas",rotulo:"Todas as origens"},...empresasVisiveis.map(([valor,rotulo])=>({valor,rotulo}))]}/>}
    <FiltroRelatorio rotulo="Domínio" valor={filtros.dominio} onChange={v=>definir("dominio",v)} opcoes={[{valor:"todos",rotulo:"Todos os domínios"},...dominios.map(d=>({valor:d,rotulo:d}))]}/>
    <FiltroRelatorio rotulo="Prioridade" valor={filtros.prioridade} onChange={v=>definir("prioridade",v)} opcoes={[{valor:"todas",rotulo:"Todas prioridades"},{valor:"alta",rotulo:"Alta"},{valor:"media",rotulo:"Média"},{valor:"baixa",rotulo:"Baixa"},{valor:"indisponivel",rotulo:"Indisponível"}]}/>
    <FiltroRelatorio rotulo="Situação" valor={filtros.estado} onChange={v=>definir("estado",v)} opcoes={[{valor:"todos",rotulo:"Todas situações"},{valor:"nao-registrada",rotulo:"Não registrada"},{valor:"indisponivel",rotulo:"Indisponível"},...Object.entries(ROTULOS_ESTADO_OPORTUNIDADE).map(([valor,rotulo])=>({valor,rotulo}))]}/>
@@ -82,9 +90,9 @@ export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponive
    <FiltroRelatorio rotulo="Responsável" valor={filtros.responsavel} onChange={v=>definir("responsavel",v)} opcoes={[{valor:"todos",rotulo:"Todos os responsáveis"},{valor:"sem-responsavel",rotulo:"Sem responsável"},...responsaveis.map(([valor,rotulo])=>({valor,rotulo}))]}/>
   </DataFilterBar>
   <ReportContext.Provider value={{titulo:"Central de oportunidades",contexto,preferenceScope:"oportunidades"}}>
-   <ReportTable data={filtradas} columns={colunas} caption="Carteira de oportunidades" label="oportunidades" preferenceId="oportunidades-carteira" rowKey={l=>l.chave} stickyFirst listaDisponivel detalhePrimeiraColuna detalheEm="drawer" tituloDetalhe={l=>l.titulo}
-    hiddenColumnIds={ESCONDIDAS} showExport={!parcial&&(!podeAcompanhar||confirmada)}
-    exportObservacoes="Sinais do recorte atual e acompanhamentos em aberto de outros recortes. O recorte de cada linha é declarado. Não somar impactos de naturezas distintas. Ausência de sinal não confirma resolução."
+   <ReportTable data={filtradas} columns={colunasVisao} caption="Carteira de oportunidades" label="oportunidades" preferenceId={consolidado?"oportunidades-carteira-consolidada":"oportunidades-carteira"} rowKey={l=>l.chave} stickyFirst listaDisponivel detalhePrimeiraColuna detalheEm="drawer" tituloDetalhe={l=>l.titulo}
+    hiddenColumnIds={ESCONDIDAS} showExport={!parcial&&(!(podeAcompanhar||consolidado)||confirmada)}
+    exportObservacoes={consolidado?"Sinais comerciais consolidados e ações abertas das empresas selecionadas, sem vínculo automático. Recorte e empresa de cada linha identificados. Não somar impactos distintos.":"Sinais do recorte atual e acompanhamentos em aberto de outros recortes. O recorte de cada linha é declarado. Não somar impactos de naturezas distintas. Ausência de sinal não confirma resolução."}
     renderDetalhe={l=><div className="min-w-0 space-y-3">
       <p className="text-xs text-muted-foreground">{recorte(l)} · {ROTULOS_ORIGEM[l.origem]}</p>
       {l.alerta?<><p className="text-sm">{l.alerta.detalhe}</p>{impacto(l)!==null&&<p className="num text-sm font-medium">{tipoImpacto(l)}: {formatarMoeda(impacto(l)!)}</p>}
@@ -94,7 +102,8 @@ export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponive
       </>:<p className="text-xs text-muted-foreground">Não há evidência atual associada a este registro. A ausência de um sinal não confirma resolução; o acompanhamento mantém seu recorte original.</p>}
       {l.registro&&estadoPrazoCarteira(l,hoje)==="vencido"&&<p role="status" className="text-sm font-medium text-negativo">Prazo vencido: {data(l.registro.prazo!)}</p>}
       {l.origem==="atual"&&linhas.some(o=>o.origem==="outro-recorte"&&o.sinal===l.sinal)&&<p className="text-xs text-atencao">Há acompanhamento aberto deste sinal em outro recorte. Os registros permanecem separados.</p>}
-      {confirmada&&!atualizando&&!comparando&&pendentes===0&&permissaoOportunidade(l.sinal)&&<EditorAcompanhamento key={JSON.stringify([l.chave,l.registro?.versao??0])} sinal={l.sinal} escopo={l.escopo} registro={l.registro} publicar={r=>acompanhamento.publicar(r,l.escopo)} recarregar={acompanhamento.recarregar}/>}
+      {consolidado&&l.origem==="carteira-consolidada"&&<Link prefetch={false} className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline" href={"/oportunidades?"+new URLSearchParams({empresa:l.escopo.empresaId,periodoInicial:l.escopo.periodo.inicial,periodoFinal:l.escopo.periodo.final,...(l.escopo.anterior?{comparacao:"personalizado",comparacaoInicial:l.escopo.anterior.inicial,comparacaoFinal:l.escopo.anterior.final}:{})})}>Abrir carteira de {l.empresaNome}</Link>}
+      {podeAcompanhar&&confirmada&&!atualizando&&!comparando&&pendentes===0&&permissaoOportunidade(l.sinal)&&<EditorAcompanhamento key={JSON.stringify([l.chave,l.registro?.versao??0])} sinal={l.sinal} escopo={l.escopo} registro={l.registro} publicar={r=>acompanhamento.publicar(r,l.escopo)} recarregar={acompanhamento.recarregar}/>}
      </div>}/>
   </ReportContext.Provider>
  </section>;

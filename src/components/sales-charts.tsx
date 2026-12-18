@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
-import type { PontoFaturamento, ProdutoRankeado } from "@/lib/vendas";
+import type { ProdutoRankeado } from "@/lib/vendas";
 import {
   formatarMoeda,
   formatarNumero,
@@ -11,6 +11,7 @@ import {
   formatarK,
   formatarDataVisual,
 } from "@/lib/formatters";
+import type { PontoEvolucaoDashboard } from "@/lib/dashboard-series";
 import { ChartDataTable } from "@/components/analytics/chart-data-table";
 import { formatarValorGrafico } from "@/lib/chart-format";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +35,7 @@ export function GraficoFaturamento({
   rotuloMetrica,
   temComparacao = false,
 }: {
-  dados: PontoFaturamento[];
+  dados: PontoEvolucaoDashboard[];
   formato?: FormatoDoGrafico;
   rotuloMetrica?: string;
   temComparacao?: boolean;
@@ -43,7 +44,7 @@ export function GraficoFaturamento({
   type PontoInterativo = {
     x: number;
     y: number;
-    item: PontoFaturamento;
+    item: PontoEvolucaoDashboard;
     indice: number;
   };
   const selecionar = (p: PontoInterativo | null) => setPontoSelecionado(p?.item.data ?? null);
@@ -52,8 +53,8 @@ export function GraficoFaturamento({
     if (!dados.length)
       return { pontosArray: [], pontosAnterioresArray: [], yLabels: [], zeroY: 88 };
 
-    const values = dados.flatMap((item) => temComparacao && item.totalAnterior !== undefined
-      ? [item.total, item.totalAnterior] : [item.total]);
+    const values = dados.flatMap((item) => temComparacao
+      ? [item.total, item.totalAnterior] : [item.total]).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
     const min = Math.min(0, ...values);
     const max = Math.max(0, ...values);
     const step = Math.max(1, Math.ceil((max - min) / 4));
@@ -64,21 +65,23 @@ export function GraficoFaturamento({
 
     const pontosArray = dados.map((item, indice) => {
       const x = dados.length === 1 ? 50 : (indice / (dados.length - 1)) * 100;
-      const y = toY(item.total);
+      const y = item.total===null||!Number.isFinite(item.total)?null:toY(item.total);
       return { x, y, item, indice };
     });
 
     const pontosAnterioresArray = dados.map((item, indice) => {
       const x = dados.length === 1 ? 50 : (indice / (dados.length - 1)) * 100;
       const totalAnt = item.totalAnterior;
-      const y = totalAnt === undefined ? null : toY(totalAnt);
+      const y = typeof totalAnt!=="number"||!Number.isFinite(totalAnt)?null:toY(totalAnt);
       return { x, y, total: totalAnt };
     });
 
     return { pontosArray, pontosAnterioresArray, yLabels: labels, zeroY: toY(0) };
   }, [dados, temComparacao]);
 
-  const pontoHover = pontosArray.find(p => p.item.data === pontoSelecionado) ?? null;
+  const temDatasAnteriores=temComparacao&&dados.some(p=>p.dataAnterior!==undefined);
+  const interativos=pontosArray.filter((p):p is PontoInterativo=>p.y!==null);
+  const pontoHover = interativos.find(p => p.item.data === pontoSelecionado) ?? null;
   const smoothCurrentPath = useMemo(
     () => generateLinearPath(pontosArray),
     [pontosArray],
@@ -90,7 +93,7 @@ export function GraficoFaturamento({
   );
 
   const smoothAreaCurrent = useMemo(() => {
-    if (pontosArray.length <= 1) return "";
+    if (pontosArray.length <= 1 || pontosArray.some(p=>p.y===null)) return "";
     return `${smoothCurrentPath} L 100,${zeroY} L 0,${zeroY} Z`;
   }, [smoothCurrentPath, pontosArray, zeroY]);
 
@@ -196,15 +199,15 @@ export function GraficoFaturamento({
             )}
 
             {/* Marcadores de Nós Interativos (Bklit style) */}
-            {pontosArray.map((p, idx) => {
-              const isHovered = pontoHover?.indice === idx;
+            {interativos.map((p) => {
+              const isHovered = pontoHover?.indice === p.indice;
               return (
                 <g
-                  key={idx}
+                  key={p.item.data}
                   className="cursor-pointer"
                   role="button"
                   tabIndex={0}
-                  aria-label={`${formatarDataVisual(p.item.data)}: ${formato === "moeda" ? formatarMoeda(p.item.total) : formatarNumero(p.item.total, 0)}${temComparacao ? `; período anterior: ${p.item.totalAnterior === undefined ? "indisponível" : formato === "moeda" ? formatarMoeda(p.item.totalAnterior) : formatarNumero(p.item.totalAnterior, 0)}` : ""}`}
+                  aria-label={`${formatarDataVisual(p.item.data)}: ${formatarValorGrafico(p.item.total,formato)}${temComparacao ? `; período anterior${p.item.dataAnterior?" "+formatarDataVisual(p.item.dataAnterior):""}: ${formatarValorGrafico(p.item.totalAnterior,formato)}` : ""}`}
                   onFocus={() => selecionar(p)}
                   onBlur={() => selecionar(null)}
                   onClick={() => selecionar(p)}
@@ -268,19 +271,15 @@ export function GraficoFaturamento({
               <div className="mt-1.5 flex items-center justify-between gap-3">
                 <span className="text-[length:var(--texto-xs)] font-medium text-muted-foreground">Atual:</span>
                 <span className="font-mono font-extrabold text-primary text-xs">
-                  {formato === "moeda"
-                    ? formatarMoeda(pontoHover.item.total)
-                    : formatarNumero(pontoHover.item.total, 0)}
+                  {formatarValorGrafico(pontoHover.item.total,formato)}
                 </span>
               </div>
 
-              {temComparacao && pontoHover.item.totalAnterior !== undefined && (
+              {temComparacao && (
                 <div className="mt-1 flex items-center justify-between gap-3 border-t border-border/40 pt-1 text-[length:var(--texto-xs)]">
-                  <span className="text-muted-foreground">Anterior:</span>
+                  <span className="text-muted-foreground">Anterior{pontoHover.item.dataAnterior?" "+formatarDataVisual(pontoHover.item.dataAnterior):""}:</span>
                   <span className="font-mono font-semibold text-muted-foreground">
-                    {formato === "moeda"
-                      ? formatarMoeda(pontoHover.item.totalAnterior)
-                      : formatarNumero(pontoHover.item.totalAnterior, 0)}
+                    {formatarValorGrafico(pontoHover.item.totalAnterior,formato)}
                   </span>
                 </div>
               )}
@@ -289,7 +288,8 @@ export function GraficoFaturamento({
         </div>
       </div>
 
-      <ChartDataTable titulo={rotuloMetrica ?? "Evolução de vendas"} colunas={temComparacao ? ["Data","Atual","Anterior"] : ["Data","Atual"]} linhas={dados.map(item=>({id:item.data,cells:[formatarDataVisual(item.data),formatarValorGrafico(item.total,formato),...(temComparacao?[formatarValorGrafico(item.totalAnterior,formato)]:[])]}))}/>
+      {dados.some(p=>p.total===null||temComparacao&&p.totalAnterior===null)&&<p className="text-xs text-muted-foreground">Lacunas indicam dias sem base para calcular a métrica, não valor zero.</p>}
+      <ChartDataTable titulo={rotuloMetrica ?? "Evolução de vendas"} colunas={temComparacao ? temDatasAnteriores?["Data atual","Atual","Data anterior","Anterior"]:["Data","Atual","Anterior"] : ["Data","Atual"]} linhas={dados.map(item=>({id:item.data,cells:[formatarDataVisual(item.data),formatarValorGrafico(item.total,formato),...(temDatasAnteriores?[item.dataAnterior?formatarDataVisual(item.dataAnterior):"—"]:[]),...(temComparacao?[formatarValorGrafico(item.totalAnterior,formato)]:[])]}))}/>
       {/* X Axis Ticks */}
       <div className="flex justify-between gap-1 pl-12 pr-1 text-[length:var(--texto-2xs)] sm:pl-16 sm:text-xs num text-muted-foreground">
         {dateTicks.map((tick) => (

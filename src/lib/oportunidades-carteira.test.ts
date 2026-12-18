@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chaveRecorteOportunidade, interpretarRecorteOportunidade, permissaoOportunidade, type RegistroOportunidade, type RegistroOportunidadeAnterior } from "./oportunidades-acompanhamento";
-import { montarCarteiraOportunidades, filtrarCarteiraOportunidades, FILTROS_CARTEIRA_PADRAO, estadoCarteira, estadoPrazoCarteira, chaveResponsavelCarteira } from "./oportunidades-carteira";
+import { montarCarteiraOportunidades, montarCarteiraConsolidada, filtrarCarteiraOportunidades, FILTROS_CARTEIRA_PADRAO, estadoCarteira, estadoPrazoCarteira, chaveResponsavelCarteira } from "./oportunidades-carteira";
 import type { Alerta360 } from "./visao-360-export";
 
 const escopo={empresaId:"a",periodo:{inicial:"2026-12-01",final:"2026-12-17"},anterior:{inicial:"2026-11-01",final:"2026-11-17"}};
@@ -36,6 +36,15 @@ describe("Carteira de oportunidades",()=>{
   expect(estadoPrazoCarteira(linhas[1],"2026-12-20")).toBe("hoje");
   expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,prazo:"vencido",responsavel:chaveResponsavelCarteira(linhas[1])},"2026-12-21")).toEqual([linhas[1]]);
   expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,prazo:"vencido"},"2026-12-20")).toEqual([]);
+ });
+ it("mantém o sinal agregado separado de ações de empresas distintas",()=>{
+  const linhas=montarCarteiraConsolidada([alerta],[{...anterior,empresaId:"a",empresaNome:"Empresa A"},{...anterior,empresaId:"b",empresaNome:"Empresa B"}],{...escopo,empresaId:"todas"},"Consolidado");
+  expect(linhas).toHaveLength(3);
+  expect(linhas[0].registro).toBeUndefined();
+  expect(linhas[0].acompanhamentoConhecido).toBe(false);
+  expect(linhas.slice(1).map(l=>l.empresaNome)).toEqual(["Empresa A","Empresa B"]);
+  expect(new Set(linhas.map(l=>l.chave)).size).toBe(3);
+  expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,busca:"Empresa B"})).toEqual([linhas[2]]);
  });
  it("não apresenta ação como não registrada antes de confirmar acompanhamento",()=>{
   expect(estadoCarteira(montarCarteiraOportunidades([alerta],[],[],escopo,false)[0])).toBe("indisponivel");

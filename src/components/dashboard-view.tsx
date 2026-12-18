@@ -23,7 +23,6 @@ import {
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import {
   agregarMetricasDiarias,
-  compararMetricasDiarias,
   type MetricaDeVendas,
   consolidarProdutosVenda,
   rankearProdutosConsolidados,
@@ -33,6 +32,7 @@ import {
   calcularDestaques,
   formatarDataInputParaBR,
 } from "@/lib/vendas";
+import { serieEvolucaoDashboard } from "@/lib/dashboard-series";
 import { buscarVendasApi } from "@/lib/vendas-client";
 import { FileShareDialog } from "@/components/file-share-dialog";
 import { exportarPdfDashboard, exportarPdfAnalitico } from "@/lib/pdf-export";
@@ -252,7 +252,7 @@ export function DashboardView({
     [vendasAnteriores, comparacaoDisponivel],
   );
   const serieDaMetrica = useMemo(
-    () => compararMetricasDiarias(
+    () => serieEvolucaoDashboard(
       metricasDiarias, metricasDiariasAnteriores, metrica,
       periodoConsultado, comparacaoDisponivel ? periodoAnterior : undefined,
     ),
@@ -583,7 +583,7 @@ export function DashboardView({
 
       {central ? <>
         {!loading&&!erro&&<Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360} somenteSinais/>}
-        {loading?<Skeleton className="h-32"/>:!erro&&<OportunidadesView key={JSON.stringify([empresaId,periodoConsultado,modoConsultado,periodoAnterior])} alertas={alertas360} escopo={escopoOportunidades} contexto={{empresaNome:nomeEmpresa,cnpj:empresaAtual?.cnpj,quantidadeEmpresas,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined,modoComparacao:comparacaoDisponivel?rotuloModoComparacao(modoConsultado):undefined}} pendentes={pendentes360} indisponiveis={indisponiveis360} revisao={revisao360} comparando={comparando} atualizando={revalidando||!!falhaAtualizacao} podeAcompanhar={Boolean(dominiosEsperados||acessos360.relatorios)&&!!empresaId&&empresaId!=="todas"&&!empresaId.includes(",")} temDominios={Boolean(dominiosEsperados||acessos360.relatorios)}/>}
+        {loading?<Skeleton className="h-32"/>:!erro&&<OportunidadesView key={JSON.stringify([empresaId,periodoConsultado,modoConsultado,periodoAnterior])} alertas={alertas360} escopo={escopoOportunidades} contexto={{empresaNome:nomeEmpresa,cnpj:empresaAtual?.cnpj,quantidadeEmpresas,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined,modoComparacao:comparacaoDisponivel?rotuloModoComparacao(modoConsultado):undefined}} pendentes={pendentes360} indisponiveis={indisponiveis360} empresasConsolidadas={empresaId==="todas"?empresas.map(e=>e.id):empresaId.includes(",")?empresaId.split(",").filter(id=>empresas.some(e=>e.id===id)):[]} revisao={revisao360} comparando={comparando} atualizando={revalidando||!!falhaAtualizacao} podeAcompanhar={Boolean(dominiosEsperados||acessos360.relatorios)&&!!empresaId&&empresaId!=="todas"&&!empresaId.includes(",")} temDominios={Boolean(dominiosEsperados||acessos360.relatorios)}/>}
       </> : <>
             {/* Linha de KPIs Executivos */}
       {!erro && (loading || vendas.length > 0) && <section

@@ -5,7 +5,8 @@ import {
   type EscopoOportunidade, type RegistroOportunidade, type RegistroOportunidadeAnterior,
 } from "./oportunidades-acompanhamento";
 export type LinhaOportunidade={
-  chave:string; sinal:string; titulo:string; dominio:string; origem:"atual"|"sem-sinal"|"outro-recorte";
+  chave:string; sinal:string; titulo:string; dominio:string; origem:"atual"|"sem-sinal"|"outro-recorte"|"carteira-consolidada";
+  empresaNome?:string;
   alerta?:Alerta360; registro?:RegistroOportunidade; escopo:EscopoOportunidade; acompanhamentoConhecido:boolean;
 };
 export function montarCarteiraOportunidades(alertas:readonly Alerta360[], registros:readonly RegistroOportunidade[], anteriores:readonly RegistroOportunidadeAnterior[], escopo:EscopoOportunidade, acompanhamentoConhecido=true):LinhaOportunidade[]{
@@ -26,11 +27,24 @@ export function montarCarteiraOportunidades(alertas:readonly Alerta360[], regist
  }
  return linhas;
 }
-export const ROTULOS_ORIGEM = {"atual":"Sinal atual","sem-sinal":"Sem sinal atual","outro-recorte":"Outro recorte"} as const;
+export type RegistroCarteiraConsolidada=RegistroOportunidadeAnterior&{empresaId:string;empresaNome:string};
+export function montarCarteiraConsolidada(alertas:readonly Alerta360[],registros:readonly RegistroCarteiraConsolidada[],escopo:EscopoOportunidade,nomeConsolidado:string):LinhaOportunidade[]{
+ const sinais=montarCarteiraOportunidades(alertas,[],[],escopo,false).map(l=>({...l,empresaNome:nomeConsolidado}));
+ const vistos=new Set<string>();
+ const abertas=registros.flatMap((r):LinhaOportunidade[]=>{
+  if(r.estado==="resolvida")return [];
+  const chave=JSON.stringify([r.empresaId,r.recorte,r.sinal]);
+  if(vistos.has(chave))return [];
+  vistos.add(chave);
+  return [{chave,sinal:r.sinal,titulo:rotuloSinalOportunidade(r.sinal),dominio:dominioSinalOportunidade(r.sinal),origem:"carteira-consolidada",registro:r,escopo:{empresaId:r.empresaId,...r.janela},acompanhamentoConhecido:true,empresaNome:r.empresaNome}];
+ });
+ return [...sinais,...abertas];
+}
+export const ROTULOS_ORIGEM = {"atual":"Sinal atual","sem-sinal":"Sem sinal atual","outro-recorte":"Outro recorte","carteira-consolidada":"Acompanhamento individual"} as const;
 export function estadoCarteira(linha:LinhaOportunidade){return linha.registro?.estado??(linha.acompanhamentoConhecido?"nao-registrada":"indisponivel");}
 export function rotuloEstadoCarteira(linha:LinhaOportunidade){return linha.registro?ROTULOS_ESTADO_OPORTUNIDADE[linha.registro.estado]:linha.acompanhamentoConhecido?"Não registrada":"Indisponível";}
 export function rotuloPrioridade(linha:LinhaOportunidade){return linha.alerta?.prioridade==="alta"?"Alta":linha.alerta?.prioridade==="media"?"Média":linha.alerta?.prioridade==="baixa"?"Baixa":"Indisponível";}
-export type FiltrosCarteira={busca:string;dominio:string;prioridade:string;estado:string;origem:string;prazo:string;responsavel:string};
+export type FiltrosCarteira={busca:string;dominio:string;prioridade:string;estado:string;origem:string;prazo:string;responsavel:string;empresa:string};
 export function estadoPrazoCarteira(l:LinhaOportunidade,hoje:string){
  if(!l.acompanhamentoConhecido)return "indisponivel";
  if(!l.registro)return "nao-registrada";
@@ -44,7 +58,7 @@ export function chaveResponsavelCarteira(l:LinhaOportunidade){
  if(!l.registro)return "nao-registrada";
  return l.registro.responsavelId?"id:"+l.registro.responsavelId:"sem-responsavel";
 }
-export const FILTROS_CARTEIRA_PADRAO: FiltrosCarteira={busca:"",dominio:"todos",prioridade:"todas",estado:"todos",origem:"todas",prazo:"todos",responsavel:"todos"};
+export const FILTROS_CARTEIRA_PADRAO: FiltrosCarteira={busca:"",dominio:"todos",prioridade:"todas",estado:"todos",origem:"todas",prazo:"todos",responsavel:"todos",empresa:"todas"};
 export function filtrarCarteiraOportunidades(linhas:readonly LinhaOportunidade[], filtro:FiltrosCarteira,hoje=""){
  const corresponde=prepararPesquisa(filtro.busca);
  return linhas.filter(l=>
@@ -54,8 +68,9 @@ export function filtrarCarteiraOportunidades(linhas:readonly LinhaOportunidade[]
   (filtro.origem==="todas"||l.origem===filtro.origem)&&
   (filtro.prazo==="todos"||Boolean(hoje)&&estadoPrazoCarteira(l,hoje)===filtro.prazo)&&
   (filtro.responsavel==="todos"||chaveResponsavelCarteira(l)===filtro.responsavel)&&
+  (filtro.empresa==="todas"||"id:"+l.escopo.empresaId===filtro.empresa)&&
   corresponde([
-   {valor:l.titulo},{valor:l.sinal,tipo:"codigo"},{valor:l.dominio},{valor:l.alerta?.detalhe},{valor:l.alerta?.acao},
+   {valor:l.titulo},{valor:l.empresaNome},{valor:l.sinal,tipo:"codigo"},{valor:l.dominio},{valor:l.alerta?.detalhe},{valor:l.alerta?.acao},
    {valor:rotuloEstadoCarteira(l)},{valor:rotuloPrioridade(l)},{valor:ROTULOS_ORIGEM[l.origem]},
    {valor:l.registro?.responsavelNome},{valor:l.registro?.observacao},{valor:l.registro?.prazo},
    ...(l.alerta?.evidencias??[]).flatMap(e=>[{valor:e.rotulo},{valor:e.referencia},{valor:e.detalhe}]),

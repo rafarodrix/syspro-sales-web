@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ESTADOS_OPORTUNIDADE, permissaoOportunidade, chaveRecorteOportunidade, ROTULOS_ESTADO_OPORTUNIDADE, type RegistroOportunidade, type RegistroOportunidadeAnterior, type EscopoOportunidade, type EstadoOportunidade } from "@/lib/oportunidades-acompanhamento";
+import type { RegistroCarteiraConsolidada } from "@/lib/oportunidades-carteira";
 export type Registro=RegistroOportunidade;
 export type RegistroAnterior=RegistroOportunidadeAnterior;
 type Responsavel={id:string;nome:string};
@@ -37,6 +38,23 @@ export function useAcompanhamento(escopo?:EscopoAcompanhamento, incluirAnteriore
     : {...s,anteriores:s.anteriores.flatMap(r=>r.recorte===recorte&&r.sinal===registro.sinal?(registro.estado==="resolvida"?[]:[{...r,...registro}]):[r])});
  }
  return {pronto:!!chave&&snapshot.chave===chave&&snapshot.revisao===token&&!snapshot.erro,erro:snapshot.chave===chave&&snapshot.revisao===token?snapshot.erro:"",registros:snapshot.chave===chave?snapshot.registros:[],anteriores:snapshot.chave===chave?snapshot.anteriores:[],recarregar:()=>setRevisao(x=>x+1),publicar};
+}
+/** Consulta exclusivamente ações persistidas, nunca executa consultas do ERP por empresa. */
+export function useCarteiraConsolidada(empresas:readonly string[],revisaoExterna=0){
+ const chave=empresas.length?JSON.stringify([...empresas].sort()):"";
+ const [revisao,setRevisao]=useState(0);
+ const token=`${revisaoExterna}:${revisao}`;
+ const [snapshot,setSnapshot]=useState<{chave:string;token:string;registros:RegistroCarteiraConsolidada[];erro:string}>({chave:"",token:"",registros:[],erro:""});
+ useEffect(()=>{
+  if(!chave)return;
+  const c=new AbortController();
+  post({operacao:"listar-consolidado",empresasIds:JSON.parse(chave)},c.signal).then(d=>{
+    if(!c.signal.aborted)setSnapshot({chave,token,registros:d.registros,erro:""});
+  },e=>{if(!c.signal.aborted)setSnapshot({chave,token,registros:[],erro:e instanceof Error?e.message:"Carteira consolidada indisponível."});});
+  return()=>c.abort();
+ },[chave,token]);
+ const vigente=Boolean(chave)&&snapshot.chave===chave&&snapshot.token===token;
+ return {pronto:vigente&&!snapshot.erro,erro:vigente?snapshot.erro:"",registros:snapshot.chave===chave?snapshot.registros:[],recarregar:()=>setRevisao(r=>r+1)};
 }
 export function EditorAcompanhamento({sinal,escopo,registro,publicar,recarregar}:{sinal:string;escopo:EscopoAcompanhamento;registro?:Registro;publicar:(r:Registro)=>void;recarregar:()=>void}){
  const [estado,setEstado]=useState<EstadoOportunidade>(registro?.estado??"pendente");
