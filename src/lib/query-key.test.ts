@@ -98,14 +98,15 @@ describe("invalidação por escopo", () => {
   });
 });
 
-describe("consultas de domínios da Visão 360",()=>{
- it("compartilha a mesma identidade entre Dashboard e Oportunidades, isolando escopos e alvos",()=>{
+describe("bases de domínios compartilhadas com a Visão 360",()=>{
+ it("usa somente empresa, período e filtros efetivos, não o alvo de cobertura ou a tela",()=>{
   const periodo={inicial:"2026-12-01",final:"2026-12-17"};
-  const chave=reportQueryKeys.visao360("a",periodo,"compras",30);
-  expect(chave).toEqual(reportQueryKeys.visao360("a",periodo,"compras",30));
-  expect(chave).not.toEqual(reportQueryKeys.visao360("b",periodo,"compras",30));
-  expect(chave).not.toEqual(reportQueryKeys.visao360("a",periodo,"entregas",30));
-  expect(chave).not.toEqual(reportQueryKeys.visao360("a",periodo,"compras",45));
-  expect(chave).not.toEqual(reportQueryKeys.visao360("a",{...periodo,final:"2026-12-18"},"compras",30));
+  const chave=reportQueryKeys.compras("a",periodo);
+  expect(chave).toEqual(["compras","a","2026-12-01","2026-12-17"]);
+  expect(chave).not.toEqual(reportQueryKeys.compras("b",periodo));
+  expect(chave).not.toEqual(reportQueryKeys.compras("a",{...periodo,final:"2026-12-18"}));
+  expect(reportQueryKeys.estoque("a",periodo,"REF")).not.toEqual(reportQueryKeys.estoque("a",periodo,"OUTRO"));
+  expect(reportQueryKeys.titulos("a",periodo,"pagar","aberto")).not.toEqual(reportQueryKeys.titulos("a",periodo,"receber","aberto"));
+  expect(reportQueryKeys.titulos("a",periodo,"pagar","aberto")).not.toEqual(reportQueryKeys.titulos("a",periodo,"pagar","pagos"));
  });
 });

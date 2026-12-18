@@ -29,6 +29,7 @@ export async function obterDadosComerciaisComKardex({
   dtInicial,
   dtFinal,
   forcarAtualizacao = false,
+  forcarVendas = forcarAtualizacao,
   consultarSaldoAtual = true,
   signal,
 }: {
@@ -37,6 +38,8 @@ export async function obterDadosComerciaisComKardex({
   dtInicial: string;
   dtFinal: string;
   forcarAtualizacao?: boolean;
+  /** A atualização do Dashboard já passou pela fonte de vendas; reaproveitar cache válido. */
+  forcarVendas?: boolean;
   /** Compras precisa do saldo atual; margens consulta somente EDVs do período. */
   consultarSaldoAtual?: boolean;
   signal?: AbortSignal;
@@ -65,7 +68,7 @@ export async function obterDadosComerciaisComKardex({
       empresaSelecionadaId: empresa.id,
       dtInicial: janela.inicial,
       dtFinal: janela.final,
-      forcarAtualizacao,
+      forcarAtualizacao: forcarVendas,
       signal,
       enforceRateLimit: false,
     }),

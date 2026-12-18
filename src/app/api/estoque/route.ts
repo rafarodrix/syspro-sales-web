@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     if (error instanceof EstoqueQueryError) return NextResponse.json({ error: error.message }, { status: error.status });
-    if (error instanceof SysproApiError) return NextResponse.json({ error: error.message }, { status: error.status ?? 502 });
+    if (error instanceof SysproApiError) return NextResponse.json({ error: error.message }, { status: error.status === 401 || error.status === 403 ? 502 : error.status ?? 502 });
     console.error("[api/estoque] Erro ao consultar Kardex:", error);
     return NextResponse.json({ error: "Erro ao consultar movimentações de estoque." }, { status: 502 });
   }

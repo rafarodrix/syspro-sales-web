@@ -90,7 +90,7 @@ export async function obterMovimentosEstoque({
       empresa.empresaCodigo,
       inicioHoras,
       fimHoras,
-      signal,
+      consultaSignal,
     );
     if (horas.size) ordenados = ordenarMovimentosPorHora(base, horas);
   } catch {

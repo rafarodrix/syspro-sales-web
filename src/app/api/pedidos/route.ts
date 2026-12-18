@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     );
   } catch (error) {
     if (error instanceof SysproApiError) {
-      return NextResponse.json({ error: error.message, rotaNaoLiberada: error.status === 404 }, { status: error.status ?? 502 });
+      return NextResponse.json({ error: error.message, rotaNaoLiberada: error.status === 404 }, { status: error.status === 401 || error.status === 403 ? 502 : error.status ?? 502 });
     }
     console.error("[api/pedidos] Erro ao consultar pedidos:", error);
     return NextResponse.json({ error: "Não foi possível consultar os pedidos." }, { status: 502 });

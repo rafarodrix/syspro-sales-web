@@ -334,7 +334,7 @@ function DashboardViewContent({
       setLoading(false);
       setRevalidando(false);
       setPeriodoConsultado(periodoDaConsulta);
-      setRevisao360(v=>v+1);
+      setRevisao360(v=>mesmoRecorte?v+1:0);
       setPeriodoAnterior(ant);
       setModoConsultado(modoComparacao);
 

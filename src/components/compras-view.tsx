@@ -1,5 +1,7 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { buscarComprasApi, mesmoPeriodo } from "@/lib/relatorios-client";
 import { prepararPesquisa } from "@/lib/global-search";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -99,6 +101,7 @@ export function ComprasView({
   
   grupoEstoquePadrao?: string;
 }) {
+  const queryClient = useQueryClient();
   const [periodo, setPeriodo] = useState<Periodo>(() => periodoInicial360 ?? periodoUltimos90Dias());
   const [periodoConsultado, setPeriodoConsultado] = useState<Periodo | null>(null);
   const [relatorio, setRelatorio] = useState<RelatorioCompras>(RELATORIO_VAZIO);
@@ -147,25 +150,8 @@ export function ComprasView({
     setLoading(true);
     setErro(null);
     try {
-      const resposta = await fetch("/api/relatorios/compras", {
-        method: "POST",
-        signal: controller.signal,
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          empresaId,
-          dtInicial: proximoPeriodo.inicial,
-          dtFinal: proximoPeriodo.final,
-          forcarAtualizacao: true,
-        }),
-      });
-      const dados = (await resposta.json().catch(() => ({}))) as RelatorioCompras & {
-        error?: string;
-      };
+      const dados = await buscarComprasApi(empresaId, proximoPeriodo, {queryClient, signal:controller.signal, forcarAtualizacao:mesmoPeriodo(periodoConsultado,proximoPeriodo)});
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
-      if (!resposta.ok) throw new Error(dados.error || "Erro ao gerar o relatório.");
-
-      if (!Array.isArray(dados.itens) || !dados.resumo || !Number.isFinite(dados.resumo.totalProdutos)) throw new Error("Resposta inválida da análise de compras.");
       setRelatorio(dados);
       setPeriodoConsultado({ ...proximoPeriodo });
       salvarPeriodoCookie(proximoPeriodo);

@@ -1,15 +1,11 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { reportQueryKeys, reportQueryPolicy } from "@/lib/query-key";
-import { aguardarConsulta, invalidarConsulta } from "@/lib/consulta-compartilhada";
+import { buscarPedidosApi, ErroRelatorioApi, mesmoPeriodo } from "@/lib/relatorios-client";
 import { toast } from "sonner";
 import { erroPeriodo } from "@/lib/periodo";
 import { periodoUltimos7Dias, salvarPeriodoCookie, type Periodo } from "@/components/date-range-filter";
 import { montarLinhasPedido, type PedidoSyspro } from "@/lib/pedidos";
-class ErroConsultaPedidos extends Error {
-  constructor(message: string, readonly rotaNaoLiberada = false) { super(message); }
-}
 function dataLocalIso(data = new Date()) {
   return `${data.getFullYear()}-${String(data.getMonth()+1).padStart(2,"0")}-${String(data.getDate()).padStart(2,"0")}`;
 }
@@ -32,6 +28,7 @@ export function useConsultaPedidos(empresaId:string, visao:"separacao"|"entregas
   },[visao]);
   const consultaAtiva = useRef<AbortController | null>(null);
   const periodoInicial = useRef(periodo);
+  const ultimoRecorte = useRef<Periodo | null>(null);
 
   const executarConsulta = useCallback(async (proximoPeriodo: Periodo, silenciosa = false) => {
     if (!empresaId) {
@@ -47,49 +44,18 @@ export function useConsultaPedidos(empresaId:string, visao:"separacao"|"entregas
     setErro(null);
     setRotaNaoLiberada(false);
     try {
-      const queryKey = reportQueryKeys.pedidos(empresaId, visao, proximoPeriodo);
-      if (!silenciosa) {
-        await invalidarConsulta(queryClient, queryKey, controller.signal);
-      }
-      controller.signal.throwIfAborted();
-      const voo = queryClient.fetchQuery({
-        queryKey,
-        ...reportQueryPolicy(0),
-        queryFn: async ({ signal }) => {
-      const resposta = await fetch(`/api/pedidos?visao=${visao}`, {
-        method: "POST",
-        signal,
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          empresaId,
-          dtInicial: proximoPeriodo.inicial,
-          dtFinal: proximoPeriodo.final,
-          forcarAtualizacao: !silenciosa,
-        }),
-      });
-      const dados = (await resposta.json().catch(() => ({}))) as {
-        pedidos?: PedidoSyspro[];
-        error?: string;
-        rotaNaoLiberada?: boolean;
-      };
-      if (!resposta.ok) {
-        throw new ErroConsultaPedidos(dados.error || "Erro ao consultar os pedidos.", Boolean(dados.rotaNaoLiberada));
-      }
-      if (!Array.isArray(dados.pedidos)) throw new Error("Resposta inválida dos pedidos.");
-      return dados.pedidos;
-        },
-      });
-      const resultado = await aguardarConsulta(voo, controller.signal);
+      const resultado = await buscarPedidosApi(empresaId,proximoPeriodo,visao,{queryClient,signal:controller.signal,forcarAtualizacao:!silenciosa && mesmoPeriodo(ultimoRecorte.current,proximoPeriodo)});
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setPedidos(resultado);
       setPeriodoConsultado({ ...proximoPeriodo });
+      ultimoRecorte.current = {...proximoPeriodo};
       setAgora(new Date());
       salvarPeriodoCookie(proximoPeriodo);
     } catch (causa) {
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
-      setRotaNaoLiberada(causa instanceof ErroConsultaPedidos && causa.rotaNaoLiberada);
+      setRotaNaoLiberada(causa instanceof ErroRelatorioApi && causa.rotaNaoLiberada);
       setPeriodoConsultado(null);
+      ultimoRecorte.current = null;
       const mensagem = causa instanceof Error ? causa.message : "Erro ao consultar os pedidos.";
       setErro(mensagem);
       setPedidos([]);

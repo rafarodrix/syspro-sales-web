@@ -92,7 +92,7 @@ test("Compras: mantém os resultados até consultar o período alterado", async 
     await expect(filtros).toBeVisible();
     await expect(tabela.locator("tbody > tr")).toHaveCount(25);
     expect(consultas).toEqual([
-      { empresaId, dtInicial: "2025-01-01", dtFinal: "2025-01-31", forcarAtualizacao: true },
+      { empresaId, dtInicial: "2025-01-01", dtFinal: "2025-01-31", forcarAtualizacao: false },
     ]);
 
     await tamanho.selectOption("50");
@@ -118,4 +118,42 @@ test("Compras: mantém os resultados até consultar o período alterado", async 
   } finally {
     fixture("delete");
   }
+});
+
+test("Dashboard e Compras compartilham a base do período e só a atualização explícita força outra consulta",async({page},testInfo)=>{
+  test.setTimeout(120_000);
+  if(process.env.DATABASE_URL!=="file:./e2e.db")throw Error("Banco E2E isolado obrigatório");
+  const fixture=(operation:string)=>execFileSync(process.execPath,["--import","tsx","scripts/e2e-empresa.ts",operation],{encoding:"utf8"}).trim();
+  const empresaId=fixture("create-dashboard");
+  try{
+    await page.setViewportSize({width:1440,height:960});
+    const consultas: {empresaId:string;dtInicial:string;dtFinal:string;forcarAtualizacao:boolean}[]=[];
+    await page.route("**/api/relatorios/compras",route=>{
+      consultas.push(route.request().postDataJSON());
+      return route.fulfill({json:relatorio});
+    });
+    await page.route("**/api/vendas",route=>{
+      const {dtInicial}=route.request().postDataJSON();
+      const [ano,mes]=dtInicial.split("-");
+      return route.fulfill({json:{vendas:[{empresa_codigo:"99998",empresa_id:empresaId,empresa_nome:"Fixture E2E Dashboard",nf_numero:"1",cliente_nome:"Cliente",cliente_cidade:"Cidade",cliente_uf:"MG",produto_id:"1",produto_descricao:"Produto QA",produto_departamento:"Departamento",produto_un:"UN",produto_qtde:1,produto_vlr_item:100,produto_vlr_total_item:100,produto_vlr_icms_stb:0,produto_vlr_desconto:0,produto_vlr_frete:0,produto_vlr_custo_reposicao:60,vendedor_nome:"Vendedor",nf_dt_emissao:"01/"+mes+"/"+ano,nf_modelo:"55",nf_forma_pagto:"PIX"}]}});
+    });
+    await page.route(url=>url.pathname==="/api/pedidos"||url.pathname==="/api/financeiro/titulos",route=>route.fulfill({status:503,json:{error:"Domínio indisponível na fixture"}}));
+    const inicio=performance.now();
+    await page.goto("/dashboard?empresa="+encodeURIComponent(empresaId)+"&periodoInicial=2026-12-01&periodoFinal=2026-12-17");
+    const painel=page.getByRole("heading",{name:"Estoque e compras",exact:true}).locator("../..");
+    await expect(painel.getByText("Estoque a custo de reposição",{exact:true})).toBeVisible();
+    expect(consultas).toHaveLength(1);
+    expect(consultas[0].forcarAtualizacao).toBe(false);
+    const cargaInicialMs=Math.round(performance.now()-inicio);
+    const navegacao=performance.now();
+    await painel.getByRole("link",{name:"Ver relatório",exact:true}).click();
+    const consultar=page.getByRole("button",{name:"Consultar",exact:true});
+    await consultar.click();
+    await expect(page.getByRole("region",{name:"Produtos para análise de compra",exact:true})).toBeVisible();
+    expect(consultas).toHaveLength(1);
+    await testInfo.attach("consultas-compartilhadas-compras",{body:JSON.stringify({cargaInicialMs,navegacaoCacheMs:Math.round(performance.now()-navegacao),requestsAbertura:1,requestsAdicionais:0}),contentType:"application/json"});
+    await consultar.click();
+    await expect.poll(()=>consultas.length).toBe(2);
+    expect(consultas[1]).toMatchObject({empresaId,dtInicial:"2026-12-01",dtFinal:"2026-12-17",forcarAtualizacao:true});
+  }finally{fixture("delete-dashboard");}
 });

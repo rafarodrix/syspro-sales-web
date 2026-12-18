@@ -1,5 +1,7 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { buscarEstoqueApi, mesmoPeriodo } from "@/lib/relatorios-client";
 import { prepararPesquisa } from "@/lib/global-search";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -21,17 +23,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { prepararArquivoCsv } from "@/lib/exportar-csv";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
 import type { CategoriaKardex, MovimentoKardexPublico } from "@/lib/kardex";
-import { dataInputParaSyspro } from "@/lib/vendas";
 
 interface EmpresaOption {
   id: string;
   cnpj: string;
   razaoSocial: string;
   grupoEstoquePadrao: string;
-}
-
-interface RespostaEstoque {
-  movimentos: MovimentoKardexPublico[];
 }
 
 const rotulosCategoria: Record<CategoriaKardex, string> = {
@@ -133,6 +130,7 @@ const colunasMovimento: ReportColumn<MovimentoKardexPublico>[] = [
 ];
 
 export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOption[]; empresaInicial?: string }) {
+  const queryClient = useQueryClient();
   const empresaId = empresaInicial && empresas.some(empresa => empresa.id === empresaInicial) ? empresaInicial : (empresas[0]?.id ?? "");
   const empresaAtual = empresas.find((empresa) => empresa.id === empresaId);
   const grupoPadrao = empresaAtual?.grupoEstoquePadrao?.trim().toUpperCase() || "GERAL";
@@ -170,24 +168,8 @@ export function EstoqueView({ empresas, empresaInicial }: { empresas: EmpresaOpt
     setLoading(true);
     setErro(null);
     try {
-      const resposta = await fetch("/api/estoque", {
-        method: "POST",
-        signal: controller.signal,
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          empresaId,
-          codigoAuxiliar: codigo,
-          dtInicial: dataInputParaSyspro(periodoConsulta.inicial),
-          dtFinal: dataInputParaSyspro(periodoConsulta.final),
-          forcarAtualizacao: true,
-        }),
-      });
-      const dados = await resposta.json().catch(() => ({})) as Partial<RespostaEstoque> & { error?: string };
-      if (!resposta.ok) throw new Error(dados.error || "Erro ao consultar o estoque.");
+      const recebidos = await buscarEstoqueApi(empresaId, periodoConsulta, codigo, {queryClient, signal:controller.signal, forcarAtualizacao:mesmoPeriodo(periodoConsultado,periodoConsulta) && codigoConsultado===codigo});
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
-      if (!Array.isArray(dados.movimentos)) throw new Error("Resposta inválida do Kardex.");
-      const recebidos = dados.movimentos;
       setPeriodoConsultado({...periodoConsulta});
       setMovimentos(recebidos);
       setCodigoConsultado(codigo);

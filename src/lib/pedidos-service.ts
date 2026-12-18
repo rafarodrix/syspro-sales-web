@@ -138,5 +138,5 @@ export async function obterPedidos({
   };
   if (!empresa.id) return buscar(signal);
   const chave = chaveConsultaSyspro({ id: empresa.id, empresaCodigo: empresa.empresaCodigo ?? "", sysproBaseUrl: config.baseUrl, sysproUseIis: config.useIis, sysproToken: config.token }, inicio, fim);
-  return cachePedidos.consultar(chave, () => buscar(), { generation: cachePedidos.generation, signal, forcar: forcarAtualizacao });
+  return cachePedidos.consultar(chave, buscar, { generation: cachePedidos.generation, signal, forcar: forcarAtualizacao });
 }

@@ -53,6 +53,18 @@ describe("cache canônico do servidor", () => {
     await expect(cache.consultar("a", nova, { generation: 0 })).resolves.toEqual([2]);
     expect(nova).toHaveBeenCalledOnce();
   });
+  it("deduplica duas atualizações forçadas concorrentes da mesma chave", async () => {
+    const cache = criar();
+    let resolver!: (v: number[]) => void;
+    const buscar = vi.fn(() => new Promise<number[]>(r=>{resolver=r;}));
+    const a=cache.consultar("a",buscar,{generation:0,forcar:true});
+    const b=cache.consultar("a",buscar,{generation:0,forcar:true});
+    const c=cache.consultar("a",buscar,{generation:0});
+    await Promise.resolve();
+    resolver([8]);
+    await expect(Promise.all([a,b,c])).resolves.toEqual([[8],[8],[8]]);
+    expect(buscar).toHaveBeenCalledOnce();
+  });
   it("invalida também operações substituídas por atualização forçada", async () => {
     const cache = criar();
     const sinais: AbortSignal[] = [];

@@ -3,6 +3,7 @@ import { aplicarLimite, autenticarApi, buscarEmpresaAutorizada, validarJson } fr
 import { SysproApiError } from "@/lib/syspro-api";
 import { obterTitulos } from "@/lib/operacoes-service";
 import { resumirTitulos, type CategoriaTitulo } from "@/lib/titulos";
+import { periodoPadraoTitulos } from "@/lib/periodo";
 import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
 
 import { z } from "zod";
@@ -45,16 +46,10 @@ export async function POST(request: NextRequest) {
     // "Sem data" na tela vira uma janela controlada: 6 meses atrás cobre o
     // vencido rotineiro e 6 à frente cobre o a vencer. A rota `titulo/receber`
     // retorna muito volume em bases grandes (Mundial: 206k títulos em 3 anos).
-    const formatar = (data: Date) => {
-      const dia = String(data.getUTCDate()).padStart(2, "0");
-      const mes = String(data.getUTCMonth() + 1).padStart(2, "0");
-      return `${dia}/${mes}/${data.getUTCFullYear()}`;
-    };
-    const hoje = new Date();
-    const inicioPadrao = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 6, hoje.getUTCDate()));
-    const fimPadrao = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 6, hoje.getUTCDate()));
-    const dtInicial = json.value.dtInicial ?? formatar(inicioPadrao);
-    const dtFinal = json.value.dtFinal ?? formatar(fimPadrao);
+    const padrao = periodoPadraoTitulos();
+    const paraBR = (iso: string) => iso.split("-").reverse().join("/");
+    const dtInicial = json.value.dtInicial ?? paraBR(padrao.inicial);
+    const dtFinal = json.value.dtFinal ?? paraBR(padrao.final);
 
     if (empresaId === "todas" || empresaId.includes(",")) {
       return NextResponse.json(
