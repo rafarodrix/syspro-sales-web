@@ -11,6 +11,8 @@ export const reportQueryKeys = {
   consulta: (usuarioId: string | null, chave: string) => ["consulta", usuarioId, chave] as const,
   pedidos: (empresaId: string, visao: "separacao" | "entregas", periodo: { inicial: string; final: string }) =>
     ["pedidos", empresaId, visao, periodo.inicial, periodo.final] as const,
+  visao360: (empresaId: string, periodo: { inicial: string; final: string }, dominio: string, alvoDias: number) =>
+    ["visao360", empresaId, periodo.inicial, periodo.final, dominio, alvoDias] as const,
   vendas: (empresaId: string, periodo: { inicial: string; final: string }) =>
     ["vendas", JSON.stringify([empresaId, periodo.inicial, periodo.final])] as const,
 };

@@ -50,3 +50,9 @@ Resumo e central de atenção precedem aprofundamento. Diagnósticos avançados 
 
 ### Gate de fechamento
 Classificação de estoque utiliza o mesmo motor de situações em resumo e distribuição; valorização exige saldo e custo conhecido. Aging deve reconciliar com saldo aberto até R$ 0,01, caso contrário domínio indisponível. Série de lucro/margem diária suprime cobertura incompleta; cobertura continua visível na tabela. Perfis aceitam apenas propriedades próprias do catálogo. Homologação de navegador, PDF e benchmark ainda exige execução.
+
+## Rodada DASH / OPORT — composição executiva
+
+Central de oportunidades independente no menu, logo após Dashboard. O Dashboard mantém resumo acionável de até três sinais; acompanhamento, busca, filtros e exportação da carteira vivem em /oportunidades. Ambas as páginas usam o mesmo contexto de consulta autorizado. Não duplicar geradores de alertas e não criar um segundo DataTable. Margem bruta ganha KPI próprio; produtos por documento migram para métricas de eficiência; nomenclatura dos documentos é coerente com a contagem por chave fiscal. Horário mostrado é conclusão da consulta (inclusive inicial e respostas reaproveitadas), não atualização efetiva do ERP. Comparações indisponíveis têm retry próprio. Consolidação parcial identifica a quantidade de empresas e exibe participação quando houver mais de uma. Nenhuma alteração de fórmula de custos.
+
+Restam refinamentos do roadmap DASH: preservar snapshot confirmado durante refresh de mesmo escopo, preferências de visualização do próprio Dashboard, revisão de renderizadores e benchmark, paridade completa de exportações e drill-down, validação real por domínio e evidências de tema/mobile. Separar conclusão de implementação e homologação; utilizar o gate consolidado na mesma branch.

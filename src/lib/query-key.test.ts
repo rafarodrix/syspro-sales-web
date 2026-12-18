@@ -95,3 +95,15 @@ describe("invalidação por escopo", () => {
     } finally { client.clear(); }
   });
 });
+
+describe("consultas de domínios da Visão 360",()=>{
+ it("compartilha a mesma identidade entre Dashboard e Oportunidades, isolando escopos e alvos",()=>{
+  const periodo={inicial:"2026-12-01",final:"2026-12-17"};
+  const chave=reportQueryKeys.visao360("a",periodo,"compras",30);
+  expect(chave).toEqual(reportQueryKeys.visao360("a",periodo,"compras",30));
+  expect(chave).not.toEqual(reportQueryKeys.visao360("b",periodo,"compras",30));
+  expect(chave).not.toEqual(reportQueryKeys.visao360("a",periodo,"entregas",30));
+  expect(chave).not.toEqual(reportQueryKeys.visao360("a",periodo,"compras",45));
+  expect(chave).not.toEqual(reportQueryKeys.visao360("a",{...periodo,final:"2026-12-18"},"compras",30));
+ });
+});

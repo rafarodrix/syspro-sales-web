@@ -116,14 +116,14 @@ async function measureField(page, selector) {
   });
 }
 
-test("Core: evidência visual, foco e reflow em duas rotas", async ({ browser, browserName, baseURL }) => {
+test("Core: evidência visual, foco e reflow nas rotas representativas", async ({ browser, browserName, baseURL }) => {
   guard(baseURL);
   const previous=await state(browser,baseURL);
   try {
     const result = await collectVisualEvidence({
       browser, config:visual, revision, source:"e2e-core/core-appearance.spec.mjs",
       openCase:async(page,c)=>{
-        const logged=c.route==="/estoque";
+        const logged=c.route!=="/login";
         if(logged) await enterAdmin(page);
         await page.goto(baseURL+c.route);
         await setMode(page,c.theme,logged);
@@ -131,11 +131,11 @@ test("Core: evidência visual, foco e reflow em duas rotas", async ({ browser, b
         await expect(root(page)).toHaveAttribute("data-mode",c.theme);
         await expect(root(page)).toHaveClass(new RegExp("\\b"+c.theme+"\\b"));
         const field=page.locator(visual.fieldSelectors[c.route].campo);
-        await expect(field).toHaveAccessibleName(logged?"Código auxiliar do produto":"E-mail");
+        await expect(field).toHaveAccessibleName(c.route==="/oportunidades"?"Buscar oportunidades, responsáveis ou evidências…":logged?"Código auxiliar do produto":"E-mail");
         return {route:new URL(page.url()).pathname,theme:await root(page).getAttribute("data-mode")};
       },
       focusRoundtrip:async(page,c)=>{
-        const trigger=c.route==="/estoque"?account(page):page.getByRole("button",{name:"Aparência",exact:true});
+        const trigger=c.route!=="/login"?account(page):page.getByRole("button",{name:"Aparência",exact:true});
         await trigger.focus(); await page.keyboard.press("Enter");
         await expect(page.getByRole("menu")).toBeVisible();
         await page.keyboard.press("Escape"); await expect(trigger).toBeFocused();

@@ -17,7 +17,7 @@ Referência: Core `c885e2bd0b19c4e4a251e54dd7ec13e14a37aa1f`. O consumidor mant�
 | ALIGN11 | Bordas, foco e contraste dos controles reais | Evidência visual |
 | ALIGN12 | Auditoria de fonte nas áreas manuscritas da UI | ui:source-audit |
 | ALIGN13 | Scorecard oficial, observações verificáveis | ui:scorecard |
-| ALIGN14 | Capturas e medições de reflow, foco e controles | Rotas /login e /estoque |
+| ALIGN14 | Capturas e medições de reflow, foco e controles | Rotas /login, /estoque e /oportunidades |
 | ALIGN15 | Chromium e WebKit, quatro larguras | test:e2e:core |
 | ALIGN16 | Evidência associada ao SHA limpo e resultado agregado | alignment-summary.json |
 | ALIGN17 | Motor compartilhado, paginação e limites | Testes, benchmark e E2E |
@@ -44,7 +44,7 @@ O comando executa a validação existente, auditoria de fonte, benchmark, E2E ex
 
 ## Homologação e limites da evidência
 
-Revisar os PNGs e os resultados das medições. São referências das duas rotas representativas, não comparação pixel a pixel com uma baseline já aprovada. A suíte de compras é repetida em WebKit mobile. Testes dos geradores verificam o conteúdo integral filtrado de PDF/XLSX/CSV; o download de navegador incluído cobre CSV. A homologação de PDF/XLSX no fluxo real, rotas adicionais e dispositivos físicos continua necessária para declarar paridade completa.
+Revisar os PNGs e os resultados das medições. São referências das três rotas representativas, não comparação pixel a pixel com uma baseline já aprovada. A suíte de compras é repetida em WebKit mobile. Testes dos geradores verificam o conteúdo integral filtrado de PDF/XLSX/CSV; o download de navegador incluído cobre CSV. A homologação de PDF/XLSX no fluxo real, rotas adicionais e dispositivos físicos continua necessária para declarar paridade completa.
 
 O scorecard não trata declarações como provas de execução. Os itens que requerem observação humana/runtime não observados ficam sem confirmação. Após a inspeção, registrar somente observações realmente verificadas em `.engineering-evidence/<SHA>/manual-review.json`, conforme o contrato oficial do toolkit (`id`, `revision`, `executed`, `method`, `source`, `command` quando aplicável, `status`; respeitar método e evidência exigidos por item). Não substituir auditorias automáticas por observações manuais. Reavaliar com `npm.cmd run ui:scorecard` no mesmo SHA; se houver mudança de código, repetir o gate agregado no SHA novo. Não declarar pronto para merge até que o gate conjunto e a revisão necessária sejam aprovados.
 

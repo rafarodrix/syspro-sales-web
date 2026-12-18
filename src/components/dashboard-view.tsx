@@ -57,6 +57,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { ComparacaoPeriodo } from "@/components/relatorios/comparacao-periodo";
 import { DashboardAlerts } from "@/components/dashboard-alerts";
+import { OportunidadesView } from "@/components/oportunidades-view";
 import { FiltroRelatorio } from "@/components/relatorios/filtro-relatorio";
 import { oportunidadeRecuperacao } from "@/lib/oportunidades-clientes";
 import { gerarAlertasGerenciais } from "@/lib/alertas-gerenciais";
@@ -73,6 +74,7 @@ interface EmpresaOption {
 }
 
 interface Props {
+  pagina?: "dashboard" | "oportunidades";
   empresas: EmpresaOption[];
   empresaInicial?: string;
   initialPeriod?: Periodo;
@@ -83,6 +85,7 @@ interface Props {
   initialVendasAnteriores?: (VendaProduto | VendaComEmpresa)[];
   initialComparacaoDisponivel?: boolean;
   initialError?: string;
+  initialConsultaEm?: string;
   acessos360?: Acessos360;
   podeVerVendas?: boolean;
   alvoDias360?: number;
@@ -97,6 +100,7 @@ import {
 } from "@/lib/formatters";
 
 export function DashboardView({
+  pagina = "dashboard",
   empresas,
   empresaInicial,
   initialPeriod,
@@ -107,6 +111,7 @@ export function DashboardView({
   initialVendasAnteriores = [],
   initialComparacaoDisponivel = true,
   initialError,
+  initialConsultaEm,
   acessos360 = {compras:false,entregas:false,financeiro:false,relatorios:false},
   podeVerVendas = false,
   alvoDias360 = 30,
@@ -177,7 +182,7 @@ export function DashboardView({
     initialPeriodoAnterior ??
       resolverComparacao(initialPeriod ?? periodoMesAtual(), "mes-anterior"),
   );
-  const [ultimaAtualizacao, setUltimaAtualizacao] = useState<string | null>(null);
+  const [ultimaConsulta, setUltimaConsulta] = useState<string | null>(initialConsultaEm ?? null);
 
   useEffect(() => {
     if (!carregarComparacaoInicial || !empresaInicial || !initialPeriodoAnterior) return;
@@ -244,14 +249,6 @@ export function DashboardView({
     [resumo.clientesIdentificados, resumoAnterior],
   );
 
-  const variacaoSkusPorNota = useMemo(
-    () =>
-      indicadores.produtosPorPedido.status === "observed" && indicadoresAnteriores?.produtosPorPedido.status === "observed"
-        ? calcularVariacao(indicadores.produtosPorPedido.value, indicadoresAnteriores.produtosPorPedido.value)
-        : null,
-    [indicadores, indicadoresAnteriores],
-  );
-
   const variacaoLucroBruto = useMemo(
     () =>
       resumoAnterior && coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" && coberturaRentabilidade(resumoAnterior.coberturaCusto, resumoAnterior.faturamentoComCusto) === "complete"
@@ -313,6 +310,9 @@ export function DashboardView({
       toast.error(erroDatas ?? "Selecione uma empresa");
       return;
     }
+    let ant:Periodo;
+    try { ant=resolverComparacao(periodoDaConsulta,modoComparacao,comparacaoPersonalizada); }
+    catch(causa){toast.error(causa instanceof Error?causa.message:"Comparação inválida.");return;}
     consultaAtiva.current?.abort();
     const controller = new AbortController();
     consultaAtiva.current = controller;
@@ -325,11 +325,6 @@ export function DashboardView({
     setErro(null);
 
     try {
-      const ant = resolverComparacao(
-        periodoDaConsulta,
-        modoComparacao,
-        comparacaoPersonalizada,
-      );
       const dadosAtual = await buscarVendasApi(empresaId, periodoDaConsulta, { signal: controller.signal, queryClient });
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setVendas(dadosAtual);
@@ -360,8 +355,8 @@ export function DashboardView({
       );
 
       const agora = new Date();
-      setUltimaAtualizacao(
-        agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+      setUltimaConsulta(
+        agora.toISOString(),
       );
       try {
         const anterior = await buscarVendasApi(empresaId, ant, { signal: controller.signal, queryClient });
@@ -388,6 +383,22 @@ export function DashboardView({
     }
   }
 
+  async function repetirComparacao(){
+    if(loading||comparando||erro||!empresaId)return;
+    consultaAtiva.current?.abort();
+    const controller=new AbortController();
+    consultaAtiva.current=controller;
+    setComparando(true);
+    try{
+      const dados=await buscarVendasApi(empresaId,periodoAnterior,{signal:controller.signal,queryClient,forcarAtualizacao:true});
+      if(!controller.signal.aborted&&consultaAtiva.current===controller){setVendasAnteriores(dados);setComparacaoDisponivel(true);}
+    }catch{
+      if(!controller.signal.aborted&&consultaAtiva.current===controller)setComparacaoDisponivel(false);
+    }finally{
+      if(!controller.signal.aborted&&consultaAtiva.current===controller){consultaAtiva.current=null;setComparando(false);}
+    }
+  }
+
   async function handleExportarPdf(modo: "download" | "imprimir" | "arquivo" = "download") {
     if (vendas.length === 0) {
       toast.error("Não há dados para exportar no período selecionado.");
@@ -396,7 +407,7 @@ export function DashboardView({
     try {
     const arquivo=await exportarPdfDashboard({
       contexto: {
-        empresaNome: empresaId === "todas" ? "Todas as Empresas (Consolidado)" : (empresaAtual?.razaoSocial ?? "Empresa Selecionada"),
+        empresaNome: nomeEmpresa,
         cnpj: empresaId === "todas" ? undefined : empresaAtual?.cnpj,
         periodo: periodoConsultado,
         periodoComparacao: comparacaoDisponivel ? periodoAnterior : undefined,
@@ -440,7 +451,9 @@ export function DashboardView({
   }
 
   const empresaAtual = empresas.find((e) => e.id === empresaId);
-  const contextoKpi = {empresaId, empresaNome: empresaId === "todas" ? "Todas as empresas autorizadas" : empresaId.includes(",") ? `Consolidado (${empresaId.split(",").length} empresas)` : empresaAtual?.razaoSocial ?? "Empresa selecionada", periodo: periodoConsultado};
+  const quantidadeEmpresas=empresaId==="todas"?empresas.length:empresaId.includes(",")?empresaId.split(",").length:empresaId?1:0;
+  const nomeEmpresa=empresaId==="todas"?`Todas as empresas (${empresas.length})`:empresaId.includes(",")?`Consolidado (${quantidadeEmpresas} empresas)`:empresaAtual?.razaoSocial??"Empresa selecionada";
+  const contextoKpi = {empresaId, empresaNome: nomeEmpresa, periodo: periodoConsultado};
   const recuperacao = !loading && !erro && acessos360.relatorios && empresaId !== "todas" && !empresaId.includes(",") ? oportunidadeRecuperacao(vendas,vendasAnteriores,periodoConsultado,periodoAnterior,comparacaoDisponivel) : null;
   const alertas360:Alerta360[]=[
     ...(recuperacao ? [{...recuperacao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:"clientes",periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})}] : []),
@@ -449,6 +462,10 @@ export function DashboardView({
   ];
   const dominiosEsperados=Number(acessos360.compras)+Number(acessos360.entregas)+2*Number(acessos360.financeiro);
   const pendentes360=Math.max(0,dominiosEsperados-snapshot360.length)+snapshot360.filter(d=>d.estado==="loading").length;
+  const indisponiveis360=snapshot360.filter(d=>d.estado==="error").length+(erro?1:0);
+  const central=pagina==="oportunidades";
+  const escopoOportunidades={empresaId,periodo:periodoConsultado,anterior:comparacaoDisponivel?periodoAnterior:undefined};
+  const hrefOportunidades="/oportunidades?"+new URLSearchParams({empresa:empresaId,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})});
   async function exportar360(){
     if(loading||comparando||pendentes360||exportando360)return;
     setExportando360(true);
@@ -460,14 +477,14 @@ export function DashboardView({
     <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
       {arquivo360&&!loading&&!comparando&&pendentes360===0&&<FileShareDialog arquivo={arquivo360} onClose={()=>setArquivo360(null)}/>}
       <PageHeader
-        titulo="Visão 360°"
+        titulo={central?"Central de oportunidades":"Visão 360°"}
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium text-foreground">
-              {empresaId === "todas" ? `Todas as empresas (${empresas.length})` : (empresaAtual?.razaoSocial ?? "Empresa selecionada")}
+              {nomeEmpresa}
             </span>
             <span>{formatarDataInputParaBR(periodoConsultado.inicial)} a {formatarDataInputParaBR(periodoConsultado.final)}</span>
-            {ultimaAtualizacao ? <span>Atualizado às {ultimaAtualizacao}</span> : null}
+            {ultimaConsulta ? <span>Consulta concluída às {new Intl.DateTimeFormat("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"}).format(new Date(ultimaConsulta))}</span> : null}
           </span>
         }
         acoes={<>
@@ -476,7 +493,7 @@ export function DashboardView({
               Filtros e período
             </Button>
           </div>
-          <ExportDropdown
+          {!central&&<ExportDropdown
             extras={[{id:"pdf-executivo",titulo:"PDF executivo",descricao:"Resumo completo da Visão 360°",onSelect:()=>void exportar360(),disabled:loading||comparando||pendentes360>0||exportando360}]}
             prepararPdf={()=>handleExportarPdf("arquivo")}
             chaveExportacao={JSON.stringify([empresaId,periodoConsultado,periodoAnterior,comparacaoDisponivel,revisao360,metricaTopProdutos])}
@@ -488,7 +505,7 @@ export function DashboardView({
             pdfLabel="PDF de vendas"
             label="Exportar dashboard"
             iconOnly
-          />
+          />}
         </>}
       />
 
@@ -512,7 +529,7 @@ export function DashboardView({
       {comparando ? <p role="status" className="text-xs text-muted-foreground">Carregando comparativo…</p> : null}
       {!erro && !comparando && !comparacaoDisponivel && (
         <p className="text-xs text-atencao" role="status">
-          Comparativo indisponível. Os dados atuais permanecem válidos.
+          Comparativo indisponível. Os dados atuais permanecem válidos. <Button type="button" variant="ghost" size="sm" onClick={()=>void repetirComparacao()}>Repetir comparação</Button>
         </p>
       )}
 
@@ -525,7 +542,7 @@ export function DashboardView({
         />
       ) : null}
 
-      {!loading && !erro && vendas.length === 0 ? (
+      {!central && !loading && !erro && vendas.length === 0 ? (
         <FeedbackState
           variant="empty"
           title="Nenhuma venda no período"
@@ -537,7 +554,11 @@ export function DashboardView({
 
 
 
-      {/* Linha de KPIs Executivos */}
+      {central ? <>
+        {!loading&&<Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado,revisao360])} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360} somenteSinais/>}
+        {loading?<Skeleton className="h-32"/>:<OportunidadesView key={JSON.stringify([empresaId,periodoConsultado,modoConsultado,periodoAnterior])} alertas={alertas360} escopo={escopoOportunidades} contexto={{empresaNome:nomeEmpresa,cnpj:empresaAtual?.cnpj,quantidadeEmpresas,periodo:periodoConsultado,periodoComparacao:comparacaoDisponivel?periodoAnterior:undefined,modoComparacao:comparacaoDisponivel?rotuloModoComparacao(modoConsultado):undefined}} pendentes={pendentes360} indisponiveis={indisponiveis360} comparando={comparando} podeAcompanhar={Boolean(dominiosEsperados||acessos360.relatorios)&&!!empresaId&&empresaId!=="todas"&&!empresaId.includes(",")} temDominios={Boolean(dominiosEsperados||acessos360.relatorios)}/>}
+      </> : <>
+            {/* Linha de KPIs Executivos */}
       {!erro && (loading || vendas.length > 0) && <section
         aria-busy={loading}
         className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 sm:gap-y-4 md:grid-cols-3 2xl:grid-cols-6"
@@ -571,7 +592,7 @@ export function DashboardView({
             />
 
             <KpiCard
-              titulo="Pedidos Faturados"
+              titulo="Documentos faturados"
               rastreabilidade={rastrearIndicador("notas", resumo, contextoKpi, podeVerVendas)}
               valor={indicadores.notas.status === "observed" ? formatarNumero(indicadores.notas.value, 0) : "—"}
               variacao={variacaoPedidos?.texto}
@@ -618,20 +639,13 @@ export function DashboardView({
             />
 
             <KpiCard
-              titulo="Produtos por pedido"
-              rastreabilidade={rastrearIndicador("produtosPorPedido", resumo, contextoKpi, podeVerVendas)}
-              valor={indicadores.produtosPorPedido.status === "observed" ? formatarNumero(indicadores.produtosPorPedido.value, 1) : "—"}
-
-              variacao={variacaoSkusPorNota?.texto}
-              valorAnterior={
-                indicadoresAnteriores?.produtosPorPedido.status === "observed"
-                  ? formatarNumero(indicadoresAnteriores.produtosPorPedido.value, 1)
-                  : undefined
-              }
+              titulo="Margem bruta"
+              rastreabilidade={rastrearIndicador("margemBruta", resumo, contextoKpi, podeVerVendas)}
+              valor={indicadores.margemBruta.status==="observed"?formatarPercentual(indicadores.margemBruta.value,1):"—"}
+              subtitulo={indicadores.coberturaCusto.status==="observed"?"Cobertura de custo "+formatarPercentual(indicadores.coberturaCusto.value,1):"Custo de reposição indisponível"}
+              valorAnterior={indicadoresAnteriores?.margemBruta.status==="observed"&&resumoAnterior&&coberturaRentabilidade(resumoAnterior.coberturaCusto,resumoAnterior.faturamentoComCusto)==="complete"?formatarPercentual(indicadoresAnteriores.margemBruta.value,1):undefined}
               periodoComparado={periodoAnteriorFormatado}
-              tendenciaPositiva={variacaoSkusPorNota?.positivo}
-              neutro={variacaoSkusPorNota?.neutro || variacaoSkusPorNota?.semBase}
-              icone={Package}
+              icone={Percent}
             />
 
             <KpiCard
@@ -639,7 +653,7 @@ export function DashboardView({
               rastreabilidade={rastrearIndicador("lucroBruto", resumo, contextoKpi, podeVerVendas)}
               valor={indicadores.lucroBruto.status === "observed" ? formatarMoeda(indicadores.lucroBruto.value) : "—"}
               subtitulo={resumo.faturamentoComCusto > 0
-                ? `${coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" ? "" : "Base parcial ou não confirmada · "}Margem ${formatarPercentual(resumo.margemBruta, 1)} · cobertura ${formatarPercentual(resumo.coberturaCusto, 1)}`
+                ? `${coberturaRentabilidade(resumo.coberturaCusto, resumo.faturamentoComCusto) === "complete" ? "" : "Base parcial ou não confirmada · "}Cobertura ${formatarPercentual(resumo.coberturaCusto, 1)}`
                 : "Custos de reposição não informados"}
               variacao={variacaoLucroBruto?.texto}
               valorAnterior={resumoAnterior?.faturamentoComCusto
@@ -657,6 +671,7 @@ export function DashboardView({
       {/* Mini-Indicadores de Eficiência Comercial & Operacional */}
       {!loading && !erro && vendas.length > 0 && (
         <MetricsStrip itens={[
+          { rotulo: "Produtos por documento", valor: indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"—" },
           { rotulo: "Taxa de desconto", valor: formatarPercentual(resumo.taxaDesconto, 1), detalhe: formatarMoeda(resumo.descontos) },
           { rotulo: "Clientes recorrentes", valor: formatarPercentual(resumo.percentualRecorrencia, 1), detalhe: `${resumo.clientesRecorrentes} de ${resumo.clientesIdentificados} identificados` },
           { rotulo: "Impacto do frete", valor: formatarPercentual(resumo.taxaFrete, 1), detalhe: formatarMoeda(resumo.frete) },
@@ -665,7 +680,7 @@ export function DashboardView({
 
 
 
-      {!loading && <DashboardAlerts escopo={empresaId && empresaId !== "todas" && !empresaId.includes(",") && !comparando ? {empresaId,periodo:periodoConsultado,anterior:comparacaoDisponivel?periodoAnterior:undefined}:undefined} alertas={alertas360} pendentes={pendentes360} indisponiveis={snapshot360.filter(d=>d.estado==="error").length+(erro?1:0)}/>}
+      {!loading && (dominiosEsperados>0||acessos360.relatorios)&&<DashboardAlerts href={hrefOportunidades} alertas={alertas360} pendentes={pendentes360} indisponiveis={indisponiveis360}/> }
       {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado,revisao360])} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>}
 
       {!loading && !erro && vendas.length > 0 && <>
@@ -688,7 +703,7 @@ export function DashboardView({
             <div className="flex w-full min-w-0 flex-wrap items-center gap-1 rounded-lg bg-muted/40 p-1 sm:w-auto sm:self-auto">
               {[
                 { id: "faturamento", label: "Faturamento" },
-                { id: "notas", label: "Pedidos / NF" },
+                { id: "notas", label: "Documentos faturados" },
                 { id: "ticket", label: "Ticket médio" },
               ].map((m) => (
                 <button
@@ -747,7 +762,7 @@ export function DashboardView({
                   </span>
                 </div>
                 <span className="text-[length:var(--texto-xs)] text-muted-foreground">
-                  {destaques.melhorDia.pedidos} pedidos faturados
+                  {destaques.melhorDia.pedidos} documentos faturados
                 </span>
               </div>
             ) : null}
@@ -755,7 +770,7 @@ export function DashboardView({
             {destaques.maiorVenda ? (
               <div className="px-3 py-2.5">
                 <span className="text-[length:var(--texto-xs)] font-bold uppercase tracking-wider text-muted-foreground">
-                  Maior pedido / NF
+                  Maior documento faturado
                 </span>
                 <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
                   <span className="min-w-0 flex-1 break-words font-medium text-foreground text-xs" title={destaques.maiorVenda.cliente}>
@@ -800,7 +815,7 @@ export function DashboardView({
       </section>
 
       {/* Quebra Executiva por Empresa (Modo Consolidado) */}
-      {empresaId === "todas" && rankingPorEmpresa.length > 1 && (
+      {quantidadeEmpresas > 1 && rankingPorEmpresa.length > 1 && (
         <Card className="border-0 shadow-none">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
@@ -926,6 +941,7 @@ export function DashboardView({
 
       </>}
       {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher":"Expandir"}</Button></div>{avancadoEfetivo&&<Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento}/>}</section>}
+      </>}
     </div>
   );
 }

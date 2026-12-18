@@ -1,7 +1,8 @@
 {
   "requiredRoutes": [
     "/login",
-    "/estoque"
+    "/estoque",
+    "/oportunidades"
   ],
   "requiredViewports": [
     "320x568",
@@ -29,6 +30,9 @@
     },
     "/estoque": {
       "campo": "#estoque-codigo-auxiliar"
+    },
+    "/oportunidades": {
+      "campo": "input[type=\"search\"][aria-label=\"Buscar oportunidades, responsáveis ou evidências…\"]"
     }
   },
   "fieldSelectors": {
@@ -37,6 +41,9 @@
     },
     "/estoque": {
       "campo": "#estoque-codigo-auxiliar"
+    },
+    "/oportunidades": {
+      "campo": "input[type=\"search\"][aria-label=\"Buscar oportunidades, responsáveis ou evidências…\"]"
     }
   }
 }

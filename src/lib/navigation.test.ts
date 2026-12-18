@@ -51,3 +51,18 @@ it("isola atalhos de separação e entrega", () => {
   expect(buscarComandos("analise_separacao","").map(i=>i.id)).toEqual(["separacao"]);
   expect(buscarComandos("analise_entregas","").map(i=>i.id)).toEqual(["entregas"]);
 });
+
+describe("Central de oportunidades",()=>{
+ it("oferece a rota no catálogo autenticado e preserva o recorte aplicado nos dois sentidos",()=>{
+  expect(buscarComandos("admin","central oportunidades").map(i=>i.id)).toEqual(["oportunidades"]);
+  expect(buscarComandos("analise_compras","oportunidades")).toEqual([]);
+  expect(rotaAtiva("/oportunidades","/oportunidades","")).toBe(true);
+  expect(breadcrumbNavegacao("/oportunidades","")).toEqual({secao:"Visão Geral",pagina:"Central de oportunidades"});
+  const searchParams=new URLSearchParams({periodoInicial:"2026-12-01",periodoFinal:"2026-12-17",comparacao:"personalizado",comparacaoInicial:"2026-11-01",comparacaoFinal:"2026-11-17"});
+  for(const [pathname,destino] of [["/dashboard","/oportunidades"],["/oportunidades","/dashboard"]]){
+   const destinoUrl=criarLinkNavegacao(destino,{pathname,empresa:"a",searchParams});
+   expect(new URLSearchParams(destinoUrl.split("?")[1]).get("comparacaoFinal")).toBe("2026-11-17");
+   expect(new URLSearchParams(destinoUrl.split("?")[1]).get("empresa")).toBe("a");
+  }
+ });
+});
