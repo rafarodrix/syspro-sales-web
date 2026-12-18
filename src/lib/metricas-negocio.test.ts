@@ -24,7 +24,7 @@ const venda = {
 } as VendaProduto;
 
 describe("métricas compartilhadas de negócio", () => {
-  it("descarta custo quando a unidade do custo não é a da venda", () => {
+  it("não descarta custo informado pela API somente por ser maior que o preço", () => {
     const milho = {
       produto_un: "KG",
       produto_qtde: 56950,
@@ -34,8 +34,8 @@ describe("métricas compartilhadas de negócio", () => {
       produto_vlr_custo_reposicao: 42.5156,
     } as VendaProduto;
     const margem = calcularMargemItem(milho);
-    expect(margem.custoTotal).toBeNull();
-    expect(margem.custoInconsistente).toBe(true);
+    expect(margem.custoTotal).toBeCloseTo(42.5156 * 56950, 2);
+    expect(margem.custoInconsistente).toBeUndefined();
   });
 
   it("mantém o custo quando preço e custo estão na mesma unidade", () => {
