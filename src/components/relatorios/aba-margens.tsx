@@ -30,7 +30,7 @@ import { VisaoComparativoDimensao } from "./visao-comparativo-dimensao";
 import { ReportTable } from "./report-table";
 import { FiltroRelatorio } from "./filtro-relatorio";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
-import { ReportMetricStrip } from "./report-toolbar";
+import { ReportIndicators } from "./report-indicators";
 import { ReportViewSelector } from "./report-view-toggle";
 import { LayoutList, PieChart } from "lucide-react";
 
@@ -188,12 +188,12 @@ export function AbaMargens({
     <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       <ReportBarraVisao controlesDireita={visao==="produto"?<ComparativoToggle ativo={comparativo} onChange={setComparativo}/>:null}>{seletorVisao}</ReportBarraVisao>
 
-      <ReportMetricStrip items={[
-        { label: "Vendas líquidas", value: formatarMoeda(resumo.faturamentoDepoisEdv) },
-        { label: "Lucro após devoluções", value: temCusto ? formatarMoeda(resumo.lucroDepoisEdv) : "—" },
-        { label: "Margem após devoluções", rastreabilidade: rastrearMargemEdv("margemAposEdv", resumo, temCusto, contextoTrace), value: resumo.faturamentoComCustoDepoisEdv > 0 ? formatarPercentual(resumo.margemDepoisEdv, 1) : "—" },
-        { label: "Devoluções de venda", value: formatarMoeda(resumo.devolucoesEdv) },
-      ]} />
+      {!(visao === "produto" && comparativo) && <ReportIndicators itens={[
+        { rotulo: "Vendas líquidas", valor: formatarMoeda(resumo.faturamentoDepoisEdv), definicao:"Faturamento após devoluções no período, antes dos filtros locais." },
+        { rotulo: "Lucro após devoluções", valor: temCusto ? formatarMoeda(resumo.lucroDepoisEdv) : "—", definicao:"Lucro após devoluções dos produtos com custo de reposição válido." },
+        { rotulo: "Margem após devoluções", rastreabilidade: rastrearMargemEdv("margemAposEdv", resumo, temCusto, contextoTrace), valor: resumo.faturamentoComCustoDepoisEdv > 0 ? formatarPercentual(resumo.margemDepoisEdv, 1) : "—", definicao:"Margem líquida calculada sobre a receita coberta por custo de reposição." },
+        { rotulo: "Devoluções de venda", valor: formatarMoeda(resumo.devolucoesEdv), definicao:"Valor das devoluções de venda no período." },
+      ]} />}
       {dados.itens.some(item => item.lucroDepoisEdv === null) && <p role="status" className="text-xs text-muted-foreground">Há produtos sem custo de reposição; lucro e margem consideram somente os produtos com custo conhecido.</p>}
       {resumo.produtosMargemNegativa > 0 && <p className="text-xs text-negativo">{formatarNumero(resumo.produtosMargemNegativa, 0)} produto(s) com margem negativa.</p>}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

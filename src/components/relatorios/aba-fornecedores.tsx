@@ -1,6 +1,7 @@
 "use client";
 
 import { useReportViewPreference } from "./use-report-view-preference";
+import { ReportIndicators } from "./report-indicators";
 
 import { prepararPesquisa } from "@/lib/global-search";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
@@ -170,7 +171,11 @@ export function AbaFornecedores({
             onViewChange={(proxima) => { if (proxima !== visao) { setComparativo(false); setVisao(proxima as VisaoFornecedor); } }}
           />
         </ReportBarraVisao>
-
+        {visao !== "mix" && !comparativo && <ReportIndicators itens={[
+          {rotulo:"Fornecedores ativos", valor:formatarNumero(resumo.fornecedoresAtivos,0), definicao:"Fornecedores identificados no período, antes dos filtros locais."},
+          {rotulo:"Venda líquida", valor:formatarMoeda(resumo.vendaTotal), definicao:"Venda líquida na base de fornecedores do período."},
+          ...(visao === "itens" ? [{rotulo:"Itens por fornecedor",valor:formatarNumero(itensLista.length,0),definicao:"Identidades de produto consolidadas por fornecedor no período."}] : [{rotulo:"Margem geral",valor:resumo.margemGeral == null ? "—" : formatarPercentual(resumo.margemGeral,1),definicao:"Margem sobre a receita coberta por custo de reposição na base de fornecedores."}]),
+        ]}/>}
         {visao === "mix" && <>
           <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Buscar fornecedor ou departamento..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")} />
           <VisaoComposicaoVendas vendas={vendas} visao="fornecedores" busca={busca} />

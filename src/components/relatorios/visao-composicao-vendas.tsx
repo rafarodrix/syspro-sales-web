@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { ReportIndicators } from "./report-indicators";
 import type { VendaProduto } from "@/lib/syspro-api";
 import { COMPOSICOES, comporVendas, type ComposicaoVendas } from "@/lib/composicao-vendas";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
@@ -19,6 +20,11 @@ export function VisaoComposicaoVendas({ vendas, visao, busca = "" }: {
 
   return (
     <>
+      <ReportIndicators itens={[
+        {rotulo:"Faturamento do recorte",valor:formatarMoeda(linhas.reduce((soma,i)=>soma+i.faturamento,0)),definicao:"Soma do faturamento das combinações após pesquisa."},
+        {rotulo:"Grupos no recorte",valor:formatarNumero(new Set(linhas.map(i=>i.grupo)).size,0),definicao:"Grupos distintos presentes nas linhas filtradas."},
+        {rotulo:"Combinações",valor:formatarNumero(linhas.length,0),definicao:"Combinações de grupo e detalhe no recorte; documentos podem aparecer em várias linhas."},
+      ]}/>
       <p className="text-xs text-muted-foreground">{descricao}</p>
       <ReportTable preencherAltura listaDisponivel
         caption={config.titulo}

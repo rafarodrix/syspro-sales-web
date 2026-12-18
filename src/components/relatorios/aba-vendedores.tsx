@@ -1,4 +1,5 @@
 import { useReportViewPreference } from "./use-report-view-preference";
+import { ReportIndicators } from "./report-indicators";
 import { ComparativoToggle } from "./comparativo-toggle";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 import { analiseVendedores as calcularBaseComparativa } from "@/lib/vendas";
@@ -113,6 +114,7 @@ export function AbaVendedores({
     <ReportVisaoProvider>
     <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       {barraVisao}
+      {visao === "sintetico" && !comparativo && <ReportIndicators incluirPeriodo />}
       {(visao === "sintetico" || visao === "mix" || visao === "produtos" || visao === "analitico") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
 
       </DataFilterBar>}

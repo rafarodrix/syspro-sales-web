@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
+import { ReportIndicators } from "./report-indicators";
 import { ReportTable } from "./report-table";
 import {
   ReportToolbar,
   ReportFilters,
-  ReportMetricStrip,
 } from "./report-toolbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -95,49 +95,12 @@ export function VisaoFrequenciaClientes({
 
   return (
     <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
-      <ReportMetricStrip
-        items={[
-          {
-            label: "Clientes com compra",
-            value: formatarNumero(relatorio.ativos, 0),
-          },
-          {
-            label: "Frequência média",
-            value: formatarNumero(relatorio.media, 2),
-          },
-          { label: "Mediana", value: formatarNumero(relatorio.mediana, 2) },
-          {
-            label: "Sem compra no atual",
-            value: relatorio.comparar
-              ? relatorio.itens.filter((item) => item.situacao === "sem-compra")
-                  .length
-              : "—",
-            attention: relatorio.itens.some(
-              (item) => item.situacao === "sem-compra",
-            ),
-          },
-          {
-            label: "Queda de frequência",
-            value: relatorio.comparar
-              ? relatorio.itens.filter(
-                  (item) =>
-                    item.variacaoFrequencia !== null &&
-                    item.variacaoFrequencia < 0,
-                ).length
-              : "—",
-          },
-          {
-            label: "Alta prioridade",
-            value: formatarNumero(
-              relatorio.itens.filter((item) => item.prioridade === "alta").length,
-              0,
-            ),
-            attention: relatorio.itens.some(
-              (item) => item.prioridade === "alta",
-            ),
-          },
-        ]}
-      />
+      <ReportIndicators itens={[
+        {rotulo:"Clientes com compra",valor:formatarNumero(relatorio.ativos,0),definicao:"Clientes identificados com data de compra válida, antes dos filtros locais."},
+        {rotulo:"Frequência média",valor:relatorio.ativos ? formatarNumero(relatorio.media,2) : "—",detalhe:relatorio.unidade,definicao:"Média da carteira identificada, incluindo meses sem compra."},
+        {rotulo:"Sem compra no atual",valor:relatorio.comparar ? formatarNumero(relatorio.itens.filter(i=>i.situacao==="sem-compra").length,0) : "—",definicao:"Clientes sem compras no período atual; requer comparação válida."},
+        {rotulo:"Alta prioridade",valor:formatarNumero(relatorio.itens.filter(i=>i.prioridade==="alta").length,0),attention:relatorio.itens.some(i=>i.prioridade==="alta"),definicao:"Clientes classificados com prioridade alta na análise de frequência."},
+      ]}/>
       <ReportToolbar>
         <ReportFilters
           count={segmento === "todos" ? 0 : 1}

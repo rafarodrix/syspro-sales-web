@@ -33,18 +33,9 @@ function textoVariacao(variacao: VariacaoMetrica): string | null {
  * variação das métricas centrais vs. o período anterior equivalente.
  * Cada item explica o cálculo no tooltip.
  */
-export function PanoramaPeriodo({
-  variacoes,
-  resumo,
-  contexto,
-  rotuloPeriodoAnterior,
-  compacto = false,
-  comparacaoDisponivel = true,
-  mostrarClientes = true,
-  indicadores,
-  itensExtra,
-  metricaExtra,
-}: PanoramaPeriodoProps) {
+export function criarItensPanoramaPeriodo({
+  variacoes, resumo, contexto, comparacaoDisponivel = true, mostrarClientes = true, indicadores, itensExtra,
+}: Pick<PanoramaPeriodoProps, "variacoes" | "resumo" | "contexto" | "comparacaoDisponivel" | "mostrarClientes" | "indicadores" | "itensExtra">): MetricsStripItem[] {
   const semComparativo = !comparacaoDisponivel || !variacoes.temAnterior;
 
   const itens: MetricsStripItem[] = [
@@ -128,7 +119,13 @@ export function PanoramaPeriodo({
         return indice >= 0 ? [itens[indice]] : [];
       })
     : itens;
-  const visiveis = [...selecionados, ...(itensExtra ?? [])];
+  return [...selecionados, ...(itensExtra ?? [])];
+}
+
+export function PanoramaPeriodo({ rotuloPeriodoAnterior, compacto = false, metricaExtra, ...props }: PanoramaPeriodoProps) {
+  const comparacaoDisponivel = props.comparacaoDisponivel ?? true;
+  const semComparativo = !comparacaoDisponivel || !props.variacoes.temAnterior;
+  const visiveis = criarItensPanoramaPeriodo(props);
 
   if (visiveis.length === 0 && !metricaExtra) return null;
 

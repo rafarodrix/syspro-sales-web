@@ -1,4 +1,5 @@
 import { ReportTable } from "./report-table";
+import { ReportIndicators } from "./report-indicators";
 import { useMemo, useState } from "react";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import { prepararPesquisa } from "@/lib/global-search";
@@ -27,6 +28,11 @@ export function VisaoProdutosPorDimensao({ itens, dimensaoRotulo, dimensaoPlural
   }, [itens, dimensaoSelecionada, busca]);
   return (
     <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
+      <ReportIndicators itens={[
+        {rotulo:"Faturamento do recorte",valor:formatarMoeda(dados.reduce((soma,i)=>soma+i.faturamento,0)),definicao:"Soma do faturamento das linhas de produto que correspondem aos filtros."},
+        {rotulo:"Combinações de produtos",valor:formatarNumero(dados.length,0),definicao:"Identidades de produto por dimensão, após os filtros."},
+        {rotulo:dimensaoPlural,valor:formatarNumero(new Set(dados.map(i=>i.dimensao)).size,0),definicao:"Dimensões distintas presentes no recorte."},
+      ]}/>
       <select value={dimensaoSelecionada} onChange={event => setDimensaoSelecionada(event.target.value)}
         className="min-h-11 w-full max-w-full rounded-lg border bg-background px-2 text-xs sm:min-h-9 sm:w-auto"
         aria-label={`Filtrar por ${dimensaoRotulo}`}>

@@ -6,6 +6,7 @@ import { prepararPesquisa } from "@/lib/global-search";
 
 import { useEffect, useState, useMemo } from "react";
 import { ReportContext } from "./relatorios/report-context";
+import { criarItensPanoramaPeriodo } from "./relatorios/panorama-periodo";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { erroPeriodo } from "@/lib/periodo";
@@ -88,7 +89,7 @@ const AbaDepartamentos = dynamic(() => import("./relatorios/aba-departamentos").
 const AbaVendedores = dynamic(() => import("./relatorios/aba-vendedores").then((modulo) => modulo.AbaVendedores), { loading: carregandoAba });
 const AbaGeografico = dynamic(() => import("./relatorios/aba-geografico").then((modulo) => modulo.AbaGeografico), { loading: carregandoAba });
 const AbaFinanceiro = dynamic(() => import("./relatorios/aba-financeiro").then((modulo) => modulo.AbaFinanceiro), { loading: carregandoAba });
-const PanoramaPeriodo = dynamic(() => import("./relatorios/panorama-periodo").then((modulo) => modulo.PanoramaPeriodo), { loading: carregandoAba });
+
 const ConsolidacaoEmpresas = dynamic(() => import("./relatorios/consolidacao-empresas").then((modulo) => modulo.ConsolidacaoEmpresas), { loading: carregandoAba });
 const AbaMargens = dynamic(() => import("./relatorios/aba-margens").then((modulo) => modulo.AbaMargens), { loading: carregandoAba });
 
@@ -201,6 +202,7 @@ function RelatoriosViewContent({
     initialComparacaoDisponivel,
     carregarComparacaoInicial && initialPeriodoAnterior && empresaId ? { empresaId, periodo: initialPeriodoAnterior } : undefined,
   );
+  const [indicadoresSlot, setIndicadoresSlot] = useState<HTMLElement | null>(null);
   const [abaAtiva] = useState(abaInicial || "curva-abc");
   const [revisaoMargens,setRevisaoMargens] = useState(0);
   const vendasClientes = useMemo(
@@ -551,61 +553,8 @@ function RelatoriosViewContent({
       ];
     }
 
-    if (abaAtiva === "geografico") {
-      const cidades = relatorioGeografico.filter((item) => item.faturamento > 0);
-      const ufs = relatorioUFs.filter((item) => item.faturamento > 0);
-      const top = [...cidades].sort((a, b) => b.faturamento - a.faturamento)[0];
-      return [
-        {
-          rotulo: "Cidades ativas",
-          valor: formatarNumero(cidades.length, 0),
-          detalhe: `${formatarNumero(ufs.length, 0)} UFs atendidas`,
-          definicao: "Cidades e UFs com vendas no período consultado.",
-        },
-        {
-          rotulo: "Maior praça",
-          valor: top ? `${top.cidade} / ${top.uf}` : "—",
-          detalhe: top ? `${formatarMoeda(top.faturamento)} · ${formatarPercentual(top.percentual, 1)}` : undefined,
-          definicao: "Cidade com maior faturamento no período consultado.",
-        },
-      ];
-    }
-
-    if (abaAtiva === "sazonalidade") {
-      const melhorDia = [...relatorioSazonalidade.porDiaSemana].sort(
-        (a, b) => b.faturamentoMedioPorOcorrencia - a.faturamentoMedioPorOcorrencia,
-      )[0];
-      const piorDia = [...relatorioSazonalidade.porDiaSemana].sort(
-        (a, b) => a.faturamentoMedioPorOcorrencia - b.faturamentoMedioPorOcorrencia,
-      )[0];
-      return [
-        {
-          rotulo: "Melhor dia",
-          valor: melhorDia?.dia ?? "—",
-          detalhe: melhorDia
-            ? `${formatarMoeda(melhorDia.faturamentoMedioPorOcorrencia)} por ocorrência`
-            : undefined,
-          definicao: "Dia da semana com maior faturamento médio por ocorrência no período consultado.",
-        },
-        {
-          rotulo: "Pior dia",
-          valor: piorDia?.dia ?? "—",
-          detalhe: piorDia
-            ? `${formatarMoeda(piorDia.faturamentoMedioPorOcorrencia)} por ocorrência`
-            : undefined,
-          definicao: "Dia da semana com menor faturamento médio por ocorrência no período consultado.",
-        },
-      ];
-    }
-
     return [];
-  }, [
-    abaAtiva,
-    relatorioVendedores,
-    relatorioGeografico,
-    relatorioUFs,
-    relatorioSazonalidade,
-  ]);
+  }, [abaAtiva, relatorioVendedores]);
 
   const diagnosticoRelatorio = useMemo(() => {
     if (abaAtiva === "clientes") {
@@ -766,11 +715,21 @@ function RelatoriosViewContent({
     }
   }
 
+  const indicadoresPeriodo = variacoesPeriodo ? criarItensPanoramaPeriodo({
+    variacoes: variacoesPeriodo, resumo: resumoRastreavel, comparacaoDisponivel,
+    mostrarClientes: abaAtiva === "clientes",
+    contexto: { empresaId, empresaNome: rotuloEmpresa, periodo: periodoConsultado, universo: "Período consultado, antes dos filtros locais da tabela" },
+    indicadores: abaAtiva === "clientes" ? ["faturamento", "clientesIdentificados", "ticket"] : abaAtiva === "departamentos" ? ["faturamento", "margemBruta"] : ["faturamento"],
+    itensExtra: indicadoresContextuais,
+  }) : [];
+
   return (
     <ReportContext.Provider
       value={{
         titulo: relatorioAtivo?.label ?? "Relatório",
         preferenceScope: `${userId}:${abaAtiva}`,
+        indicadoresSlot,
+        indicadoresPeriodo,
         visaoPadraoNaEntrada: Boolean(buscaInicial || classeInicial || metricaInicial || margemInicial),
         contexto: {
           empresaNome: rotuloEmpresa,
@@ -867,23 +826,7 @@ function RelatoriosViewContent({
               />
             ) : (
               <>
-                {/* Indicadores fora do bloco de resultados. */}
-                {abaAtiva !== "margens" && abaAtiva !== "curva-abc" && abaAtiva !== "fornecedores" && abaAtiva !== "financeiro" && variacoesPeriodo && (
-                  <section aria-labelledby="indicadores-periodo" className="min-w-0 space-y-3">
-                    <h2 id="indicadores-periodo" className="sr-only">Indicadores do período</h2>
-                  <PanoramaPeriodo
-                    variacoes={variacoesPeriodo}
-                    rotuloPeriodoAnterior={rotuloPeriodoAnterior}
-                    compacto
-                    comparacaoDisponivel={comparacaoDisponivel}
-                    mostrarClientes={abaAtiva === "clientes"}
-                    indicadores={abaAtiva === "clientes" ? ["clientesIdentificados", "ticket"] : abaAtiva === "vendedores" ? ["faturamento"] : abaAtiva === "departamentos" ? ["faturamento", "margemBruta"] : ["faturamento"]}
-                    resumo={resumoRastreavel}
-                    contexto={{empresaId, empresaNome: rotuloEmpresa, periodo: periodoConsultado, universo: "Período consultado, antes dos filtros locais da tabela"}}
-                    itensExtra={indicadoresContextuais}
-                  />
-                  </section>
-                )}
+                <section ref={setIndicadoresSlot} aria-label="Indicadores da visão" data-report-indicators className="min-w-0 empty:hidden" />
 
                 {modoConsolidado && consolidacaoEmpresas.length > 1 ? (
                   <section aria-label="Consolidação por empresa" className="min-w-0">

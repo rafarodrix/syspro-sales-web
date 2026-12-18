@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ReportIndicators } from "./report-indicators";
 import { useLocalReportPreference } from "@/lib/use-local-report-preference";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { buscarVendasApi } from "@/lib/vendas-client";
@@ -55,9 +56,14 @@ export function VisaoAbcXyz({empresaId,periodo:comercial,busca,classe,onClasseCh
   </section>;
   if(!base.length) return <section className="space-y-3">{controles}<p role="status" className="text-sm text-muted-foreground">Nenhum produto com vendas positivas, identificação e unidade válidas nas semanas completas consultadas.</p></section>;
   return <section className="flex min-w-0 flex-col gap-3 lg:flex-1">
+    <ReportIndicators itens={[
+      {rotulo:"Semanas completas",valor:formatarNumero(semanas,0),definicao:"Semanas completas do histórico independente de XYZ."},
+      {rotulo:"Produtos/unidades classificados",valor:formatarNumero(base.length,0),definicao:"Identidades elegíveis à matriz ABC/XYZ, antes dos filtros."},
+      {rotulo:"Regularidade X",valor:formatarNumero(base.filter(i=>i.xyz==="X").length,0),definicao:"Produtos/unidades na classe de maior regularidade das vendas observadas."},
+    ]}/>
     {controles}
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-xs text-muted-foreground">{semanas} semanas completas · {base.length} produtos/unidades classificados · ABC por quantidade, empresa e unidade</p>
+      <p className="text-xs text-muted-foreground">ABC por quantidade, empresa e unidade</p>
       <Button size="sm" variant="ghost" onClick={()=>{setXyz("todos");onClasseChange("todas");}}>Limpar classificação</Button>
     </div>
     <div className="grid grid-cols-[auto_repeat(3,minmax(0,1fr))] gap-1.5" aria-label="Matriz de importância e regularidade">

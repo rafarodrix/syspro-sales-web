@@ -1,4 +1,5 @@
 import { useReportViewPreference } from "./use-report-view-preference";
+import { ReportIndicators } from "./report-indicators";
 import type { Periodo } from "@/lib/periodo";
 import { Button } from "@/components/ui/button";
 import { SeletorMultiplo } from "./seletor-multiplo";
@@ -375,6 +376,10 @@ export function AbaSazonalidade({
     .map(({ mes, dia, ...item }) => ({ ...item, rotulo: `${formatarMes(mes)} · ${dia}` }));
 
   const usaDiasSemana = agrupamento === "dia" || agrupamento === "dia-semana";
+  const porOcorrencia = agrupamento === "dia-semana";
+  const recorte = agrupamento === "dia" ? evolucaoDiaria.map(i=>({...i,rotulo:i.periodo.split("-").reverse().join("/")})) : agrupamento === "mes" ? relatorioEvolucao.mensal.map(i=>({...i,rotulo:formatarMes(i.periodo)})) : agrupamento === "quinzena" ? porQuinzena : detalharMes ? porMesDiaSemana : porDiaSemana;
+  const valorRanking = (i: ItemSazonalidadeBase) => porOcorrencia ? i.faturamentoMedioPorOcorrencia ?? 0 : i.faturamento;
+  const melhor = recorte.reduce<typeof recorte[number] | undefined>((maior,i)=>valorRanking(i)>0 && (!maior || valorRanking(i)>valorRanking(maior)) ? i : maior, undefined);
 
   return (
     <ReportVisaoProvider>
@@ -423,7 +428,11 @@ export function AbaSazonalidade({
             onChange={(valor) => setAgrupamento(valor as AgrupamentoSazonalidade)}
           />
         </ReportBarraVisao>
-
+        <ReportIndicators itens={[
+          {rotulo:"Faturamento do recorte",valor:formatarMoeda(recorte.reduce((soma,i)=>soma+i.faturamento,0)),definicao:"Faturamento das linhas do agrupamento e filtros escolhidos."},
+          {rotulo:agrupamento==="dia" ? "Melhor dia" : agrupamento==="mes" ? "Melhor mês" : agrupamento==="quinzena" ? "Melhor quinzena" : "Melhor dia da semana",valor:melhor?.rotulo ?? "—",tipo:"texto",detalhe:melhor ? formatarMoeda(valorRanking(melhor))+(porOcorrencia ? " por ocorrência" : "") : undefined,definicao:porOcorrencia ? "Maior faturamento médio por ocorrência de dia da semana no recorte." : "Maior faturamento positivo no agrupamento escolhido."},
+          {rotulo:"Períodos com vendas",valor:formatarNumero(recorte.filter(i=>i.faturamento>0).length,0),definicao:"Quantidade de grupos temporais com faturamento positivo no recorte."},
+        ]}/>
         {agrupamento === "dia" ? (
           <TabelaEvolucao itens={evolucaoDiaria} rotulo="Emissão" mensal={false} />
         ) : null}

@@ -332,3 +332,7 @@ O AppShell possui slots de ajuda e análise complementar no rodapé, nesta ordem
 ### Visões de relatório
 
 No Syspro Reports, persistir escolhas explícitas da dimensão e do detalhamento por IDs estáveis e validados, em escopo de usuário e rotina. Drill-down temporário ou entrada com filtros explícitos não altera o padrão salvo. Preferências de colunas/visões e favoritos são independentes. A paginação da tabela principal pode usar `preencherAltura` em uma coluna flexível desktop, sem espaçar as linhas ou separar o totalizador dos dados. Tabelas secundárias conservam seu fluxo. Preferências de dimensão usam o armazenamento local existente; sincronização entre dispositivos ainda não é prometida.
+
+### Indicadores contextuais dos relatórios
+
+Usar `ReportIndicators` para preencher a faixa única superior da visão ativa; reutiliza `MetricsStrip` com layout compacto e adaptativo. Priorizar 3–4 indicadores principais (até quatro), com definição e escopo; não duplicar um panorama global sob as ações. Valores textuais longos podem quebrar linha, valores monetários preservam alinhamento. Indicadores auxiliares ficam na análise complementar. Exportações e totalizadores mantêm seu contrato próprio.

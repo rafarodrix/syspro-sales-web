@@ -16,18 +16,12 @@ interface ConsolidacaoEmpresasProps {
 export function ConsolidacaoEmpresas({ empresas, abaAtiva }: ConsolidacaoEmpresasProps) {
   const searchParams = useSearchParams();
   return (
-    <section className="rounded-xl border border-primary/20 bg-primary/[0.03] p-3 sm:p-4">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <div className="flex items-start gap-2">
-          <div className="mt-0.5 rounded-md bg-primary/10 p-1.5 text-primary"><Layers className="size-4" /></div>
-          <div>
-            <h2 className="text-sm font-bold text-foreground">Consolidação por empresa</h2>
-            <p className="text-xs text-muted-foreground">Compare a participação de cada empresa antes de interpretar os rankings consolidados abaixo.</p>
-          </div>
-        </div>
-        <span className="rounded-full border bg-background px-2 py-1 text-[length:var(--texto-xs)] font-bold text-muted-foreground">{empresas.length} empresas</span>
-      </div>
-
+    <details className="min-w-0 rounded-lg border border-linha px-3">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium">
+        <span className="flex min-w-0 items-center gap-2"><Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden /> Consolidação por empresa</span>
+        <span className="text-xs text-muted-foreground">{empresas.length} empresas <span aria-hidden>▾</span></span>
+      </summary>
+      <div className="pb-3">
       <ReportTableFrame>
           <thead><tr className="border-b bg-muted/40 text-left font-bold text-muted-foreground"><th className="p-3">Empresa</th><th className="p-3 text-right">Pedidos / NF</th><th className="p-3 text-right">SKUs distintos</th><th className="p-3 text-right">Descontos</th><th className="p-3 text-right">Ticket médio</th><th className="p-3 text-right">Faturamento</th><th className="p-3 text-right">Lucro bruto</th><th className="p-3 text-right">Margem</th><th className="p-3 text-right">Participação</th><th className="w-10 p-3" aria-label="Ação" /></tr></thead>
           <tbody>{empresas.map((empresa) => (
@@ -45,6 +39,7 @@ export function ConsolidacaoEmpresas({ empresas, abaAtiva }: ConsolidacaoEmpresa
             </tr>
           ))}</tbody>
         </ReportTableFrame>
-    </section>
+      </div>
+    </details>
   );
 }

@@ -1,4 +1,5 @@
 import { useReportViewPreference } from "./use-report-view-preference";
+import { ReportIndicators } from "./report-indicators";
 import { ComparativoToggle } from "./comparativo-toggle";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 import { analiseClientes as calcularBaseComparativa } from "@/lib/vendas";
@@ -269,6 +270,7 @@ export function AbaClientes({
     <ReportVisaoProvider>
     <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       {barraVisao}
+      {visao === "sintetico" && !comparativo && <ReportIndicators incluirPeriodo />}
       {<DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar cliente..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
         {visao !== "rfm" && <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />}
 

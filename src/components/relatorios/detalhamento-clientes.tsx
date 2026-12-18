@@ -1,4 +1,5 @@
 import { identidadeCliente } from "@/lib/report-commercial-identity";
+import { ReportIndicators } from "./report-indicators";
 import { ReportTableFrame } from "./report-table";
 import { useMemo, useState } from "react";
 import { ArrowLeft, FileText, PackageSearch, CalendarDays } from "lucide-react";
@@ -120,6 +121,11 @@ export function DetalhamentoClientes({
   ]);
   return (
     <div className="flex flex-col gap-3">
+      {visao !== "notas" && <ReportIndicators itens={[
+        {rotulo:"Faturamento do recorte",valor:formatarMoeda(filtradas.reduce((soma,n)=>soma+n.total,0)),definicao:"Valor líquido das notas do cliente e período selecionados, antes da paginação."},
+        {rotulo:"Documentos",valor:formatarNumero(filtradas.length,0),definicao:"Documentos da seleção atual."},
+        {rotulo:visao==="mensal" ? "Combinações produto/mês" : "Combinações de produtos",valor:formatarNumero(produtos.length,0),definicao:"Linhas consolidadas de produto na visão escolhida."},
+      ]}/>}
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onVoltar}>
           <ArrowLeft data-icon="inline-start" />
@@ -237,6 +243,7 @@ export function DetalhamentoClientes({
           onVoltar={onVoltar}
           dimensaoTemColunaPropria
           contextoExportacao={contextoVisao}
+          mostrarIndicadores={visao === "notas"}
           ocultarNavegacao
           expandirItens
         />

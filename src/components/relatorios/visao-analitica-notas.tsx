@@ -1,4 +1,5 @@
 import { prepararPesquisa } from "@/lib/global-search";
+import { ReportIndicators } from "./report-indicators";
 import { identidadeVendedor } from "@/lib/report-commercial-identity";
 import { ReportTable, ReportTableFrame } from "./report-table";
 import { useReportContext } from "./report-context";
@@ -43,6 +44,7 @@ interface VisaoAnaliticaNotasProps {
   onVoltar: () => void;
   contextoExportacao?: ContextoExportacao;
   ocultarNavegacao?: boolean;
+  mostrarIndicadores?: boolean;
   expandirItens?: boolean;
   busca?: string;
 }
@@ -88,6 +90,7 @@ export function VisaoAnaliticaNotas({
   onVoltar,
   contextoExportacao: contextoRecebido,
   ocultarNavegacao = false,
+  mostrarIndicadores = true,
   expandirItens = false,
   busca = "",
 }: VisaoAnaliticaNotasProps) {
@@ -138,6 +141,11 @@ export function VisaoAnaliticaNotas({
 
   return (
     <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
+      {mostrarIndicadores && <ReportIndicators itens={[
+        {rotulo:"Valor líquido do recorte",valor:formatarMoeda(notasFiltradas.reduce((soma,n)=>soma+n.total,0)),definicao:"Valor líquido dos documentos após filtros da visão, antes da paginação."},
+        {rotulo:"Documentos",valor:formatarNumero(notasFiltradas.length,0),definicao:"Quantidade de documentos no recorte."},
+        {rotulo:"Ticket médio",valor:notasFiltradas.length ? formatarMoeda(notasFiltradas.reduce((soma,n)=>soma+n.total,0)/notasFiltradas.length) : "—",definicao:"Valor líquido do recorte dividido pela quantidade de documentos."},
+      ]}/>}
       {!ocultarNavegacao && <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1 text-xs sm:min-h-9" onClick={onVoltar}>
           <ArrowLeft className="size-3.5" aria-hidden/> Voltar ao sintético
