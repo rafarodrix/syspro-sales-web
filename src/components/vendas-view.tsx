@@ -684,7 +684,7 @@ export function VendasView({
                     },
                     {
                       id: "total",
-                      header: <>Total (R$)</>,
+                      header: <>{detalheItem?"Total dos itens (R$)":"Total (R$)"}</>,
                       kind: "currency",
                       value: (nota) => nota.total,
                       cell: (nota) => (

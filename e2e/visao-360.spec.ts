@@ -12,6 +12,9 @@ for(const width of [320,390,1440])test("Visão 360 sem overflow "+width,async({p
  await expect(page.getByRole("menuitem",{name:"CSV executivo",exact:true})).toBeVisible();
  await expect(page.getByRole("menuitem",{name:"Excel executivo (.xlsx)",exact:true})).toBeVisible();
  await expect(page.getByRole("menuitem",{name:"PDF de vendas",exact:true})).toBeVisible();
+ await expect(page.getByRole("menuitem",{name:/CSV de análises/})).toBeVisible();
+ await expect(page.getByRole("menuitem",{name:/Excel de análises/})).toBeVisible();
+ await expect(page.getByRole("menuitem",{name:/PDF de análises/})).toBeVisible();
  await expect(page.getByRole("menuitem",{name:"Imprimir",exact:true})).toBeVisible();
  await page.keyboard.press("Escape");
  await expect(exportar).toBeFocused();

@@ -12,7 +12,7 @@ import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { EditorAcompanhamento, useAcompanhamento, useCarteiraConsolidada } from "@/components/oportunidades-acompanhamento";
 import {
   FILTROS_CARTEIRA_PADRAO, montarCarteiraOportunidades, montarCarteiraConsolidada, filtrarCarteiraOportunidades, rotuloPrioridade,
-  rotuloEstadoCarteira, ROTULOS_ORIGEM, chaveResponsavelCarteira, estadoPrazoCarteira, type FiltrosCarteira, type LinhaOportunidade,
+  rotuloEstadoCarteira, ROTULOS_ORIGEM, ROTULOS_NATUREZA, rotuloNatureza, coberturaEvidenciasCarteira, chaveResponsavelCarteira, estadoPrazoCarteira, type FiltrosCarteira, type LinhaOportunidade,
 } from "@/lib/oportunidades-carteira";
 import { ROTULOS_ESTADO_OPORTUNIDADE, permissaoOportunidade, type EscopoOportunidade } from "@/lib/oportunidades-acompanhamento";
 import { resumirGestao } from "@/lib/oportunidades-gestao";
@@ -31,6 +31,7 @@ const colunas:ReportColumn<LinhaOportunidade>[]=[
  {id:"titulo",header:"Oportunidade",kind:"name",value:l=>l.titulo,cell:l=><span className="font-medium">{l.titulo}</span>},
  {id:"dominio",header:"Domínio",kind:"name",value:l=>l.dominio,cell:l=>l.dominio},
  {id:"prioridade",header:"Prioridade",kind:"name",value:rotuloPrioridade,cell:l=><Badge variant="outline" className={l.alerta?.prioridade==="alta"?"text-negativo":l.alerta?.prioridade==="media"?"text-atencao":"text-muted-foreground"}>{rotuloPrioridade(l)}</Badge>},
+ {id:"natureza",header:"Natureza",kind:"name",value:rotuloNatureza,cell:rotuloNatureza},
  {id:"estado",header:"Situação",kind:"name",value:rotuloEstadoCarteira,cell:l=>rotuloEstadoCarteira(l)},
  {id:"responsavel",header:"Responsável",kind:"name",value:responsavel,cell:l=>responsavel(l)},
  {id:"prazo",header:"Prazo",kind:"date",value:l=>l.registro?.prazo,cell:l=>l.registro?.prazo?data(l.registro.prazo):"—"},
@@ -41,9 +42,10 @@ const colunas:ReportColumn<LinhaOportunidade>[]=[
  {id:"sinal",header:"Código do sinal",kind:"name",value:l=>l.sinal,cell:l=>l.sinal},
  {id:"acao",header:"Ação sugerida",kind:"name",value:l=>l.alerta?.acao,cell:l=>l.alerta?.acao??"—"},
  {id:"observacao",header:"Observação",kind:"name",value:l=>l.registro?.observacao,cell:l=>l.registro?.observacao??"—"},
+ {id:"cobertura-evidencias",header:"Evidências disponíveis",kind:"name",value:coberturaEvidenciasCarteira,cell:coberturaEvidenciasCarteira},
  {id:"evidencia",header:"Contexto do sinal",kind:"name",value:l=>l.alerta?.detalhe,cell:l=>l.alerta?.detalhe??"—"},
 ];
-const ESCONDIDAS=["impacto","tipo-impacto","sinal","acao","observacao","evidencia"];
+const ESCONDIDAS=["impacto","tipo-impacto","sinal","acao","observacao","evidencia","natureza","cobertura-evidencias"];
 export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponiveis,podeAcompanhar,comparando,temDominios,atualizando=false,revisao=0,empresasConsolidadas=[]}:{
  alertas:Alerta360[];escopo:EscopoOportunidade;contexto:ContextoExportacao;pendentes:number;indisponiveis:number;
  podeAcompanhar:boolean;comparando:boolean;temDominios:boolean;atualizando?:boolean;revisao?:number;empresasConsolidadas?:string[];
@@ -84,6 +86,7 @@ export function OportunidadesView({alertas,escopo,contexto,pendentes,indisponive
    {consolidado&&<FiltroRelatorio rotulo="Empresa da oportunidade" valor={filtros.empresa} onChange={v=>definir("empresa",v)} opcoes={[{valor:"todas",rotulo:"Todas as origens"},...empresasVisiveis.map(([valor,rotulo])=>({valor,rotulo}))]}/>}
    <FiltroRelatorio rotulo="Domínio" valor={filtros.dominio} onChange={v=>definir("dominio",v)} opcoes={[{valor:"todos",rotulo:"Todos os domínios"},...dominios.map(d=>({valor:d,rotulo:d}))]}/>
    <FiltroRelatorio rotulo="Prioridade" valor={filtros.prioridade} onChange={v=>definir("prioridade",v)} opcoes={[{valor:"todas",rotulo:"Todas prioridades"},{valor:"alta",rotulo:"Alta"},{valor:"media",rotulo:"Média"},{valor:"baixa",rotulo:"Baixa"},{valor:"indisponivel",rotulo:"Indisponível"}]}/>
+   <FiltroRelatorio rotulo="Natureza" valor={filtros.natureza??"todas"} onChange={v=>definir("natureza",v)} opcoes={[{valor:"todas",rotulo:"Todas as naturezas"},...Object.entries(ROTULOS_NATUREZA).map(([valor,rotulo])=>({valor,rotulo}))]}/>
    <FiltroRelatorio rotulo="Situação" valor={filtros.estado} onChange={v=>definir("estado",v)} opcoes={[{valor:"todos",rotulo:"Todas situações"},{valor:"nao-registrada",rotulo:"Não registrada"},{valor:"indisponivel",rotulo:"Indisponível"},...Object.entries(ROTULOS_ESTADO_OPORTUNIDADE).map(([valor,rotulo])=>({valor,rotulo}))]}/>
    <FiltroRelatorio rotulo="Origem" valor={filtros.origem} onChange={v=>definir("origem",v)} opcoes={[{valor:"todas",rotulo:"Todas origens"},...Object.entries(ROTULOS_ORIGEM).map(([valor,rotulo])=>({valor,rotulo}))]}/>
    <FiltroRelatorio rotulo="Prazo" valor={filtros.prazo} onChange={v=>definir("prazo",v)} opcoes={[{valor:"todos",rotulo:"Todos os prazos"},{valor:"vencido",rotulo:"Vencidos"},{valor:"hoje",rotulo:"Vencem hoje"},{valor:"a-vencer",rotulo:"A vencer"},{valor:"sem-prazo",rotulo:"Sem prazo"}]}/>

@@ -7,7 +7,7 @@ import { coberturaRentabilidade } from "@/lib/analytics-contract";
 import { formatarMoeda,formatarNumero,formatarPercentual } from "@/lib/formatters";
 
 export const COLUNAS_DETALHES_360=["Painel","Recorte / categoria","Empresa / escopo","Referência","Indicador","Valor","Unidade","Disponibilidade"] as const;
-export type LinhaDetalhe360=[painel:string,categoria:string,empresa:string,referencia:string,indicador:string,valor:number|null,unidade:string,disponibilidade:"Disponível"|"Indisponível"];
+export type LinhaDetalhe360=[painel:string,categoria:string,empresa:string,referencia:string,indicador:string,valor:number|null|string,unidade:string,disponibilidade:"Disponível"|"Indisponível"];
 export type ContextoDetalhes360={
  empresa:string;periodo:PeriodoAnalitico;comparacao?:PeriodoAnalitico;
  vendas:VendaProduto[];anteriores:VendaProduto[]|null;
@@ -19,7 +19,10 @@ const janela=(p:PeriodoAnalitico)=>p.inicial+" a "+p.final;
 export function linhasDetalhes360(c:ContextoDetalhes360):LinhaDetalhe360[]{
  const {empresa,periodo,vendas,anteriores,produtos,resumo,resumoAnterior}=c;
  const d=analises360(vendas,anteriores,periodo,{produtos,faturamentoAtual:resumo.faturamento,faturamentoAnterior:resumoAnterior?.faturamento});
- const linhas:LinhaDetalhe360[]=[];
+ const linhas:LinhaDetalhe360[]=[
+  ["Consulta","Período atual",empresa,"","Recorte aplicado",janela(periodo),"","Disponível"],
+  ["Consulta","Comparação",empresa,"","Período de comparação",c.comparacao?janela(c.comparacao):null,"",c.comparacao&&anteriores!==null?"Disponível":"Indisponível"],
+ ];
  const add=(painel:string,categoria:string,indicador:string,valor:number|null,unidade:string,origem=empresa,referencia="")=>{
    const v=typeof valor==="number"&&Number.isFinite(valor)?valor:null;
    linhas.push([painel,categoria,origem,referencia,indicador,v,unidade,v===null?"Indisponível":"Disponível"]);
@@ -100,7 +103,7 @@ export function linhasDetalhes360(c:ContextoDetalhes360):LinhaDetalhe360[]{
 /** Números permanecem numéricos no XLSX; CSV usa separador decimal brasileiro. */
 export function celulasDetalhes360(linhas:readonly LinhaDetalhe360[],formato:"csv"|"xlsx"|"pdf"):(string|number)[][]{
  return linhas.map(([painel,categoria,empresa,ref,indicador,valor,unidade,estado])=>{
-  const exibido=valor===null?(formato==="pdf"?"—":""):formato==="xlsx"?valor:formato==="csv"?String(valor).replace(".",","):unidade==="%"?formatarPercentual(valor,1):unidade.startsWith("BRL")?formatarMoeda(valor):formatarNumero(valor,0);
+  const exibido=valor===null?(formato==="pdf"?"—":""):typeof valor==="string"?valor:formato==="xlsx"?valor:formato==="csv"?String(valor).replace(".",","):unidade==="%"?formatarPercentual(valor,1):unidade.startsWith("BRL")?formatarMoeda(valor):formatarNumero(valor,0);
   return [painel,categoria,empresa,ref,indicador,exibido,unidade,estado];
  });
 }
