@@ -12,6 +12,15 @@ test("Oportunidades é uma página independente e preserva o período na navega�
  expect(new URL(page.url()).searchParams.get("periodoInicial")).toBe("2026-12-01");
  await expect(page.getByRole("region",{name:"Carteira de oportunidades",exact:true}).first()).toBeVisible();
  await expect(page.getByText("Evolução diária",{exact:true})).toHaveCount(0);
+ const carteira=page.getByRole("region",{name:"Carteira de oportunidades",exact:true}).first();
+ await expect(carteira.locator("[data-metrics-strip=relatorio] [data-metric-label]")).toHaveCount(4);
+ const atalhos=carteira.getByRole("group",{name:"Atalhos da carteira"});
+ await atalhos.getByRole("button",{name:"Alta prioridade",exact:true}).click();
+ await expect(atalhos.getByRole("button",{name:"Alta prioridade",exact:true})).toHaveAttribute("aria-pressed","true");
+ await atalhos.getByRole("button",{name:"Vencidas",exact:true}).click();
+ await expect(atalhos.getByRole("button",{name:"Vencidas",exact:true})).toHaveAttribute("aria-pressed","true");
+ await atalhos.getByRole("button",{name:"Todas",exact:true}).click();
+ await expect(atalhos.getByRole("button",{name:"Todas",exact:true})).toHaveAttribute("aria-pressed","true");
  for(const width of [320,390,1440]){
   await page.setViewportSize({width,height:900});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);

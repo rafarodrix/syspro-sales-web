@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   consultarKardex: vi.fn(),
+  consultarDinamicaSyspro: vi.fn(),
 }));
 
 vi.mock("@/lib/syspro-api", () => ({
   consultarKardex: mocks.consultarKardex,
+  consultarDinamicaSyspro: mocks.consultarDinamicaSyspro,
   SysproApiError: class SysproApiError extends Error {},
 }));
 
@@ -36,7 +38,7 @@ function movimento(codigoAuxiliar: string) {
 }
 
 describe("serviço de estoque", () => {
-  beforeEach(() => mocks.consultarKardex.mockReset());
+  beforeEach(() => { mocks.consultarKardex.mockReset(); mocks.consultarDinamicaSyspro.mockReset().mockResolvedValue([]); });
 
   it("consulta um período longo e preserva somente o código auxiliar solicitado", async () => {
     mocks.consultarKardex.mockResolvedValue([
@@ -58,5 +60,12 @@ describe("serviço de estoque", () => {
     );
     expect(resultado).toHaveLength(1);
     expect(resultado[0].produtoCodigoAuxiliar).toBe("AUX-1");
+    expect(mocks.consultarDinamicaSyspro).toHaveBeenCalledTimes(1);
+    expect(mocks.consultarDinamicaSyspro.mock.calls[0][1]).toContain("between '2026-10-01' and '2026-10-01'");
+  });
+  it("não busca horários quando a exportação autorizada não tem movimentos", async () => {
+    mocks.consultarKardex.mockResolvedValue([]);
+    expect(await obterMovimentosEstoque({ empresa, codigoAuxiliar: "VAZIO", dtInicial: "2020-01-01", dtFinal: "2026-10-27" })).toEqual([]);
+    expect(mocks.consultarDinamicaSyspro).not.toHaveBeenCalled();
   });
 });

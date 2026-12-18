@@ -59,7 +59,7 @@ test("Dashboard: dados completos, foco, reflow e CSV analítico",async({page,bro
   const mudarModo=async(modo:string,rotulo:string)=>{
    if(await root.getAttribute("data-mode")!==modo){
     await page.getByRole("button",{name:/Menu da conta de/}).filter({visible:true}).click();
-    await page.getByRole("menuitem",{name:"Aparência",exact:true}).click();
+    // Em mobile os modos ficam no menu principal, sem submenu lateral.
     await page.getByRole("menuitemradio",{name:rotulo,exact:true}).click();
    }
    await expect(root).toHaveAttribute("data-mode",modo);

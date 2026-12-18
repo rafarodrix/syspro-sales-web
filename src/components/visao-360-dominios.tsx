@@ -35,6 +35,8 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,
  const dominios:Dominio[]=[];
  if(acessos.compras)dominios.push({id:"compras",titulo:"Estoque e compras",href:link360("/relatorios/compras",empresaId,periodo),consulta:async (signal,forcarAtualizacao,reaproveitarVendas)=>{
   const rel=await buscarComprasApi(empresaId,periodo,{queryClient,signal,forcarAtualizacao,reaproveitarVendas});
+  const alertas=somenteSinais?oportunidadesEstoque(rel.itens,alvoDias):[];
+  if(somenteSinais)return {estado:"ok",alertas};
   const r=resumoCompras360(rel,alvoDias);
   return {estado:"ok",distribuicao:{titulo:"Classificação de cobertura",dados:cobertura360(rel.itens,alvoDias),formato:"numero"},nota:`Produtos movimentados no recorte; saldo consultado conforme análise de compras. ${r.avaliados} de ${r.produtos} com base de estoque; ${r.valorizados} com custo de reposição. Estimativa pelo custo médio do período; não representa o estoque total.`,itens:[
    {rotulo:"Estoque a custo de reposição",valor:r.capital===null?"—":formatarMoeda(r.capital)},
@@ -42,17 +44,19 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,
    {rotulo:"Reposição prioritária",valor:r.avaliados?n(r.rupturas+r.criticos+r.abaixo):"—",detalhe:`Alvo de ${alvoDias} dias`},
    {rotulo:"Produtos em excesso",valor:r.avaliados?n(r.excesso):"—"},
    {rotulo:"Sem base de estoque",valor:n(r.semBase)}
-  ],alertas:oportunidadesEstoque(rel.itens,alvoDias)};
+  ]};
  }});
  if(acessos.entregas)dominios.push({id:"entregas",titulo:"Pedidos e entregas",href:link360("/relatorios/entregas",empresaId,periodo),consulta:async (signal,forcarAtualizacao)=>{
   const pedidos=await buscarPedidosApi(empresaId,periodo,"entregas",{queryClient,signal,forcarAtualizacao});
   const r=resumoEntregas360(pedidos);
+  const alertas:SinalOperacional[]=r.atrasados>0?[{id:"entregas-atrasadas",titulo:`${r.atrasados} entregas em atraso`,detalhe:"Entregas do recorte consultado.",nivel:"atencao",natureza:"risco",prioridade:"alta",acao:"Revisar entregas pendentes e informar clientes."}]:[];
+  if(somenteSinais)return {estado:"ok",alertas};
   return {estado:"ok",nota:"DAV de venda com entrega, no período de venda. Situação observada no momento da consulta.",itens:[
    {rotulo:"Entregas em aberto",valor:n(r.entregasEmAberto)},
    {rotulo:"Em rota",valor:n(r.emRota)},
    {rotulo:"Em atraso",valor:n(r.atrasados),attention:r.atrasados>0},
    {rotulo:"Entregues",valor:n(r.entregues)}
-  ],alertas:r.atrasados>0?[{id:"entregas-atrasadas",titulo:`${r.atrasados} entregas em atraso`,detalhe:"Entregas do recorte consultado.",nivel:"atencao",natureza:"risco",prioridade:"alta",acao:"Revisar entregas pendentes e informar clientes."}]:[]};
+  ]};
  }});
  if(acessos.financeiro)for(const categoria of ["receber","pagar"] as const)dominios.push({id:categoria,titulo:categoria==="receber"?"Contas a receber":"Contas a pagar",href:link360("/financeiro/"+categoria,empresaId,periodo),consulta:async (signal,forcarAtualizacao)=>{
   const dados=await buscarTitulosApi(empresaId,periodo,categoria,"aberto",{queryClient,signal,forcarAtualizacao});
@@ -60,18 +64,20 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,
   const r=dados.resumo;
   const aging=faixasAging(dados.itens);
   if(![r.emAberto,r.vencido,r.aVencer,...aging.map(f=>f.valor)].every(Number.isFinite) || Math.abs(aging.reduce((s,f)=>s+f.valor,0)-r.emAberto)>0.01 || Math.abs(r.vencido+r.aVencer-r.emAberto)>0.01)throw new Error("Saldo financeiro não reconciliado");
+  const alertas:SinalOperacional[]=r.vencido>0?[{id:categoria+"-vencidos",titulo:categoria==="receber"?"Recebíveis vencidos":"Obrigações vencidas",detalhe:"Somente títulos em aberto retornados no recorte.",nivel:"atencao",natureza:"risco",prioridade:"alta",impacto:r.vencido,tipoImpacto:"vencido",acao:categoria==="receber"?"Priorizar cobrança dos títulos vencidos.":"Revisar pagamentos e negociar vencimentos."}]:[];
+  if(somenteSinais)return {estado:"ok",alertas};
   return {estado:"ok",distribuicao:{titulo:"Aging do saldo em aberto",dados:aging.map(f=>({rotulo:f.rotulo,valor:f.valor})),formato:"moeda"},nota:"Títulos retornados na janela consultada, situação atual. Não é saldo total da carteira nem fluxo de caixa.",itens:[
    {rotulo:"Em aberto",valor:formatarMoeda(r.emAberto)},
    {rotulo:"Vencido",valor:formatarMoeda(r.vencido),attention:r.vencido>0},
    {rotulo:"A vencer / sem vencimento",valor:formatarMoeda(r.aVencer)}
-  ],alertas:r.vencido>0?[{id:categoria+"-vencidos",titulo:categoria==="receber"?"Recebíveis vencidos":"Obrigações vencidas",detalhe:"Somente títulos em aberto retornados no recorte.",nivel:"atencao",natureza:"risco",prioridade:"alta",impacto:r.vencido,tipoImpacto:"vencido",acao:categoria==="receber"?"Priorizar cobrança dos títulos vencidos.":"Revisar pagamentos e negociar vencimentos."}]:[]};
+  ]};
  }});
  const token=(id:string)=>`${revisao}:${tentativas[id]??0}:${id==="compras"?alvoDias:""}`;
  const snapshot:Dominio360Snapshot[]=dominios.map(d=>{
   const entrada=resultados[d.id];
   const r=entrada?.resultado;
   const estado=individual?(entrada?.token===token(d.id)?r?.estado??"loading":"loading"):"not-applicable";
-  return {id:d.id,titulo:d.titulo,estado,linhas:estado==="ok"?[...(r?.itens??[]).map(i=>[d.titulo,i.rotulo,i.valor,[i.detalhe,r?.nota].filter(Boolean).join(" · ")] as Dominio360Snapshot["linhas"][number]),...(r?.distribuicao?.dados??[]).map(i=>[d.titulo,r?.distribuicao?.titulo+" — "+i.rotulo,r?.distribuicao?.formato==="moeda"?formatarMoeda(i.valor):n(i.valor),r?.nota??""] as Dominio360Snapshot["linhas"][number])]:[],alertas:somenteSinais&&individual&&r?.estado==="ok"?(r?.alertas??[]).map(alerta=>({...alerta,href:d.href,dominio:d.titulo})):[]};
+  return {id:d.id,titulo:d.titulo,estado,linhas:estado==="ok"?[...(r?.itens??[]).map(i=>[d.titulo,i.rotulo,i.valor,[i.detalhe,r?.nota].filter(Boolean).join(" · ")] as Dominio360Snapshot["linhas"][number]),...(r?.distribuicao?.dados??[]).map(i=>[d.titulo,r?.distribuicao?.titulo+" — "+i.rotulo,r?.distribuicao?.formato==="moeda"?formatarMoeda(i.valor):n(i.valor),r?.nota??""] as Dominio360Snapshot["linhas"][number])]:[],alertas:somenteSinais&&individual&&estado==="ok"?(r?.alertas??[]).map(alerta=>({...alerta,href:d.href,dominio:d.titulo})):[]};
  });
  const snapshotJson=JSON.stringify(snapshot);
  useEffect(()=>{onSnapshot(JSON.parse(snapshotJson) as Dominio360Snapshot[])},[snapshotJson,onSnapshot]);

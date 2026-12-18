@@ -10,6 +10,7 @@ type Voo<T> = {
 };
 
 type Entrada<T> = { data: T; timestamp: number; peso: number };
+type EstadoCache = { entradas: number; peso: number; expiradas: number; removidasPorLimite: number };
 
 /** Cache local de resultados já autorizados e filtrados pelo domínio.
  * Não utilizar para respostas brutas de múltiplas empresas.
@@ -36,17 +37,31 @@ export class CacheConsultaServidor<T> {
     // A vaga permanece ocupada até a operação realmente terminar.
   }
 
-  private limpar() {
+  private limpar(): EstadoCache {
     const agora = Date.now();
+    let peso = 0, expiradas = 0, removidasPorLimite = 0;
     for (const [chave, entrada] of this.cache) {
-      if (agora - entrada.timestamp >= this.politica.ttlMs) this.cache.delete(chave);
+      if (agora - entrada.timestamp >= this.politica.ttlMs) {
+        this.cache.delete(chave);
+        expiradas++;
+      } else peso += entrada.peso;
     }
-    let peso = Array.from(this.cache.values()).reduce((total, item) => total + item.peso, 0);
     for (const [chave, entrada] of this.cache) {
       if (this.cache.size <= this.politica.maxEntradas && peso <= this.politica.maxPeso) break;
       this.cache.delete(chave);
       peso -= entrada.peso;
+      removidasPorLimite++;
     }
+    return { entradas: this.cache.size, peso, expiradas, removidasPorLimite };
+  }
+
+  private registrarEstado(estado: EstadoCache) {
+    registrarEvento("syspro_cache_state", {
+      dominio: this.politica.dominio, ...estado,
+      ativos: this.ativos.size,
+      // RSS é do processo inteiro, não o tamanho em bytes deste cache.
+      rssBytes: process.memoryUsage.rss(),
+    });
   }
 
   private acompanhar(chave: string, voo: Voo<T>, signal?: AbortSignal): Promise<T> {
@@ -67,7 +82,8 @@ export class CacheConsultaServidor<T> {
   }): Promise<T> {
     opcoes.signal?.throwIfAborted();
     if (opcoes.generation !== this.geracao) return Promise.reject(this.politica.erroInvalidacao());
-    this.limpar();
+    const estado = this.limpar();
+    if (estado.expiradas || estado.removidasPorLimite) this.registrarEstado(estado);
     const campos = { dominio: this.politica.dominio };
     const entrada = this.cache.get(chave);
     if (!opcoes.forcar && entrada) {
@@ -100,7 +116,7 @@ export class CacheConsultaServidor<T> {
         if (this.emVoo.get(chave) === voo) {
           const peso = this.politica.peso(data);
           if (Number.isFinite(peso) && peso >= 0 && peso <= this.politica.maxPeso) this.cache.set(chave, { data, timestamp: Date.now(), peso });
-          this.limpar();
+          this.registrarEstado(this.limpar());
         }
         return data;
       }).finally(() => {

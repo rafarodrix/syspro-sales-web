@@ -272,12 +272,12 @@ function AppShellContent({
             ))}
           </>}
           <DropdownMenuSeparator />
-          <DropdownMenuSub>
+          {mobile ? <><DropdownMenuLabel>Aparência</DropdownMenuLabel><ThemeMenuItems /></> : <DropdownMenuSub>
             <DropdownMenuSubTrigger className="min-h-11 sm:min-h-9"><Palette aria-hidden />Aparência</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               <ThemeMenuItems />
             </DropdownMenuSubContent>
-          </DropdownMenuSub>
+          </DropdownMenuSub>}
           <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={() => { if (mobile) setMobileOpen(false); setSenhaAberta(true); }}><KeyRound aria-hidden />Alterar senha</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" className="min-h-11 sm:min-h-9" disabled={saindo} onSelect={() => { void sair(); }}><LogOut aria-hidden />{saindo ? "Saindo..." : "Sair"}</DropdownMenuItem>
         </DropdownMenuContent>

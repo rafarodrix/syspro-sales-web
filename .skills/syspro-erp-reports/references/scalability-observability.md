@@ -26,3 +26,12 @@ Considere PostgreSQL/cache compartilhado quando houver múltiplos processos, esc
 Monitore latência Syspro, divisões adaptativas, cache hit/miss, chamadas compartilhadas, erros por rota e tamanho dos resultados antes de decidir.
 
 Consultar [operação](../../engineering-quality/references/operations.md) e [evidências](../../engineering-quality/references/evidence.md) para confiabilidade e medição; manter SQLite/PM2 até evidência de necessidade de evolução.
+
+
+## PERF01–PERF06 — próxima rodada
+
+Dashboard carrega a visão integrada (estoque/compras, entregas e financeiro) somente mediante ação explícita para empresa individual; análises comerciais ficam disponíveis independentemente. Exportação executiva aguarda a visão integrada, sem exportar ausência como zero. Oportunidades carrega sinais autorizados necessários à carteira, sem gerar distribuições usadas apenas pelo dashboard. O processamento derivado da recuperação de clientes e carteira é memoizado pelas bases/escopo efetivos.
+
+Kardex: horários são conciliados a partir dos movimentos já filtrados e de suas datas reais (não da data de documento). Janelas sequenciais de no máximo 15 dias, sem lacunas inteiras vazias; resposta excedente usa o divisor adaptativo existente. Não buscar horas sem movimentos nem reter chaves alheias ao recorte. A ausência de horários mantém a política histórica, mas cancelamento é propagado. Eventos syspro_kardex_exportacao, syspro_kardex_horas e syspro_kardex_cobertura_horas distinguem etapas e cobertura. A revisão de paridade do saldo em caso de hora faltante permanece necessária.
+
+Cache: evento syspro_cache_state registra entradas, peso lógico (registros), expirações, evicções e RSS do processo, não bytes do cache; limites e TTLs inalterados. Expiração lógica é aplicada na consulta; limpeza física ocorre na próxima operação. Para medir latência real, capture uma janela representativa de logs PM2, pipe para node scripts/resumir-latencia-syspro.mjs e compare p50/p95 por domínio, rota e estágio, hits/misses/joins e pico de RSS. Não enviar logs com credenciais ou payload. Rodar npm run benchmark:dashboard para 1/5 empresas e períodos com até 50 mil registros sintéticos; não confundir CPU de fixture com latência ERP ou INP. Homologação real exige operações 7/30/90/365 dias, empresas autorizadas, recortes densos/esparsos, cache frio/quente e memória ao longo do TTL. Registrar ambiente, SHA, quantidade de linhas/empresas, medições e paridade. 

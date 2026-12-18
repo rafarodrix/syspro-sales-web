@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chaveRecorteOportunidade, interpretarRecorteOportunidade, permissaoOportunidade, type RegistroOportunidade, type RegistroOportunidadeAnterior } from "./oportunidades-acompanhamento";
-import { montarCarteiraOportunidades, montarCarteiraConsolidada, filtrarCarteiraOportunidades, FILTROS_CARTEIRA_PADRAO, estadoCarteira, estadoPrazoCarteira, chaveResponsavelCarteira, coberturaEvidenciasCarteira, rotuloNatureza } from "./oportunidades-carteira";
+import { montarCarteiraOportunidades, montarCarteiraConsolidada, filtrarCarteiraOportunidades, FILTROS_CARTEIRA_PADRAO, estadoCarteira, estadoPrazoCarteira, chaveResponsavelCarteira, coberturaEvidenciasCarteira, rotuloNatureza, resumirCarteiraOportunidades } from "./oportunidades-carteira";
 import type { Alerta360 } from "./visao-360-export";
 
 const escopo={empresaId:"a",periodo:{inicial:"2026-12-01",final:"2026-12-17"},anterior:{inicial:"2026-11-01",final:"2026-11-17"}};
@@ -65,4 +65,16 @@ it("distingue natureza observada e cobertura parcial de evidências de registros
  expect(coberturaEvidenciasCarteira(linhas[1])).toBe("Indisponível");
  expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,natureza:"risco"})).toEqual([linhas[0]]);
  expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,natureza:"indisponivel"})).toEqual([linhas[1]]);
+});
+
+it("conta sinais e acompanhamentos por identidade da carteira e fecha com os filtros rápidos",()=>{
+ const hoje="2026-12-21";
+ const linhas=montarCarteiraOportunidades([alerta,alerta],[registro],[anterior,anterior],escopo);
+ const resumo=resumirCarteiraOportunidades(linhas,hoje);
+ expect(resumo).toEqual({sinais:1,prioridadeAlta:1,abertas:2,vencidas:2});
+ expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,prioridade:"alta"},hoje)).toHaveLength(resumo.prioridadeAlta);
+ expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,estado:"abertas"},hoje)).toHaveLength(resumo.abertas);
+ expect(filtrarCarteiraOportunidades(linhas,{...FILTROS_CARTEIRA_PADRAO,prazo:"vencido"},hoje)).toHaveLength(resumo.vencidas);
+ expect(resumirCarteiraOportunidades(montarCarteiraOportunidades([alerta],[{...registro,estado:"resolvida"}],[],escopo),hoje)).toEqual({sinais:1,prioridadeAlta:1,abertas:0,vencidas:0});
+ expect(resumirCarteiraOportunidades(montarCarteiraOportunidades([alerta],[],[],escopo,false),hoje)).toEqual({sinais:1,prioridadeAlta:1,abertas:0,vencidas:0});
 });

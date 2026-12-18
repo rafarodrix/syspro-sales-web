@@ -1,5 +1,7 @@
 import type { MovimentoKardex } from "@/lib/kardex";
-import { consultarDinamicaSyspro, type SysproConfig } from "@/lib/syspro-api";
+import { consultarDinamicaSyspro, SysproApiError, type SysproConfig } from "@/lib/syspro-api";
+import { consultarSysproAdaptativamente, type JanelaConsulta } from "@/lib/syspro-consulta-adaptativa";
+import { erroPeriodoSemLimite, normalizarDataIso } from "@/lib/periodo";
 
 /**
  * Ordem cronológica dentro do dia.
@@ -26,7 +28,7 @@ export function chaveHora(partes: {
   saldo: number;
 }): string {
   const id = String(partes.produtoIdProduto ?? "").trim().toUpperCase();
-  const data = String(partes.dataMovimento ?? "").slice(0, 10);
+  const data = normalizarDataIso(partes.dataMovimento);
   const doc = String(partes.documento ?? "").trim();
   const qtd = Number(partes.quantidadeMovimentada ?? 0).toFixed(4);
   const saldo = Number(partes.saldo ?? 0).toFixed(4);
@@ -43,31 +45,50 @@ function escapar(valor: string): string {
   return valor.replace(/'/g, "''");
 }
 
+/** Planeja janelas apenas para dias com movimentos autorizados, sem varrer lacunas históricas. */
+export function planejarJanelasHorasKardex(movimentos: readonly Pick<MovimentoKardex, "dataMovimento">[]): JanelaConsulta[] {
+  const dias = new Set<string>();
+  for (const movimento of movimentos) {
+    const dia = normalizarDataIso(movimento.dataMovimento);
+    dias.add(dia);
+  }
+  const janelas: JanelaConsulta[] = [];
+  for (const dia of [...dias].sort()) {
+    if (erroPeriodoSemLimite({ inicial: dia, final: dia })) continue;
+    const ultima = janelas.at(-1);
+    if (ultima && dia <= somarDias(ultima.inicial, DIAS_POR_JANELA - 1)) ultima.final = dia;
+    else janelas.push({ inicial: dia, final: dia });
+  }
+  return janelas;
+}
+
 export async function carregarHorasKardex(
   config: SysproConfig,
   empresaCodigo: string,
-  inicialIso: string,
-  finalIso: string,
+  movimentos: readonly MovimentoKardex[],
   signal?: AbortSignal,
 ): Promise<Map<string, string>> {
   const horas = new Map<string, string>();
   const codigo = escapar(String(empresaCodigo ?? "").trim());
-  if (!codigo) return horas;
+  if (!codigo || !movimentos.length) return horas;
 
-  for (let inicio = inicialIso; inicio <= finalIso; inicio = somarDias(inicio, DIAS_POR_JANELA)) {
-    const fim = somarDias(inicio, DIAS_POR_JANELA - 1) < finalIso ? somarDias(inicio, DIAS_POR_JANELA - 1) : finalIso;
-    const sql = [
-      "select k.ID_PRODUTO as id_produto, k.DT_MOVIMENTO as dt, k.HR_MOVIMENTO as hora,",
-      "       k.NRO_DOCUMENTO as doc, k.QTDE_MOVIMENTO as qtd, k.QTDE_ATUAL as saldo",
-      "from KARDEX k",
-      "join EMPRESA emp on emp.ID_EMPRESA = k.ID_EMPRESA",
-      `where k.DT_MOVIMENTO between '${inicio}' and '${fim}' and emp.CD_EMPRESA = '${codigo}'`,
-    ].join("\n");
-
-    const linhas = await consultarDinamicaSyspro(config, sql, signal);
-    if (linhas.length > MAX_REGISTROS_POR_JANELA) {
-      throw new Error("Consulta de horários do Kardex excedeu o limite da janela.");
-    }
+  const chaves = new Set(movimentos.map(chaveHora));
+  for (const janela of planejarJanelasHorasKardex(movimentos)) {
+    signal?.throwIfAborted();
+    const linhas = await consultarSysproAdaptativamente(janela, async ({ inicial, final }) => {
+      const sql = [
+        "select k.ID_PRODUTO as id_produto, k.DT_MOVIMENTO as dt, k.HR_MOVIMENTO as hora,",
+        "       k.NRO_DOCUMENTO as doc, k.QTDE_MOVIMENTO as qtd, k.QTDE_ATUAL as saldo",
+        "from KARDEX k",
+        "join EMPRESA emp on emp.ID_EMPRESA = k.ID_EMPRESA",
+        `where k.DT_MOVIMENTO between '${inicial}' and '${final}' and emp.CD_EMPRESA = '${codigo}'`,
+      ].join("\n");
+      const dados = await consultarDinamicaSyspro(config, sql, signal);
+      if (dados.length > MAX_REGISTROS_POR_JANELA) {
+        throw new SysproApiError("Consulta de horários do Kardex excede o limite da janela.", 502);
+      }
+      return dados;
+    }, signal);
     for (const linha of linhas) {
       const hora = String(linha.hora ?? "").trim();
       if (!hora) continue;
@@ -78,7 +99,8 @@ export async function carregarHorasKardex(
         quantidadeMovimentada: Number(linha.qtd ?? 0),
         saldo: Number(linha.saldo ?? 0),
       });
-      if (!horas.has(chave)) horas.set(chave, hora);
+      // Não retenha horas de produtos/documentos que não fazem parte do recorte autorizado.
+      if (chaves.has(chave) && !horas.has(chave)) horas.set(chave, hora);
     }
   }
   return horas;
@@ -89,22 +111,15 @@ export function ordenarMovimentosPorHora<T extends MovimentoKardex>(
   movimentos: readonly T[],
   horas: ReadonlyMap<string, string>,
 ): T[] {
-  const comHora = movimentos.map((movimento, indice) => ({
-    movimento: (horas.size
-      ? { ...movimento, horaMovimento: horas.get(chaveHora({
-          produtoIdProduto: movimento.produtoIdProduto,
-          dataMovimento: movimento.dataMovimento,
-          documento: movimento.documento,
-          quantidadeMovimentada: movimento.quantidadeMovimentada,
-          saldo: movimento.saldo,
-        })) ?? movimento.horaMovimento }
-      : movimento) as T,
-    indice,
-  }));
+  const comHora = movimentos.map((movimento, indice) => {
+    const hora = horas.get(chaveHora(movimento));
+    return { movimento: (hora ? { ...movimento, horaMovimento: hora } : movimento) as T,
+      data: normalizarDataIso(movimento.dataMovimento), indice };
+  });
   return comHora
     .sort((a, b) => {
-      const dataA = a.movimento.dataMovimento.slice(0, 10);
-      const dataB = b.movimento.dataMovimento.slice(0, 10);
+      const dataA = a.data;
+      const dataB = b.data;
       if (dataA !== dataB) return dataA < dataB ? -1 : 1;
       const horaA = a.movimento.horaMovimento ?? "";
       const horaB = b.movimento.horaMovimento ?? "";

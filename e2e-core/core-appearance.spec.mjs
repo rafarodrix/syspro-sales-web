@@ -36,7 +36,7 @@ async function setMode(page, mode, authenticated) {
   if (await root(page).getAttribute("data-mode") !== mode) {
     if (authenticated) {
       await account(page).click();
-      await page.getByRole("menuitem", { name: "Aparência", exact: true }).click();
+      if ((page.viewportSize()?.width ?? 1440) >= 1024) await page.getByRole("menuitem", { name: "Aparência", exact: true }).click();
     } else {
       await page.getByRole("button", { name: "Aparência", exact: true }).click();
     }

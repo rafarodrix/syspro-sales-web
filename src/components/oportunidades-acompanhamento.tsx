@@ -9,6 +9,9 @@ type Responsavel={id:string;nome:string};
 type Evento={id:string;estado:EstadoOportunidade;estadoAnterior:EstadoOportunidade|null;autorNome:string|null;createdAt:string;observacao:string;prazo:string|null;responsavelId:string|null};
 export type EscopoAcompanhamento=EscopoOportunidade;
 export const rotulos=ROTULOS_ESTADO_OPORTUNIDADE;
+const REGISTROS_VAZIOS: Registro[]=[];
+const ANTERIORES_VAZIOS: RegistroAnterior[]=[];
+const CONSOLIDADOS_VAZIOS: RegistroCarteiraConsolidada[]=[];
 function corpo(escopo:EscopoAcompanhamento){return {empresaId:escopo.empresaId,inicial:escopo.periodo.inicial,final:escopo.periodo.final,anteriorInicial:escopo.anterior?.inicial,anteriorFinal:escopo.anterior?.final};}
 async function post(body:object,signal?:AbortSignal){
  const res=await fetch("/api/oportunidades",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify(body),signal});
@@ -37,7 +40,7 @@ export function useAcompanhamento(escopo?:EscopoAcompanhamento, incluirAnteriore
     ? {...s,registros:[...s.registros.filter(r=>r.sinal!==registro.sinal),registro]}
     : {...s,anteriores:s.anteriores.flatMap(r=>r.recorte===recorte&&r.sinal===registro.sinal?(registro.estado==="resolvida"?[]:[{...r,...registro}]):[r])});
  }
- return {pronto:!!chave&&snapshot.chave===chave&&snapshot.revisao===token&&!snapshot.erro,erro:snapshot.chave===chave&&snapshot.revisao===token?snapshot.erro:"",registros:snapshot.chave===chave?snapshot.registros:[],anteriores:snapshot.chave===chave?snapshot.anteriores:[],recarregar:()=>setRevisao(x=>x+1),publicar};
+ return {pronto:!!chave&&snapshot.chave===chave&&snapshot.revisao===token&&!snapshot.erro,erro:snapshot.chave===chave&&snapshot.revisao===token?snapshot.erro:"",registros:snapshot.chave===chave?snapshot.registros:REGISTROS_VAZIOS,anteriores:snapshot.chave===chave?snapshot.anteriores:ANTERIORES_VAZIOS,recarregar:()=>setRevisao(x=>x+1),publicar};
 }
 /** Consulta exclusivamente ações persistidas, nunca executa consultas do ERP por empresa. */
 export function useCarteiraConsolidada(empresas:readonly string[],revisaoExterna=0){
@@ -54,7 +57,7 @@ export function useCarteiraConsolidada(empresas:readonly string[],revisaoExterna
   return()=>c.abort();
  },[chave,token]);
  const vigente=Boolean(chave)&&snapshot.chave===chave&&snapshot.token===token;
- return {pronto:vigente&&!snapshot.erro,erro:vigente?snapshot.erro:"",registros:snapshot.chave===chave?snapshot.registros:[],recarregar:()=>setRevisao(r=>r+1)};
+ return {pronto:vigente&&!snapshot.erro,erro:vigente?snapshot.erro:"",registros:snapshot.chave===chave?snapshot.registros:CONSOLIDADOS_VAZIOS,recarregar:()=>setRevisao(r=>r+1)};
 }
 export function EditorAcompanhamento({sinal,escopo,registro,publicar,recarregar}:{sinal:string;escopo:EscopoAcompanhamento;registro?:Registro;publicar:(r:Registro)=>void;recarregar:()=>void}){
  const [estado,setEstado]=useState<EstadoOportunidade>(registro?.estado??"pendente");

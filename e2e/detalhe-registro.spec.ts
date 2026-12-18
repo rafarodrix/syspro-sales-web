@@ -22,9 +22,8 @@ test("Detalhe da nota: diálogo acessível, contexto e retorno de foco", async (
       return route.fulfill({ json: { vendas } });
     });
     await page.goto("/vendas?empresa=" + encodeURIComponent(empresaId) + "&periodoInicial=2026-12-01&periodoFinal=2026-12-17");
-    const filtros = page.getByRole("button", { name: "Filtros e período", exact: true }).filter({ visible: true });
-    if (await filtros.isVisible()) await filtros.click();
-    await page.getByRole("button", { name: /^(Aplicar filtros|Consultar)$/ }).filter({ visible: true }).click();
+    // A entrada com recorte aplicado já consulta a base compartilhada. O teste
+    // de detalhe aguarda a tabela, sem repetir a consulta nem depender do colapso mobile.
 
     const tabela = page.getByRole("region", { name: "Notas fiscais emitidas", exact: true });
     const abrir = tabela.getByRole("button", { name: "Abrir detalhe", exact: true }).first();

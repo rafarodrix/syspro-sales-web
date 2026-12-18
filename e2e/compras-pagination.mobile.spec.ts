@@ -86,6 +86,8 @@ test("Compras: painel TABLECORE14, reset visual e arquivo completo", async ({ pa
     const paginacao=page.getByRole("navigation",{name:"Paginação de produtos"});
     const trigger=page.getByRole("button",{name:"Preferências da tabela"});
     const acoes=page.getByRole("button",{name:"Ações",exact:true});
+    await expect(tabela).toBeVisible();
+    await expect.poll(async()=>await acoes.isVisible()||await trigger.isVisible()).toBe(true);
     if(await acoes.isVisible()&&await acoes.getAttribute("aria-expanded")!=="true")await acoes.click();
     await expect(trigger).toBeEnabled();
     await paginacao.getByLabel("Registros por página").selectOption("25");
