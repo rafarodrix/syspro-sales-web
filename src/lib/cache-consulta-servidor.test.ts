@@ -133,4 +133,14 @@ describe("cache canônico do servidor", () => {
       expect(buscar).toHaveBeenCalledTimes(5);
     } finally { clock.mockRestore(); }
   });
+  it("limita peso agregado mesmo quando o número de entradas cabe na política", async () => {
+    const cache=criar();
+    const buscar=vi.fn(async()=>[1,2,3]);
+    await cache.consultar("a",buscar,{generation:0});
+    await cache.consultar("b",buscar,{generation:0});
+    await cache.consultar("b",buscar,{generation:0});
+    await cache.consultar("a",buscar,{generation:0});
+    expect(buscar).toHaveBeenCalledTimes(3);
+  });
+
 });

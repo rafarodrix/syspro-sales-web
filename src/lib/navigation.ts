@@ -1,27 +1,19 @@
 import {
-  BadgeDollarSign,
   BanknoteArrowDown,
   BanknoteArrowUp,
   Factory,
-  BarChart3,
-  CalendarDays,
-  CreditCard,
-  Layers,
   LayoutDashboard,
   Target,
-  MapPin,
   PackageSearch,
   PackageCheck,
   Settings,
   ShoppingBasket,
   Truck,
   ShoppingCart,
-  Sparkles,
-  UserCheck,
   UserCog,
-  Users,
   type LucideIcon,
 } from "lucide-react";
+import { REPORT_DEFINITIONS } from "./report-definitions";
 import { temPermissao, type Permissao, type PerfisFonte } from "@/lib/role-permissions";
 
 export type CategoriaNavegacao = "Navegação" | "Relatórios" | "Administração";
@@ -48,17 +40,11 @@ export const itensGerais: ItemNavegacao[] = [
   { id: "receber", breadcrumb: { secao: "Financeiro", pagina: "Contas a receber" }, label: "Contas a Receber", titulo: "Contas a Receber", categoria: "Navegação", href: "/financeiro/receber", icone: BanknoteArrowUp, permissao: "relatorios:visualizar" },
 ];
 
-export const relatoriosVendas: ItemNavegacao[] = [
-  { id: "curva-abc", label: "Curva ABC", titulo: "Curva ABC", categoria: "Relatórios", href: "/relatorios?aba=curva-abc", icone: Sparkles, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
-  { id: "departamentos", label: "Itens vendidos", titulo: "Itens, departamentos e histórico de vendas", categoria: "Relatórios", href: "/relatorios?aba=departamentos", icone: Layers, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
-  { id: "clientes", label: "Clientes", titulo: "Clientes", categoria: "Relatórios", href: "/relatorios?aba=clientes", icone: UserCheck, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
-  { id: "margens", label: "Vendas & Margem", titulo: "Vendas & Margem", categoria: "Relatórios", href: "/relatorios?aba=margens", icone: BadgeDollarSign, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
-  { id: "fornecedores", label: "Fornecedores", titulo: "Análise de Fornecedores", categoria: "Relatórios", href: "/relatorios?aba=fornecedores", icone: Factory, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
-  { id: "sazonalidade", label: "Sazonalidade & Evolução", titulo: "Sazonalidade & Evolução", categoria: "Relatórios", href: "/relatorios?aba=sazonalidade", icone: CalendarDays, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
-  { id: "vendedores", label: "Vendedores", titulo: "Vendedores", categoria: "Relatórios", href: "/relatorios?aba=vendedores", icone: Users, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
-  { id: "geografico", label: "Cidade e UF", titulo: "Cidade e UF", categoria: "Relatórios", href: "/relatorios?aba=geografico", icone: MapPin, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
-  { id: "financeiro", label: "Financeiro & Fiscal", titulo: "Financeiro & Formas de Pagto", categoria: "Relatórios", href: "/relatorios?aba=financeiro", icone: CreditCard, cor: "text-muted-foreground", permissao: "relatorios:visualizar" },
-];
+export const relatoriosVendas: ItemNavegacao[] = REPORT_DEFINITIONS.map(relatorio => ({
+  id:relatorio.id, label:relatorio.menuLabel, titulo:relatorio.tituloBusca ?? relatorio.label,
+  categoria:"Relatórios", href:`/relatorios?aba=${relatorio.id}`, icone:relatorio.icone,
+  cor:relatorio.cor, permissao:"relatorios:visualizar",
+}));
 
 export const itensRelatorios: ItemNavegacao[] = [
   ...relatoriosVendas,
@@ -77,9 +63,6 @@ export const comandosNavegacao = [
   ...itensRelatorios,
   ...itensAdministracao,
 ];
-
-// Mantém o ícone disponível para consumidores que exibem a central de relatórios.
-export const iconeCentralRelatorios = BarChart3;
 
 const rotasOrigemPeriodo = new Set(["/dashboard", "/oportunidades", "/vendas", "/relatorios"]);
 const rotasDestinoPeriodo = new Set(["/dashboard", "/oportunidades", "/vendas", "/relatorios", "/relatorios/compras", "/relatorios/entregas", "/relatorios/separacao", "/financeiro/pagar", "/financeiro/receber"]);

@@ -25,7 +25,7 @@ import { prepararArquivoCsv } from "@/lib/exportar-csv";
 import { exportarPdfVendas } from "@/lib/pdf-export";
 import { formatarMoeda, formatarNumero, formatarPercentual, formatarDataBr } from "@/lib/formatters";
 import { calcularMargemItem } from "@/lib/metricas-negocio";
-import { ExportDropdown } from "@/components/export-dropdown";
+import { escopoEmpresas } from "@/lib/report-company-scope";
 import { FiltrosAtivos } from "@/components/ui/filtros-ativos";
 import { FiltrosPopover } from "@/components/ui/filtros-popover";
 import { PageHeader } from "@/components/ui/page-header";
@@ -110,10 +110,6 @@ function VendasViewContent({
     (filtroMargem !== "todas" ? 1 : 0);
 
   // Inicializar filtros a partir dos parâmetros de busca da URL (Drill-down)
-  const empresaAtual = useMemo(
-    () => empresas.find((e) => e.id === empresaId),
-    [empresas, empresaId],
-  );
 
   const vendasDetalhadas=useMemo(()=>filtrarItensDetalhe(vendas,detalheItem),[vendas,detalheItem]);
   const rotuloDetalhe=detalheItem?rotuloDetalheItem(detalheItem,vendasDetalhadas):undefined;
@@ -259,6 +255,14 @@ function VendasViewContent({
     }
   }
 
+  const empresasExportacao = escopoEmpresas(filtroEmpresa !== "todos" ? filtroEmpresa : empresaId, empresas);
+  const contextoExportacao = {
+    empresaNome: empresasExportacao.length === 1 ? empresasExportacao[0].razaoSocial : `Consolidado (${empresasExportacao.length} empresas)`,
+    cnpj: empresasExportacao.length === 1 ? empresasExportacao[0].cnpj : undefined,
+    quantidadeEmpresas: empresasExportacao.length,
+    periodo: periodoConsultado,
+  };
+
   async function handleExportarPdf(modo: "download" | "imprimir" | "arquivo" = "download") {
     if (loading || erro) return;
     if (notasFiltradas.length === 0) {
@@ -267,11 +271,7 @@ function VendasViewContent({
     }
     try {
     const arquivo=await exportarPdfVendas({
-      contexto: {
-        empresaNome: empresaId === "todas" ? "Todas as Empresas (Consolidado)" : (empresaAtual?.razaoSocial ?? "Empresa Selecionada"),
-        cnpj: empresaId === "todas" ? undefined : empresaAtual?.cnpj,
-        periodo: periodoConsultado,
-      },
+      contexto: contextoExportacao,
       notas: notasFiltradas,
       escopoItens:rotuloDetalhe,
       modo,
@@ -349,7 +349,7 @@ function VendasViewContent({
             loading={loading}
           />
         }
-        aviso={loading ? "Consultando vendas..." : erro ? undefined : `${formatarNumero(notasFiltradas.length, 0)} de ${formatarNumero(notas.length, 0)} notas`}
+        aviso={loading ? "Consultando vendas..." : undefined}
       />
 
       {erro ? (
@@ -362,24 +362,15 @@ function VendasViewContent({
       ) : null}
 
       {detalheItem&&<p role="status" className="text-xs text-muted-foreground">{rotuloDetalhe}. {detalheItem.dimensao==="invalido"?"Remova o filtro para retornar à consulta de vendas.":"Os valores representam apenas os itens correspondentes, não o total das notas fiscais."}</p>}
+      {!loading && !erro && vendas.length > 0 && <MetricsStrip layout="relatorio" itens={[
+        {rotulo:"Total faturado",valor:formatarMoeda(resumoBusca.faturamento),detalhe:formatarNumero(resumoBusca.itensTotal,0)+" itens",definicao:"Valor líquido das notas após os filtros."},
+        {rotulo:"Notas fiscais",valor:formatarNumero(resumoBusca.totalNotas,0),detalhe:formatarNumero(resumoBusca.clientes,0)+" clientes por nome",definicao:"Notas filtradas e clientes distintos por nome, sem diferenciar filial."},
+        {rotulo:"Ticket médio",valor:resumoBusca.totalNotas > 0 ? formatarMoeda(resumoBusca.ticketMedio) : "—",definicao:"Total faturado dividido pelo número de notas filtradas."},
+        {rotulo:"Margem bruta",valor:resumoBusca.faturamentoComCusto > 0 ? formatarPercentual(resumoBusca.margemBruta,1) : "—",detalhe:resumoBusca.coberturaCusto>0 ? "Lucro "+formatarMoeda(resumoBusca.lucroBruto)+" · cobertura "+formatarPercentual(resumoBusca.coberturaCusto,1) : "Custo de reposição não informado",definicao:"Margem sobre a receita coberta por custo de reposição válido."},
+      ]}/>}
       {/* Tabela Principal de Vendas */}
       <section aria-label="Resultados de vendas" className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-col gap-2">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              {/* Botões de Ação e Exportação */}
-              <div className="no-print flex flex-wrap items-center gap-2">
-                <ExportDropdown
-                  prepararPdf={()=>handleExportarPdf("arquivo")}
-                  snapshotExportacao={notasFiltradas}
-                  chaveExportacao={JSON.stringify([empresaId,periodoConsultado,detalheItem,buscaVenda,filtroEmpresa,filtroVendedor,filtroDepartamento,filtroFormaPagto,filtroModelo,filtroMargem,notasFiltradas.length])}
-                  prepararCsv={async () => exportarCsv(notasFiltradas.flatMap((nota) => nota.itens),!!detalheItem)}
-                  onImprimir={() => handleExportarPdf("imprimir")}
-                  disabled={loading || !!erro || notasFiltradas.length === 0}
-                  label="Exportar"
-                />
-              </div>
-            </div>
-
             {/* Barra de Busca e Filtros Combinados */}
             <DataFilterBar
               busca={buscaVenda}
@@ -544,58 +535,6 @@ function VendasViewContent({
             <FeedbackState variant="loading" title="Consultando vendas" />
           ) : !erro && vendas.length > 0 ? (
             <>
-              {/* Resumo Consolidado dos Filtros Aplicados */}
-              <div className="no-print mb-4">
-                <MetricsStrip
-                  itens={[
-                    {
-                      rotulo: "Total faturado",
-                      valor: formatarMoeda(resumoBusca.faturamento),
-                      detalhe: `${formatarNumero(resumoBusca.itensTotal, 0)} itens`,
-                      definicao:
-                        "Soma do total das notas filtradas, com descontos abatidos e frete/seguro/outros somados.",
-                    },
-                    {
-                      rotulo: "Notas fiscais",
-                      valor: formatarNumero(resumoBusca.totalNotas, 0),
-                      detalhe: `${formatarNumero(notasFiltradas.length, 0)} de ${formatarNumero(notas.length, 0)} consultadas`,
-                      definicao: "Quantidade de notas fiscais que passaram pelos filtros desta seção.",
-                    },
-                    {
-                      rotulo: "Clientes atendidos",
-                      valor: formatarNumero(resumoBusca.clientes, 0),
-                      definicao: "Clientes distintos nas notas filtradas (nome do cliente, sem diferenciar filial).",
-                    },
-                    {
-                      rotulo: "Ticket médio",
-                      valor: formatarMoeda(resumoBusca.ticketMedio),
-                      detalhe: "por nota fiscal",
-                      definicao: "Total faturado dividido pelo número de notas filtradas.",
-                    },
-                    {
-                      rotulo: "Lucro bruto",
-                      valor: resumoBusca.coberturaCusto > 0 ? formatarMoeda(resumoBusca.lucroBruto) : "—",
-                      detalhe: resumoBusca.coberturaCusto > 0 ? "só itens com custo" : "custos não informados",
-                      definicao:
-                        "Receita dos itens com custo de reposição informado menos esse custo. Itens sem custo ficam fora.",
-                    },
-                    {
-                      rotulo: "Margem bruta",
-                      valor:
-                        resumoBusca.faturamentoComCusto > 0
-                          ? formatarPercentual(resumoBusca.margemBruta, 1)
-                          : "—",
-                      detalhe:
-                        resumoBusca.faturamentoComCusto > 0
-                          ? `cobertura ${formatarPercentual(resumoBusca.coberturaCusto, 1)}`
-                          : "custos não informados",
-                      definicao:
-                        "Lucro bruto dividido pela receita dos itens com custo informado. A cobertura mostra quanto do faturamento entra no cálculo.",
-                    },
-                  ]}
-                />
-              </div>
-
               <div className="no-print min-w-0">
                 <ReportTable<VendaAgrupada>
                   label="notas filtradas"
@@ -605,7 +544,14 @@ function VendasViewContent({
                   ordenacaoInicial={{ id: "emissao", descending: true }}
                   controlesTabela
                   rowKey={(nota) => nota.id}
-                  showExport={false}
+                  exportacao={{titulo:"Vendas",contexto:contextoExportacao}}
+                  exportObservacoes={detalheItem ? "Valores limitados aos itens do recorte: "+(rotuloDetalhe??"filtro aplicado") : "Notas fiscais após todos os filtros aplicados."}
+                  exportExtras={[
+                    {id:"vendas-pdf-notas",titulo:"PDF de notas (relatório completo)",descricao:"Formato específico de vendas",prepararArquivo:()=>handleExportarPdf("arquivo")},
+                    {id:"vendas-itens-xlsx",titulo:"Excel de itens (.xlsx)",descricao:"Uma linha por item das notas filtradas",prepararArquivo:()=>exportarCsv(notasFiltradas.flatMap(n=>n.itens),!!detalheItem,true)},
+                    {id:"vendas-itens-csv",titulo:"CSV de itens",descricao:"Uma linha por item das notas filtradas",prepararArquivo:()=>exportarCsv(notasFiltradas.flatMap(n=>n.itens),!!detalheItem)},
+                  ]}
+                  listaDisponivel
                   detalhePrimeiraColuna
                   stickyFirst
                   detalheEm="dialog"
@@ -639,17 +585,10 @@ function VendasViewContent({
                       cell: (nota) => (
                         <div className="flex flex-col">
                           <span className="tabular-nums text-xs font-semibold text-foreground">{nota.numero}</span>
-                          {nota.empresaNome ? (
-                            <span
-                              className="max-w-full break-words text-xs text-muted-foreground"
-                              title={nota.empresaNome}
-                            >
-                              {nota.empresaNome}
-                            </span>
-                          ) : null}
                         </div>
                       ),
                     },
+                    ...(empresasExportacao.length > 1 ? [{id:"empresa",header:"Empresa",kind:"name" as const,required:true,value:(nota:VendaAgrupada)=>nota.empresaNome??"",cell:(nota:VendaAgrupada)=>nota.empresaNome??"—"}] : []),
                     {
                       id: "emissao",
                       header: <>Emissão</>,
@@ -733,7 +672,7 @@ function VendasViewContent({
 }
 
 
-function exportarCsv(vendas: VendaProduto[],recorteItens=false) {
+async function exportarCsv(vendas: VendaProduto[],recorteItens=false,excel=false) {
   const cabecalho = [
     "Empresa",
     "NF",
@@ -795,7 +734,9 @@ function exportarCsv(vendas: VendaProduto[],recorteItens=false) {
     valorItem(venda),
     ];
   });
-  return prepararArquivoCsv(`vendas-syspro-${recorteItens?"itens-recorte-":""}${new Date().toISOString().slice(0, 10)}`, cabecalho, linhas);
+  const nome=`vendas-syspro-${recorteItens?"itens-recorte-":""}${new Date().toISOString().slice(0, 10)}`;
+  if (excel) {const { prepararArquivoXlsx } = await import("@/lib/exportar-xlsx"); return prepararArquivoXlsx(nome,cabecalho,linhas);}
+  return prepararArquivoCsv(nome,cabecalho,linhas);
 }
 
 

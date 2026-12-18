@@ -3,9 +3,7 @@
 import { useContext, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
-import { Button } from "@/components/ui/button";
 
 export function useLogout() {
   const queryClient = useContext(QueryClientContext);
@@ -32,27 +30,4 @@ export function useLogout() {
   }
 
   return { loading, sair: handleLogout };
-}
-
-export function LogOutButton({ compacto = false }: { compacto?: boolean }) {
-  const { loading, sair: handleLogout } = useLogout();
-  if (compacto) {
-    return (
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        onClick={handleLogout} disabled={loading}
-        aria-label="Sair da conta"
-        title="Sair da conta"
-      >
-        <LogOut className="size-4" />
-      </Button>
-    );
-  }
-
-  return (
-    <Button variant="outline" size="sm" onClick={handleLogout} disabled={loading}>
-      Sair
-    </Button>
-  );
 }

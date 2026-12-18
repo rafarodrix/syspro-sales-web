@@ -31,3 +31,10 @@ Filtros por prazo e identidade do responsável, atalho para atrasos e sinalizaç
 
 ## Refinamentos FINAL
 Natureza observada (risco, oportunidade, mudança e informativo) tem filtro e coluna opcional com identidade estável. Registros sem evidência atual continuam com natureza indisponível. Coluna opcional de cobertura registra quantas evidências estão disponíveis em relação ao universo informado pelo gerador, sem inventar histórico ou exportar as demais referências. A mesma carteira filtrada serve tabela, lista e exportação conforme preferências existentes. Não há mudança de permissões ou migration. Teste de regressão preparado; validação visual e operacional ainda pendente.
+
+
+## Faixa de decisão e carteira (PERF04 / Oportunidades)
+
+A faixa compacta mostra apenas sinais atuais, sinais de prioridade alta, acompanhamentos abertos e prazos vencidos. Contagem pela identidade deduplicada da carteira; busca e filtros locais não alteram os indicadores globais. Sinais e ações podem coexistir (não somáveis). Acompanhamentos não confirmados são indisponíveis, não zero. Sem sinal não significa resolvido; prioridade alta conta os sinais do recorte mesmo quando a ação vinculada já foi resolvida.
+
+Atalhos Todas, Alta prioridade, Em aberto e Vencidas aplicam recortes explícitos da carteira (substituem os filtros locais); filtros específicos permanecem acessíveis pelo painel Filtros da carteira. Detalhes mantêm diálogo central, origem e recorte, e exportação continua baseada nas linhas filtradas. Nenhum impacto financeiro de natureza distinta é somado.

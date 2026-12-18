@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { useClientReady } from "@/hooks/use-client-ready";
 import { SearchIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,6 +102,7 @@ export function DateRangeFilter({
   consultaDesabilitada?: boolean;
 }) {
   const id = useId();
+  const pronto = useClientReady();
   const erroBase = semLimiteDias ? erroPeriodoSemLimite(value) : erroPeriodo(value);
   const diasPeriodo = diasPeriodoInclusivo(value);
   const erro = erroBase ?? (maximoDias !== undefined && diasPeriodo > maximoDias ? `O período máximo é de ${maximoDias} dias.` : null);
@@ -134,7 +136,7 @@ export function DateRangeFilter({
           if (!consultaDesabilitada && !(semLimiteDias ? erroPeriodoSemLimite(preset.value) : erroPeriodo(preset.value))) onConsultar?.(preset.value);
         }}
       >
-        <SelectTrigger aria-label="Atalhos de período" className="w-32 text-base sm:text-xs any-pointer-coarse:text-base" disabled={loading}>
+        <SelectTrigger aria-label="Atalhos de período" className="w-32 text-base sm:text-xs any-pointer-coarse:text-base" disabled={!pronto || loading}>
           <SelectValue placeholder="Personalizado" />
         </SelectTrigger>
         <SelectContent position="popper" align="start">
@@ -146,6 +148,7 @@ export function DateRangeFilter({
         <Input
           id={id + "-inicio"}
           type="date"
+          disabled={!pronto}
           aria-label="Data inicial"
           aria-invalid={Boolean(erro)}
           aria-describedby={erro ? id + "-erro" : undefined}
@@ -160,6 +163,7 @@ export function DateRangeFilter({
         <Input
           id={id + "-fim"}
           type="date"
+          disabled={!pronto}
           aria-label="Data final"
           aria-invalid={Boolean(erro)}
           aria-describedby={erro ? id + "-erro" : undefined}
@@ -173,7 +177,7 @@ export function DateRangeFilter({
       </div>
       {!erro && <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground" title="Dias do intervalo, inclusive">{diasPeriodo} {diasPeriodo === 1 ? "dia" : "dias"}</span>}
       {!compact && onConsultar && (
-        <Button type="button" disabled={loading || !!erro || consultaDesabilitada} size="sm" className="h-11 gap-1.5 px-3 sm:h-9" onClick={() => consultar(value)}>
+        <Button type="button" disabled={!pronto || loading || !!erro || consultaDesabilitada} size="sm" className="h-11 gap-1.5 px-3 sm:h-9" onClick={() => consultar(value)}>
           <SearchIcon className="size-3.5" aria-hidden />
           {loading ? "Consultando..." : "Consultar"}
         </Button>

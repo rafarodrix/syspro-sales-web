@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { AlertCircle, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-type FeedbackVariant = "error" | "empty" | "loading";
+type FeedbackVariant = "error" | "empty" | "loading" | "unavailable";
 
 interface FeedbackStateProps {
   variant: FeedbackVariant;
@@ -16,7 +16,7 @@ interface FeedbackStateProps {
 
 /** Estado padronizado para resultados vazios e falhas recuperáveis das consultas. */
 export function FeedbackState({ variant, title, description, onRetry, retryLabel = "Tentar novamente", action, compact = true }: FeedbackStateProps) {
-  const isError = variant === "error";
+  const isError = variant === "error" || variant === "unavailable";
   const isLoading = variant === "loading";
   const Icon = isError ? AlertCircle : LoaderCircle;
 

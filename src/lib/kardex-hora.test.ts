@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chaveHora, ordenarMovimentosPorHora } from "@/lib/kardex-hora";
+import { chaveHora, ordenarMovimentosPorHora, planejarJanelasHorasKardex } from "@/lib/kardex-hora";
 import type { MovimentoKardex } from "@/lib/kardex";
 
 function movimento(parcial: Partial<MovimentoKardex> & { dataMovimento: string; saldo: number }): MovimentoKardex {
@@ -59,5 +59,25 @@ describe("ordem cronológica do Kardex por hora", () => {
       [chaveHora(depois), "00:01:00"],
     ]);
     expect(ordenarMovimentosPorHora([depois, antes], horas).map((m) => m.documento)).toEqual(["1", "2"]);
+  });
+});
+
+describe("planejamento de horários do Kardex", () => {
+  it("não consulta janelas vazias e pula lacunas históricas", () => {
+    expect(planejarJanelasHorasKardex([])).toEqual([]);
+    expect(planejarJanelasHorasKardex([
+      { dataMovimento: "2026-11-29" }, { dataMovimento: "01/01/2020" },
+      { dataMovimento: "2026-11-16" }, { dataMovimento: "2026-11-16T12:00:00" },
+      { dataMovimento: "2026-11-30" }, { dataMovimento: "2026-02-30" },
+      { dataMovimento: "2026-12-01" },
+    ])).toEqual([
+      { inicial: "2020-01-01", final: "2020-01-01" },
+      { inicial: "2026-11-16", final: "2026-11-30" },
+      { inicial: "2026-12-01", final: "2026-12-01" },
+    ]);
+  });
+  it("concilia data brasileira com a data ISO do Syspro", () => {
+    expect(chaveHora(movimento({ dataMovimento: "18/11/2026", saldo: 4 })))
+      .toBe(chaveHora(movimento({ dataMovimento: "2026-11-18", saldo: 4 })));
   });
 });

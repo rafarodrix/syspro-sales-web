@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { useLocalReportPreference } from "@/lib/use-local-report-preference";
+import { usePresentationPreference } from "@/hooks/use-presentation-preference";
+import { scopedPresentationKey } from "@/lib/presentation-preferences";
 import { ReportTable, type ReportColumn } from "./report-table";
 import { FiltroRelatorio } from "./filtro-relatorio";
 import { useReportContext } from "./report-context";
@@ -32,13 +33,14 @@ export function dimensaoComercial(item: { nome:string; chave?:string; empresaNom
 }
 
 // Identificadores históricos congelados: não derivar de texto da interface.
-const DIMENSOES_LEGADAS = {
+type DimensaoComparavel = "cliente" | "vendedor" | "fornecedor" | "marca" | "departamento" | "produto" | "uf" | "cidade" | "pagamento" | "documento";
+const DIMENSOES_LEGADAS: Partial<Record<DimensaoComparavel,string>> = {
   cliente: "Cliente", vendedor: "Vendedor", fornecedor: "Fornecedor",
   marca: "Marca", departamento: "Departamento", produto: "Produto", uf: "UF", cidade: "Cidade",
 } as const;
 
 interface VisaoComparativoDimensaoProps {
-  dimensaoId: keyof typeof DIMENSOES_LEGADAS;
+  dimensaoId: DimensaoComparavel;
   /** Rótulo da dimensão comparada (Departamento, UF, Forma de pagamento...). */
   rotuloDimensao: string;
   itensAtuais: ItemDimensaoFaturamento[];
@@ -67,8 +69,9 @@ export function VisaoComparativoDimensao({
   metricas = [],
 }: VisaoComparativoDimensaoProps) {
   const contexto = useReportContext();
-  const chavePreferencia = contexto ? `syspro:comparativo:v2:${JSON.stringify([contexto.preferenceScope,contexto.contexto.cnpj??"consolidado",contexto.contexto.empresaNome,DIMENSOES_LEGADAS[dimensaoId]])}` : null;
-  const [preferenciaSalva, salvarPreferencia] = useLocalReportPreference(chavePreferencia);
+  const chavePreferencia = contexto ? `syspro:comparativo:v2:${JSON.stringify([contexto.preferenceScope,contexto.contexto.cnpj??"consolidado",contexto.contexto.empresaNome,DIMENSOES_LEGADAS[dimensaoId] ?? dimensaoId])}` : null;
+  const serverKey = contexto?.userId ? scopedPresentationKey(contexto.preferenceScope, contexto.userId, "comparativo:" + dimensaoId, contexto.companyIds ?? []) : null;
+  const [preferenciaSalva, salvarPreferencia] = usePresentationPreference(contexto?.userId, serverKey, chavePreferencia);
   const { ordenacao, metrica } = useMemo(() => {
     const padrao: { ordenacao: OrdenacaoComparativo; metrica: MetricaComparativa | "faturamento" } = {ordenacao:"impacto",metrica:"faturamento"};
     try {
@@ -148,8 +151,7 @@ export function VisaoComparativoDimensao({
           onChange={(valor) => {const o=valor as OrdenacaoComparativo;salvar(o,metrica);}}
         />
         <span className="text-xs text-muted-foreground">
-          {ordenadas.length} {rotuloDimensao.toLowerCase()}(s)
-          {rotuloPeriodoAnterior ? ` · comparado com ${rotuloPeriodoAnterior}` : ""}
+          {rotuloPeriodoAnterior ? `Comparado com ${rotuloPeriodoAnterior}` : ""}
         </span>
       </div>
 
@@ -157,7 +159,7 @@ export function VisaoComparativoDimensao({
         data={ordenadas}
         caption={`Comparativo — ${rotuloDimensao}`}
         preferenceId={`comparativo-${dimensaoId}-${ativa ?? "faturamento"}`}
-        legacyPreferenceId={`comparativo-${DIMENSOES_LEGADAS[dimensaoId]}-${ativa ?? "faturamento"}`}
+        legacyPreferenceId={DIMENSOES_LEGADAS[dimensaoId] ? `comparativo-${DIMENSOES_LEGADAS[dimensaoId]}-${ativa ?? "faturamento"}` : undefined}
         exportObservacoes={`Período anterior: ${rotuloPeriodoAnterior ?? "ver cabeçalho"}. Totais do recorte filtrado. Participação calculada antes da seleção de quedas. Margens e tickets não são somados; ausência de custo ou base é indicada por traço.`}
         resumo={lista=>{
           const t=resumirComparativo(lista);

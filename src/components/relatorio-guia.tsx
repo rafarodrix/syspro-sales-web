@@ -1,14 +1,12 @@
 "use client";
 
 import {
-  Info,
   Lightbulb,
   HelpCircle,
   CheckCircle2,
 } from "lucide-react";
 import { useReportFooter } from "./report-footer-context";
 import { createPortal } from "react-dom";
-import type { LucideIcon } from "lucide-react";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 /**
@@ -271,27 +269,6 @@ for (const [chave, guia] of Object.entries(GUIAS_RELATORIOS)) {
     ...(guia.glossario ?? []),
     ...TERMOS_PANORAMA.filter((item) => !existentes.has(item.termo)),
   ];
-}
-
-/** Tooltip inline para explicar termos no cabeçalho de tabelas/cards */
-export function TermoExplicado({
-  termo,
-  definicao,
-  icone: Icone = Info,
-}: {
-  termo: string;
-  definicao: string;
-  icone?: LucideIcon;
-}) {
-  return (
-    <span className="group relative inline-flex cursor-help items-center gap-1 border-b border-dotted border-muted-foreground/50">
-      {termo}
-      <Icone className="size-3 text-muted-foreground" />
-      <span className="pointer-events-none absolute bottom-full left-1/2 z-[100] mb-2 hidden w-72 max-w-[calc(100vw-2rem)] -translate-x-1/2 whitespace-normal rounded-lg border border-border bg-popover p-3 text-[length:var(--texto-xs)] font-normal leading-relaxed text-popover-foreground shadow-xl group-hover:block">
-        {definicao}
-      </span>
-    </span>
-  );
 }
 
 /** Glossário recolhível — listado no rodapé do conteúdo de cada relatório */

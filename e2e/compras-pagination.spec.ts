@@ -140,6 +140,10 @@ test("Dashboard e Compras compartilham a base do período e só a atualização 
     await page.route(url=>url.pathname==="/api/pedidos"||url.pathname==="/api/financeiro/titulos",route=>route.fulfill({status:503,json:{error:"Domínio indisponível na fixture"}}));
     const inicio=performance.now();
     await page.goto("/dashboard?empresa="+encodeURIComponent(empresaId)+"&periodoInicial=2026-12-01&periodoFinal=2026-12-17");
+    const carregar=page.getByRole("button",{name:"Carregar visão integrada",exact:true});
+    await expect(carregar).toBeVisible();
+    expect(consultas).toHaveLength(0);
+    await carregar.click();
     const painel=page.getByRole("heading",{name:"Estoque e compras",exact:true}).locator("../..");
     await expect(painel.getByText("Estoque a custo de reposição",{exact:true})).toBeVisible();
     expect(consultas).toHaveLength(1);
@@ -147,7 +151,9 @@ test("Dashboard e Compras compartilham a base do período e só a atualização 
     const cargaInicialMs=Math.round(performance.now()-inicio);
     const navegacao=performance.now();
     await painel.getByRole("link",{name:"Ver relatório",exact:true}).click();
+    await expect(page).toHaveURL(/\/relatorios\/compras/);
     const consultar=page.getByRole("button",{name:"Consultar",exact:true});
+    await expect(consultar).toBeEnabled();
     await consultar.click();
     await expect(page.getByRole("region",{name:"Produtos para análise de compra",exact:true})).toBeVisible();
     expect(consultas).toHaveLength(1);

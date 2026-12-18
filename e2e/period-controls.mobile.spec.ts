@@ -21,6 +21,7 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
       const inicial = page.getByLabel("Data inicial", { exact: true });
       const final = page.getByLabel("Data final", { exact: true });
       await expect(seletor).toBeVisible();
+      await expect(seletor).toBeEnabled();
       const toque = await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches);
       expect(toque).toBe(true);
       const altura = 44;
@@ -29,7 +30,8 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
         expect(await controle.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
       }
       await seletor.focus();
-      await page.keyboard.press("Enter");
+      await expect(seletor).toBeFocused();
+      await seletor.press("Enter");
       await expect(page.getByRole("option", { name: "Hoje", exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(seletor).toBeFocused();

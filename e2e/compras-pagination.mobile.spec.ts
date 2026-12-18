@@ -86,6 +86,8 @@ test("Compras: painel TABLECORE14, reset visual e arquivo completo", async ({ pa
     const paginacao=page.getByRole("navigation",{name:"Paginação de produtos"});
     const trigger=page.getByRole("button",{name:"Preferências da tabela"});
     const acoes=page.getByRole("button",{name:"Ações",exact:true});
+    await expect(tabela).toBeVisible();
+    await expect.poll(async()=>await acoes.isVisible()||await trigger.isVisible()).toBe(true);
     if(await acoes.isVisible()&&await acoes.getAttribute("aria-expanded")!=="true")await acoes.click();
     await expect(trigger).toBeEnabled();
     await paginacao.getByLabel("Registros por página").selectOption("25");
@@ -115,8 +117,10 @@ test("Compras: painel TABLECORE14, reset visual e arquivo completo", async ({ pa
     await expect(tabela.getByRole("columnheader").filter({has:page.getByRole("button",{name:"Descrição",exact:true})})).toHaveAttribute("aria-sort","ascending");
     await expect(paginacao).toContainText("26–50 de 123 produtos");
     // O CSV especializado de Compras mantém contrato de campos explícito e todas as páginas.
-    await page.getByRole("button",{name:"Exportar CSV",exact:true}).click();
-    await page.getByRole("menuitem",{name:"CSV",exact:true}).click();
+    await page.getByRole("button",{name:"Exportar",exact:true}).click();
+    await expect(page.getByRole("menuitem",{name:"Excel (.xlsx)",exact:true})).toBeVisible();
+    await expect(page.getByRole("menuitem",{name:"PDF",exact:true})).toBeVisible();
+    await page.getByRole("menuitem",{name:/CSV completo de compras/}).click();
     const [download]=await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button",{name:"Baixar CSV",exact:true}).click(),

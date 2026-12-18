@@ -88,8 +88,8 @@ npm run roles:normalize # migra perfis legados para os valores canônicos
 - **Decisão de compra (`src/lib/compras-compra.ts`):** `sugestaoCompra` = `max(0, médiaDiária × alvoDias − estoqueAtual)`, `situacaoEstoque` classifica em ruptura/crítica/abaixo/saudável/excesso/sem-demanda/sem-saldo e `resumirDecisaoCompra` soma sugestão, rupturas e capital parado. A cobertura alvo (15–90 dias) é parâmetro da tela, não vem do Syspro — sempre exibir que é premissa.
 
 ## Padrão único de indicadores (não criar variantes)
-- **Faixa de contexto:** `@/components/analytics/metrics-strip` (`MetricsStrip`) é a ÚNICA faixa de indicadores do app — usada em Compras, Estoque, `/vendas`, panorama dos relatórios e visões analíticas. `ReportMetricStrip` (em `relatorios/report-toolbar.tsx`) é só um wrapper e delega para ela; `metrica-card.tsx` foi removido, não reintroduzir.
-- **Card de decisão:** `@/components/analytics/action-metric-card` (`ActionMetricCard` = título/valor/descrição + `onClick` opcional). Use quando o número pede ação (clicar filtra a tabela); números de contexto vão na faixa.
+- **Faixa de contexto:** `@/components/analytics/metrics-strip` (`MetricsStrip`) é a ÚNICA faixa de indicadores do app — usada em Compras, Estoque, `/vendas`, panorama dos relatórios e visões analíticas. `ReportIndicators` publica os indicadores da visão ativa; `metrica-card.tsx` foi removido, não reintroduzir.
+- **Indicadores de decisão:** Dashboard utiliza `KpiCard`; relatórios operacionais utilizam `MetricsStrip` e filtros/atalhos acessíveis, sem card concorrente.
 - **Explicação obrigatória:** todo item da faixa passa `definicao` (vira tooltip). Métrica sem explicação de cálculo não entra.
 - **Relatórios de vendas:** cada visão seleciona até quatro indicadores relevantes na faixa única superior, sem um panorama concorrente e, quando faz sentido, um bloco `ReportDiagnostics`. A visão de comparação entre períodos é `VisaoComparativoDimensao` + `src/lib/comparativo-dimensao.ts` (variação em valor/%, participação atual/anterior e Δ participação, com ordenação por impacto/crescimento/queda/participação). Reutilize-a para qualquer dimensão (departamento, UF, forma de pagamento) em vez de escrever tabela nova.
 - **Sem relatório redundante:** antes de criar aba nova, verifique se a informação já vive numa aba existente. Descontos & Margem foi eliminada porque suas três visões (vendedor, departamento, forma de pagamento) duplicavam abas próprias — desconto virou coluna em Vendedores/Departamentos/Financeiro, e margem por produto vive em Vendas & Margem. Curva ABC não repete custo/lucro/margem.
@@ -112,7 +112,7 @@ npm run roles:normalize # migra perfis legados para os valores canônicos
 - **`.num` obrigatório** em coluna de valor (`tabular-nums`), senão as colunas dançam ao atualizar.
 - **Cor só com significado:** `text-positivo` / `text-negativo` / `text-atencao` (tokens `--positivo/--negativo/--atencao`); sparkline é forma → sempre neutra; delta sempre com seta + valor do período anterior (`vs. X`).
 - **Gráficos só no Dashboard.** Relatório é tabular (Margem e Sazonalidade ficaram sem gráfico a pedido). Novo visual de tendência vira aba de Dashboard, não gráfico em relatório.
-- **Gráficos:** Recharts via `src/components/analytics/grafico.tsx` (`Sparkline`, `GraficoLinha` e `GraficoBarras` com drill-down por clique; barras com `LabelList` no valor e rótulo de categoria em 190px). `isAnimationActive={false}` para não piscar em atualização; grade só horizontal em `var(--linha)`.
+- **Gráficos:** Recharts via `src/components/analytics/grafico.tsx` (`Sparkline` e `GraficoBarras` com drill-down por clique; barras com `LabelList` no valor e rótulo de categoria em 190px). `isAnimationActive={false}` para não piscar em atualização; grade só horizontal em `var(--linha)`.
 - **Stack decidida:** Recharts e animações CSS com tw-animate-css; Motion removido. TanStack Table 9 sustenta ReportTable e TanStack Query 5 sustenta as consultas autenticadas; consolidar os wrappers existentes sem caches paralelos. Kibo UI como referência de bloco, não dependência.
 
 ## Cache de consulta cliente
@@ -183,7 +183,7 @@ Checklist para nova aba de relatório:
 
 ### Relatórios: não duplicar os KPIs da página
 
-`RelatoriosView` já renderiza a faixa de KPIs do período (Faturamento, Pedidos/NF, Ticket médio, Margem bruta) para todas as abas. Aba nova **não** cria cards com esses mesmos números — some redundância visível e o usuário cobra. Use só `ReportMetricStrip` com métricas específicas daquela análise.
+`RelatoriosView` disponibiliza o slot superior à visão ativa. Cada visão usa `ReportIndicators` com até quatro métricas relevantes; não empilhar panorama e métricas locais. Em rotinas autônomas, usar `MetricsStrip layout="relatorio"`; métricas auxiliares ficam em `ReportDiagnostics`.
 
 ### Taxa sobre devolução/retorno: denominador é o total
 

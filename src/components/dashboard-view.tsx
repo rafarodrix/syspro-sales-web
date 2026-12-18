@@ -9,6 +9,7 @@ const Visao360Charts = dynamic(()=>import("@/components/analytics/visao-360-char
 import { Visao360Dominios, type Acessos360 } from "@/components/visao-360-dominios";
 import { coberturaRentabilidade, indicadoresComerciais, rastrearIndicador } from "@/lib/analytics-contract";
 import { useMemo, useState, useEffect, useRef, useCallback } from "react";
+import { useClientReady } from "@/hooks/use-client-ready";
 import { useDashboardPreferences } from "@/hooks/use-dashboard-preferences";
 import { PREFERENCIAS_DASHBOARD_PADRAO } from "@/lib/dashboard-preferences";
 import Link from "next/link";
@@ -110,13 +111,13 @@ export function DashboardView(props: Props) {
   const periodo = props.initialPeriod ?? periodoMesAtual();
   const inicial = useVendasInicial(empresaId,periodo,props.initialVendas === undefined);
   if (inicial.carregando) return <FeedbackState variant="loading" title="Consultando indicadores" />;
-  return <DashboardViewContent {...props} initialVendas={props.initialVendas ?? inicial.vendas} initialError={props.initialError ?? inicial.erro} initialConsultaEm={props.initialConsultaEm ?? inicial.consultadoEm} carregarComparacaoInicial={props.carregarComparacaoInicial && !inicial.erro} />;
+  return <DashboardViewContent {...props} empresaId={empresaId} initialVendas={props.initialVendas ?? inicial.vendas} initialError={props.initialError ?? inicial.erro} initialConsultaEm={props.initialConsultaEm ?? inicial.consultadoEm} carregarComparacaoInicial={props.carregarComparacaoInicial && !inicial.erro} />;
 }
 
 function DashboardViewContent({
   pagina = "dashboard",
   empresas,
-  empresaInicial,
+  empresaId,
   initialPeriod,
   initialVendas = [],
   initialPeriodoAnterior,
@@ -131,15 +132,16 @@ function DashboardViewContent({
   alvoDias360 = 30,
   usuarioId360,
   carregarComparacaoInicial = false,
-}: Props) {
+}: Props & { empresaId: string }) {
   const central = pagina === "oportunidades";
+  const pronto = useClientReady();
   const queryClient = useQueryClient();
-  const empresaId = resolverEmpresaSelecionada(empresaInicial, empresas);
 
   const [periodo, setPeriodo] = useState<Periodo>(
     initialPeriod ?? periodoMesAtual(),
   );
   const [revisao360,setRevisao360]=useState(0);
+  const [integradaSolicitada,setIntegradaSolicitada]=useState(false);
   const [snapshot360,setSnapshot360]=useState<Dominio360Snapshot[]>([]);
   const [preferencias,atualizarPreferencias]=useDashboardPreferences(usuarioId360);
   const [preferenciasAbertas,setPreferenciasAbertas]=useState(false);
@@ -186,10 +188,10 @@ function DashboardViewContent({
   const [ultimaConsulta, setUltimaConsulta] = useState<string | null>(initialConsultaEm ?? null);
 
   useEffect(() => {
-    if (!carregarComparacaoInicial || !empresaInicial || !initialPeriodoAnterior) return;
+    if (!carregarComparacaoInicial || !empresaId || !initialPeriodoAnterior) return;
     const controller = new AbortController();
     consultaAtiva.current = controller;
-    buscarVendasApi(empresaInicial, initialPeriodoAnterior, { signal: controller.signal, queryClient })
+    buscarVendasApi(empresaId, initialPeriodoAnterior, { signal: controller.signal, queryClient })
       .then(dados => {
         if (controller.signal.aborted || consultaAtiva.current !== controller) return;
         setVendasAnteriores(dados);
@@ -205,7 +207,7 @@ function DashboardViewContent({
         }
       });
     return () => controller.abort();
-  }, [carregarComparacaoInicial, empresaInicial, initialPeriodoAnterior, queryClient]);
+  }, [carregarComparacaoInicial, empresaId, initialPeriodoAnterior, queryClient]);
 
   const resumo = useMemo(() => resumoVendas(vendas), [vendas]);
   const resumoAnterior = useMemo(
@@ -333,7 +335,7 @@ function DashboardViewContent({
       setLoading(false);
       setRevalidando(false);
       setPeriodoConsultado(periodoDaConsulta);
-      setRevisao360(v=>mesmoRecorte?v+1:0);
+      setRevisao360(v=>mesmoRecorte&&(central||integradaSolicitada)?v+1:0);
       setPeriodoAnterior(ant);
       setModoConsultado(modoComparacao);
 
@@ -431,6 +433,7 @@ function DashboardViewContent({
   }
 
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const acionadorFiltros = useRef<HTMLButtonElement>(null);
   const filtrosPendentes = periodo.inicial !== periodoConsultado.inicial ||
     periodo.final !== periodoConsultado.final || modoComparacao !== modoConsultado ||
     (modoComparacao === "personalizado" && (comparacaoPersonalizada.inicial !== periodoAnterior.inicial ||
@@ -455,17 +458,20 @@ function DashboardViewContent({
   const quantidadeEmpresas=empresaId==="todas"?empresas.length:empresaId.includes(",")?empresaId.split(",").length:empresaId?1:0;
   const nomeEmpresa=empresaId==="todas"?`Todas as empresas (${empresas.length})`:empresaId.includes(",")?`Consolidado (${quantidadeEmpresas} empresas)`:empresaAtual?.razaoSocial??"Empresa selecionada";
   const contextoKpi = {empresaId, empresaNome: nomeEmpresa, periodo: periodoConsultado};
-  const recuperacao = central && !loading && !erro && acessos360.relatorios && empresaId !== "todas" && !empresaId.includes(",") ? oportunidadeRecuperacao(vendas,vendasAnteriores,periodoConsultado,periodoAnterior,comparacaoDisponivel) : null;
-  const alertas360:Alerta360[]=central?[
+  const recuperacao=useMemo(()=>central&&!loading&&!erro&&acessos360.relatorios&&empresaId!=="todas"&&!empresaId.includes(",")?oportunidadeRecuperacao(vendas,vendasAnteriores,periodoConsultado,periodoAnterior,comparacaoDisponivel):null,[central,loading,erro,acessos360.relatorios,empresaId,vendas,vendasAnteriores,periodoConsultado,periodoAnterior,comparacaoDisponivel]);
+  const alertas360=useMemo<Alerta360[]>(()=>central?[
     ...(recuperacao ? [{...recuperacao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:"clientes",periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})}] : []),
     ...(!loading&&!erro&&acessos360.relatorios?alertasGerenciais.map(a=>({id:"comercial-"+a.id,titulo:a.titulo,detalhe:a.detalhe,nivel:a.nivel,natureza:a.natureza,prioridade:a.prioridade,score:a.score,impacto:a.impacto,tipoImpacto:a.tipoImpacto,evidencias:a.evidencias,totalEvidencias:a.totalEvidencias,acao:a.acao,dominio:"Comercial",href:"/relatorios?"+new URLSearchParams({empresa:empresaId,aba:a.relatorio,periodoInicial:periodoConsultado.inicial,periodoFinal:periodoConsultado.final,comparacao:modoConsultado,...(modoConsultado==="personalizado"?{comparacaoInicial:periodoAnterior.inicial,comparacaoFinal:periodoAnterior.final}:{})})})):[]),
     ...(!loading?snapshot360.flatMap(d=>d.alertas):[])
-  ]:[];
+  ]:[],[central,recuperacao,loading,erro,acessos360.relatorios,alertasGerenciais,empresaId,periodoConsultado,modoConsultado,periodoAnterior,snapshot360]);
   const dominiosEsperados=Number(acessos360.compras)+Number(acessos360.entregas)+2*Number(acessos360.financeiro);
+  const integradaAplicavel=dominiosEsperados>0&&Boolean(empresaId)&&empresaId!=="todas"&&!empresaId.includes(",");
+  const diferida=!central&&integradaAplicavel&&!integradaSolicitada;
   const pendentes360=Math.max(0,dominiosEsperados-snapshot360.length)+snapshot360.filter(d=>d.estado==="loading").length;
   const indisponiveis360=snapshot360.filter(d=>d.estado==="error").length+(erro?1:0);
-  const escopoOportunidades={empresaId,periodo:periodoConsultado,anterior:comparacaoDisponivel?periodoAnterior:undefined};
-  const executivoPendente=consultando||comparando||!!falhaAtualizacao||pendentes360>0||!empresaId;
+  const escopoOportunidades=useMemo(()=>({empresaId,periodo:periodoConsultado,anterior:comparacaoDisponivel?periodoAnterior:undefined}),[empresaId,periodoConsultado,comparacaoDisponivel,periodoAnterior]);
+  const comercialPendente=consultando||comparando||!!falhaAtualizacao||!empresaId;
+  const executivoPendente=comercialPendente||pendentes360>0||diferida;
   const snapshotExportacao=useMemo(()=>({vendas,vendasAnteriores,snapshot360,comparacaoDisponivel}),[vendas,vendasAnteriores,snapshot360,comparacaoDisponivel]);
   function linhasExecutivas(){return linhasExecutivas360({empresa:nomeEmpresa,periodo:periodoConsultado,comparacao:periodoAnterior,resumo:erro?null:resumo,anterior:resumoAnterior,dominios:snapshot360});}
   async function prepararExecutivo(formato:"csv"|"xlsx"){
@@ -479,7 +485,7 @@ function DashboardViewContent({
     return prepararArquivoXlsx("visao-360-executiva",[...COLUNAS_EXECUTIVAS_360],linhas);
   }
   async function prepararDetalhes(formato:"csv"|"xlsx"|"pdf"){
-    if(executivoPendente||erro||!vendas.length)return;
+    if(comercialPendente||erro||!vendas.length)return;
     const {linhasDetalhes360,celulasDetalhes360,COLUNAS_DETALHES_360}=await import("@/lib/visao-360-detalhes");
     const linhas=celulasDetalhes360(linhasDetalhes360({empresa:nomeEmpresa,periodo:periodoConsultado,comparacao:periodoAnterior,vendas,anteriores:comparacaoDisponivel?vendasAnteriores:null,produtos:produtosConsolidados,resumo,resumoAnterior}),formato);
     const colunas=[...COLUNAS_DETALHES_360];
@@ -514,13 +520,13 @@ function DashboardViewContent({
         }
         acoes={<>
           <div className="md:hidden">
-            <Button variant="outline" size="sm" className="min-h-11" onClick={() => setFiltrosAbertos(true)} aria-haspopup="dialog">
+            <Button ref={acionadorFiltros} disabled={!pronto} variant="outline" size="sm" className="min-h-11" onClick={() => setFiltrosAbertos(true)} aria-haspopup="dialog" aria-expanded={filtrosAbertos}>
               Filtros e período
             </Button>
           </div>
           {!central&&<Button variant="outline" size="sm" className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9" aria-label="Preferências do dashboard" title="Preferências do dashboard" onClick={()=>setPreferenciasAbertas(true)} aria-haspopup="dialog"><Settings2 className="size-4" aria-hidden/></Button>}
           {!central&&<ExportDropdown
-            extras={[{id:"pdf-executivo",titulo:"PDF executivo",descricao:"Resumo completo da Visão 360°",onSelect:()=>void exportar360(),disabled:executivoPendente||exportando360},...(["xlsx","csv","pdf"] as const).map(formato=>({id:"detalhes-"+formato,titulo:formato==="xlsx"?"Excel de análises (.xlsx)":formato==="csv"?"CSV de análises":"PDF de análises",descricao:"Séries e categorias comerciais completas",prepararArquivo:()=>prepararDetalhes(formato),disabled:executivoPendente||!!erro||vendas.length===0}))]}
+            extras={[{id:"pdf-executivo",titulo:"PDF executivo",descricao:diferida?"Carregue a visão integrada antes de exportar":"Resumo completo da Visão 360°",onSelect:()=>void exportar360(),disabled:executivoPendente||exportando360},...(["xlsx","csv","pdf"] as const).map(formato=>({id:"detalhes-"+formato,titulo:formato==="xlsx"?"Excel de análises (.xlsx)":formato==="csv"?"CSV de análises":"PDF de análises",descricao:"Séries e categorias comerciais completas",prepararArquivo:()=>prepararDetalhes(formato),disabled:comercialPendente||!!erro||vendas.length===0}))]}
             prepararPdf={()=>handleExportarPdf("arquivo")}
             prepararCsv={()=>prepararExecutivo("csv")}
             prepararExcel={()=>prepararExecutivo("xlsx")}
@@ -543,16 +549,16 @@ function DashboardViewContent({
 
       <div className="hidden md:block">
         <SearchToolbar filtros={renderFiltros()} acoes={
-          <Button size="sm" disabled={consultando || !!erroPeriodo(periodo)} onClick={() => consultar()}>
+          <Button size="sm" disabled={!pronto || consultando || !!erroPeriodo(periodo)} onClick={() => consultar()}>
             {consultando ? "Consultando..." : "Consultar"}
           </Button>
         } aviso={filtrosPendentes ? <span role="status">Alterações pendentes. Clique em Consultar.</span> : null} />
       </div>
       {filtrosPendentes && <span role="status" className="text-xs text-muted-foreground md:hidden">Alterações pendentes</span>}
-      <Drawer aberto={filtrosAbertos} onOpenChange={setFiltrosAbertos} titulo="Filtros e período">
+      <Drawer aberto={filtrosAbertos} onOpenChange={setFiltrosAbertos} titulo="Filtros e período" retornoFoco={acionadorFiltros}>
         <div className="space-y-4 p-4">
           {renderFiltros(true)}
-          <Button className="min-h-11 w-full" disabled={consultando || !!erroPeriodo(periodo)} onClick={() => {
+          <Button className="min-h-11 w-full" disabled={!pronto || consultando || !!erroPeriodo(periodo)} onClick={() => {
             setFiltrosAbertos(false);
             void consultar();
           }}>{consultando ? "Consultando..." : "Aplicar filtros"}</Button>
@@ -709,19 +715,6 @@ function DashboardViewContent({
       </section>}
 
 
-      {/* Mini-Indicadores de Eficiência Comercial & Operacional */}
-      {!loading && !erro && vendas.length > 0 && (
-        <MetricsStrip itens={[
-          { rotulo: "Produtos por documento", valor: indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"—",definicao:"Média de produtos distintos por documento faturado." },
-          ...indicadoresEficiencia360(resumo),
-        ]} />
-      )}
-
-
-
-
-
-
       {!loading && !erro && vendas.length > 0 && <>
       <section className="grid min-w-0 gap-3 sm:gap-4 xl:grid-cols-12">
         {/* Série temporal */}
@@ -835,7 +828,7 @@ function DashboardViewContent({
       </section>
 
       </>}
-      {!loading && <Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>}
+      {!loading && (diferida?<section className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-linha pt-3" aria-label="Visão integrada"><div className="min-w-0"><h2 className="titulo-secao">Visão integrada da empresa</h2><p className="text-xs text-muted-foreground">Consulte estoque, entregas e financeiro quando necessário. O resumo executivo depende dessas bases.</p></div><Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9 any-pointer-coarse:min-h-11" disabled={!pronto} onClick={()=>setIntegradaSolicitada(true)}>Carregar visão integrada</Button></section>:<Visao360Dominios key={JSON.stringify([empresaId,periodoConsultado])} revisao={revisao360} empresaId={empresaId} periodo={periodoConsultado} acessos={acessos360} alvoDias={alvoDias360} onSnapshot={receberSnapshot360}/>)}
       {!loading&&!erro&&vendas.length>0&&<>
       {/* Quebra Executiva por Empresa (Modo Consolidado) */}
       {quantidadeEmpresas > 1 && rankingPorEmpresa.length > 1 && (
@@ -965,7 +958,12 @@ function DashboardViewContent({
       </section>}
 
       </>}
-      {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher":"Expandir"}</Button></div>{avancadoEfetivo&&<Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento} metrica={preferencias.metricaRentabilidade} onMetricaChange={valor=>atualizarPreferencias({metricaRentabilidade:valor})}/>}</section>}
+      {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher":"Expandir"}</Button></div>{avancadoEfetivo&&<>
+        <MetricsStrip layout="relatorio" itens={[
+          { rotulo: "Produtos por documento", valor: indicadores.produtosPorPedido.status==="observed"?formatarNumero(indicadores.produtosPorPedido.value,1):"—",definicao:"Média de produtos distintos por documento faturado." },
+          ...indicadoresEficiencia360(resumo),
+        ]}/>
+        <Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento} metrica={preferencias.metricaRentabilidade} onMetricaChange={valor=>atualizarPreferencias({metricaRentabilidade:valor})}/></>}</section>}
       </>}
     </div>
   );

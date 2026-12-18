@@ -47,5 +47,11 @@ test("Dashboard, relatórios e vendas reutilizam o recorte autorizado durante a 
     await page.getByRole("region",{name:"Consulta e filtros"}).getByRole("button",{name:"Consultar",exact:true}).click();
     await expect.poll(()=>chamadas.length).toBe(4);
     expect(chamadas.slice(2).every(c=>c.forcarAtualizacao===true)).toBe(true);
+    await page.getByRole("link",{name:"Sazonalidade & Evolução",exact:true}).first().click();
+    await expect(page.getByRole("heading",{name:"Sazonalidade & Evolução",exact:true})).toBeVisible();
+    expect(chamadas).toHaveLength(4);
+    await page.getByRole("region",{name:"Consulta e filtros"}).getByRole("button",{name:"Consultar",exact:true}).click();
+    await expect.poll(()=>chamadas.length).toBe(5);
+    expect(chamadas[4].forcarAtualizacao).toBe(true);
   } finally { fixture("delete-dashboard"); }
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useReportFooter } from "@/components/report-footer-context";
 import { ArrowDownRight, ArrowUpRight, ChartNoAxesCombined } from "lucide-react";
@@ -12,6 +13,7 @@ export interface DiagnosticoMetrica {
   label: string;
   value: string;
   detail?: string;
+  definicao?: string;
   attention?: boolean;
 }
 
@@ -21,6 +23,7 @@ export function ReportDiagnostics({
   metricas = [],
   crescimento = [],
   queda = [],
+  children,
 }: {
   titulo?: string;
   /** Tema do conjunto, exibido discretamente ao lado do título. */
@@ -28,9 +31,10 @@ export function ReportDiagnostics({
   metricas?: DiagnosticoMetrica[];
   crescimento?: ItemContribuicaoVariacao[];
   queda?: ItemContribuicaoVariacao[];
+  children?: ReactNode;
 }) {
   const destino = useReportFooter("analysis");
-  if (!metricas.length && !crescimento.length && !queda.length) return null;
+  if (!metricas.length && !crescimento.length && !queda.length && !children) return null;
 
   const conteudo = (
     <Dialog>
@@ -48,7 +52,7 @@ export function ReportDiagnostics({
         </DialogHeader>
         <section className="min-w-0 space-y-3">
       {metricas.length ? (
-        <MetricsStrip itens={metricas.map(item => ({ rotulo: item.label, valor: item.value, detalhe: item.detail, attention: item.attention }))} />
+        <MetricsStrip itens={metricas.map(item => ({ rotulo: item.label, valor: item.value, detalhe: item.detail, definicao:item.definicao, attention: item.attention }))} />
       ) : null}
 
       {crescimento.length > 0 || queda.length > 0 ? (
@@ -61,6 +65,7 @@ export function ReportDiagnostics({
           {queda.length > 0 && <DriverList titulo="Contribuições negativas" itens={queda} />}
         </div>
       ) : null}
+      {children}
       </section>
       </DialogContent>
     </Dialog>

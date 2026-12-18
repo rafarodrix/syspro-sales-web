@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { prepararPesquisa } from "@/lib/global-search";
 import { ReportIndicators } from "./report-indicators";
 import type { VendaProduto } from "@/lib/syspro-api";
 import { COMPOSICOES, comporVendas, type ComposicaoVendas } from "@/lib/composicao-vendas";
@@ -12,10 +13,10 @@ export function VisaoComposicaoVendas({ vendas, visao, busca = "" }: {
 }) {
   const config = COMPOSICOES[visao];
   const composicao = useMemo(() => comporVendas(vendas, visao), [vendas, visao]);
-  const termo = busca.trim().toLocaleLowerCase("pt-BR");
-  const linhas = useMemo(() => composicao.filter(linha => [linha.grupo, linha.detalhe].some(
-    nome => nome.toLocaleLowerCase("pt-BR").includes(termo),
-  )), [composicao, termo]);
+  const linhas = useMemo(() => {
+    const corresponde = prepararPesquisa(busca);
+    return composicao.filter(linha => corresponde([{valor:linha.grupo},{valor:linha.detalhe}]));
+  }, [composicao, busca]);
   const descricao = `Participação calculada sobre o faturamento de cada ${config.grupo.toLocaleLowerCase("pt-BR")}, antes da busca. Uma nota pode aparecer em mais de uma linha.`;
 
   return (

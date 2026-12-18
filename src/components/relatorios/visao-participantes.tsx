@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { authClient } from "@/lib/auth-client";
+import { useReportContext } from "./report-context";
+import { usePresentationPreference } from "@/hooks/use-presentation-preference";
+import { readParticipantesPresentation, scopedPresentationKey, PARTICIPANTES_PADRAO, type ParticipantesPresentation } from "@/lib/presentation-preferences";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FiltrosPopover } from "@/components/ui/filtros-popover";
 import { ReportTable } from "./report-table";
@@ -19,31 +21,17 @@ export function VisaoParticipantes({ vendas, empresaId, contexto, busca, onBusca
   detalhamentoDireto?: boolean; vendas: VendaComEmpresa[]; empresaId: string; contexto: ContextoExportacao; busca: string; onBuscaChange: (valor: string) => void;
 }) {
   const [buscaOpcoes, setBuscaOpcoes] = useState("");
-  const [produtosSelecionados, setProdutosSelecionados] = useState<string[]>([]);
-  const [departamentosSelecionados, setDepartamentosSelecionados] = useState<string[]>([]);
-  const [agrupamento, setAgrupamento] = useState<AgrupamentoParticipantes>("detalhado");
-  const { data: session } = authClient.useSession();
-  const preferenceKey = !detalhamentoDireto && session?.user.id ? JSON.stringify(["syspro:participantes:v1",session.user.id,empresaId]) : "";
-  const [carregado, setCarregado] = useState("");
-  useEffect(() => {
-    if (!preferenceKey) return;
-    let ativo = true;
-    queueMicrotask(() => {
-      if (!ativo) return;
-      try {
-        const v = JSON.parse(localStorage.getItem(preferenceKey) ?? "{}");
-        setProdutosSelecionados(Array.isArray(v.produtos) ? v.produtos.filter((s: unknown) => typeof s === "string") : []);
-        setDepartamentosSelecionados(Array.isArray(v.departamentos) ? v.departamentos.filter((s: unknown) => typeof s === "string") : []);
-        setAgrupamento(["cliente","dia","mes","detalhado"].includes(v.agrupamento) ? v.agrupamento : "detalhado");
-      } catch { setProdutosSelecionados([]); setDepartamentosSelecionados([]); setAgrupamento("detalhado"); }
-      setCarregado(preferenceKey);
-    });
-    return () => { ativo = false; };
-  }, [preferenceKey]);
-  useEffect(() => {
-    if (!preferenceKey || carregado !== preferenceKey) return;
-    try { localStorage.setItem(preferenceKey, JSON.stringify({produtos:produtosSelecionados, departamentos:departamentosSelecionados, agrupamento})); } catch { /* armazenamento indisponível */ }
-  }, [preferenceKey, carregado, produtosSelecionados, departamentosSelecionados, agrupamento]);
+  const report = useReportContext();
+  const userId = !detalhamentoDireto ? report?.userId : undefined;
+  const preferenceKey = userId ? JSON.stringify(["syspro:participantes:v1",userId,empresaId]) : null;
+  const serverKey = userId && report ? scopedPresentationKey(report.preferenceScope,userId,"participantes",report.companyIds ?? []) : null;
+  const [preferenciaSalva, salvarPreferencia] = usePresentationPreference(userId,serverKey,preferenceKey);
+  const preferencia = useMemo(()=>readParticipantesPresentation(preferenciaSalva),[preferenciaSalva]);
+  const { produtos: produtosSelecionados, departamentos: departamentosSelecionados, agrupamento } = preferencia;
+  const atualizar = (patch: Partial<ParticipantesPresentation>) => salvarPreferencia(JSON.stringify({...preferencia,...patch}));
+  const setAgrupamento = (valor: AgrupamentoParticipantes) => {
+    if (valor !== "item") atualizar({agrupamento:valor});
+  };
   const [cadastro, setCadastro] = useState<{ chave: string; contatos: Map<string, ContatoCliente[]>; erro: boolean } | null>(null);
   const chave = JSON.stringify([empresaId, contexto.periodo.inicial, contexto.periodo.final]);
   const ids = useMemo(() => [...new Set(vendas.map(v => v.empresa_id).filter((id): id is string => Boolean(id)))].sort(), [vendas]);
@@ -82,14 +70,16 @@ export function VisaoParticipantes({ vendas, empresaId, contexto, busca, onBusca
     return analisarParticipantes(vendas, {historico:true,busca, produto:"", departamento:"", produtosSelecionados, departamentosSelecionados, cliente:"", agrupamento}, contatos);
   }, [vendas, produtosSelecionados, departamentosSelecionados, busca, agrupamento, cadastro, chaveEscopo, escopo]);
   const produtos = useMemo(() => [...new Map(vendas.map(v => [chaveProdutoParticipante(v), v.produto_descricao])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")), [vendas]);
+  const indisponiveis = produtosSelecionados.filter(id=>!produtos.some(([opcao])=>id===opcao)).length + departamentosSelecionados.filter(d=>!departamentos.includes(d)).length;
   return <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
-    <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar item, cliente, telefone, código ou documento..." temFiltrosAtivos={Boolean(busca.trim() || produtosSelecionados.length || departamentosSelecionados.length || agrupamento !== "detalhado")} onLimpar={()=>{onBuscaChange("");setBuscaOpcoes("");setProdutosSelecionados([]);setDepartamentosSelecionados([]);setAgrupamento("detalhado");}}>
+    <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar item, cliente, telefone, código ou documento..." temFiltrosAtivos={Boolean(busca.trim() || produtosSelecionados.length || departamentosSelecionados.length || agrupamento !== "detalhado")} onLimpar={()=>{onBuscaChange("");setBuscaOpcoes("");salvarPreferencia(JSON.stringify(PARTICIPANTES_PADRAO));}}>
       <FiltrosPopover ativos={Number(produtosSelecionados.length>0)+Number(departamentosSelecionados.length>0)+Number(agrupamento!=="detalhado")}>
-      <details className="text-xs"><summary className="cursor-pointer">Produtos ({produtosSelecionados.length})</summary><Input aria-label="Pesquisar opções de produto" placeholder="Nome ou código" value={buscaOpcoes} onChange={e=>setBuscaOpcoes(e.target.value)}/><div className="max-h-48 overflow-auto">{produtos.filter(([id,nome])=>[id,nome].join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").includes(buscaOpcoes.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR"))).map(([id,nome])=><label key={id} className="flex min-h-11 items-center gap-2 py-2 break-words"><input type="checkbox" checked={produtosSelecionados.includes(id)} onChange={e=>setProdutosSelecionados(atual=>e.target.checked?[...atual,id]:atual.filter(v=>v!==id))}/>{nome}</label>)}</div></details>
-      <details className="text-xs"><summary className="cursor-pointer">Departamentos ({departamentosSelecionados.length})</summary><div className="max-h-48 overflow-auto">{departamentos.map(d=><label key={d} className="flex min-h-11 items-center gap-2 py-2 break-words"><input type="checkbox" checked={departamentosSelecionados.includes(d)} onChange={e=>setDepartamentosSelecionados(atual=>e.target.checked?[...atual,d]:atual.filter(v=>v!==d))}/>{d}</label>)}</div></details>
+      <details className="text-xs"><summary className="cursor-pointer">Produtos ({produtosSelecionados.length})</summary><Input aria-label="Pesquisar opções de produto" placeholder="Nome ou código" value={buscaOpcoes} onChange={e=>setBuscaOpcoes(e.target.value)}/><div className="max-h-48 overflow-auto">{produtos.filter(([id,nome])=>[id,nome].join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").includes(buscaOpcoes.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR"))).map(([id,nome])=><label key={id} className="flex min-h-11 items-center gap-2 py-2 break-words"><input type="checkbox" checked={produtosSelecionados.includes(id)} onChange={e=>atualizar({produtos:e.target.checked?[...produtosSelecionados,id]:produtosSelecionados.filter(v=>v!==id)})}/>{nome}</label>)}</div></details>
+      <details className="text-xs"><summary className="cursor-pointer">Departamentos ({departamentosSelecionados.length})</summary><div className="max-h-48 overflow-auto">{departamentos.map(d=><label key={d} className="flex min-h-11 items-center gap-2 py-2 break-words"><input type="checkbox" checked={departamentosSelecionados.includes(d)} onChange={e=>atualizar({departamentos:e.target.checked?[...departamentosSelecionados,d]:departamentosSelecionados.filter(v=>v!==d)})}/>{d}</label>)}</div></details>
       <FiltroRelatorio rotulo="Agrupar por" valor={agrupamento} onChange={v => setAgrupamento(v as AgrupamentoParticipantes)} opcoes={[{valor:"cliente",rotulo:"Cliente"},{valor:"dia",rotulo:"Dia"},{valor:"mes",rotulo:"Mês"},{valor:"detalhado",rotulo:"Linhas de venda"}]}/>
       </FiltrosPopover>
     </DataFilterBar>
+    {indisponiveis > 0 && <p role="status" className="text-xs text-muted-foreground">{indisponiveis} filtro(s) salvo(s) sem opções no recorte atual. Limpe os filtros se desejar consultar todos os registros.</p>}
     <ReportIndicators itens={[{rotulo:"Clientes identificados (estimativa)",valor:formatarNumero(resultado.participantes,0),definicao:"Identificação aproximada por nome, empresa e praça, após os filtros de participantes."},{rotulo:"Linhas de venda",valor:formatarNumero(resultado.itens,0),definicao:"Linhas de venda correspondentes aos filtros aplicados, antes do agrupamento."}]}/>
     {!escopo ? <p role="status" className="text-xs text-muted-foreground">Selecione uma empresa para consultar telefones.</p> : cadastro?.chave !== chaveEscopo ? <p role="status" className="text-xs text-muted-foreground">Consultando telefones…</p> : cadastro.erro ? <p role="status" className="text-xs text-muted-foreground">Telefones parcialmente indisponíveis.</p> : null}
     {resultado.semData > 0 && <p role="status" className="text-xs text-muted-foreground">{resultado.semData} itens sem data válida.</p>}

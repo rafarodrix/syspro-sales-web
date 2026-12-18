@@ -176,7 +176,7 @@ export function VisaoAnaliticaNotas({
           {id:"liquido",header:"Valor líquido",kind:"currency",value:n=>n.total,cell:n=>formatarMoeda(n.total)}
         ]}
         resumo={linhas=>{const t=linhas.reduce((s,n)=>{const v=valoresDaNota(n);return {bruto:s.bruto+v.bruto,desconto:s.desconto+v.desconto,liquido:s.liquido+v.liquido};},{bruto:0,desconto:0,liquido:0});return {label:`${linhas.length} notas`,itens:[{rotulo:"Bruto",valor:formatarMoeda(t.bruto)},{rotulo:"Desconto",valor:formatarMoeda(t.desconto)},{rotulo:"Líquido",valor:formatarMoeda(t.liquido)}]};}}
-        detalhePrimeiraColuna
+        detalhePrimeiraColuna detalheEm="dialog"
         tituloDetalhe={nota=>`Itens da nota ${nota.numero}`}
         renderDetalhe={expandirItens ? nota=><ReportTableFrame label={`Produtos da nota ${nota.numero}`}>
                       <thead><tr className="text-left"><th className="p-2">Código</th><th className="p-2">Produto</th><th className="p-2 text-right">Quantidade</th><th className="p-2">Unidade</th><th className="p-2 text-right">Desconto</th><th className="p-2 text-right">Total</th></tr></thead>

@@ -11,7 +11,7 @@ import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 import { carregarHorasKardex, ordenarMovimentosPorHora } from "@/lib/kardex-hora";
-import { normalizarDataIso } from "@/lib/periodo";
+import { medirOperacao, registrarEvento } from "@/lib/observability";
 
 const cacheEstoque = criarCacheSyspro<MovimentoKardex[]>("estoque", () => new SysproApiError("A configuração mudou durante a consulta. Consulte novamente.", 409));
 
@@ -49,7 +49,7 @@ export async function obterMovimentosEstoque({
   const codigoNormalizado = codigoAuxiliar?.trim().toLocaleUpperCase("pt-BR");
   const chave = chaveConsultaSyspro(empresa, dtInicial, dtFinal, [codigoAuxiliar?.trim() ?? null]);
   return cacheEstoque.consultar(chave, async (consultaSignal) => {
-  const dados = await consultarSysproAdaptativamente(
+  const dados = await medirOperacao("syspro_kardex_exportacao", { dominio: "estoque" }, () => consultarSysproAdaptativamente(
     { inicial: dtInicial, final: dtFinal },
     (janela) => consultarKardex({
       baseUrl: configuracao.baseUrl,
@@ -61,7 +61,7 @@ export async function obterMovimentosEstoque({
       codigoAuxiliar: codigoAuxiliar?.trim() || undefined,
     }, consultaSignal),
     consultaSignal,
-  );
+  ));
 
   const base = dados
     .map(normalizarMovimentoKardex)
@@ -77,23 +77,22 @@ export async function obterMovimentosEstoque({
 
   // A rota de exportação não traz a hora: sem ela, dois movimentos do mesmo dia
   // ficam em ordem arbitrária e o "último saldo" pode ser o do meio do dia.
+  if (!base.length) return base;
   let ordenados: typeof base = base;
   try {
     // A rota filtra pela data do DOCUMENTO, então a janela pode devolver um
     // movimento cuja data de movimentação está fora do intervalo pedido.
     // Buscamos a hora pelo intervalo real das datas de movimentação recebidas.
-    const datas = base.map((m) => normalizarDataIso(m.dataMovimento)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
-    const inicioHoras = datas[0] ?? normalizarDataIso(dtInicial);
-    const fimHoras = datas[datas.length - 1] ?? normalizarDataIso(dtFinal);
-    const horas = await carregarHorasKardex(
+    const horas = await medirOperacao("syspro_kardex_horas", { dominio: "estoque", movimentos: base.length }, () => carregarHorasKardex(
       { baseUrl: configuracao.baseUrl, useIis: configuracao.useIis, token: configuracao.token },
       empresa.empresaCodigo,
-      inicioHoras,
-      fimHoras,
+      base,
       consultaSignal,
-    );
+    ));
+    registrarEvento("syspro_kardex_cobertura_horas", { dominio: "estoque", movimentos: base.length, chavesConciliadas: horas.size });
     if (horas.size) ordenados = ordenarMovimentosPorHora(base, horas);
   } catch {
+    consultaSignal.throwIfAborted();
     // Sem hora disponível: mantém a ordem recebida (comportamento anterior).
   }
   return ordenados;

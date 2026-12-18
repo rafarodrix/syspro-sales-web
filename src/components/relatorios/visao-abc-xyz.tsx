@@ -2,8 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { ReportIndicators } from "./report-indicators";
-import { useLocalReportPreference } from "@/lib/use-local-report-preference";
+import { usePresentationPreference } from "@/hooks/use-presentation-preference";
+import { scopedPresentationKey } from "@/lib/presentation-preferences";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { prepararPesquisa } from "@/lib/global-search";
 import { buscarVendasApi } from "@/lib/vendas-client";
 import { useReportContext } from "./report-context";
 import { classificarXyz } from "@/lib/inteligencia-estoque";
@@ -23,12 +25,13 @@ export function VisaoAbcXyz({empresaId,periodo:comercial,busca,classe,onClasseCh
   const cliente = useQueryClient();
   const contexto = useReportContext();
   const chavePreferencia = contexto ? `syspro:xyz:janela:v2:${JSON.stringify([contexto.preferenceScope,empresaId])}` : null;
-  const [janelaSalva, salvarJanela] = useLocalReportPreference(chavePreferencia);
+  const serverKey = contexto?.userId ? scopedPresentationKey(contexto.preferenceScope, contexto.userId, "xyz", contexto.companyIds ?? []) : null;
+  const [janelaSalva, salvarJanela, janelaCarregada] = usePresentationPreference(contexto?.userId, serverKey, chavePreferencia);
   const valorJanela = Number(janelaSalva);
   const janela = [8,12,26].includes(valorJanela) ? valorJanela : 12;
   const historico = useMemo(()=>periodoHistoricoXyz(comercial.final,janela),[comercial.final,janela]);
   const periodo = historico ?? comercial;
-  const consulta = useQuery({queryKey:["xyz-historico",contexto?.preferenceScope,empresaId,periodo.inicial,periodo.final],queryFn:({signal})=>buscarVendasApi(empresaId,periodo,{signal,queryClient:cliente}),enabled:Boolean(empresaId && historico),staleTime:300000,retry:false});
+  const consulta = useQuery({queryKey:["xyz-historico",contexto?.preferenceScope,empresaId,periodo.inicial,periodo.final],queryFn:({signal})=>buscarVendasApi(empresaId,periodo,{signal,queryClient:cliente}),enabled:Boolean(empresaId && historico && janelaCarregada),staleTime:300000,retry:false});
   const vendas = useMemo(()=>consulta.data ?? [],[consulta.data]);
   const [xyz,setXyz] = useState<"todos"|"X"|"Y"|"Z">("todos");
   const semanas = Math.max(0,Math.floor(((Date.parse(periodo.final)-Date.parse(periodo.inicial))/86400000+1)/7));
@@ -42,16 +45,17 @@ export function VisaoAbcXyz({empresaId,periodo:comercial,busca,classe,onClasseCh
     }
     return classificarXyz(vendas,periodo).flatMap(i=>{const info=mapa.get(i.chave);return info?[{...i,...info}]:[]});
   },[vendas,periodo,historico]);
-  const termo=busca.trim().toLowerCase();
-  const pesquisados=base.filter(i=>[i.produto,i.codigo,i.empresaNome].some(v=>v.toLowerCase().includes(termo)));
+  const corresponde=prepararPesquisa(busca);
+  const pesquisados=base.filter(i=>corresponde([{valor:i.produto},{valor:i.codigo,tipo:"codigo"},{valor:i.empresaNome}]));
   const itens=pesquisados.filter(i=>(classe==="todas"||i.abc===classe)&&(xyz==="todos"||i.xyz===xyz));
-  const controles = <div className="flex min-w-0 flex-wrap items-center gap-3"><label className="text-xs">Histórico XYZ <select className="min-h-11 rounded-md border border-linha bg-background px-2" value={janela} onChange={e=>{const n=Number(e.target.value);salvarJanela(String(n));}}>{[8,12,26].map(n=><option key={n} value={n}>{n} semanas</option>)}</select></label><span className="text-xs text-muted-foreground">{periodo.inicial.split("-").reverse().join("/")} a {periodo.final.split("-").reverse().join("/")} · independente do período comercial</span></div>;
+  const controles = <div className="flex min-w-0 flex-wrap items-center gap-3"><label className="text-xs">Histórico XYZ <select disabled={!janelaCarregada} className="min-h-11 rounded-md border border-linha bg-background px-2" value={janela} onChange={e=>{const n=Number(e.target.value);salvarJanela(String(n));}}>{[8,12,26].map(n=><option key={n} value={n}>{n} semanas</option>)}</select></label><span className="text-xs text-muted-foreground">{periodo.inicial.split("-").reverse().join("/")} a {periodo.final.split("-").reverse().join("/")} · independente do período comercial</span></div>;
   if(!historico || !empresaId) return <p role="status" className="text-sm text-muted-foreground">Selecione uma empresa e consulte um período com data final válida.</p>;
   if(consulta.isPending) return <section className="space-y-3">{controles}<p role="status">Consultando histórico XYZ…</p></section>;
   if(consulta.isError) return <section className="space-y-3">{controles}<p role="alert">Não foi possível consultar o histórico.</p><Button onClick={()=>void consulta.refetch()}>Tentar novamente</Button></section>;
   if(semanas<8) return <section className="rounded-lg border border-linha p-4 space-y-2" role="status">
-    <h3 className="text-sm font-medium">Amplie o período para analisar a regularidade</h3>
-    <p className="text-sm text-muted-foreground">O intervalo consultado contém {semanas} de 8 semanas necessárias. Selecione pelo menos 56 dias no filtro superior e consulte novamente. Para uma leitura mais estável, prefira 12 semanas.</p>
+    {controles}
+    <h3 className="text-sm font-medium">Amplie o histórico para analisar a regularidade</h3>
+    <p className="text-sm text-muted-foreground">O intervalo consultado contém {semanas} de 8 semanas necessárias. Escolha uma janela histórica XYZ independente do período comercial. Para uma leitura mais estável, prefira 12 semanas.</p>
     <p className="text-xs text-muted-foreground">ABC: relevância por quantidade vendida. XYZ: regularidade semanal das vendas observadas.</p>
   </section>;
   if(!base.length) return <section className="space-y-3">{controles}<p role="status" className="text-sm text-muted-foreground">Nenhum produto com vendas positivas, identificação e unidade válidas nas semanas completas consultadas.</p></section>;
@@ -76,7 +80,6 @@ export function VisaoAbcXyz({empresaId,periodo:comercial,busca,classe,onClasseCh
     </div>
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <label>Regularidade <select className="min-h-11 rounded-md border border-linha bg-background px-2" value={xyz} onChange={e=>setXyz(e.target.value as typeof xyz)}><option value="todos">Todas</option>{XYZ.map(z=><option key={z} value={z}>{z} — {regularidade[z]}</option>)}</select></label>
-      <span className="text-muted-foreground">{itens.length} registros no recorte</span>
     </div>
     <ReportTable preencherAltura listaDisponivel stickyFirst caption="Matriz ABC/XYZ de vendas observadas" preferenceId="abc-xyz" legacyPreferenceId="Matriz ABC/XYZ de vendas observadas" data={itens} rowKey={i=>i.chave} exportObservacoes={`Histórico ABC/XYZ: ${periodo.inicial} a ${periodo.final}. ABC por quantidade vendida por empresa e unidade de medida. XYZ inclui semanas sem venda; não corrige ruptura nem devoluções externas.`} detalheEm="dialog" detalhePrimeiraColuna tituloDetalhe={i=>i.produto} renderDetalhe={i=><div className="space-y-2"><p className="text-sm">Quantidade por semana · {i.unidade}</p>{i.semanas.map((q,n)=>{const inicio=new Date(Date.parse(periodo.inicial)+n*604800000).toISOString().slice(0,10);return <div key={inicio} className="grid grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_minmax(0,4rem)] sm:grid-cols-[7rem_1fr_5rem] items-center gap-2 text-xs"><span>{inicio.split("-").reverse().join("/")}</span><div className="h-2 rounded bg-muted"><div className="h-full rounded bg-primary" style={{width:(q/Math.max(...i.semanas,1)*100)+"%"}}/></div><span className="text-right">{formatarNumero(q,2)}</span></div>})}</div>} columns={[
       {id:"produto",header:"Produto",kind:"name",value:i=>i.produto,cell:i=>i.produto},

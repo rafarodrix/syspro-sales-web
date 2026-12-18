@@ -65,6 +65,21 @@ export function chaveResponsavelCarteira(l:LinhaOportunidade){
  if(!l.registro)return "nao-registrada";
  return l.registro.responsavelId?"id:"+l.registro.responsavelId:"sem-responsavel";
 }
+/** Indicadores globais da mesma carteira deduplicada exibida na tabela, antes de busca/filtros. */
+export function resumirCarteiraOportunidades(linhas: readonly LinhaOportunidade[], hoje: string) {
+ const resumo={sinais:0,prioridadeAlta:0,abertas:0,vencidas:0};
+ for(const linha of linhas){
+  if(linha.origem==="atual"&&linha.alerta){
+   resumo.sinais++;
+   if(linha.alerta.prioridade==="alta") resumo.prioridadeAlta++;
+  }
+  if(linha.acompanhamentoConhecido&&linha.registro&&linha.registro.estado!=="resolvida"){
+   resumo.abertas++;
+   if(estadoPrazoCarteira(linha,hoje)==="vencido") resumo.vencidas++;
+  }
+ }
+ return resumo;
+}
 export const FILTROS_CARTEIRA_PADRAO: FiltrosCarteira={natureza:"todas",busca:"",dominio:"todos",prioridade:"todas",estado:"todos",origem:"todas",prazo:"todos",responsavel:"todos",empresa:"todas"};
 export function filtrarCarteiraOportunidades(linhas:readonly LinhaOportunidade[], filtro:FiltrosCarteira,hoje=""){
  const corresponde=prepararPesquisa(filtro.busca);
@@ -72,7 +87,7 @@ export function filtrarCarteiraOportunidades(linhas:readonly LinhaOportunidade[]
   (!filtro.natureza||filtro.natureza==="todas"||(l.alerta?.natureza??"indisponivel")===filtro.natureza)&&
   (filtro.dominio==="todos"||l.dominio===filtro.dominio)&&
   (filtro.prioridade==="todas"||(l.alerta?.prioridade??"indisponivel")===filtro.prioridade)&&
-  (filtro.estado==="todos"||estadoCarteira(l)===filtro.estado)&&
+  (filtro.estado==="todos"||(filtro.estado==="abertas"?Boolean(l.acompanhamentoConhecido&&l.registro&&l.registro.estado!=="resolvida"):estadoCarteira(l)===filtro.estado))&&
   (filtro.origem==="todas"||l.origem===filtro.origem)&&
   (filtro.prazo==="todos"||Boolean(hoje)&&estadoPrazoCarteira(l,hoje)===filtro.prazo)&&
   (filtro.responsavel==="todos"||chaveResponsavelCarteira(l)===filtro.responsavel)&&

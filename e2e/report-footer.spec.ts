@@ -1,15 +1,15 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Route } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import type { VendaComEmpresa } from "../src/lib/syspro-api";
 
-test("Curva ABC: rodapé curto, ações complementares únicas e paginação recuperável", async ({ page }) => {
+test("Curva ABC: rodapé curto, ações complementares únicas e paginação recuperável", async ({ page, browser }) => {
   test.setTimeout(120_000);
   if (process.env.DATABASE_URL !== "file:./e2e.db") throw Error("Banco E2E isolado obrigatório");
   const fixture = (operation: string) => execFileSync(process.execPath, ["--import", "tsx", "scripts/e2e-empresa.ts", operation], { encoding: "utf8" }).trim();
   const empresaId = fixture("create-dashboard");
   try {
     if ((page.viewportSize()?.width ?? 0) >= 1024) await page.setViewportSize({ width: 1440, height: 960 });
-    await page.route("**/api/vendas", route => {
+    const responderVendas = (route: Route) => {
       const { dtInicial } = route.request().postDataJSON() as { dtInicial: string };
       const [ano, mes] = dtInicial.split("-");
       const vendas: VendaComEmpresa[] = Array.from({ length: 27 }, (_, i) => ({
@@ -22,7 +22,8 @@ test("Curva ABC: rodapé curto, ações complementares únicas e paginação rec
         nf_modelo: "55", nf_forma_pagto: "PIX",
       }));
       return route.fulfill({ json: { vendas } });
-    });
+    };
+    await page.route("**/api/vendas", responderVendas);
     await page.goto("/relatorios?aba=curva-abc&empresa=" + encodeURIComponent(empresaId) + "&periodoInicial=2026-12-01&periodoFinal=2026-12-17");
     await page.getByRole("region", { name: "Consulta e filtros" }).getByRole("button", { name: "Consultar", exact: true }).click();
     await page.getByRole("group", { name: "Curva ABC por" }).getByRole("button", { name: "Fornecedores", exact: true }).click();
@@ -67,11 +68,33 @@ test("Curva ABC: rodapé curto, ações complementares únicas e paginação rec
     await page.getByRole("button", { name: "Sintético", exact: true }).click();
     await expect(total).toContainText("1–3 de 3 classes");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    const modos=page.getByRole("group",{name:"Detalhamento da curva ABC"});
+    await modos.getByRole("button",{name:"Comparativo",exact:true}).click();
+    await expect(modos.getByRole("button",{pressed:true})).toHaveCount(1);
+    await expect(page.getByRole("region",{name:"Evolução das classes ABC"})).toBeVisible();
+    await expect(tabela).toHaveCount(0);
+    // A comparação é transitória: recarregar recupera o sintético salvo.
     await page.reload();
     await page.getByRole("region", { name: "Consulta e filtros" }).getByRole("button", { name: "Consultar", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Fornecedores", exact: true })).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByRole("group", { name: "Curva ABC por" }).getByRole("button", { name: "Fornecedores", exact: true })).toHaveAttribute("aria-pressed","true");
     await expect(page.getByRole("button", { name: "Sintético", exact: true })).toHaveAttribute("aria-pressed","true");
     await expect(total).toContainText("1–3 de 3 classes");
+
+    // A mesma conta em outro dispositivo, sem nenhuma preferência no localStorage.
+    const outro = await browser.newContext({
+      storageState: { cookies: await page.context().cookies(), origins: [] },
+      viewport: page.viewportSize() ?? { width: 1440, height: 960 },
+    });
+    try {
+      await outro.route("**/api/vendas", responderVendas);
+      const segunda = await outro.newPage();
+      await segunda.goto(page.url());
+      await segunda.getByRole("region", { name: "Consulta e filtros" }).getByRole("button", { name: "Consultar", exact: true }).click();
+      await expect(segunda.getByRole("group", { name: "Curva ABC por" }).getByRole("button", { name: "Fornecedores", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(segunda.getByRole("group", { name: "Detalhamento da curva ABC" }).getByRole("button", { name: "Sintético", exact: true })).toHaveAttribute("aria-pressed", "true");
+    } finally {
+      await outro.close();
+    }
   } finally {
     fixture("delete-dashboard");
   }

@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { CompanyHealth } from "@/components/company-health";
 import { EmpresaNavSelect } from "@/components/empresa-nav-select";
 import { Palette, Star } from "lucide-react";
+import { useAppearance } from "@/components/theme-provider";
 import { ThemeMenuItems } from "@/components/theme-menu-items";
 import { AlterarSenhaDialog } from "@/components/alterar-senha-dialog";
 import { useLogout } from "@/components/logout-button";
@@ -98,6 +99,7 @@ function AppShellContent({
   const [reportFooterHelp, setReportFooterHelp] = useState<HTMLElement | null>(null);
   const [reportFooterAnalysis, setReportFooterAnalysis] = useState<HTMLElement | null>(null);
   const { loading: saindo, sair } = useLogout();
+  const { pronta: aparenciaPronta } = useAppearance();
   const [collapsed, setCollapsed] = useState(workspaceInicial.workspaceSidebarCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [relatoriosOpen, setRelatoriosOpen] = useState(workspaceInicial.workspaceReportsExpanded);
@@ -249,7 +251,7 @@ function AppShellContent({
     return (
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className={mobile ? "size-11 shrink-0 rounded-full p-0" : `min-h-12 w-full justify-start gap-2.5 rounded-lg px-2 ${collapsed ? "justify-center px-0" : ""}`} aria-label={`Menu da conta de ${userName}`}>
+          <Button variant="ghost" className={mobile ? "size-11 shrink-0 rounded-full p-0" : `min-h-12 w-full justify-start gap-2.5 rounded-lg px-2 ${collapsed ? "justify-center px-0" : ""}`} aria-label={`Menu da conta de ${userName}`} disabled={!aparenciaPronta}>
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">{extrairIniciais(userName)}</span>
             {!collapsed && !mobile && <>
               <span className="min-w-0 flex-1 text-left">
@@ -272,12 +274,12 @@ function AppShellContent({
             ))}
           </>}
           <DropdownMenuSeparator />
-          <DropdownMenuSub>
+          {mobile ? <><DropdownMenuLabel>Aparência</DropdownMenuLabel><ThemeMenuItems /></> : <DropdownMenuSub>
             <DropdownMenuSubTrigger className="min-h-11 sm:min-h-9"><Palette aria-hidden />Aparência</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               <ThemeMenuItems />
             </DropdownMenuSubContent>
-          </DropdownMenuSub>
+          </DropdownMenuSub>}
           <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={() => { if (mobile) setMobileOpen(false); setSenhaAberta(true); }}><KeyRound aria-hidden />Alterar senha</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" className="min-h-11 sm:min-h-9" disabled={saindo} onSelect={() => { void sair(); }}><LogOut aria-hidden />{saindo ? "Saindo..." : "Sair"}</DropdownMenuItem>
         </DropdownMenuContent>

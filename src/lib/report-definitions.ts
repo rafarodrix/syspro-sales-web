@@ -24,6 +24,9 @@ export interface ReportDefinition {
     | "fornecedores";
   label: string;
   menuLabel: string;
+  /** Termos úteis à busca, sem duplicar a identidade. */
+  tituloBusca?: string;
+  comparaPeriodo?: boolean;
   icone: LucideIcon;
   cor: string;
   desc: string;
@@ -37,6 +40,15 @@ export const REPORT_DEFINITIONS: readonly ReportDefinition[] = [
     icone: Sparkles,
     cor: "text-muted-foreground",
     desc: "Pareto 80/15/5 de faturamento e volume de itens",
+  },
+  {
+    id: "departamentos",
+    label: "Itens vendidos",
+    menuLabel: "Itens vendidos",
+    tituloBusca: "Itens, departamentos e histórico de vendas",
+    icone: Layers,
+    cor: "text-muted-foreground",
+    desc: "Faturamento por categoria com itens detalhados",
   },
   {
     id: "clientes",
@@ -55,20 +67,21 @@ export const REPORT_DEFINITIONS: readonly ReportDefinition[] = [
     desc: "Margem por produto, custo de reposição e impacto das EDVs",
   },
   {
+    id: "fornecedores",
+    label: "Análise de Fornecedores",
+    menuLabel: "Fornecedores",
+    icone: Factory,
+    cor: "text-muted-foreground",
+    desc: "Vendas, margem e concentração por fornecedor do produto",
+  },
+  {
     id: "sazonalidade",
+    comparaPeriodo: false,
     label: "Sazonalidade & Evolução",
     menuLabel: "Sazonalidade & Evolução",
     icone: CalendarDays,
     cor: "text-muted-foreground",
     desc: "Evolução diária e mensal, dias da semana e quinzenas",
-  },
-  {
-    id: "departamentos",
-    label: "Itens",
-    menuLabel: "Itens",
-    icone: Layers,
-    cor: "text-muted-foreground",
-    desc: "Faturamento por categoria com itens detalhados",
   },
   {
     id: "vendedores",
@@ -87,23 +100,12 @@ export const REPORT_DEFINITIONS: readonly ReportDefinition[] = [
     desc: "Distribuição por cidade ou UF, clientes atendidos e frete rateado",
   },
   {
-    id: "fornecedores",
-    label: "Análise de Fornecedores",
-    menuLabel: "Fornecedores",
-    icone: Factory,
-    cor: "text-muted-foreground",
-    desc: "Vendas, margem e concentração por fornecedor do produto",
-  },
-  {
     id: "financeiro",
-    label: "Financeiro & Fiscal",
-    menuLabel: "Financeiro & Fiscal",
+    label: "Pagamentos e documentos",
+    menuLabel: "Pagamentos e documentos",
+    tituloBusca: "Financeiro & Fiscal · Formas de pagamento",
     icone: CreditCard,
     cor: "text-muted-foreground",
     desc: "Formas de pagamento declaradas e documentos fiscais",
   },
 ] as const;
-
-export const REPORT_DEFINITIONS_BY_ID = new Map(
-  REPORT_DEFINITIONS.map((report) => [report.id, report]),
-);

@@ -7,7 +7,7 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
 import { ReportTable } from "./report-table";
 import { useMemo, useState } from "react";
-import { FileText, LayoutList, MousePointerClick } from "lucide-react";
+import { LayoutList, MousePointerClick } from "lucide-react";
 import {
   formatarMoeda,
   formatarNumero,
@@ -27,7 +27,7 @@ function produtoComparavel(p: ProdutoConsolidado): ItemDimensaoFaturamento & { b
   return { chave:p.chave, nome:[p.produto || "Sem descrição", p.codigo || p.id, p.un, p.empresaNome].filter(Boolean).join(" · "), busca:[p.codigo,p.id,p.produto,p.departamento,p.empresaNome].filter(Boolean).join(" "), faturamento:p.faturamento, faturamentoComCusto:p.faturamentoComCusto, documentos:p.documentos, metricas:{ pedidos:p.documentos.length, ticket:p.documentos.length?p.faturamento/p.documentos.length:null, cobertura:p.coberturaCusto, quantidade:p.quantidade, lucro:p.coberturaCusto > 0 ? p.lucroBruto : null, margem:p.coberturaCusto > 0 ? p.margemBruta : null } };
 }
 import { DataBarPercent } from "./data-bar-percent";
-import { ReportViewSelector } from "./report-view-toggle";
+import { ReportViewSelector, ReportDetailSelector } from "./report-view-toggle";
 import { ReportBarraVisao, ReportVisaoProvider } from "./report-barra";
 import { VisaoComparativoDimensao } from "./visao-comparativo-dimensao";
 import type { VendaProduto } from "@/lib/syspro-api";
@@ -55,7 +55,7 @@ export function AbaDepartamentos({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao,setVisao,escolherVisao] = useReportViewPreference("dimensao",["departamentos","sintetico","analitico","marcas"] as const,"sintetico");
+  const [visao,setVisao,escolherVisao,visaoPronta] = useReportViewPreference("dimensao",["departamentos","sintetico","analitico","marcas"] as const,"sintetico");
   const [comparativo, setComparativo] = useState(false);
   const [selecionado, setSelecionado] = useState<{tipo:"departamento"|"marca";nome:string} | null>(null);
   const [itemSelecionado,setItemSelecionado] = useState<string|null>(null);
@@ -84,13 +84,17 @@ export function AbaDepartamentos({
     const escopo = selecionado ? vendasAnteriores.filter(v => (selecionado.tipo === "marca" ? (v.produto_marca?.trim() || "Sem marca informada") : (v.produto_departamento?.trim() || "Sem departamento")) === selecionado.nome) : vendasAnteriores;
     return consolidarProdutosVenda(escopo).map(produtoComparavel);
   }, [comparar,comparacaoDisponivel,visao,deptosAnteriores,vendasAnteriores,selecionado]);
-  const itensAtuais = visao === "departamentos" ? analiseDepartamentos(vendas).map(dimensaoComparavel) : visao === "marcas" ? marcasConsolidadas.map(dimensaoComparavel) : itensConsolidados.map(produtoComparavel);
-  const pares = filtrarParesComparativos(itensAtuais,itensAnteriores,i=>i.chave??i.nome,i=>correspondePesquisaComparativa(busca,i.nome,"busca" in i && typeof i.busca==="string"?i.busca:undefined));
-  const gruposAtivos = visao === "marcas" ? marcasConsolidadas : visao === "departamentos" ? analiseDepartamentos(vendas) : [];
+  const gruposAtivos = useMemo(() => visao === "marcas" ? marcasConsolidadas : visao === "departamentos" ? analiseDepartamentos(vendas) : [], [visao,marcasConsolidadas,vendas]);
+  const pares = useMemo(() => {
+    if (!comparar) return {atual:[],anterior:[]};
+    const itensAtuais = visao === "sintetico" ? itensConsolidados.map(produtoComparavel) : gruposAtivos.map(dimensaoComparavel);
+    return filtrarParesComparativos(itensAtuais,itensAnteriores,i=>i.chave??i.nome,i=>correspondePesquisaComparativa(busca,i.nome,"busca" in i && typeof i.busca==="string"?i.busca:undefined));
+  },[comparar,visao,itensConsolidados,gruposAtivos,itensAnteriores,busca]);
   const dimensaoAtiva = visao === "analitico" || visao === "sintetico" ? "produtos" : visao;
   const seletorVisao = (
     <ReportViewSelector<"produtos" | "departamentos" | "marcas">
       view={dimensaoAtiva}
+      pronto={visaoPronta}
       ariaLabel="Dimensão de itens vendidos"
       options={[
         { value: "produtos", label: "Produtos", icon: LayoutList },
@@ -101,6 +105,7 @@ export function AbaDepartamentos({
         if (nova === dimensaoAtiva) return;
         setSelecionado(null);
         setItemSelecionado(null);
+        onBuscaChange("");
         setComparativo(false);
         escolherVisao(nova === "produtos" ? "sintetico" : nova);
       }}
@@ -108,21 +113,17 @@ export function AbaDepartamentos({
   );
   const barraVisao = (
     <ReportBarraVisao controlesDireita={<>
-      {dimensaoAtiva === "produtos" && <ReportViewSelector<"sintetico" | "analitico">
-        view={visao === "analitico" ? "analitico" : "sintetico"}
-        ariaLabel="Detalhamento dos produtos"
-        options={[
-          {value:"sintetico",label:"Sintético",icon:LayoutList},
-          {value:"analitico",label:"Analítico",icon:FileText},
-        ]}
+      {dimensaoAtiva === "produtos" ? <ReportDetailSelector
+        view={comparar ? "comparativo" : visao === "analitico" ? "analitico" : "sintetico"}
+        pronto={visaoPronta}
+      ariaLabel="Detalhamento dos produtos"
         onViewChange={nova => {
-          if (nova === visao) return;
-          setComparativo(false);
+          setComparativo(nova === "comparativo");
           setItemSelecionado(null);
+          if (nova === "comparativo") { setVisao("sintetico"); return; }
           escolherVisao(nova);
         }}
-      />}
-      {comparavel && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}
+      /> : <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}
     </>}>
       {seletorVisao}
     </ReportBarraVisao>
@@ -155,7 +156,7 @@ export function AbaDepartamentos({
         {id:"margem",header:"Margem",kind:"percent",value:m=>m.coberturaCusto>0?m.margemBruta:null,cell:m=>m.coberturaCusto>0?formatarPercentual(m.margemBruta,1):"—"},
         {id:"participacao",header:"Participação",kind:"percent",value:m=>m.percentual,cell:m=>formatarPercentual(m.percentual,1)}
       ]}/>}
-      {visao==="sintetico" && selecionado && <Button size="sm" variant="secondary" onClick={()=>setSelecionado(null)}>{selecionado.nome} ×</Button>}
+      {dimensaoAtiva === "produtos" && selecionado && <Button size="sm" variant="secondary" aria-label={`Remover filtro de ${selecionado.tipo}: ${selecionado.nome}`} onClick={()=>{setSelecionado(null);setItemSelecionado(null);}}>{selecionado.nome} ×</Button>}
       {comparar && <VisaoComparativoDimensao
           key={visao}
           dimensaoId={visao === "marcas" ? "marca" : visao === "departamentos" ? "departamento" : "produto"}
