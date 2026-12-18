@@ -1,9 +1,5 @@
 import type { VendaProduto } from "@/lib/syspro-api";
-import {
-  custoDaVenda,
-  fatorDaUnidade,
-  type FatorEmbalagem,
-} from "@/lib/unidades";
+import { custoTotalLinhaSyspro } from "@/lib/custo-venda-syspro";
 
 export type ClasseCurvaABC = "A" | "B" | "C";
 
@@ -78,55 +74,24 @@ export interface MargemItem {
   custoTotal: number | null;
   lucro: number | null;
   margemPercentual: number | null;
-  /**
-   * true quando o custo informado parece estar em outra unidade (custo por
-   * embalagem × quantidade em KG/MT/LT). Nesses casos o custo é descartado
-   * para não inflar custo e inverter a margem.
-   */
+  /** Sem fator explícito da API, não inferir embalagem a partir do preço. */
   custoInconsistente?: boolean;
 }
 
-/**
- * Calcula a margem convertendo o custo para a unidade de venda.
- *
- * `fator` pode vir do conjunto (âncora por produto); quando ausente, usa só o
- * que a própria linha informa (rótulo da unidade ou unidade universal).
+/** Margem gerencial: custo de reposição unitário da API × quantidade da linha.
+ * Não inferir unidade/embalagem nem eliminar custos por razão custo/preço.
  */
 export function calcularMargemItem(
   venda: VendaProduto,
-  fatorExterno?: number | null,
 ): MargemItem {
   const receita = valorLiquidoItem(venda);
   const custoUnitario = valorNumericoOpcional(venda.produto_vlr_custo_reposicao);
-  if (custoUnitario === null) {
-    return { receita, custoUnitario: null, custoTotal: null, lucro: null, margemPercentual: null };
-  }
-
-  const unidade: FatorEmbalagem =
-    fatorExterno === undefined
-      ? fatorDaUnidade(venda)
-      : { fator: fatorExterno, origem: "ancora", custoEm: "unidade" };
-  const custoTotal = custoDaVenda(venda, unidade.fator, unidade.custoEm);
-
+  const custoTotal = custoTotalLinhaSyspro(venda, "reposicao");
   if (custoTotal === null) {
-    return {
-      receita,
-      custoUnitario,
-      custoTotal: null,
-      lucro: null,
-      margemPercentual: null,
-      custoInconsistente: true,
-    };
+    return { receita, custoUnitario, custoTotal: null, lucro: null, margemPercentual: null };
   }
-
   const lucro = receita - custoTotal;
-  return {
-    receita,
-    custoUnitario,
-    custoTotal,
-    lucro,
-    margemPercentual: receita !== 0 ? (lucro / receita) * 100 : null,
-  };
+  return { receita, custoUnitario, custoTotal, lucro, margemPercentual: receita !== 0 ? lucro / receita * 100 : null };
 }
 
 export function calcularPercentual(parte: number, total: number): number {

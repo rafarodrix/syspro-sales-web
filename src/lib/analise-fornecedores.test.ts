@@ -34,6 +34,31 @@ function venda(over: Record<string, unknown> = {}) {
   } as never;
 }
 
+describe("diferença entre custos de aquisição e reposição", () => {
+  it("compara apenas linhas com as duas bases e não infere custo ausente", () => {
+    const vendas = [
+      venda({ produto_qtde: 2, produto_vlr_custo_aquisicao: 10, produto_vlr_custo_reposicao: 15 }),
+      venda({ produto_qtde: 1, produto_vlr_custo_aquisicao: 20, produto_vlr_custo_reposicao: null }),
+      venda({ produto_qtde: 3, produto_vlr_custo_aquisicao: null, produto_vlr_custo_reposicao: 12 }),
+    ];
+    const { linhas, resumo } = analisarFornecedores(vendas);
+    expect(linhas[0].custoAquisicao).toBe(40);
+    expect(linhas[0].custoReposicao).toBe(66);
+    expect(linhas[0].diferencaCustosComparaveis).toBe(10);
+    expect(linhas[0].itensCustosComparaveis).toBe(1);
+    expect(resumo.diferencaCustosComparaveis).toBe(10);
+    expect(resumo.itensCustosComparaveis).toBe(1);
+    expect(resumo.coberturaCustosComparaveis).toBeCloseTo(100 / 3);
+    expect(linhas[0].coberturaCustosComparaveis).toBeCloseTo(100 / 3);
+  });
+  it("não apresenta diferença sem custo pareado", () => {
+    const { resumo, linhas } = analisarFornecedores([venda({ produto_vlr_custo_aquisicao: null })]);
+    expect(resumo.diferencaCustosComparaveis).toBeNull();
+    expect(resumo.coberturaCustosComparaveis).toBe(0);
+    expect(linhas[0].diferencaCustosComparaveis).toBeNull();
+  });
+});
+
 describe("análise por fornecedor", () => {
   it("consolida venda, desconto, lucro e margem por fornecedor", () => {
     const { linhas, resumo } = analisarFornecedores([

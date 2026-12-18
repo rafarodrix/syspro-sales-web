@@ -349,13 +349,37 @@ describe("métricas de gestão (comparativo e concentração)", () => {
     }
   });
 
-  it("calcula o fator de custo uma vez por item na evolução diária e mensal", () => {
-    let chamadas = 0;
+  it("mantém paridade de CMV na evolução diária e mensal sem fator inferido", () => {
     const vendas = [vendaBase({ produto_vlr_custo_reposicao: 40, produto_vlr_total_liquido: 100 })];
-    const resultado = analiseEvolucaoVendas(vendas, undefined, () => { chamadas++; return 1; });
-    expect(chamadas).toBe(1);
+    const resultado = analiseEvolucaoVendas(vendas);
     expect(resultado.diario[0]).toMatchObject({ faturamento: 100, custoReposicao: 40, lucroBruto: 60 });
     expect(resultado.mensal[0]).toMatchObject({ faturamento: 100, custoReposicao: 40, lucroBruto: 60 });
+  });
+
+  it("preserva paridade do custo e lucro entre resumo, nota, sazonalidade e evolução", () => {
+    const vendas = [
+      vendaBase({ nf_numero: "N1", produto_id: "P1", produto_qtde: 2,
+        produto_vlr_total_liquido: 100, produto_vlr_custo_reposicao: 30,
+        produto_vlr_custo_aquisicao: 20 }),
+      vendaBase({ nf_numero: "N1", produto_id: "P2", produto_qtde: 1,
+        produto_vlr_total_liquido: 90, produto_vlr_custo_reposicao: 120,
+        produto_vlr_custo_aquisicao: 80 }),
+      vendaBase({ nf_numero: "N2", produto_id: "P3",
+        produto_vlr_total_liquido: 10, produto_vlr_custo_reposicao: undefined }),
+    ];
+    const custo = 180;
+    const lucro = 10;
+    const resumo = resumoVendas(vendas);
+    const notas = agruparVendasPorNota(vendas);
+    const sazonal = analiseSazonalidade(vendas);
+    const evolucao = analiseEvolucaoVendas(vendas);
+    expect(resumo).toMatchObject({ custoReposicao: custo, lucroBruto: lucro });
+    expect(notas.reduce((s, nota) => s + nota.custoReposicao, 0)).toBe(custo);
+    expect(sazonal.porQuinzena.reduce((s, item) => s + item.custoReposicao, 0)).toBe(custo);
+    expect(sazonal.porQuinzena.reduce((s, item) => s + item.lucroBruto, 0)).toBe(lucro);
+    expect(evolucao.mensal.reduce((s, item) => s + item.custoReposicao, 0)).toBe(custo);
+    expect(evolucao.mensal.reduce((s, item) => s + item.lucroBruto, 0)).toBe(lucro);
+    expect(resumo.faturamentoComCusto).toBe(190);
   });
 
   it("alinha a série anterior pelo dia relativo mesmo quando faltam datas", () => {
