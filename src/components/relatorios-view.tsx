@@ -37,7 +37,6 @@ import {
   isClienteConsumidorGenerico,
   formatarDataInputParaBR,
   type MetricaCurvaABC,
-  criarResolverFatores,
 } from "@/lib/vendas";
 import {
   DateRangeFilter,
@@ -420,20 +419,17 @@ function RelatoriosViewContent({
     [abaAtiva, relatorioABC],
   );
 
-  // O fator de embalagem é resolvido por produto; a âncora vem do conjunto.
-  const fatorDeEmbalagem = useMemo(() => abaAtiva === "sazonalidade" ? criarResolverFatores(vendas) : undefined, [abaAtiva, vendas]);
-
   const relatorioSazonalidade = useMemo(() => {
     if (abaAtiva !== "sazonalidade") {
       return { porDiaSemana: [], porMesDiaSemana: [], porQuinzena: [] };
     }
-    return analiseSazonalidade(vendas, periodoConsultado, fatorDeEmbalagem);
-  }, [vendas, abaAtiva, periodoConsultado, fatorDeEmbalagem]);
+    return analiseSazonalidade(vendas, periodoConsultado);
+  }, [vendas, abaAtiva, periodoConsultado]);
 
   const relatorioEvolucao = useMemo(() => {
     if (abaAtiva !== "sazonalidade") return { diario: [], mensal: [] };
-    return analiseEvolucaoVendas(vendas, periodoConsultado, fatorDeEmbalagem);
-  }, [vendas, abaAtiva, periodoConsultado, fatorDeEmbalagem]);
+    return analiseEvolucaoVendas(vendas, periodoConsultado);
+  }, [vendas, abaAtiva, periodoConsultado]);
 
   const produtosPorVendedor = useMemo(() => {
     if (abaAtiva !== "vendedores") return [];
