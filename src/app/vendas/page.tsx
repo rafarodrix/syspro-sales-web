@@ -2,21 +2,21 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavApp } from "@/components/nav-app";
 import { VendasView } from "@/components/vendas-view";
-import { resolveServerPageContext, carregarVendasContexto, type ServerPageContextResult } from "@/lib/server-page-context";
+import { resolveServerPageContext, type ServerPageContextResult } from "@/lib/server-page-context";
 
 export default async function VendasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ empresa?: string }>;
+  searchParams: Promise<{ empresa?: string; periodoInicial?: string; periodoFinal?: string }>;
 }) {
   const ctx = await resolveServerPageContext({
     permissao: "vendas:visualizar",
     semVendas: true,
-    searchParams: searchParams as Promise<{ empresa?: string; aba?: string }>,
+    searchParams,
   });
 
   return (
-    <NavApp empresaSelecionada={ctx.empresaSelecionada}>
+    <NavApp empresaSelecionada={ctx.empresaSelecionada} periodoNavegacao={ctx.periodo}>
       <Suspense key={JSON.stringify([ctx.empresaSelecionada, ctx.abaParam, ctx.periodo, ctx.periodoAnterior, ctx.modoComparacao])} fallback={<section aria-busy="true" className="space-y-3"><p role="status" className="text-sm text-muted-foreground">Consultando dados da empresa selecionada...</p><Skeleton className="h-24" /><Skeleton className="h-64" /></section>}>
         <VendasData ctx={ctx} />
       </Suspense>
@@ -24,8 +24,7 @@ export default async function VendasPage({
   );
 }
 
-async function VendasData({ ctx }: { ctx: ServerPageContextResult }) {
-  ctx = await carregarVendasContexto(ctx);
+function VendasData({ ctx }: { ctx: ServerPageContextResult }) {
   return (
       <VendasView
         key={ctx.empresaSelecionada ?? "sem-empresa"}
@@ -37,8 +36,6 @@ async function VendasData({ ctx }: { ctx: ServerPageContextResult }) {
         }))}
         empresaInicial={ctx.empresaSelecionada}
         initialPeriod={ctx.periodo}
-        initialVendas={ctx.vendas}
-        initialError={ctx.erroInicial}
       />
   );
 }

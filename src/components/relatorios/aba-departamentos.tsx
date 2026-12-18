@@ -14,7 +14,7 @@ import {
   formatarPercentual,
 } from "@/lib/formatters";
 import { prepararPesquisa } from "@/lib/global-search";
-import { MetricsStrip } from "@/components/analytics/metrics-strip";
+import { ReportIndicators } from "./report-indicators";
 import { identidadeItem } from "@/lib/report-commercial-identity";
 import { analiseDepartamentos, consolidarProdutosVenda } from "@/lib/vendas";
 import type { ItemDepartamentoAnalise, ProdutoConsolidado } from "@/lib/vendas";
@@ -132,7 +132,16 @@ export function AbaDepartamentos({
     <ReportVisaoProvider>
     <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       {barraVisao}
-      {visao === "sintetico" ? <MetricsStrip itens={[{rotulo:"Produtos distintos",valor:formatarNumero(itensConsolidados.length,0),definicao:"Registros consolidados por identidade de produto e unidade, no escopo selecionado, antes da pesquisa."}]}/> : gruposAtivos.length > 0 ? <MetricsStrip itens={[{rotulo:visao === "marcas" ? "Marcas" : "Departamentos",valor:formatarNumero(gruposAtivos.length,0),definicao:"Grupos com registros no período, antes da pesquisa."},{rotulo:"Maior participação",valor:[...gruposAtivos].sort((a,b)=>b.faturamento-a.faturamento)[0].nome,detalhe:formatarPercentual(Math.max(...gruposAtivos.map(g=>g.percentual)),1)}]}/> : null}
+      {!comparar && visao !== "analitico" && <ReportIndicators incluirPeriodo={!selecionado} itens={visao === "sintetico" ? [
+        ...(selecionado ? [
+          {rotulo:"Faturamento do grupo", valor:formatarMoeda(itensConsolidados.reduce((soma, item) => soma + item.faturamento, 0)), definicao:"Faturamento do departamento ou marca selecionado, antes da pesquisa."},
+          (() => { const receita = itensConsolidados.reduce((soma, item) => soma + item.faturamentoComCusto, 0); const lucro = itensConsolidados.reduce((soma, item) => soma + item.lucroBruto, 0); return {rotulo:"Margem do grupo", valor:receita > 0 ? formatarPercentual(lucro / receita * 100, 1) : "—", definicao:"Lucro bruto dividido pela receita coberta por custo de reposição no grupo selecionado."}; })(),
+        ] : []),
+        {rotulo:"Produtos distintos",valor:formatarNumero(itensConsolidados.length,0),definicao:"Registros consolidados por identidade de produto e unidade, no escopo selecionado, antes da pesquisa."},
+      ] : [
+        {rotulo:visao === "marcas" ? "Marcas" : "Departamentos",valor:formatarNumero(gruposAtivos.length,0),definicao:"Grupos com registros no período, antes da pesquisa."},
+        ...(gruposAtivos.length ? [{rotulo:visao === "marcas" ? "Marca líder" : "Departamento líder", valor:[...gruposAtivos].sort((a,b)=>b.faturamento-a.faturamento)[0].nome, tipo:"texto" as const, detalhe:formatarPercentual(Math.max(...gruposAtivos.map(g=>g.percentual)),1), definicao:"Grupo com maior faturamento no período, antes da pesquisa."}] : []),
+      ]}/>}
       {visao !== "analitico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder={visao==="marcas"?"Marca":visao==="departamentos"?"Departamento":"Produto, código ou empresa"} temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
 
       </DataFilterBar>}

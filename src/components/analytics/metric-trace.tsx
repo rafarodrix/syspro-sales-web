@@ -19,7 +19,7 @@ export function MetricTrace({ titulo, dados }: { titulo: string; dados: Rastreab
   const [aberto, setAberto] = useState(false);
   const metrica = METRICAS[dados.metricId];
   return <>
-    <Button type="button" variant="ghost" size="icon-sm" className="size-11 shrink-0 sm:size-8" aria-label={`Como calculamos: ${titulo}`} aria-haspopup="dialog" onClick={evento=>{evento.currentTarget.focus({preventScroll:true});setAberto(true);}}>
+    <Button type="button" variant="ghost" size="icon-sm" className="size-11 shrink-0 sm:size-8 any-pointer-coarse:size-11" aria-label={`Como calculamos: ${titulo}`} aria-haspopup="dialog" onClick={evento=>{evento.currentTarget.focus({preventScroll:true});setAberto(true);}}>
       <Info className="size-4" aria-hidden />
     </Button>
     <DetailDialog largura="compacta" aberto={aberto} onOpenChange={setAberto} titulo={`Como calculamos: ${titulo}`} meta={dados.contexto.empresaNome}>

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/database";
 import { SysproApiError } from "@/lib/syspro-api";
 import { resumoVendas } from "@/lib/vendas";
 import { obterVendas, periodoConsultaValido, SalesIntegrationError, SalesQueryError } from "@/lib/sales-service";
-import { vendasQuerySchema } from "@/lib/validations";
+import { vendasDadosQuerySchema } from "@/lib/validations";
 import { temAcessoTodasEmpresas } from "@/lib/role-permissions";
 
 export async function POST(request: NextRequest) {
@@ -38,9 +38,9 @@ async function handleVendas(request: NextRequest) {
 
   const isAdmin = temAcessoTodasEmpresas(session.user.role);
 
-  const json = await validarJson(request, vendasQuerySchema, "Parâmetros de consulta inválidos.");
+  const json = await validarJson(request, vendasDadosQuerySchema, "Parâmetros de consulta inválidos.");
   if (!json.ok) return json.response;
-  const { empresaId, dtInicial, dtFinal, forcarAtualizacao } = json.value;
+  const { empresaId, dtInicial, dtFinal, forcarAtualizacao, somenteDados } = json.value;
 
   if (!periodoConsultaValido(dtInicial, dtFinal)) {
     return NextResponse.json(
@@ -96,7 +96,7 @@ async function handleVendas(request: NextRequest) {
     return NextResponse.json(
       {
         vendas,
-        resumo: resumoVendas(vendas),
+        ...(somenteDados ? {} : { resumo: resumoVendas(vendas) }),
         isConsolidado,
         totalEmpresas: empresasLiberadas.length,
       },

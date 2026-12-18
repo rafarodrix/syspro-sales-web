@@ -1,4 +1,5 @@
 import { useReportViewPreference } from "./use-report-view-preference";
+import { ReportIndicators } from "./report-indicators";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 import { analiseGeografica, analiseUFs } from "@/lib/vendas";
 import { ComparativoToggle } from "./comparativo-toggle";
@@ -83,6 +84,8 @@ export function AbaGeografico({
       />
   );
 
+  const recorte = visao === "uf" ? ufsFiltradas.map(i=>({nome:i.uf, faturamento:i.faturamento})) : cidades.map(i=>({nome:i.cidade+" / "+i.uf, faturamento:i.faturamento}));
+  const lider = recorte.reduce<typeof recorte[number] | undefined>((maior,i)=>i.faturamento > 0 && (!maior || i.faturamento > maior.faturamento) ? i : maior, undefined);
   const barraVisao = (
     <ReportBarraVisao controlesDireita={visao === "uf" || visao === "cidade" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/> : null}>{seletorVisao}</ReportBarraVisao>
   );
@@ -91,6 +94,11 @@ export function AbaGeografico({
     <ReportVisaoProvider>
     <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       {barraVisao}
+      {!comparativo && (visao === "uf" || visao === "cidade") && <ReportIndicators itens={[
+        {rotulo:"Faturamento do recorte",valor:formatarMoeda(recorte.reduce((soma,i)=>soma+i.faturamento,0)),definicao:"Soma das linhas da dimensão geográfica, após pesquisa e filtros da visão."},
+        {rotulo:visao === "uf" ? "Estados com vendas" : "Cidades com vendas",valor:formatarNumero(recorte.filter(i=>i.faturamento>0).length,0),definicao:"Localidades com faturamento positivo no recorte."},
+        {rotulo:visao === "uf" ? "Estado líder" : "Cidade líder",valor:lider?.nome ?? "—",tipo:"texto",detalhe:lider ? formatarMoeda(lider.faturamento) : undefined,definicao:"Localidade com maior faturamento positivo no recorte."},
+      ]}/>}
 
       {visao === "mix" && <VisaoComposicaoVendas vendas={vendas} visao="geografico" busca={busca} />}
       {comparativo && visao === "cidade" && uf && <Button size="sm" variant="secondary" aria-label="Remover filtro de estado" onClick={() => setUf(null)}>{uf} ×</Button>}

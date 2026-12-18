@@ -2,11 +2,13 @@
 import { useState,useEffect,useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { selecionarEstoqueProduto } from "@/lib/produto-360";
-import type { RelatorioCompras } from "@/lib/relatorio-compras";
+import { useQueryClient } from "@tanstack/react-query";
+import { buscarComprasApi } from "@/lib/relatorios-client";
 import type { Periodo } from "@/lib/periodo";
 import { formatarMoeda,formatarNumero } from "@/lib/formatters";
 
 export function EstoqueProduto360({empresaId,produtoId,unidade,periodo}:{empresaId:string;produtoId:string;unidade:string;periodo:Periodo}){
+ const queryClient = useQueryClient();
  const [estado,setEstado]=useState<"inicial"|"loading"|"ok"|"error">("inicial");
  const [dados,setDados]=useState<ReturnType<typeof selecionarEstoqueProduto>>(null);
  const [erro,setErro]=useState("");
@@ -16,10 +18,7 @@ export function EstoqueProduto360({empresaId,produtoId,unidade,periodo}:{empresa
   controller.current?.abort();const c=new AbortController();controller.current=c;
   setEstado("loading");setErro("");setDados(null);
   try{
-   const res=await fetch("/api/relatorios/compras",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",signal:c.signal,body:JSON.stringify({empresaId,dtInicial:periodo.inicial,dtFinal:periodo.final})});
-   if(!res.ok)throw new Error(res.status===403?"Perfil sem acesso a Compras.":"Estoque indisponível nesta consulta.");
-   const rel=await res.json() as RelatorioCompras;
-   if(!Array.isArray(rel.itens))throw new Error("Resposta de estoque inválida.");
+   const rel=await buscarComprasApi(empresaId,periodo,{queryClient,signal:c.signal,forcarAtualizacao:estado==="ok"});
    if(c.signal.aborted)return;
    setDados(selecionarEstoqueProduto(rel.itens,produtoId,unidade));setEstado("ok");
   }catch(e){if(!c.signal.aborted){setErro(e instanceof Error?e.message:"Estoque indisponível.");setEstado("error");}}

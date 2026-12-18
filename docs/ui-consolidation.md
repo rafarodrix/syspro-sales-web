@@ -92,3 +92,42 @@ COREUX06/11/12/13: evolução diária com escala e datas coerentes, seleção ac
 - Preferência explícita de dimensão e detalhamento em ABC, Fornecedores, Clientes, Vendedores, Departamentos, Geográfico, Financeiro e Margens, além do agrupamento de Sazonalidade, por conta/relatório/campo, usando o mecanismo local existente. Valores inválidos retornam ao padrão, sem apagar preferências de colunas/favoritos. Navegação de drill-down é temporária; filtros explícitos de entrada têm precedência sobre a visão salva, sem substituí-la. Storage bloqueado mantém funcionamento na sessão. Sincronização entre dispositivos e homologação de isolamento continuam pendentes.
 - Aplicar o rodapé de paginação adaptativo às tabelas das visões principais de relatórios, inclusive comparativos, composição, detalhes principais, ABC/XYZ e Participantes. Tabelas secundárias em detalhes e outros contextos conservam seu próprio fluxo; agregados ficam junto aos dados. Remover seletor de métrica de Sazonalidade que não alimentava gráfico nem tabela. Verificar geometria de cada visão na validação final.
 - Sem alteração de fórmulas ou APIs. Regressões preparadas para restauração de dimensão/detalhamento e validação de IDs. Testes não executados.
+
+
+## COREUX — nova rodada: consultas e desempenho
+
+Base main `efd2f72`. O sintoma relatado é a consulta repetida na navegação. A inspeção encontrou dois caminhos concorrentes: carga de vendas no Server Component a cada visita e QueryClient recriado pelo AppShell de página/empresa. A solução reutiliza o TanStack Query 5, sem mudar TTL ou introduzir persistência de dados privados.
+
+| ID | Entrega | Aceite / situação |
+|---|---|---|
+| CACHE01 / COREUX09 | QueryClient no layout, com escopo de sessão/perfil/empresas/configuração | Implementado; testar revogação, configurações, logout e troca A→B→A |
+| CACHE02 / COREUX13 | Uma consulta de base por empresa + período (Dashboard, Oportunidades, Vendas e Relatórios) | Implementado; comparar contagem HTTP, chamadas ERP, bytes RSC e tempo no navegador |
+| CACHE03 / COREUX09 | Recorte aplicado preservado; chaves normalizadas; atualização explícita e Margens independente | Implementado; verificar comparação e erro de autorização |
+| CACHE04 / COREUX09 | Inventariar cache e invalidação de Compras/Kardex, Estoque, Financeiro, Entregas, Separação e ABC/XYZ | Pendente; não mesclar bases com semântica distinta nem invalidar indiscriminadamente |
+| COREUX06 | Temas, tokens e contraste | Pendente homologação |
+| COREUX07 | Paridade tabela, lista, PDF e XLSX | Pendente |
+| COREUX08 | Persistir preferências de visão no servidor (entre dispositivos) | Pendente |
+| COREUX12 | Teclado, toque, mobile/PWA | Pendente homologação |
+| COREUX13 | Medir desempenho real de consultas e cálculo analítico | Pendente medição; implementar a partir de evidências |
+| COREUX14 | Conciliação dos indicadores com Syspro | Pendente; aquisição e reposição permanecem distintos |
+
+Cache de servidor existente continua autorizado, limitado e com TTL próprios; nenhum novo banco/cache externo. O objetivo com a fixture de navegação é duas requisições de vendas (período atual + anterior) na primeira abertura e zero requisições adicionais ao alternar Dashboard → ABC → Clientes → Vendas → Oportunidades dentro da validade; atualização explícita do mesmo recorte deve consultar novamente. Isso é um **critério de teste, não uma medição realizada**. Preparados testes unitários de identidade, erros, normalização, reuso e regressão E2E. Validação consolidada, build, medição real e QA com ERP ainda não executados.
+
+- Otimização adicional de transporte: o consumidor oficial solicita `somenteDados:true` em `/api/vendas`, omitindo o resumo redundante calculado no servidor e conservando o payload legado por padrão. A base, regras de negócio e autorização permanecem iguais. Uma negativa 401/403 de vendas limpa o cache da sessão e solicita nova entrada autorizada; homologar em navegador. Não alegar ganho de latência sem medir.
+
+## Faixa única de indicadores por visão (COREUX06/10/11/12)
+
+- Em `/relatorios`, a visão ativa é proprietária dos indicadores e os apresenta no slot logo após a consulta, antes das ações e dos resultados, utilizando `ReportIndicators` e `MetricsStrip`. Não empilhar panorama de período, indicadores da dimensão e comparativos. Visões filhas devem publicar apenas quando ativas (inclusive quando mantidas montadas para preservar estado).
+- Priorizar até quatro métricas pertinentes: uma linha em desktop, grade adaptativa no celular, sem rolagem horizontal de indicadores. Manter valores completos, definições, cobertura de custo e rastreabilidade disponível. Indicar universo do período versus recorte filtrado; não somar quantidades de unidades incompatíveis nem apresentar margem inexistente como zero.
+- Consolidação multiempresa fica recolhida inicialmente; continua acessível sem consumir a área principal. Contagem/paginação e totalizadores próprios das tabelas permanecem em seus locais; diagnóstico complementar continua no rodapé.
+- Itens: faturamento, margem e produtos distintos; departamentos/marcas: contagem e líder da dimensão; outras visões escolhem métricas próprias de frequência, RFM, classes, geografia, sazonalidade, fornecedores, pagamentos, documentos, margens e comparativos. Os cálculos de custo continuam usando reposição; não há nova consulta para a faixa.
+- Regressão de geometria desktop, troca de dimensão e ausência de rolagem horizontal no móvel preparada. Build, testes, validação de fórmulas contra o ERP e homologação visual ainda pendentes.
+
+## COREUX09/13 — compartilhamento operacional
+
+- Dashboard, Oportunidades, Compras e detalhe Estoque do produto usam a mesma resposta autorizada de Compras (empresa + período). Alvo de cobertura é cálculo de apresentação, não parte da chave de transporte. Entregas 360 e a rotina Entregas usam a mesma chave. Separação continua independente: a API remove nome/id do entregador e horários protegidos conforme a visão.
+- Financeiro 360 e rotinas Pagar/Receber reutilizam a projeção autorizada de mesmos empresa, janela efetiva, categoria e situação. Alterar situação pode requerer outra resposta HTTP, mas não força a base financeira no ERP; enviar todos os títulos por padrão aumentaria o payload. Janela padrão tem datas explícitas derivadas da mesma função do backend. Kardex (código auxiliar + período) e Produção também usam QueryClient da sessão. Não consultar automaticamente telas que anteriormente exigiam Consulta.
+- Primeiro clique de consulta e mudanças de recorte aproveitam resultado ainda válido. Repetir o recorte aplicado força atualização. Atualizar pedidos/títulos invalida também projeções irmãs da mesma fonte e recorte sem expor dados de outra visão. 401/403 locais limpam cache e solicitam nova entrada; 401/403 de integração retornam erro de integração, não de autenticação local. A validade dos domínios operacionais respeita o TTL existente no servidor (10s pedidos, 20s estoque/compras, 30s títulos/produção); não aumentar TTL de vendas nem armazenar dados privados em disco. Removido cache derivado de Visão 360, sem duplicar base; dados comparativos ou devoluções continuam fontes próprias.
+- O cache servidor coalesce atualizações forçadas simultâneas da mesma chave; uma forçada pode substituir uma normal em andamento sem permitir gravação obsoleta. Horas do Kardex e pedidos passam o sinal da consulta compartilhada ao upstream. Evento estruturado `syspro_cache_load` mede a duração do carregamento real com domínio e sucesso, sem payload, credenciais ou chave de cache.
+- Aceite preparado: dentro da validade, Dashboard → Compras → detalhe de produto não acrescenta chamada equivalente, Entregas 360 → Entregas não consulta novamente; nova janela e outra empresa têm identidade distinta; atualizar explicitamente adiciona uma chamada e preserva outras empresas. Medir requests por domínio, duração de cache miss e latência de navegação em ambiente local autorizado. Regressões unitárias e E2E preparadas, não executadas neste ambiente. Não confundir fixture com medição de tempo real ou homologação no Syspro.
+- Atualizar explicitamente o Dashboard não precisa disparar vendas novamente por meio de Compras: a atualização operacional solicita reaproveitamento da base de vendas recém-obtida (cache servidor válido; se ausente, a origem é consultada). Uma atualização independente em Compras continua forçando suas fontes. A opção controla reuso, nunca autorização.

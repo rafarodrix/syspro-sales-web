@@ -1,6 +1,7 @@
 "use client";
 
 import { useReportViewPreference } from "./use-report-view-preference";
+import { ReportIndicators } from "./report-indicators";
 
 import { prepararPesquisa } from "@/lib/global-search";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
@@ -120,9 +121,8 @@ export function AbaCurvaABC({
   const top20 = produto ? concentracaoTop20 : curvaFornecedor.concentracaoTop20;
   const metricas: DiagnosticoMetrica[] = [
     { label: produto ? "Dependência do portfólio" : "Dependência de fornecedores",
-      value: top10 && top20 ? `${formatarPercentual(top10.percentualTop, 1)} / ${formatarPercentual(top20.percentualTop, 1)}` : "—",
-      detail: `Top 10 / Top 20 · ${ROTULOS_METRICA[metrica]} · período completo, antes dos filtros` },
-    { label: produto ? "Produtos na classificação" : "Fornecedores na classificação", value: formatarNumero(produto ? relatorioABC.itens.length : curvaFornecedor.totalFornecedores, 0), detail: "Período completo" },
+      value: top20 ? formatarPercentual(top20.percentualTop, 1) : "—",
+      detail: `Top 20 · ${ROTULOS_METRICA[metrica]} · período completo, antes dos filtros` },
   ];
   if (produto && comparacaoDisponivel) {
     if (mudancaMix) metricas.push({ label: "Renovação do Top 10", value: formatarPercentual(mudancaMix.renovacaoPercentual, 1), detail: `${mudancaMix.itensNovosNoTop} novos entre os ${mudancaMix.itensAtuais} atuais` });
@@ -144,6 +144,15 @@ export function AbaCurvaABC({
             ariaLabel="Curva ABC por"
           />
         </ReportBarraVisao>
+        {visao !== "xyz" && (!comparativo || comparacaoDisponivel) && <ReportIndicators itens={comparativo ? [
+          {rotulo:"Subiram de classe", valor:formatarNumero(linhasComparativas.filter(i=>i.movimento==="Subiu").length,0), definicao:"Identidades que subiram de classe entre os períodos, no recorte filtrado."},
+          {rotulo:"Caíram de classe", valor:formatarNumero(linhasComparativas.filter(i=>i.movimento==="Caiu").length,0), definicao:"Identidades que caíram de classe entre os períodos, no recorte filtrado."},
+          {rotulo:"Só no atual", valor:formatarNumero(linhasComparativas.filter(i=>i.movimento==="Só no atual").length,0), definicao:"Identidades classificadas somente no período atual, no recorte filtrado."},
+        ] : [
+          {rotulo:produto ? "Produtos classificados" : "Fornecedores classificados", valor:formatarNumero(atual.length,0), definicao:"Identidades classificadas no período completo, antes da busca e filtros de classe."},
+          {rotulo:"Classe A", valor:formatarNumero(atual.filter(i=>i.classe==="A").length,0), detalhe:atual.length ? formatarPercentual(atual.filter(i=>i.classe==="A").reduce((soma,i)=>soma+i.participacao,0),1) + " do universo" : undefined, definicao:"Quantidade de identidades da classe A e sua participação na métrica escolhida: " + ROTULOS_METRICA[metrica] + "."},
+          {rotulo:"Concentração Top 10", valor:top10 && atual.length ? formatarPercentual(top10.percentualTop,1) : "—", definicao:"Participação dos dez maiores na métrica escolhida, no período completo."},
+        ]}/>}
         <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
           <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />
           {visao !== "xyz" && <FiltroRelatorio

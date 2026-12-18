@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { VendaComEmpresa, VendaProduto } from "@/lib/syspro-api";
 import { buscarVendasApi } from "@/lib/vendas-client";
+import { reportQueryKeys } from "@/lib/query-key";
 import { salvarPeriodoCookie, type Periodo } from "@/components/date-range-filter";
 import { erroPeriodo } from "@/lib/periodo";
 
@@ -81,7 +82,8 @@ export function useConsultaVendas(initialVendas: Venda[] = [], initialError?: st
       if (idAtual !== consultaId.current) throw new DOMException("Consulta substituída.", "AbortError");
       setVendas(dadosAtuais);
 
-      setConsultadoEm(new Date());
+      const consultado = queryClient.getQueryState(reportQueryKeys.vendas(empresaId,periodo))?.dataUpdatedAt;
+      setConsultadoEm(consultado?new Date(consultado):null);
       salvarPeriodoCookie(periodo);
       atualConcluido = true;
       if (periodoAnterior) {

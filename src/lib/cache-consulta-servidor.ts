@@ -1,11 +1,12 @@
 import { aguardarConsulta } from "./consulta-compartilhada";
-import { registrarEvento } from "./observability";
+import { medirOperacao, registrarEvento } from "./observability";
 
 type Voo<T> = {
   controller: AbortController;
   promessa: Promise<T>;
   consumidores: number;
   concluido: boolean;
+  forcar: boolean;
 };
 
 type Entrada<T> = { data: T; timestamp: number; peso: number };
@@ -76,7 +77,7 @@ export class CacheConsultaServidor<T> {
       return Promise.resolve(entrada.data);
     }
     const existente = this.emVoo.get(chave);
-    if (!opcoes.forcar && existente) {
+    if (existente && (!opcoes.forcar || existente.forcar)) {
       registrarEvento("syspro_inflight_join", campos);
       return this.acompanhar(chave, existente, opcoes.signal);
     }
@@ -89,10 +90,10 @@ export class CacheConsultaServidor<T> {
     const geracao = this.geracao;
     const controller = new AbortController();
     const voo: Voo<T> = {
-      controller, consumidores: 0, concluido: false,
+      controller, consumidores: 0, concluido: false, forcar: Boolean(opcoes.forcar),
       promessa: Promise.resolve().then(() => {
         controller.signal.throwIfAborted();
-        return buscar(controller.signal);
+        return medirOperacao("syspro_cache_load", campos, () => buscar(controller.signal));
       }).then(data => {
         if (geracao !== this.geracao) throw this.politica.erroInvalidacao();
         controller.signal.throwIfAborted();

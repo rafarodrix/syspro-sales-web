@@ -52,3 +52,10 @@ export function periodoHistoricoXyz(final:string,semanas:number):Periodo|null {
   const periodo={inicial,final};
   return erroPeriodo(periodo)?null:periodo;
 }
+
+/** Janela efetiva padrão de títulos; compartilhada entre API e consumidores. */
+export function periodoPadraoTitulos(hoje = new Date()): Periodo {
+  const inicio = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 6, hoje.getUTCDate()));
+  const fim = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 6, hoje.getUTCDate()));
+  return { inicial: inicio.toISOString().slice(0,10), final: fim.toISOString().slice(0,10) };
+}

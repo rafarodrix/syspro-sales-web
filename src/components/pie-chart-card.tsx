@@ -43,11 +43,13 @@ export function PieChartCard({
   const totalFaturamento=distribuicao.total;
   const fatias=useMemo(()=>{
     let inicio=0;
-    return distribuicao.fatias.map((item,index)=>{
+    const resultado = [];
+    for (const [index,item] of distribuicao.fatias.entries()) {
       const startAngle=inicio,endAngle=inicio+item.percentual*3.6;
+      resultado.push({...item,startAngle,endAngle,cor:CORES_PALETA[index%CORES_PALETA.length]});
       inicio=endAngle;
-      return {...item,startAngle,endAngle,cor:CORES_PALETA[index%CORES_PALETA.length]};
-    });
+    }
+    return resultado;
   },[distribuicao]);
   const exibirRosca=fatias.length>2;
   // Função auxiliar para converter polar em cartesiano

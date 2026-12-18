@@ -6,6 +6,8 @@ import { SalesIntegrationError, SalesQueryError } from "@/lib/sales-service";
 import { SysproApiError } from "@/lib/syspro-api";
 import { vendasQuerySchema } from "@/lib/validations";
 
+const comprasQuerySchema = vendasQuerySchema.extend({ reaproveitarVendas: vendasQuerySchema.shape.forcarAtualizacao.optional() });
+
 export async function POST(request: NextRequest) {
   try {
     const autenticacao = await autenticarApi(
@@ -18,9 +20,9 @@ export async function POST(request: NextRequest) {
     const limite = aplicarLimite(`relatorio-compras:${session.user.id}`, 10, 60_000, "Limite de consultas excedido. Aguarde alguns instantes.");
     if (limite) return limite;
 
-    const json = await validarJson(request, vendasQuerySchema, "Parâmetros inválidos.");
+    const json = await validarJson(request, comprasQuerySchema, "Parâmetros inválidos.");
     if (!json.ok) return json.response;
-    const { empresaId, dtInicial, dtFinal, forcarAtualizacao } = json.value;
+    const { empresaId, dtInicial, dtFinal, forcarAtualizacao, reaproveitarVendas } = json.value;
     if (empresaId === "todas" || empresaId.includes(",")) {
       return NextResponse.json(
         { error: "Selecione uma única empresa para consultar estoque e devoluções." },
@@ -42,6 +44,7 @@ export async function POST(request: NextRequest) {
       dtInicial,
       dtFinal,
       forcarAtualizacao,
+      forcarVendas: Boolean(forcarAtualizacao && !reaproveitarVendas),
       signal: request.signal,
     });
     return NextResponse.json(relatorio, {
@@ -52,7 +55,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     if (error instanceof SysproApiError) {
-      return NextResponse.json({ error: error.message }, { status: error.status ?? 502 });
+      return NextResponse.json({ error: error.message }, { status: error.status === 401 || error.status === 403 ? 502 : error.status ?? 502 });
     }
     if (error instanceof SalesIntegrationError) {
       return NextResponse.json({ error: error.message }, { status: 502 });

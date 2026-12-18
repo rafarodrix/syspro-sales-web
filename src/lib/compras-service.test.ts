@@ -85,6 +85,15 @@ describe("orquestração do relatório de compras", () => {
     expect(mocks.obterMovimentosEstoque).not.toHaveBeenCalled();
   });
 
+  it("na atualização do painel reaproveita vendas válidas e força somente o Kardex", async () => {
+    await obterRelatorioCompras({
+      actorId:"usuario",empresa,dtInicial:"2026-09-01",dtFinal:"2026-09-30",
+      forcarAtualizacao:true,forcarVendas:false,
+    });
+    expect(mocks.obterVendas).toHaveBeenCalledWith(expect.objectContaining({forcarAtualizacao:false}));
+    expect(mocks.obterMovimentosEstoque).toHaveBeenCalledWith(expect.objectContaining({forcarAtualizacao:true}));
+  });
+
   it("consulta vendas e Kardex até hoje para obter o estoque atual", async () => {
     const signal = new AbortController().signal;
 

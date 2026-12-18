@@ -5,7 +5,7 @@ import { useLocalReportPreference } from "@/lib/use-local-report-preference";
 import { ReportTable, type ReportColumn } from "./report-table";
 import { FiltroRelatorio } from "./filtro-relatorio";
 import { useReportContext } from "./report-context";
-import { MetricsStrip } from "@/components/analytics/metrics-strip";
+import { ReportIndicators } from "./report-indicators";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/formatters";
 import {
   compararDimensao,
@@ -108,7 +108,7 @@ export function VisaoComparativoDimensao({
 
   return (
     <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
-      <MetricsStrip
+      <ReportIndicators
         itens={[
           {
             rotulo: "Faturamento do recorte",

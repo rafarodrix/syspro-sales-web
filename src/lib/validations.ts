@@ -158,6 +158,11 @@ export const vendasQuerySchema = z.object({
   forcarAtualizacao: z.boolean().optional().default(false),
 });
 
+/** Mantém o contrato de resposta legado; só o consumidor optante omite agregados. */
+export const vendasDadosQuerySchema = vendasQuerySchema.extend({
+  somenteDados: z.boolean().optional().default(false),
+});
+
 export const kardexQuerySchema = vendasQuerySchema
   .extend({
     codigoAuxiliar: z.string().trim().min(1, "Código auxiliar do produto é obrigatório.").max(100),

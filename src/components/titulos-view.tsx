@@ -2,7 +2,10 @@
 
 import { prepararPesquisa } from "@/lib/global-search";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { buscarTitulosApi, ErroRelatorioApi, mesmoPeriodo, type RespostaTitulos } from "@/lib/relatorios-client";
+import { periodoPadraoTitulos, normalizarDataIso } from "@/lib/periodo";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
@@ -15,24 +18,10 @@ import { FeedbackState } from "@/components/feedback-state";
 import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
 import { ReportTable } from "@/components/relatorios/report-table";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
-import { dataInputParaSyspro } from "@/lib/vendas";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
 import { prepararArquivoCsv } from "@/lib/exportar-csv";
-import { faixasAging, type CategoriaTitulo, type ResumoTitulos, type TituloNormalizado } from "@/lib/titulos";
-
-interface RespostaTitulos {
-  categoria: CategoriaTitulo;
-  empresaNome: string;
-  periodo: { inicial: string; final: string };
-  consultadoEm: string;
-  ignoradosPorEmpresa: number;
-  avisoEmpresa?: boolean;
-  itens: TituloNormalizado[];
-  resumo: ResumoTitulos;
-  error?: string;
-  rotaNaoAutorizada?: boolean;
-}
+import { faixasAging, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
 
 export function TitulosView({
   empresaId,
@@ -43,6 +32,9 @@ export function TitulosView({
   categoria: CategoriaTitulo;
   periodoInicial?: Periodo;
 }) {
+  const queryClient = useQueryClient();
+  const consultaAtiva = useRef<AbortController | null>(null);
+  useEffect(() => () => consultaAtiva.current?.abort(), [empresaId, categoria]);
   const [modo, setModo] = useState<"aberto" | "pagos" | "todos">("aberto");
   const [personalizado, setPersonalizado] = useState(Boolean(periodoInicial));
   const [periodo, setPeriodo] = useState<Periodo>(() => periodoInicial ?? periodoMesAtual());
@@ -55,39 +47,27 @@ export function TitulosView({
   const titulo = categoria === "pagar" ? "Contas a Pagar" : "Contas a Receber";
 
   async function consultar(alvo: Periodo = periodo) {
+    consultaAtiva.current?.abort();
+    const controller = new AbortController();
+    consultaAtiva.current = controller;
+    const efetivo = personalizado ? alvo : periodoPadraoTitulos();
     setLoading(true);
     setErro(null);
     setNaoAutorizada(false);
     try {
-      const resposta = await fetch("/api/financeiro/titulos", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          empresaId,
-          forcarAtualizacao: true,
-          categoria,
-          modo,
-          ...(personalizado
-            ? {
-                dtInicial: dataInputParaSyspro(alvo.inicial),
-                dtFinal: dataInputParaSyspro(alvo.final),
-              }
-            : {}),
-        }),
-      });
-      const json = (await resposta.json().catch(() => ({}))) as RespostaTitulos;
-      if (!resposta.ok) {
-        setNaoAutorizada(Boolean(json.rotaNaoAutorizada));
-        throw new Error(json.error || "Erro ao consultar títulos.");
-      }
+      const json = await buscarTitulosApi(empresaId,efetivo,categoria,modo,{queryClient,signal:controller.signal,forcarAtualizacao:dados?.modo===modo && mesmoPeriodo(dados.periodo,efetivo)});
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setDados(json);
-      setConsultado(alvo);
+      setConsultado({inicial:normalizarDataIso(json.periodo.inicial),final:normalizarDataIso(json.periodo.final)});
       toast.success(`${json.itens.length} título(s) em ${titulo.toLowerCase()}.`);
     } catch (causa) {
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
+      setNaoAutorizada(causa instanceof ErroRelatorioApi && causa.rotaNaoAutorizada);
       setDados(null);
+      setConsultado(null);
       setErro(causa instanceof Error ? causa.message : "Erro ao consultar títulos.");
     } finally {
-      setLoading(false);
+      if (consultaAtiva.current === controller) { consultaAtiva.current = null; setLoading(false); }
     }
   }
 
@@ -226,6 +206,7 @@ export function TitulosView({
         </>} />
       </div>
 
+      {!loading && dados && (dados.modo !== modo || (personalizado && !mesmoPeriodo(dados.periodo,periodo))) && <p role="status" className="text-xs text-muted-foreground">Filtros alterados. Consulte para atualizar os resultados.</p>}
       {erro ? (
         <FeedbackState
           variant={naoAutorizada ? "empty" : "error"}

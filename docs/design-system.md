@@ -168,7 +168,7 @@ Antes → depois medido:
 
 **Sem repetição de contexto.** O topo não repete empresa nem quantidade de itens (essas informações estão no seletor de empresa e no rodapé). Título de página vem do `PageHeader`; o `AnalysisQueryCard` foi removido.
 
-**Consulta compartilhada.** `buscarVendasApi` usa o QueryClient autenticado com chaves de `reportQueryKeys` por empresa e período (TTL 5 min, dedupe por chave). Navegar entre Vendas, Relatórios e Fornecedores com o mesmo recorte **não** rebate no Syspro. "Forçar atualização" invalida só aquela chave.
+**Consulta compartilhada.** O QueryClient vive no layout raiz, limitado à sessão e revisão de autorização. Dashboard, Oportunidades, Vendas e Relatórios resolvem o recorte no servidor e consomem a mesma chave de `reportQueryKeys` no cliente (TTL 5 min, dedupe por chave), sem serializar vendas no HTML/RSC. Navegação no mesmo recorte válido reaproveita o cache; a comparação tem identidade própria. Consultar o mesmo recorte força a atualização; mudar o recorte reutiliza uma entrada válida se existir. Margens usa apenas sua consulta específica. A atualização explícita invalida a chave solicitada.
 
 ---
 
@@ -332,3 +332,7 @@ O AppShell possui slots de ajuda e análise complementar no rodapé, nesta ordem
 ### Visões de relatório
 
 No Syspro Reports, persistir escolhas explícitas da dimensão e do detalhamento por IDs estáveis e validados, em escopo de usuário e rotina. Drill-down temporário ou entrada com filtros explícitos não altera o padrão salvo. Preferências de colunas/visões e favoritos são independentes. A paginação da tabela principal pode usar `preencherAltura` em uma coluna flexível desktop, sem espaçar as linhas ou separar o totalizador dos dados. Tabelas secundárias conservam seu fluxo. Preferências de dimensão usam o armazenamento local existente; sincronização entre dispositivos ainda não é prometida.
+
+### Indicadores contextuais dos relatórios
+
+Usar `ReportIndicators` para preencher a faixa única superior da visão ativa; reutiliza `MetricsStrip` com layout compacto e adaptativo. Priorizar 3–4 indicadores principais (até quatro), com definição e escopo; não duplicar um panorama global sob as ações. Valores textuais longos podem quebrar linha, valores monetários preservam alinhamento. Indicadores auxiliares ficam na análise complementar. Exportações e totalizadores mantêm seu contrato próprio.

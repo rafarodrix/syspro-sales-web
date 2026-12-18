@@ -1,5 +1,7 @@
 "use client";
 
+import { useVendasInicial } from "@/hooks/use-vendas-inicial";
+
 import { lerDetalheItem,filtrarItensDetalhe,rotuloDetalheItem } from "@/lib/drilldown-vendas";
 import { prepararPesquisa } from "@/lib/global-search";
 
@@ -58,7 +60,15 @@ interface Props {
 
 type FiltroMargem = "todas" | "negativa" | "baixa" | "saudavel" | "custo-incompleto";
 
-export function VendasView({
+export function VendasView(props: Props) {
+  const empresaId = resolverEmpresaSelecionada(props.empresaInicial,props.empresas);
+  const periodo = props.initialPeriod ?? periodoMesAtual();
+  const inicial = useVendasInicial(empresaId,periodo,props.initialVendas === undefined);
+  if (inicial.carregando) return <FeedbackState variant="loading" title="Consultando vendas" />;
+  return <VendasViewContent {...props} initialVendas={props.initialVendas ?? inicial.vendas} initialError={props.initialError ?? inicial.erro} />;
+}
+
+function VendasViewContent({
   empresas,
   empresaInicial,
   initialPeriod,
@@ -233,8 +243,13 @@ export function VendasView({
       return;
     }
     try {
-      await consultarVendas({ empresaId, periodo: periodoDaConsulta });
+      const mesmoRecorte = periodoDaConsulta.inicial===periodoConsultado.inicial && periodoDaConsulta.final===periodoConsultado.final;
+      await consultarVendas({ empresaId, periodo: periodoDaConsulta, forcarAtualizacao: mesmoRecorte });
       setPeriodoConsultado(periodoDaConsulta);
+      const params=new URLSearchParams(window.location.search);
+      params.set("periodoInicial",periodoDaConsulta.inicial);
+      params.set("periodoFinal",periodoDaConsulta.final);
+      window.history.replaceState(null,"",`${window.location.pathname}?${params.toString()}`);
       toast.success("Vendas consultadas com sucesso!");
     } catch (causa) {
       if (causa instanceof DOMException && causa.name === "AbortError") return;

@@ -66,3 +66,11 @@ describe("Central de oportunidades",()=>{
   }
  });
 });
+
+it("leva o período efetivo da abertura quando a URL ainda não o declara",()=>{
+ const periodo={inicial:"2026-12-01",final:"2026-12-17"};
+ const link=criarLinkNavegacao("/relatorios?aba=clientes",{pathname:"/vendas",empresa:"a",searchParams:new URLSearchParams(),periodo});
+ expect(new URLSearchParams(link.split("?")[1]).get("periodoFinal")).toBe(periodo.final);
+ const explicito=criarLinkNavegacao("/dashboard",{pathname:"/vendas",empresa:"a",searchParams:new URLSearchParams({periodoInicial:"2026-10-01",periodoFinal:"2026-10-15"}),periodo});
+ expect(new URLSearchParams(explicito.split("?")[1]).get("periodoFinal")).toBe("2026-10-15");
+});

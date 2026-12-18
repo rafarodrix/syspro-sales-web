@@ -1,5 +1,7 @@
 "use client";
 
+import { useVendasInicial } from "@/hooks/use-vendas-inicial";
+
 import dynamic from "next/dynamic";
 import { useQueryClient } from "@tanstack/react-query";
 import { indicadoresEficiencia360, linhasExecutivas360, COLUNAS_EXECUTIVAS_360, OBSERVACOES_EXECUTIVAS_360, type Dominio360Snapshot, type Alerta360 } from "@/lib/visao-360-export";
@@ -17,7 +19,6 @@ import {
   ShoppingCart,
   Settings2,
   UsersRound,
-  Package,
   Percent,
 } from "lucide-react";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
@@ -34,6 +35,7 @@ import {
 } from "@/lib/vendas";
 import { serieEvolucaoDashboard } from "@/lib/dashboard-series";
 import { buscarVendasApi } from "@/lib/vendas-client";
+import { reportQueryKeys } from "@/lib/query-key";
 import { FileShareDialog } from "@/components/file-share-dialog";
 import { exportarPdfDashboard, exportarPdfAnalitico } from "@/lib/pdf-export";
 import { GraficoFaturamento, GraficoProdutos } from "@/components/sales-charts";
@@ -103,7 +105,15 @@ import {
   formatarPercentual,
 } from "@/lib/formatters";
 
-export function DashboardView({
+export function DashboardView(props: Props) {
+  const empresaId = resolverEmpresaSelecionada(props.empresaInicial,props.empresas);
+  const periodo = props.initialPeriod ?? periodoMesAtual();
+  const inicial = useVendasInicial(empresaId,periodo,props.initialVendas === undefined);
+  if (inicial.carregando) return <FeedbackState variant="loading" title="Consultando indicadores" />;
+  return <DashboardViewContent {...props} initialVendas={props.initialVendas ?? inicial.vendas} initialError={props.initialError ?? inicial.erro} initialConsultaEm={props.initialConsultaEm ?? inicial.consultadoEm} carregarComparacaoInicial={props.carregarComparacaoInicial && !inicial.erro} />;
+}
+
+function DashboardViewContent({
   pagina = "dashboard",
   empresas,
   empresaInicial,
@@ -323,7 +333,7 @@ export function DashboardView({
       setLoading(false);
       setRevalidando(false);
       setPeriodoConsultado(periodoDaConsulta);
-      setRevisao360(v=>v+1);
+      setRevisao360(v=>mesmoRecorte?v+1:0);
       setPeriodoAnterior(ant);
       setModoConsultado(modoComparacao);
 
@@ -344,10 +354,8 @@ export function DashboardView({
         `${window.location.pathname}?${params.toString()}`,
       );
 
-      const agora = new Date();
-      setUltimaConsulta(
-        agora.toISOString(),
-      );
+      const consultado=queryClient.getQueryState(reportQueryKeys.vendas(empresaId,periodoDaConsulta))?.dataUpdatedAt;
+      setUltimaConsulta(consultado?new Date(consultado).toISOString():null);
       try {
         const anterior = await buscarVendasApi(empresaId, ant, { signal: controller.signal, queryClient, forcarAtualizacao: mesmoRecorte });
         if (controller.signal.aborted || consultaAtiva.current !== controller) return;

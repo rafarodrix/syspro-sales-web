@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { buscarProducaoApi, ErroRelatorioApi, mesmoPeriodo, type RespostaProducao } from "@/lib/relatorios-client";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
@@ -10,24 +12,15 @@ import { FeedbackState } from "@/components/feedback-state";
 import { ReportTable } from "@/components/relatorios/report-table";
 import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
-import { dataInputParaSyspro, formatarDataInputParaBR } from "@/lib/vendas";
+import { formatarDataInputParaBR } from "@/lib/vendas";
 import { formatarNumero } from "@/lib/formatters";
 import { prepararArquivoCsv } from "@/lib/exportar-csv";
-import type { ProducaoNormalizada, ResumoProducao } from "@/lib/producao";
-
-interface RespostaProducao {
-  empresaNome: string;
-  periodo: { inicial: string; final: string };
-  consultadoEm: string;
-  ignoradosPorEmpresa: number;
-  avisoEmpresa?: boolean;
-  itens: ProducaoNormalizada[];
-  resumo: ResumoProducao;
-  error?: string;
-  rotaNaoAutorizada?: boolean;
-}
+import type { ProducaoNormalizada } from "@/lib/producao";
 
 export function ProducaoView({ empresaId }: { empresaId: string }) {
+  const queryClient = useQueryClient();
+  const consultaAtiva = useRef<AbortController | null>(null);
+  useEffect(() => () => consultaAtiva.current?.abort(), [empresaId]);
   const [periodo, setPeriodo] = useState<Periodo>(() => periodoMesAtual());
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -35,32 +28,24 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
   const [dados, setDados] = useState<RespostaProducao | null>(null);
 
   async function consultar(alvo: Periodo = periodo) {
+    consultaAtiva.current?.abort();
+    const controller = new AbortController();
+    consultaAtiva.current = controller;
     setLoading(true);
     setErro(null);
     setNaoAutorizada(false);
     try {
-      const resposta = await fetch("/api/producao", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          empresaId,
-          forcarAtualizacao: true,
-          dtInicial: dataInputParaSyspro(alvo.inicial),
-          dtFinal: dataInputParaSyspro(alvo.final),
-        }),
-      });
-      const json = (await resposta.json().catch(() => ({}))) as RespostaProducao;
-      if (!resposta.ok) {
-        setNaoAutorizada(Boolean(json.rotaNaoAutorizada));
-        throw new Error(json.error || "Erro ao consultar produção.");
-      }
+      const json = await buscarProducaoApi(empresaId,alvo,{queryClient,signal:controller.signal,forcarAtualizacao:mesmoPeriodo(dados?.periodo,alvo)});
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setDados(json);
       toast.success(`${json.itens.length} registro(s) de produção.`);
     } catch (causa) {
+      if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setDados(null);
+      setNaoAutorizada(causa instanceof ErroRelatorioApi && causa.rotaNaoAutorizada);
       setErro(causa instanceof Error ? causa.message : "Erro ao consultar produção.");
     } finally {
-      setLoading(false);
+      if (consultaAtiva.current === controller) { consultaAtiva.current = null; setLoading(false); }
     }
   }
 
@@ -96,7 +81,7 @@ export function ProducaoView({ empresaId }: { empresaId: string }) {
         <SearchToolbar recolherMobile filtros={<DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} />} />
       </div>
 
-      {!loading && !erro && dados && (periodo.inicial !== dados.periodo.inicial || periodo.final !== dados.periodo.final) && <p role="status" className="text-xs text-muted-foreground">Período alterado. Consulte para atualizar os resultados.</p>}
+      {!loading && !erro && dados && !mesmoPeriodo(dados.periodo,periodo) && <p role="status" className="text-xs text-muted-foreground">Período alterado. Consulte para atualizar os resultados.</p>}
       {erro ? (
         <FeedbackState
           variant={naoAutorizada ? "empty" : "error"}

@@ -17,7 +17,7 @@ test("Dashboard: dados completos, foco, reflow e CSV analítico",async({page,bro
    }));
    return route.fulfill({json:{vendas}});
   });
-  for(const pattern of ["**/api/relatorios/compras","**/api/pedidos","**/api/financeiro/titulos"]){
+  for(const pattern of ["**/api/relatorios/compras","**/api/pedidos?*","**/api/financeiro/titulos"]){
    await page.route(pattern,route=>route.fulfill({status:503,json:{error:"Domínio indisponível na fixture"}}));
   }
   await page.goto("/dashboard?empresa="+encodeURIComponent(empresaId)+"&periodoInicial=2026-12-01&periodoFinal=2026-12-17");

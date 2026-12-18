@@ -15,7 +15,7 @@ export interface ResultadoConsulta<T> {
   atualizar: () => void;
 }
 
-/** Cache exclusivamente no QueryClient autenticado do AppShell. */
+/** Cache exclusivamente no QueryClient autenticado da sessão no layout raiz. */
 export function useConsulta<T>({ chave, buscar, ttlMs = REPORT_QUERY_TTL_MS, habilitado = true, usuarioId }: {
   chave: string;
   buscar: (forcarAtualizacao: boolean, signal?: AbortSignal) => Promise<T>;

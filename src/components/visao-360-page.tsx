@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import { temPermissao } from "@/lib/role-permissions";
-import { obterVendas, SalesIntegrationError } from "@/lib/sales-service";
 import type { ServerPageContextResult } from "@/lib/server-page-context";
-import type { VendaComEmpresa } from "@/lib/syspro-api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavApp } from "@/components/nav-app";
 import { DashboardView } from "@/components/dashboard-view";
@@ -28,7 +26,7 @@ export async function Visao360Page({ searchParams, pagina = "dashboard" }: { sea
   });
 
   return (
-    <NavApp empresaSelecionada={ctx.empresaSelecionada}>
+    <NavApp empresaSelecionada={ctx.empresaSelecionada} periodoNavegacao={ctx.periodo}>
       <Suspense key={JSON.stringify([ctx.empresaSelecionada, ctx.periodo, ctx.periodoAnterior])} fallback={<DashboardLoading />}>
         <DashboardData ctx={ctx} pagina={pagina} />
       </Suspense>
@@ -45,20 +43,7 @@ function DashboardLoading() {
   </section>;
 }
 
-async function DashboardData({ ctx, pagina }: { ctx: ServerPageContextResult; pagina: "dashboard" | "oportunidades" }) {
-  let vendas: VendaComEmpresa[] = [];
-  let erroInicial: string | undefined;
-  let initialConsultaEm: string | undefined;
-  const consultar = (periodo: { inicial: string; final: string }) => obterVendas({
-    actorId: ctx.userId, empresasLiberadas: ctx.empresas, empresaSelecionadaId: ctx.empresaSelecionada,
-    dtInicial: periodo.inicial, dtFinal: periodo.final,
-  });
-  try {
-    vendas = await consultar(ctx.periodo);
-    initialConsultaEm = new Date().toISOString();
-  } catch (error) {
-    erroInicial = error instanceof SalesIntegrationError ? error.message : "Não foi possível carregar os dados de vendas.";
-  }
+function DashboardData({ ctx, pagina }: { ctx: ServerPageContextResult; pagina: "dashboard" | "oportunidades" }) {
   return (
       <DashboardView
         key={JSON.stringify([pagina,ctx.userId,ctx.empresaSelecionada,ctx.periodo,ctx.periodoAnterior])}
@@ -71,14 +56,11 @@ async function DashboardData({ ctx, pagina }: { ctx: ServerPageContextResult; pa
         }))}
         empresaInicial={ctx.empresaSelecionada}
         initialPeriod={ctx.periodo}
-        initialVendas={vendas}
         initialPeriodoAnterior={ctx.periodoAnterior}
         initialModoComparacao={ctx.modoComparacao}
         initialComparacaoPersonalizada={ctx.comparacaoPersonalizada}
         initialComparacaoDisponivel={false}
-        carregarComparacaoInicial={Boolean(ctx.empresaSelecionada && ctx.periodoAnterior && !erroInicial)}
-        initialError={erroInicial}
-        initialConsultaEm={initialConsultaEm}
+        carregarComparacaoInicial={Boolean(ctx.empresaSelecionada && ctx.periodoAnterior)}
         podeVerVendas={temPermissao(ctx.userRole,"vendas:visualizar")}
         acessos360={{ compras: temPermissao(ctx.userRole,"compras:visualizar"), entregas: temPermissao(ctx.userRole,"entregas:visualizar"), financeiro: temPermissao(ctx.userRole,"relatorios:visualizar"), relatorios: temPermissao(ctx.userRole,"relatorios:visualizar") }}
         alvoDias360={ctx.empresas.find(e=>e.id===ctx.empresaSelecionada)?.coberturaCompraDias ?? 30}

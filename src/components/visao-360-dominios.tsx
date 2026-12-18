@@ -4,28 +4,20 @@ import { oportunidadesEstoque, type SinalOperacional } from "@/lib/oportunidades
 import type { Dominio360Snapshot } from "@/lib/visao-360-export";
 import { Fragment, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { reportQueryKeys, reportQueryPolicy } from "@/lib/query-key";
-import { aguardarConsulta, invalidarConsulta } from "@/lib/consulta-compartilhada";
+import { buscarComprasApi, buscarPedidosApi, buscarTitulosApi } from "@/lib/relatorios-client";
 import Link from "next/link";
 import { MetricsStrip, type MetricsStripItem } from "@/components/analytics/metrics-strip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
 import { resumoCompras360, resumoEntregas360, link360 } from "@/lib/visao-360";
-import type { RelatorioCompras } from "@/lib/relatorio-compras";
-import type { PedidoSyspro } from "@/lib/pedidos";
-import { faixasAging, type ResumoTitulos, type TituloNormalizado } from "@/lib/titulos";
+import { faixasAging } from "@/lib/titulos";
 const Distribuicao360 = dynamic(()=>import("@/components/analytics/visao-360-charts").then(m=>m.Distribuicao360),{ssr:false,loading:()=> <Skeleton className="h-40"/>});
 import { cobertura360, type Barra360 } from "@/lib/visao-360-analytics";
 type Periodo = { inicial:string;final:string };
 export type Acessos360 = {compras:boolean;entregas:boolean;financeiro:boolean;relatorios:boolean};
 type Resultado = {estado:"loading"|"error"|"ok"; itens?:MetricsStripItem[]; nota?:string; alertas?:SinalOperacional[]; distribuicao?:{titulo:string;dados:Barra360[];formato:"numero"|"moeda"}};
-type Dominio = {id:string;titulo:string;href:string;consulta:(signal:AbortSignal)=>Promise<Resultado>};
-async function post<T>(rota:string, body:object, signal:AbortSignal):Promise<T> {
-  const res=await fetch(rota,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",signal});
-  if(!res.ok)throw new Error("Consulta indisponível");
-  return await res.json() as T;
-}
+type Dominio = {id:string;titulo:string;href:string;consulta:(signal:AbortSignal, forcarAtualizacao:boolean, reaproveitarVendas:boolean)=>Promise<Resultado>};
 const n=(v:number)=>formatarNumero(v,0);
 function Painel({dominio,resultado,repetir,atualizando}:{dominio:Dominio;resultado:Resultado;repetir:()=>void;atualizando:boolean}) {
  const [mostrarGrafico,setMostrarGrafico]=useState(false);
@@ -36,14 +28,13 @@ function Painel({dominio,resultado,repetir,atualizando}:{dominio:Dominio;resulta
  </section>
 }
 export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,somenteSinais=false,revisao=0}:{empresaId:string;periodo:Periodo;acessos:Acessos360;alvoDias:number;onSnapshot:(snapshot:Dominio360Snapshot[])=>void;somenteSinais?:boolean;revisao?:number}) {
+ const queryClient = useQueryClient();
  const [resultados,setResultados]=useState<Record<string,{token:string;resultado:Resultado}>>({});
  const [tentativas,setTentativas]=useState<Record<string,number>>({});
  const individual=Boolean(empresaId)&&empresaId!=="todas"&&!empresaId.includes(",");
- const corpo={empresaId,dtInicial:periodo.inicial,dtFinal:periodo.final};
  const dominios:Dominio[]=[];
- if(acessos.compras)dominios.push({id:"compras",titulo:"Estoque e compras",href:link360("/relatorios/compras",empresaId,periodo),consulta:async signal=>{
-  const rel=await post<RelatorioCompras>("/api/relatorios/compras",corpo,signal);
-  if(!Array.isArray(rel.itens))throw new Error("Resposta inválida");
+ if(acessos.compras)dominios.push({id:"compras",titulo:"Estoque e compras",href:link360("/relatorios/compras",empresaId,periodo),consulta:async (signal,forcarAtualizacao,reaproveitarVendas)=>{
+  const rel=await buscarComprasApi(empresaId,periodo,{queryClient,signal,forcarAtualizacao,reaproveitarVendas});
   const r=resumoCompras360(rel,alvoDias);
   return {estado:"ok",distribuicao:{titulo:"Classificação de cobertura",dados:cobertura360(rel.itens,alvoDias),formato:"numero"},nota:`Produtos movimentados no recorte; saldo consultado conforme análise de compras. ${r.avaliados} de ${r.produtos} com base de estoque; ${r.valorizados} com custo de reposição. Estimativa pelo custo médio do período; não representa o estoque total.`,itens:[
    {rotulo:"Estoque a custo de reposição",valor:r.capital===null?"—":formatarMoeda(r.capital)},
@@ -53,10 +44,9 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,
    {rotulo:"Sem base de estoque",valor:n(r.semBase)}
   ],alertas:oportunidadesEstoque(rel.itens,alvoDias)};
  }});
- if(acessos.entregas)dominios.push({id:"entregas",titulo:"Pedidos e entregas",href:link360("/relatorios/entregas",empresaId,periodo),consulta:async signal=>{
-  const dados=await post<{pedidos:PedidoSyspro[]}>("/api/pedidos",corpo,signal);
-  if(!Array.isArray(dados.pedidos))throw new Error("Resposta inválida");
-  const r=resumoEntregas360(dados.pedidos);
+ if(acessos.entregas)dominios.push({id:"entregas",titulo:"Pedidos e entregas",href:link360("/relatorios/entregas",empresaId,periodo),consulta:async (signal,forcarAtualizacao)=>{
+  const pedidos=await buscarPedidosApi(empresaId,periodo,"entregas",{queryClient,signal,forcarAtualizacao});
+  const r=resumoEntregas360(pedidos);
   return {estado:"ok",nota:"DAV de venda com entrega, no período de venda. Situação observada no momento da consulta.",itens:[
    {rotulo:"Entregas em aberto",valor:n(r.entregasEmAberto)},
    {rotulo:"Em rota",valor:n(r.emRota)},
@@ -64,8 +54,8 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,
    {rotulo:"Entregues",valor:n(r.entregues)}
   ],alertas:r.atrasados>0?[{id:"entregas-atrasadas",titulo:`${r.atrasados} entregas em atraso`,detalhe:"Entregas do recorte consultado.",nivel:"atencao",natureza:"risco",prioridade:"alta",acao:"Revisar entregas pendentes e informar clientes."}]:[]};
  }});
- if(acessos.financeiro)for(const categoria of ["receber","pagar"] as const)dominios.push({id:categoria,titulo:categoria==="receber"?"Contas a receber":"Contas a pagar",href:link360("/financeiro/"+categoria,empresaId,periodo),consulta:async signal=>{
-  const dados=await post<{resumo:ResumoTitulos;itens:TituloNormalizado[];empresaId:string;avisoEmpresa?:boolean}>("/api/financeiro/titulos",{...corpo,categoria,modo:"aberto"},signal);
+ if(acessos.financeiro)for(const categoria of ["receber","pagar"] as const)dominios.push({id:categoria,titulo:categoria==="receber"?"Contas a receber":"Contas a pagar",href:link360("/financeiro/"+categoria,empresaId,periodo),consulta:async (signal,forcarAtualizacao)=>{
+  const dados=await buscarTitulosApi(empresaId,periodo,categoria,"aberto",{queryClient,signal,forcarAtualizacao});
   if(dados.empresaId!==empresaId||!dados.resumo||!Array.isArray(dados.itens)||dados.avisoEmpresa)throw new Error("Escopo financeiro não confirmado");
   const r=dados.resumo;
   const aging=faixasAging(dados.itens);
@@ -76,7 +66,7 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,
    {rotulo:"A vencer / sem vencimento",valor:formatarMoeda(r.aVencer)}
   ],alertas:r.vencido>0?[{id:categoria+"-vencidos",titulo:categoria==="receber"?"Recebíveis vencidos":"Obrigações vencidas",detalhe:"Somente títulos em aberto retornados no recorte.",nivel:"atencao",natureza:"risco",prioridade:"alta",impacto:r.vencido,tipoImpacto:"vencido",acao:categoria==="receber"?"Priorizar cobrança dos títulos vencidos.":"Revisar pagamentos e negociar vencimentos."}]:[]};
  }});
- const token=(id:string)=>`${revisao}:${tentativas[id]??0}`;
+ const token=(id:string)=>`${revisao}:${tentativas[id]??0}:${id==="compras"?alvoDias:""}`;
  const snapshot:Dominio360Snapshot[]=dominios.map(d=>{
   const entrada=resultados[d.id];
   const r=entrada?.resultado;
@@ -92,7 +82,7 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,
   const t=token(d.id),entrada=resultados[d.id],atualizando=entrada?.token!==t;
   const resultado=entrada?.resultado??{estado:"loading" as const};
   const repetir=()=>setTentativas(prev=>({...prev,[d.id]:(prev[d.id]??0)+1}));
-  return <Fragment key={d.id}><ConsultaDominio key={t} dominio={d} cacheKey={reportQueryKeys.visao360(empresaId,periodo,d.id,alvoDias)} repetirConsulta={revisao>0||(tentativas[d.id]??0)>0} onResultado={r=>setResultados(prev=>({...prev,[d.id]:{token:t,resultado:r}}))}/>
+  return <Fragment key={d.id}><ConsultaDominio key={t} dominio={d} repetirConsulta={revisao>0||(tentativas[d.id]??0)>0} reaproveitarVendas={revisao>0&&!(tentativas[d.id]??0)} onResultado={r=>setResultados(prev=>({...prev,[d.id]:{token:t,resultado:r}}))}/>
    {somenteSinais?(!atualizando&&resultado.estado==="error"?<Button type="button" variant="outline" size="sm" onClick={repetir}>Repetir {d.titulo}</Button>:null):<Painel dominio={d} resultado={atualizando&&resultado.estado!=="ok"?{estado:"loading"}:resultado} repetir={repetir} atualizando={atualizando}/>}
   </Fragment>;
  });
@@ -101,25 +91,18 @@ export function Visao360Dominios({empresaId,periodo,acessos,alvoDias,onSnapshot,
   <div className="grid min-w-0 gap-4 xl:grid-cols-2">{consultas}</div>
  </section>
 }
-function ConsultaDominio({dominio,onResultado,cacheKey,repetirConsulta}:{dominio:Dominio;onResultado:(r:Resultado)=>void;cacheKey:ReturnType<typeof reportQueryKeys.visao360>;repetirConsulta:boolean}) {
- // O pai remonta por recorte e tentativa; a chave e a função são imutáveis por montagem.
- const client=useQueryClient();
+function ConsultaDominio({dominio,onResultado,repetirConsulta,reaproveitarVendas}:{dominio:Dominio;onResultado:(r:Resultado)=>void;repetirConsulta:boolean;reaproveitarVendas:boolean}) {
+ // A base, e não o resultado derivado, pertence ao QueryClient da sessão.
  const [consulta]=useState(()=>dominio.consulta);
  const [publicar]=useState(()=>onResultado);
- const [chave]=useState(()=>cacheKey);
  const [forcar]=useState(repetirConsulta);
+ const [reusarVendas]=useState(reaproveitarVendas);
  useEffect(()=>{
   const c=new AbortController();
-  async function executar(){
-   try {
-    if(forcar)await invalidarConsulta(client,chave,c.signal);
-    c.signal.throwIfAborted();
-    const dados=await aguardarConsulta(client.fetchQuery({queryKey:chave,queryFn:({signal})=>consulta(signal),...reportQueryPolicy()}),c.signal);
-    if(!c.signal.aborted)publicar(dados);
-   }catch{if(!c.signal.aborted)publicar({estado:"error"});}
-  }
-  void executar();
+  void consulta(c.signal,forcar,reusarVendas).then(dados=>{
+   if(!c.signal.aborted)publicar(dados);
+  }).catch(()=>{if(!c.signal.aborted)publicar({estado:"error"});});
   return()=>c.abort();
- },[consulta,publicar,chave,forcar,client]);
+ },[consulta,publicar,forcar,reusarVendas]);
  return null;
 }
