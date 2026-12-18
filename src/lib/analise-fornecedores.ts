@@ -3,8 +3,8 @@ import {
   calcularPercentual,
   classificarCurvaABC,
   paraNumero,
-  valorNumericoOpcional,
 } from "@/lib/metricas-negocio";
+import { custoTotalLinhaSyspro } from "@/lib/custo-venda-syspro";
 import { identidadeFornecedor, identidadeItem, identidadeCliente, unidadeComercial } from "./report-commercial-identity";
 import type { VendaComEmpresa, VendaProduto } from "@/lib/syspro-api";
 import { normalizarDataIso } from "@/lib/periodo";
@@ -31,6 +31,9 @@ export interface LinhaFornecedor {
   custoAquisicao: number | null;
   /** CMV de reposição dos itens com custo convertido válido, mesma base do lucro. */
   custoReposicao: number | null;
+  /** Reposição menos aquisição somente nas linhas com os dois custos conhecidos. */
+  diferencaCustosComparaveis: number | null;
+  itensCustosComparaveis: number;
   lucro: number;
   /** false quando nenhum item do fornecedor tem custo informado — lucro/margem não valem. */
   temCusto: boolean;
@@ -47,6 +50,8 @@ export interface ResumoFornecedores {
   participacaoTop5: number;
   concentracaoHhi: number;
   margemGeral: number | null;
+  diferencaCustosComparaveis: number | null;
+  itensCustosComparaveis: number;
   /** Itens sem fornecedor no retorno (base antiga do SysproServer). */
   itensSemFornecedor: number;
 }
@@ -83,6 +88,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       valorLiquido: number;
       custoAquisicao: number | null;
       custoReposicao: number | null;
+      diferencaCustosComparaveis: number | null;
+      itensCustosComparaveis: number;
       lucro: number;
       itensComCusto: number;
       faturamentoComCusto: number;
@@ -109,6 +116,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       valorLiquido: 0,
       custoAquisicao: null,
       custoReposicao: null,
+      diferencaCustosComparaveis: null,
+      itensCustosComparaveis: 0,
       lucro: 0,
       itensComCusto: 0,
       faturamentoComCusto: 0,
@@ -126,10 +135,13 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
     atual.valorLiquido += liquido;
     atual.descontos += paraNumero(venda.produto_vlr_desconto);
     atual.lucro += margem.lucro ?? 0;
-    const quantidade = paraNumero(venda.produto_qtde);
-    const custoAquisicaoUnitario = valorNumericoOpcional(venda.produto_vlr_custo_aquisicao);
-    if (custoAquisicaoUnitario !== null && custoAquisicaoUnitario > 0 && quantidade > 0) atual.custoAquisicao = (atual.custoAquisicao ?? 0) + custoAquisicaoUnitario * quantidade;
+    const custoAquisicaoLinha = custoTotalLinhaSyspro(venda, "aquisicao");
+    if (custoAquisicaoLinha !== null) atual.custoAquisicao = (atual.custoAquisicao ?? 0) + custoAquisicaoLinha;
     if (margem.custoTotal !== null) atual.custoReposicao = (atual.custoReposicao ?? 0) + margem.custoTotal;
+    if (custoAquisicaoLinha !== null && margem.custoTotal !== null) {
+      atual.diferencaCustosComparaveis = (atual.diferencaCustosComparaveis ?? 0) + margem.custoTotal - custoAquisicaoLinha;
+      atual.itensCustosComparaveis += 1;
+    }
     if (margem.lucro !== null) { atual.itensComCusto += 1; atual.faturamentoComCusto += margem.receita; }
     atual.documentos.add(chaveDaNota(venda));
     atual.itens += 1;
@@ -157,6 +169,8 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       valorLiquido: dados.valorLiquido,
       custoAquisicao: dados.custoAquisicao,
       custoReposicao: dados.custoReposicao,
+      diferencaCustosComparaveis: dados.diferencaCustosComparaveis,
+      itensCustosComparaveis: dados.itensCustosComparaveis,
       lucro: dados.lucro,
       documentos: [...dados.documentos],
       faturamentoComCusto: dados.faturamentoComCusto,
@@ -201,6 +215,9 @@ export function analisarFornecedores(vendas: VendaProduto[]): {
       participacaoTop5: comFornecedor.slice(0, 5).reduce((total, linha) => total + linha.participacao, 0),
       concentracaoHhi: concentracaoHhi(comFornecedor.map((linha) => linha.participacao)),
       margemGeral: receitaCoberta > 0 ? (lucroGeral / receitaCoberta) * 100 : null,
+      diferencaCustosComparaveis: linhas.some(linha => linha.itensCustosComparaveis > 0)
+        ? linhas.reduce((total, linha) => total + (linha.diferencaCustosComparaveis ?? 0), 0) : null,
+      itensCustosComparaveis: linhas.reduce((total, linha) => total + linha.itensCustosComparaveis, 0),
       itensSemFornecedor,
     },
   };
@@ -297,9 +314,8 @@ export function produtosPorFornecedor(vendas: VendaProduto[]): Map<string, Produ
       atual.lucro = (atual.lucro ?? 0) + margemItem.lucro;
       atual.faturamentoComCusto += margemItem.receita;
     }
-    const quantidadeItem = paraNumero(venda.produto_qtde);
-    const aquisicao = valorNumericoOpcional(venda.produto_vlr_custo_aquisicao);
-    if (aquisicao !== null && aquisicao > 0 && quantidadeItem > 0) atual.custoAquisicao = (atual.custoAquisicao ?? 0) + aquisicao * quantidadeItem;
+    const aquisicao = custoTotalLinhaSyspro(venda, "aquisicao");
+    if (aquisicao !== null) atual.custoAquisicao = (atual.custoAquisicao ?? 0) + aquisicao;
     if (margemItem.custoTotal !== null) atual.custoReposicao = (atual.custoReposicao ?? 0) + margemItem.custoTotal;
     produtos.set(chave, atual);
     mapa.set(chaveFornecedor, produtos);
