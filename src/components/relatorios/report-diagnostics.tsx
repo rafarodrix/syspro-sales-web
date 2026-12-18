@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+import { useReportFooter } from "@/components/report-footer-context";
 import { ArrowDownRight, ArrowUpRight, ChartNoAxesCombined } from "lucide-react";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
@@ -27,13 +29,14 @@ export function ReportDiagnostics({
   crescimento?: ItemContribuicaoVariacao[];
   queda?: ItemContribuicaoVariacao[];
 }) {
+  const destino = useReportFooter("analysis");
   if (!metricas.length && !crescimento.length && !queda.length) return null;
 
-  return (
+  const conteudo = (
     <Dialog>
       <div className="no-print flex items-center">
         <DialogTrigger asChild>
-          <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8">
+          <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8 any-pointer-coarse:min-h-11">
             <ChartNoAxesCombined className="size-4" aria-hidden />{titulo === "Diagnóstico" ? "Análise complementar" : titulo}
           </button>
         </DialogTrigger>
@@ -62,6 +65,7 @@ export function ReportDiagnostics({
       </DialogContent>
     </Dialog>
   );
+  return destino ? createPortal(conteudo, destino) : conteudo;
 }
 
 function DriverList({

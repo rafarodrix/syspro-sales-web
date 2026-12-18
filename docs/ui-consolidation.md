@@ -71,3 +71,13 @@ Base: Reports `a00c081` com revisão Core fixada em `c885e2b` (igual à main do 
 | COREUX09 | Revisar cache/invalidação, PWA, permissões e gates consolidados com evidências | Pendente |
 
 Inventário de consumidores: Vendas, Oportunidades, Fornecedores, Curva ABC, ABC/XYZ, Participantes, RFM e Configuração de servidores. Modais também substituem o drawer de consulta de produto em Margens, rastreabilidade e diagnóstico de conexão. Gavetas de filtros, navegação e edição permanecem; expansão inline simples é permitida. Sem novas dependências ou mudanças de fórmulas de custos. Execução dos testes ainda pendente.
+
+
+## COREUX — continuação: rodapé e ações complementares
+
+- COREUX06/10/12: ergonomia dos seletores de visão, paginação e ações de rodapé; posicionamento adaptativo sem overlay, sem linhas esticadas. Matriz completa de temas, contraste e PWA ainda pendente.
+- COREUX07/11: contagem mantém o intervalo do motor existente; nenhum seletor se todas as opções são equivalentes. Ao filtrar, guardar o tamanho anteriormente escolhido; ao ampliar resultados, restaurar os controles. Totais monetários permanecem adjacentes aos dados. Opt-in `preencherAltura` aplicado às tabelas principais da Curva ABC; outras visões exigem inventário estrutural para não deslocar tabelas secundárias.
+- COREUX08: eliminar estrela redundante no cabeçalho; manter favoritos já gravados e comando de navegação. Preferências de tabela no servidor não equivalem a salvar a dimensão (Itens/Fornecedores/ABC-XYZ), detalhamento ou filtros da rotina; não declarar essas preferências de visão homologadas.
+- COREUX10/11: `ReportFooterContext` é o ponto único das ações Ajuda e definições + Análise complementar. Nenhuma fórmula, exportador, API ou persistência alterada.
+- COREUX09/13/14: segurança/cache, desempenho real e reconciliação com ERP continuam pendentes, tal como paridade completa de PDF/XLSX e testes de isolamento do COREUX07/08.
+- Evidências preparadas: regressão unitária de limites e E2E de ABC/Compras em Chromium e WebKit, incluindo disposição, foco, recuperação dos controles, toque e reflow. Ainda não executadas.

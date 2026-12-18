@@ -62,8 +62,12 @@ test("Compras: tamanho real, navegação, filtro e restauração da preferência
   // A busca global sem aspas combina termos em qualquer posição (012, 112, 120–123).
   await expect(paginacao).toContainText("1–5 de 6 produtos");
   await page.getByLabel("Buscar por descrição, código ou marca...").fill('"Produto teste 12"');
-  await expect(paginacao).toContainText("1–4 de 4 produtos");
+  await expect(page.getByRole("status", { name: "Total de produtos" })).toContainText("1–4 de 4 produtos");
+  await expect(paginacao).toHaveCount(0);
   await expect(linhas).toHaveCount(4);
+  await page.getByLabel("Buscar por descrição, código ou marca...").fill("");
+  await expect(tamanho).toHaveValue("5");
+  await expect(linhas).toHaveCount(5);
   } finally {
     fixture("delete");
   }

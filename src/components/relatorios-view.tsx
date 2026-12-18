@@ -8,8 +8,6 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { erroPeriodo } from "@/lib/periodo";
 import { REPORT_DEFINITIONS } from "./relatorios/report-definitions";
-import { Star } from "lucide-react";
-import { useReportFavorites } from "@/components/report-favorites";
 import type { VendaProduto, VendaComEmpresa } from "@/lib/syspro-api";
 import {
   consolidarProdutosVenda,
@@ -194,8 +192,6 @@ export function RelatoriosView({
     carregarComparacaoInicial && initialPeriodoAnterior && empresaId ? { empresaId, periodo: initialPeriodoAnterior } : undefined,
   );
   const [abaAtiva] = useState(abaInicial || "curva-abc");
-  const preferenciasFavoritos = useReportFavorites();
-  const visaoFavorita = preferenciasFavoritos?.favoritos.includes(abaAtiva) ?? false;
   const vendasClientes = useMemo(
     () => (abaAtiva === "clientes" ? normalizarClientes(vendas) : []),
     [vendas, abaAtiva],
@@ -770,7 +766,7 @@ export function RelatoriosView({
         },
       }}
     >
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
         <label className="no-print flex items-center gap-2 text-xs lg:hidden">
           Relatório
           <select
@@ -802,17 +798,7 @@ export function RelatoriosView({
             ))}
           </select>
         </label>
-        <PageHeader
-          titulo={relatorioAtivo?.label ?? "Relatórios"}
-
-          acoes={
-            <Button type="button" size="sm" variant="outline" className="min-h-11 text-xs sm:min-h-9" aria-pressed={visaoFavorita} aria-label={visaoFavorita?"Remover favorito":"Favoritar visão"} title={visaoFavorita?"Remover favorito":"Favoritar visão"}
-              disabled={!preferenciasFavoritos?.pronto} onClick={() => preferenciasFavoritos?.alternar(abaAtiva)}>
-              <Star className={`size-4 ${visaoFavorita ? "fill-current text-atencao" : ""}`} aria-hidden="true" />
-
-            </Button>
-          }
-        />
+        <PageHeader titulo={relatorioAtivo?.label ?? "Relatórios"} />
         <SearchToolbar recolherMobile filtros={<>
           <DateRangeFilter value={periodo} onChange={setPeriodo} onConsultar={consultar} loading={loading} compact persistirCookie={false} />
           {<ComparacaoPeriodo periodo={periodo} modo={modoComparacao} personalizado={comparacaoPersonalizada} onModo={setModoComparacao} onPersonalizado={setComparacaoPersonalizada} loading={loading} />}
@@ -892,7 +878,7 @@ export function RelatoriosView({
                   </section>
                 ) : null}
 
-                <section aria-labelledby="resultados-relatorio" className="min-w-0 space-y-3">
+                <section aria-labelledby="resultados-relatorio" className={abaAtiva === "curva-abc" ? "flex min-w-0 flex-col gap-3 lg:flex-1" : "min-w-0 space-y-3"}>
                   <h2 id="resultados-relatorio" className="sr-only">Resultados</h2>
 
             {!["clientes", "curva-abc", "vendedores", "departamentos"].includes(abaAtiva) && abasComBusca.has(abaAtiva) ? (

@@ -19,3 +19,8 @@ export function paginarRegistros<T>(registros: readonly T[], pagina: number, tam
   const info = calcularPaginacao(registros.length, pagina, tamanho);
   return { ...info, registros: registros.slice(info.inicio, info.fim) };
 }
+
+/** Exibe o seletor quando algum tamanho permitido altera o recorte visível. Não muda a preferência salva. */
+export function seletorPaginaNecessario(total: number, opcoes: readonly number[]): boolean {
+  return Number.isSafeInteger(total) && total > 0 && opcoes.some(opcao => Number.isSafeInteger(opcao) && opcao > 0 && opcao < total);
+}
