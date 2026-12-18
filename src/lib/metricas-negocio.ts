@@ -79,12 +79,10 @@ export interface MargemItem {
 }
 
 /** Margem gerencial: custo de reposição unitário da API × quantidade da linha.
- * O fator legado é mantido apenas na assinatura para compatibilidade de chamadas.
  * Não inferir unidade/embalagem nem eliminar custos por razão custo/preço.
  */
 export function calcularMargemItem(
   venda: VendaProduto,
-  _fatorExterno?: number | null,
 ): MargemItem {
   const receita = valorLiquidoItem(venda);
   const custoUnitario = valorNumericoOpcional(venda.produto_vlr_custo_reposicao);
