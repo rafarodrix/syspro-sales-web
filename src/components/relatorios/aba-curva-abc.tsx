@@ -1,5 +1,7 @@
 "use client";
 
+import { useReportViewPreference } from "./use-report-view-preference";
+
 import { prepararPesquisa } from "@/lib/global-search";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 
@@ -81,9 +83,11 @@ export function AbaCurvaABC({
   onMetricaChange,
   vendas = [],
 }: AbaCurvaABCProps) {
-  const [comparativo,setComparativo] = useState(false);
-  const [sintetico, setSintetico] = useState(false);
-  const [visao, setVisao] = useState<"produto" | "fornecedor" | "xyz">("produto");
+  const [comparacaoSolicitada,setComparativo] = useState(false);
+  const [detalhamento,,setDetalhamento] = useReportViewPreference("detalhamento",["analitico","sintetico"] as const,"analitico");
+  const sintetico = detalhamento === "sintetico";
+  const [visao,,setVisao] = useReportViewPreference("dimensao",["produto","fornecedor","xyz"] as const,"produto");
+  const comparativo = comparacaoSolicitada && !sintetico && visao !== "xyz";
 
   const contexto = useReportContext();
   const curvaFornecedor = useMemo(() => curvaAbcPorFornecedor(vendas, metrica), [vendas, metrica]);
@@ -127,8 +131,8 @@ export function AbaCurvaABC({
 
   return (
     <ReportVisaoProvider>
-      <div className="flex flex-col gap-4">
-        <ReportBarraVisao controlesDireita={visao!=="xyz"?<><ReportViewSelector view={sintetico ? "sintetico" : "analitico"} options={[{value:"analitico",label:"Analítico",icon:LayoutList},{value:"sintetico",label:"Sintético",icon:Layers}]} onViewChange={valor => { setSintetico(valor === "sintetico"); if (valor === "sintetico") setComparativo(false); }} ariaLabel="Detalhamento da curva ABC"/>{!sintetico && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>:null}>
+      <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
+        <ReportBarraVisao controlesDireita={visao!=="xyz"?<><ReportViewSelector view={sintetico ? "sintetico" : "analitico"} options={[{value:"analitico",label:"Analítico",icon:LayoutList},{value:"sintetico",label:"Sintético",icon:Layers}]} onViewChange={valor => { setDetalhamento(valor as "analitico" | "sintetico"); if (valor === "sintetico") setComparativo(false); }} ariaLabel="Detalhamento da curva ABC"/>{!sintetico && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}</>:null}>
           <ReportViewSelector
             view={visao}
             options={[
@@ -152,7 +156,7 @@ export function AbaCurvaABC({
           />}
         </DataFilterBar>
 
-        {visao === "xyz" ? (contexto ? <VisaoAbcXyz empresaId={empresaId} periodo={contexto.contexto.periodo} busca={busca} classe={classe} onClasseChange={onClasseChange}/> : <p>Período indisponível.</p>) : comparativo ? (comparacaoDisponivel ? <ReportTable caption="Evolução das classes ABC" preferenceId={`abc-comparativo-${visao}-${metrica}`} data={linhasComparativas} rowKey={i=>i.chave} exportObservacoes={`Classificação por ${ROTULOS_METRICA[metrica]} em cada período completo, antes dos filtros. Filtro de classe e pesquisa considera qualquer dos períodos, preservando ambos os lados.`} columns={[
+        {visao === "xyz" ? (contexto ? <VisaoAbcXyz empresaId={empresaId} periodo={contexto.contexto.periodo} busca={busca} classe={classe} onClasseChange={onClasseChange}/> : <p>Período indisponível.</p>) : comparativo ? (comparacaoDisponivel ? <ReportTable preencherAltura caption="Evolução das classes ABC" preferenceId={`abc-comparativo-${visao}-${metrica}`} data={linhasComparativas} rowKey={i=>i.chave} exportObservacoes={`Classificação por ${ROTULOS_METRICA[metrica]} em cada período completo, antes dos filtros. Filtro de classe e pesquisa considera qualquer dos períodos, preservando ambos os lados.`} columns={[
 {id:"nome",header:"Item",kind:"name",value:i=>i.nome,cell:i=>i.nome},
 {id:"anterior",header:"Classe anterior",value:i=>i.anterior,cell:i=>i.anterior??"—"},
 {id:"atual",header:"Classe atual",value:i=>i.atual,cell:i=>i.atual??"—"},
@@ -161,7 +165,7 @@ export function AbaCurvaABC({
 {id:"valorAtual",header:"Valor atual",kind:metrica==="quantidade"?"number":"currency",value:i=>i.valorAtual,cell:i=>metrica==="quantidade"?formatarNumero(i.valorAtual,2):formatarMoeda(i.valorAtual)},
 {id:"participacao",header:"Δ participação (p.p.)",kind:"number",value:i=>i.deltaParticipacao,cell:i=>formatarNumero(i.deltaParticipacao,1)}
 ]}/> : <p role="status">Consulte um período comparativo para visualizar a evolução das classes.</p>) : sintetico ? (
-          <ReportTable caption={`Curva ABC sintética · ${ROTULOS_METRICA[metrica]}`} preferenceId={`abc-sintetico-${visao}-${metrica}`} data={linhasSinteticas} rowKey={linha=>linha.classe} label="classes" exportObservacoes="Classes e participações calculadas sobre o período completo; os filtros selecionam registros sem reclassificá-los." columns={[
+          <ReportTable preencherAltura caption={`Curva ABC sintética · ${ROTULOS_METRICA[metrica]}`} preferenceId={`abc-sintetico-${visao}-${metrica}`} data={linhasSinteticas} rowKey={linha=>linha.classe} label="classes" exportObservacoes="Classes e participações calculadas sobre o período completo; os filtros selecionam registros sem reclassificá-los." columns={[
             {id:"classe",header:"Classe",value:linha=>linha.classe,cell:linha=><ClasseBadge classe={linha.classe}/>},
             {id:"quantidade",header:produto?"Itens":"Fornecedores",kind:"number",value:linha=>linha.quantidade,cell:linha=>formatarNumero(linha.quantidade,0)},
             {id:"percentualItens",header:"% do universo",kind:"percent",value:linha=>linha.percentualItens,cell:linha=>formatarPercentual(linha.percentualItens,2)},
@@ -171,6 +175,7 @@ export function AbaCurvaABC({
         ) : visao === "produto" ? (
           <>
             <ReportTable
+              preencherAltura
               caption="Curva ABC de produtos" preferenceId="abc-produtos" legacyPreferenceId="Curva ABC de produtos"
               hiddenColumnIds={["precoMedio"]}
               data={itensFiltrados}
@@ -264,6 +269,7 @@ export function AbaCurvaABC({
         ) : (
           <>
             <ReportTable
+              preencherAltura
               caption="Curva ABC de fornecedores" preferenceId="abc-fornecedores" legacyPreferenceId="Curva ABC de fornecedores"
               data={fornecedoresFiltrados}
               rowKey={(item) => item.chave}

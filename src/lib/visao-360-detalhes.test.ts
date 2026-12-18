@@ -18,6 +18,14 @@ describe("exportação analítica Visão 360",()=>{
   expect(linhas.filter(l=>l[0]==="Pareto de produtos — detalhes"&&l[4]==="Receita")).toHaveLength(12);
   expect(linhas.some(l=>l[0]==="Evolução diária — comparação"&&l[7]==="Indisponível")).toBe(true);
  });
+ it("não apresenta participação artificial quando as formas de pagamento somam zero",()=>{
+  const periodo={inicial:"2026-12-01",final:"2026-12-03"};
+  const resumo={...resumoVendas([]),porFormaPagamento:[{nome:"PIX",total:100,percentual:0},{nome:"Devolução",total:-100,percentual:0}]};
+  const linhas=linhasDetalhes360({empresa:"Empresa A",periodo,vendas:[],anteriores:null,produtos:[],resumo,resumoAnterior:null});
+  const participacoes=linhas.filter(l=>l[0]==="Formas de pagamento"&&l[4]==="Participação");
+  expect(participacoes.map(l=>[l[5],l[7]])).toEqual([[null,"Indisponível"],[null,"Indisponível"]]);
+  expect(linhas.filter(l=>l[0]==="Formas de pagamento"&&l[4]==="Faturamento").map(l=>l[5])).toEqual([100,-100]);
+ });
  it("distingue zero, indisponibilidade e números nas exportações",()=>{
   const linhas:LinhaDetalhe360[]=[
    ["Painel","Categoria","Empresa","","Indicador",12.5,"BRL","Disponível"],

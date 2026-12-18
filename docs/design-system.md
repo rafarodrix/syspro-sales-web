@@ -153,7 +153,7 @@ Antes → depois medido:
 
 ### 3.5 Rodapé de tabela, filtro de período e consulta compartilhada
 
-**Rodapé único.** Toda tabela de relatório usa a mesma barra (`ReportTable › resumo`): `TOTAL · N registros · somas`. Não existe mais `TableFooter` montado à mão por tela nem contador solto acima da tabela.
+**Rodapé único.** A contagem e a navegação usam `TablePagination`; agregados monetários e quantitativos de domínio usam `ReportTable › resumo`, calculados sobre todo o recorte filtrado. Não criar `TableFooter` por tela. Em visão principal com espaço livre, `preencherAltura` ancora apenas a paginação ao fim da área de resultados no desktop; os valores agregados permanecem junto às linhas. No mobile, tabelas aninhadas ou várias tabelas, manter fluxo natural. Uma página omite anterior/próxima. Exceção local de densidade: quando nenhum tamanho permitido sequer altera o recorte (ex.: 3 classes ABC, mínimo 5), mostrar apenas a contagem acessível, sem alterar ou apagar o tamanho salvo. O seletor reaparece se algum tamanho voltar a produzir recorte distinto.
 
 ```tsx
 <ReportTable
@@ -323,3 +323,12 @@ Configurações → Aparência possui base Original, Slate, Zinc, Stone (famíli
 - Detalhe acessível à esquerda em tabelas largas; revisar kind e seleção padrão de colunas antes de aumentar a densidade. Preservar sticky sem overflow-hidden em ancestrais incompatíveis. Não criar rodapé ou totalizador concorrente. Usar exportação compartilhada, com conteúdo integral; a apresentação da ação deve respeitar o fluxo e espaço disponível, sem duplicar controles.
 - Composição analítica: consulta/contexto, indicadores, resultados (filtros, tabela, totais e paginação), diagnósticos e GlossarioRelatorio independente e recolhido. Compras é referência histórica, não autoridade concorrente. Não agrupar interpretação dentro do card da tabela. Preservar fórmulas, escopo, cobertura e definição; não apresentar comparação pendente como zero.
 - Em mudança visual, registrar antes/depois, altura até primeiro dado, colunas visíveis e relação scrollWidth/innerWidth (meta histórica de tabela <=1 em 1440px, exceção justificada por conteúdo); nunca impedir rolagem interna necessária nem zoom. Validar teclado, temas, desktop e touch, inclusive viewport amplo quando pertinente. Executar check/build e fluxo Playwright afetado conforme qualidade analítica; não declarar teste não executado como aprovado.
+
+### Ações complementares e atalhos
+
+O AppShell possui slots de ajuda e análise complementar no rodapé, nesta ordem visual e de teclado. `GlossarioRelatorio` e `ReportDiagnostics` reutilizam estes slots; sem destino, retornam ao fluxo normal. A análise usa os dados autorizados da visão atual, sem novo fetch. O cabeçalho dos relatórios não exibe estrela de favorito. Preferências da tabela e atalhos de navegação são contratos distintos; não apagar os favoritos existentes nem remover o comando no menu de navegação por causa desta mudança.
+
+
+### Visões de relatório
+
+No Syspro Reports, persistir escolhas explícitas da dimensão e do detalhamento por IDs estáveis e validados, em escopo de usuário e rotina. Drill-down temporário ou entrada com filtros explícitos não altera o padrão salvo. Preferências de colunas/visões e favoritos são independentes. A paginação da tabela principal pode usar `preencherAltura` em uma coluna flexível desktop, sem espaçar as linhas ou separar o totalizador dos dados. Tabelas secundárias conservam seu fluxo. Preferências de dimensão usam o armazenamento local existente; sincronização entre dispositivos ainda não é prometida.

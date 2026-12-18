@@ -248,33 +248,32 @@ export function DashboardView({
     [resumo.lucroBruto, resumo.faturamentoComCusto, resumo.coberturaCusto, resumoAnterior],
   );
 
-  const metricasDiarias = useMemo(() => agregarMetricasDiarias(vendas), [vendas]);
+  const metricasDiarias = useMemo(() => central ? [] : agregarMetricasDiarias(vendas), [central,vendas]);
   const metricasDiariasAnteriores = useMemo(
-    () => comparacaoDisponivel ? agregarMetricasDiarias(vendasAnteriores) : [],
-    [vendasAnteriores, comparacaoDisponivel],
+    () => !central && comparacaoDisponivel ? agregarMetricasDiarias(vendasAnteriores) : [],
+    [central,vendasAnteriores, comparacaoDisponivel],
   );
   const serieDaMetrica = useMemo(
-    () => serieEvolucaoDashboard(
+    () => central ? [] : serieEvolucaoDashboard(
       metricasDiarias, metricasDiariasAnteriores, metrica,
       periodoConsultado, comparacaoDisponivel ? periodoAnterior : undefined,
     ),
-    [metricasDiarias, metricasDiariasAnteriores, metrica, periodoConsultado, periodoAnterior, comparacaoDisponivel],
+    [central,metricasDiarias, metricasDiariasAnteriores, metrica, periodoConsultado, periodoAnterior, comparacaoDisponivel],
   );
 
   const produtosConsolidados = useMemo(() => consolidarProdutosVenda(vendas), [vendas]);
-  const rankingProdutosCompleto=useMemo(()=>rankearProdutosConsolidados(metricaTopProdutos==="lucro"?produtosConsolidados.filter(p=>p.faturamentoComCusto>0):produtosConsolidados,Number.MAX_SAFE_INTEGER,metricaTopProdutos),[produtosConsolidados,metricaTopProdutos]);
+  const rankingProdutosCompleto=useMemo(()=>central||!preferencias.mostrarRankings?[]:rankearProdutosConsolidados(metricaTopProdutos==="lucro"?produtosConsolidados.filter(p=>p.faturamentoComCusto>0):produtosConsolidados,Number.MAX_SAFE_INTEGER,metricaTopProdutos),[central,preferencias.mostrarRankings,produtosConsolidados,metricaTopProdutos]);
   const topProdutos=useMemo(()=>rankingProdutosCompleto.slice(0,5),[rankingProdutosCompleto]);
-  const destaques = useMemo(() => calcularDestaques(vendas, resumo), [vendas, resumo]);
-  const sparklines = useMemo(() => ({
-    faturamento: metricasDiarias.map(p => p.faturamento),
-    ticket: metricasDiarias.map(p => p.ticket),
-    pedidos: metricasDiarias.map(p => p.notas),
-  }), [metricasDiarias]);
+  const destaques = useMemo<ReturnType<typeof calcularDestaques>>(() => central ? {} : calcularDestaques(vendas, resumo), [central,vendas, resumo]);
+  const sparklines = useMemo(() => {
+    const serie = (m:MetricaDeVendas) => central ? [] : serieEvolucaoDashboard(metricasDiarias,[],m,periodoConsultado).map(p=>p.total);
+    return {faturamento:serie("faturamento"),ticket:serie("ticket"),pedidos:serie("notas")};
+  }, [central,metricasDiarias,periodoConsultado]);
   const sparklineFaturamento = sparklines.faturamento;
   const sparklineTicket = sparklines.ticket;
   const sparklinePedidos = sparklines.pedidos;
 
-  const rankingPorEmpresa = useMemo(() => analiseEmpresas(vendas), [vendas]);
+  const rankingPorEmpresa = useMemo(() => central ? [] : analiseEmpresas(vendas), [central,vendas]);
 
   const alertasGerenciais = useMemo(
     () => central && !loading && !erro && acessos360.relatorios ? gerarAlertasGerenciais(
@@ -946,7 +945,7 @@ export function DashboardView({
         {/* Formas de Pagamento (Pie / Donut Chart Bklit Style) */}
         <div className="min-w-0 lg:col-span-6 flex flex-col">
           <PieChartCard
-            descricao="Distribuição dos recebimentos declarados nas notas."
+            descricao="Faturamento por forma de pagamento declarada nas notas."
             itens={resumo.porFormaPagamento}
             titulo="Formas de Pagamento"
             detalharItens
@@ -958,7 +957,7 @@ export function DashboardView({
       </section>}
 
       </>}
-      {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher":"Expandir"}</Button></div>{avancadoEfetivo&&<Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento}/>}</section>}
+      {!loading && !erro && vendas.length>0&&<section className="space-y-3 border-t border-linha pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="titulo-secao">Diagnóstico avançado</h2></div><Button variant="outline" aria-expanded={Boolean(avancadoEfetivo)} onClick={alternarAvancado}>{avancadoEfetivo?"Recolher":"Expandir"}</Button></div>{avancadoEfetivo&&<Visao360Charts vendas={vendas} anteriores={comparacaoDisponivel?vendasAnteriores:null} periodo={periodoConsultado} produtos={produtosConsolidados} faturamentoAtual={resumo.faturamento} faturamentoAnterior={resumoAnterior?.faturamento} metrica={preferencias.metricaRentabilidade} onMetricaChange={valor=>atualizarPreferencias({metricaRentabilidade:valor})}/>}</section>}
       </>}
     </div>
   );

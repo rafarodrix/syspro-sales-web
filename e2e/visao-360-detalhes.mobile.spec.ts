@@ -31,6 +31,13 @@ test("Dashboard: dados completos, foco, reflow e CSV analítico",async({page,bro
   await pontos.first().focus();
   await page.keyboard.press("ArrowRight");
   await expect(pontos.nth(1)).toBeFocused();
+  await expect(page.locator("[data-chart-inspection]")).toContainText("02/12/2026");
+  const plot=page.locator("[data-evolution-plot]");
+  const box=await plot.boundingBox();
+  if(!box)throw Error("Gráfico de evolução indisponível");
+  await plot.click({position:{x:Math.floor(box.width*.99),y:Math.floor(box.height/2)}});
+  await expect(pontos.last()).toBeFocused();
+  await expect(page.locator("[data-chart-inspection]")).toContainText("17/12/2026");
   const diagnostico=page.getByRole("heading",{name:"Diagnóstico avançado"}).locator("../..");
   const expandir=diagnostico.getByRole("button",{name:"Expandir",exact:true});
   if(await expandir.isVisible())await expandir.click();

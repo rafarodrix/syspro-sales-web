@@ -106,7 +106,8 @@ function AppShellContent({
   const abaAtiva = searchParams.get("aba") || "curva-abc";
 
   const [senhaAberta, setSenhaAberta] = useState(false);
-  const [reportFooter, setReportFooter] = useState<HTMLElement | null>(null);
+  const [reportFooterHelp, setReportFooterHelp] = useState<HTMLElement | null>(null);
+  const [reportFooterAnalysis, setReportFooterAnalysis] = useState<HTMLElement | null>(null);
   const { loading: saindo, sair } = useLogout();
   const [collapsed, setCollapsed] = useState(workspaceInicial.workspaceSidebarCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -422,14 +423,17 @@ function AppShellContent({
 
         {/* Área de Visualização do Conteúdo */}
         <main id="conteudo-principal" tabIndex={-1} className="app-shell-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-3 sm:p-5 lg:p-6 pb-4 lg:pb-6 flex flex-col justify-between">
-          <div className="w-full min-w-0 max-w-full flex-1 shrink-0">
-            <ReportFooterContext.Provider value={reportFooter}>{children}</ReportFooterContext.Provider>
+          <div className={`w-full min-w-0 max-w-full flex-1 shrink-0 ${pathname === "/relatorios" ? "flex flex-col" : ""}`}>
+            <ReportFooterContext.Provider value={{help:reportFooterHelp,analysis:reportFooterAnalysis}}>{children}</ReportFooterContext.Provider>
           </div>
 
           {/* Rodapé discreto de contexto */}
           <footer className="mt-8 shrink-0 border-t border-linha pt-3 text-xs text-muted-foreground">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div ref={setReportFooter} id="report-footer-help" className="no-print flex min-w-0 flex-wrap items-center gap-2 empty:hidden" />
+              <div className="no-print flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <div ref={setReportFooterHelp} id="report-footer-help" className="flex min-w-0 items-center empty:hidden" />
+                <div ref={setReportFooterAnalysis} id="report-footer-analysis" className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden" />
+              </div>
               <span className="ml-auto text-[length:var(--texto-xs)]">Trilink Software{process.env.NEXT_PUBLIC_REPORTS_BUILD_ID && process.env.NEXT_PUBLIC_REPORTS_BUILD_ID !== "development" ? ` · Build ${process.env.NEXT_PUBLIC_REPORTS_BUILD_ID.slice(0, 8)}` : ""}</span>
             </div>
           </footer>

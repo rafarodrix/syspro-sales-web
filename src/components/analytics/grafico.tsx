@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -16,54 +14,9 @@ import {
   YAxis,
 } from "recharts";
 
-import { formatarValorGrafico, tooltipStyle } from "@/lib/chart-format";
+import { classeTomGrafico, type TomGrafico, formatarValorGrafico, tooltipStyle } from "@/lib/chart-format";
+import { rotuloEixo } from "@/lib/chart-scale";
 import { ChartDataTable } from "./chart-data-table";
-
-export type TomGrafico = "neutro" | "positivo" | "negativo";
-
-/** A cor vem do texto do contêiner (`currentColor`), então segue o tema claro/escuro. */
-function classeTom(tom: TomGrafico): string {
-  if (tom === "positivo") return "text-positivo";
-  if (tom === "negativo") return "text-negativo";
-  return "text-muted-foreground";
-}
-
-/**
- * Tendência compacta para faixa de indicadores: sem eixos, sem grade, sem
- * legenda. Só a forma importa — o valor exato está escrito ao lado.
- */
-export function Sparkline({
-  dados,
-  tom = "neutro",
-  altura = 28,
-}: {
-  dados: number[];
-  tom?: TomGrafico;
-  altura?: number;
-}) {
-  if (dados.length < 2) return null;
-  const serie = dados.map((valor, indice) => ({ indice, valor }));
-
-  return (
-    <div className={`h-7 w-16 shrink-0 ${classeTom(tom)}`} style={{ height: altura }} aria-hidden>
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={serie} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
-          <Area
-            type="linear"
-            dataKey="valor"
-            connectNulls={false}
-            stroke="currentColor"
-            strokeWidth={1.5}
-            fill="currentColor"
-            fillOpacity={0.1}
-            isAnimationActive={false}
-            dot={false}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
 
 export interface PontoGrafico {
   rotulo: string;
@@ -94,7 +47,7 @@ export function GraficoLinha({
     formatarValorGrafico(valor, formato);
 
   return (
-    <div className="min-w-0 space-y-2"><div className={`w-full min-w-0 h-[var(--grafico-mobile)] sm:h-[var(--grafico-desktop)] ${classeTom(tom)}`} style={{ "--grafico-mobile": `${Math.min(altura,192)}px`, "--grafico-desktop": `${altura}px` } as React.CSSProperties}>
+    <div className="min-w-0 space-y-2"><div className={`w-full min-w-0 h-[var(--grafico-mobile)] sm:h-[var(--grafico-desktop)] ${classeTomGrafico(tom)}`} style={{ "--grafico-mobile": `${Math.min(altura,192)}px`, "--grafico-desktop": `${altura}px` } as React.CSSProperties}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={dados}
@@ -120,7 +73,7 @@ export function GraficoLinha({
             axisLine={false}
             width={64}
             tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-            tickFormatter={(valor: number) => formatar(valor)}
+            tickFormatter={rotuloEixo}
           />
           <Tooltip
             cursor={{ stroke: "var(--linha)" }}
@@ -140,7 +93,7 @@ export function GraficoLinha({
         </LineChart>
       </ResponsiveContainer>
     </div>
-    <ChartDataTable titulo={rotulo} colunas={["Categoria", rotulo]} linhas={dados.map((p,i)=>({id:String(i),cells:[onPontoSelecionado ? <button type="button" className="min-h-11 text-primary underline" onClick={()=>onPontoSelecionado(p)}>{p.rotulo}</button>:p.rotulo,formatar(p.valor)]}))}/></div>
+    <ChartDataTable titulo={rotulo} colunas={["Categoria", rotulo]} totalLinhas={dados.length} obterLinha={i=>{const p=dados[i];return {id:String(i),cells:[onPontoSelecionado ? <button type="button" className="min-h-11 text-primary underline" onClick={()=>onPontoSelecionado(p)}>{p.rotulo}</button>:p.rotulo,formatar(p.valor)]};}}/></div>
   );
 }
 
@@ -176,7 +129,7 @@ export function GraficoBarras({
             tickLine={false}
             axisLine={false}
             tick={{ fontSize: 10.5, fill: "var(--muted-foreground)" }}
-            tickFormatter={(valor: number) => formatar(valor)}
+            tickFormatter={rotuloEixo}
           />
           <YAxis
             type="category"
@@ -211,12 +164,12 @@ export function GraficoBarras({
               position="right"
               className="num"
               style={{ fontSize: 10.5, fill: "var(--muted-foreground)" }}
-              formatter={(valor) => formatarValorGrafico(valor, formato)}
+              formatter={(valor) => typeof valor === "number" ? rotuloEixo(valor) : "—"}
             />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>
-    <ChartDataTable titulo={rotulo} colunas={["Categoria", rotulo]} linhas={dados.map((p,i)=>({id:String(i),cells:[onBarraSelecionada ? <button type="button" className="min-h-11 text-primary underline" onClick={()=>onBarraSelecionada(i)}>{p.rotulo}</button>:p.rotulo,formatar(p.valor)]}))}/></div>
+    <ChartDataTable titulo={rotulo} colunas={["Categoria", rotulo]} totalLinhas={dados.length} obterLinha={i=>{const p=dados[i];return {id:String(i),cells:[onBarraSelecionada ? <button type="button" className="min-h-11 text-primary underline" onClick={()=>onBarraSelecionada(i)}>{p.rotulo}</button>:p.rotulo,formatar(p.valor)]};}}/></div>
   );
 }

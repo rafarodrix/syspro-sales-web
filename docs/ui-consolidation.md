@@ -71,3 +71,24 @@ Base: Reports `a00c081` com revisão Core fixada em `c885e2b` (igual à main do 
 | COREUX09 | Revisar cache/invalidação, PWA, permissões e gates consolidados com evidências | Pendente |
 
 Inventário de consumidores: Vendas, Oportunidades, Fornecedores, Curva ABC, ABC/XYZ, Participantes, RFM e Configuração de servidores. Modais também substituem o drawer de consulta de produto em Margens, rastreabilidade e diagnóstico de conexão. Gavetas de filtros, navegação e edição permanecem; expansão inline simples é permitida. Sem novas dependências ou mudanças de fórmulas de custos. Execução dos testes ainda pendente.
+
+
+## COREUX — continuação: rodapé e ações complementares
+
+- COREUX06/10/12: ergonomia dos seletores de visão, paginação e ações de rodapé; posicionamento adaptativo sem overlay, sem linhas esticadas. Matriz completa de temas, contraste e PWA ainda pendente.
+- COREUX07/11: contagem mantém o intervalo do motor existente; nenhum seletor se todas as opções são equivalentes. Ao filtrar, guardar o tamanho anteriormente escolhido; ao ampliar resultados, restaurar os controles. Totais monetários permanecem adjacentes aos dados. Opt-in `preencherAltura` aplicado às tabelas principais da Curva ABC; outras visões exigem inventário estrutural para não deslocar tabelas secundárias.
+- COREUX08: eliminar estrela redundante no cabeçalho; manter favoritos já gravados e comando de navegação. Preferências de tabela no servidor não equivalem a salvar a dimensão (Itens/Fornecedores/ABC-XYZ), detalhamento ou filtros da rotina; não declarar essas preferências de visão homologadas.
+- COREUX10/11: `ReportFooterContext` é o ponto único das ações Ajuda e definições + Análise complementar. Nenhuma fórmula, exportador, API ou persistência alterada.
+- COREUX09/13/14: segurança/cache, desempenho real e reconciliação com ERP continuam pendentes, tal como paridade completa de PDF/XLSX e testes de isolamento do COREUX07/08.
+- Evidências preparadas: regressão unitária de limites e E2E de ABC/Compras em Chromium e WebKit, incluindo disposição, foco, recuperação dos controles, toque e reflow. Ainda não executadas.
+
+
+## COREUX — revisão dos gráficos do Dashboard
+
+COREUX06/11/12/13: evolução diária com escala e datas coerentes, seleção acessível, composição de pagamentos válida, sparklines leves, tabelas de dados sob demanda e cálculo de detalhes apenas na rotina que os utiliza. Vista avançada prioriza rentabilidade, sem gráfico concorrente de receita. COREUX08: métrica de rentabilidade persistida com fallback compatível. COREUX07/14: ajustes dos detalhes de pagamentos e cobertura de custo não substituem homologação PDF/XLSX nem conciliação ERP. Regressões preparadas, execução consolidada pendente. Sem novas dependências.
+
+### COREUX08/10/11: organização transversal dos relatórios
+
+- Preferência explícita de dimensão e detalhamento em ABC, Fornecedores, Clientes, Vendedores, Departamentos, Geográfico, Financeiro e Margens, além do agrupamento de Sazonalidade, por conta/relatório/campo, usando o mecanismo local existente. Valores inválidos retornam ao padrão, sem apagar preferências de colunas/favoritos. Navegação de drill-down é temporária; filtros explícitos de entrada têm precedência sobre a visão salva, sem substituí-la. Storage bloqueado mantém funcionamento na sessão. Sincronização entre dispositivos e homologação de isolamento continuam pendentes.
+- Aplicar o rodapé de paginação adaptativo às tabelas das visões principais de relatórios, inclusive comparativos, composição, detalhes principais, ABC/XYZ e Participantes. Tabelas secundárias em detalhes e outros contextos conservam seu próprio fluxo; agregados ficam junto aos dados. Remover seletor de métrica de Sazonalidade que não alimentava gráfico nem tabela. Verificar geometria de cada visão na validação final.
+- Sem alteração de fórmulas ou APIs. Regressões preparadas para restauração de dimensão/detalhamento e validação de IDs. Testes não executados.

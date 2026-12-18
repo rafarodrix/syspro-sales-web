@@ -1,3 +1,4 @@
+import { useReportViewPreference } from "./use-report-view-preference";
 import { ComparativoToggle } from "./comparativo-toggle";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 import { analiseClientes as calcularBaseComparativa } from "@/lib/vendas";
@@ -75,9 +76,7 @@ export function AbaClientes({
 }: AbaClientesProps) {
   const [comparativo, setComparativo] = useState(false);
   const pares = useMemo(()=>comparativo ? filtrarParesComparativos(calcularBaseComparativa(vendas).itens,clientesAnteriores,i=>i.chave??i.nome,i=>(classe==="todas"||i.classe===classe)&&correspondePesquisaComparativa(busca,i.nome,i.cidade,i.uf,i.empresaNome)) : {atual:[],anterior:[]},[comparativo,vendas,clientesAnteriores,busca,classe]);
-  const [visao, setVisao] = useState<"sintetico" | "analitico" | "frequencia" | "rfm" | "mix">(
-    "sintetico",
-  );
+  const [visao,setVisao,escolherVisao] = useReportViewPreference("dimensao",["sintetico","analitico","frequencia","rfm","mix"] as const,"sintetico");
   const [origem, setOrigem] = useState<"sintetico" | "frequencia">("sintetico");
   const [mesDetalhe, setMesDetalhe] = useState("");
   const [janelaDetalhe, setJanelaDetalhe] = useState<"atual" | "anterior">(
@@ -132,7 +131,7 @@ export function AbaClientes({
       ]}
       onViewChange={nova => {
         setComparativo(false);
-        setVisao(nova === "clientes" ? "sintetico" : nova);
+        escolherVisao(nova === "clientes" ? "sintetico" : nova);
       }}
     />
   );
@@ -152,7 +151,7 @@ export function AbaClientes({
           setMesDetalhe("");
           setJanelaDetalhe("atual");
         }
-        setVisao(nova);
+        escolherVisao(nova);
       }}
     />
   ) : null;
@@ -268,7 +267,7 @@ export function AbaClientes({
 
   return (
     <ReportVisaoProvider>
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       {barraVisao}
       {<DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar cliente..." temFiltrosAtivos={Boolean(busca.trim()) || classe !== "todas"} onLimpar={() => { onBuscaChange(""); onClasseChange("todas"); }}>
         {visao !== "rfm" && <FiltroRelatorio rotulo="Classe ABC" valor={classe} onChange={valor => onClasseChange(valor as "todas" | "A" | "B" | "C")} opcoes={["todas", "A", "B", "C"].map(valor => ({valor, rotulo: valor === "todas" ? "Todas as classes" : `Classe ${valor}`}))} />}
@@ -285,10 +284,10 @@ export function AbaClientes({
           comparacaoDisponivel={comparacaoDisponivel}
           rotuloPeriodoAnterior={periodoAnterior}
           metricas={["pedidos","ticket","lucro","margem"]}
-        /> : visao === "sintetico" ? (<div>
-        <div className="flex flex-col gap-3">
+        /> : visao === "sintetico" ? (<div className="flex min-w-0 flex-col gap-3 lg:flex-1">
+        <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
           {/* Ranking de clientes no padrão único de relatórios */}
-          <ReportTable
+          <ReportTable preencherAltura
             exportExtras={exportExtras}
             data={clientesFiltrados}
             ordenacaoInicial={{id:"faturamento",descending:true}}
@@ -448,7 +447,7 @@ export function AbaClientes({
           />
         </div>
       </div>
-      ) : visao === "frequencia" ? (<div>
+      ) : visao === "frequencia" ? (<div className="flex min-w-0 flex-col gap-3 lg:flex-1">
         <VisaoFrequenciaClientes
           relatorio={frequencia}
           busca={busca}
@@ -458,7 +457,7 @@ export function AbaClientes({
           onAbrirNotas={abrirAnaliticoDoCliente}
         />
       </div>
-      ) : visao === "rfm" ? (<VisaoRfm vendas={vendas} periodo={contexto.periodo} busca={busca}/>) : visao === "analitico" ? (<div>
+      ) : visao === "rfm" ? (<VisaoRfm vendas={vendas} periodo={contexto.periodo} busca={busca}/>) : visao === "analitico" ? (<div className="flex min-w-0 flex-col gap-3 lg:flex-1">
         <DetalhamentoClientes
           notas={notasFiltradas}
           anteriores={notasAnterioresFiltradas}

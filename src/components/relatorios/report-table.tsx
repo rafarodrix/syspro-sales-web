@@ -82,6 +82,7 @@ export function ReportTable<T extends RowData>({
   legacyPreferenceId,
   stickyFirst = false,
   pagination = true,
+  preencherAltura = false,
   showExport = true,
   controlesTabela = false,
   hiddenColumnIds = COLUNAS_VAZIAS,
@@ -111,6 +112,8 @@ export function ReportTable<T extends RowData>({
   legacyPreferenceId?: string;
   stickyFirst?: boolean;
   pagination?: boolean;
+  /** Apenas tabela principal em layout flexível: ancora a paginação no fim no desktop, sem esticar linhas. */
+  preencherAltura?: boolean;
   showExport?: boolean;
   controlesTabela?: boolean;
   /** Colunas secundárias inicialmente ocultas; preferências explícitas prevalecem. */
@@ -292,7 +295,7 @@ export function ReportTable<T extends RowData>({
     );
   }
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className={cn("flex min-w-0 flex-col gap-2", preencherAltura && "lg:flex-1")}>
       {caption && !barra && <h3 className="min-w-0 break-words text-sm font-semibold text-foreground">{caption}</h3>}
       {temBarra && (() => { const conteudo = (
         <ReportToolbar acoes={acoes} compactarAcoes>
@@ -585,6 +588,7 @@ export function ReportTable<T extends RowData>({
           disabled={chaveCarregada !== identidadePreferencia}
           onItensPorPaginaChange={setSize}
           labelItens={label}
+          className={preencherAltura ? "lg:mt-auto lg:border-t lg:border-linha" : undefined}
         />
       ) : null}
     </div>

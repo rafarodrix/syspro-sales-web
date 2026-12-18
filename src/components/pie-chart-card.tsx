@@ -6,6 +6,8 @@ import { ChartDataTable } from "@/components/analytics/chart-data-table";
 import { linkDetalheItensVendas } from "@/lib/drilldown-vendas";
 import { linkDetalheVendas, type PeriodoAnalitico } from "@/lib/analytics-contract";
 import type { ItemRankeado } from "@/lib/vendas";
+import { distribuicaoGrafico } from "@/lib/distribuicao-grafico";
+import { formatarValorGrafico } from "@/lib/chart-format";
 import { formatarMoeda, formatarPercentual } from "@/lib/formatters";
 import {
   Card,
@@ -36,49 +38,18 @@ export function PieChartCard({
   drilldownParam = "formaPagamento",
   detalharItens=false,
 }: PieChartCardProps) {
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-
-  const totalFaturamento = useMemo(
-    () => itens.reduce((acc, item) => acc + item.total, 0),
-    [itens],
-  );
-
-  // Top 5 + Outros
-  const fatias = useMemo(() => {
-    if (!itens.length || totalFaturamento <= 0 || itens.some(item => item.total < 0)) {
-      return [];
-    }
-
-    const principais = itens.slice(0, 5);
-    const outrosTotal = itens.slice(5).reduce((acc, item) => acc + item.total, 0);
-
-    const dados = [...principais];
-    if (outrosTotal > 0) {
-      dados.push({
-        nome: "Outros",
-        total: outrosTotal,
-        percentual: (outrosTotal / totalFaturamento) * 100,
-      });
-    }
-
-    let anguloAcumulado = 0; // Começar no topo (12 horas)
-    const fatiasCalc = dados.map((item, index) => {
-      const anguloFatia = (item.total / totalFaturamento) * 360;
-      const startAngle = anguloAcumulado;
-      const endAngle = anguloAcumulado + anguloFatia;
-      anguloAcumulado += anguloFatia;
-
-      return {
-        ...item,
-        startAngle,
-        endAngle,
-        cor: CORES_PALETA[index % CORES_PALETA.length],
-      };
+  const [hoveredIndex,setHoveredIndex] = useState<number|null>(null);
+  const distribuicao=useMemo(()=>distribuicaoGrafico(itens),[itens]);
+  const totalFaturamento=distribuicao.total;
+  const fatias=useMemo(()=>{
+    let inicio=0;
+    return distribuicao.fatias.map((item,index)=>{
+      const startAngle=inicio,endAngle=inicio+item.percentual*3.6;
+      inicio=endAngle;
+      return {...item,startAngle,endAngle,cor:CORES_PALETA[index%CORES_PALETA.length]};
     });
-
-    return fatiasCalc;
-  }, [itens, totalFaturamento]);
-
+  },[distribuicao]);
+  const exibirRosca=fatias.length>2;
   // Função auxiliar para converter polar em cartesiano
   function polarToCartesian(
     centerX: number,
@@ -144,18 +115,15 @@ export function PieChartCard({
       <CardContent>
         {fatias.length === 0 ? (
           itens.length ? (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">Os valores não formam uma distribuição percentual válida. Confira os valores individuais.</p>
-              <dl className="divide-y divide-linha">{itens.map(item => (
-                <div key={item.nome} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><dt className="min-w-0 break-words">{item.nome}</dt><dd className="num font-medium">{formatarMoeda(item.total)}</dd></div>
-              ))}</dl>
-              <div className="flex flex-wrap justify-between gap-2 border-t border-linha pt-3 text-sm font-medium"><span>Total declarado</span><span className="num">{formatarMoeda(totalFaturamento)}</span></div>
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">Não há uma composição percentual válida. Valores líquidos e participações com denominador disponível permanecem no detalhe.</p>
+              <div className="flex flex-wrap justify-between gap-2 text-sm font-medium"><span>Total líquido declarado</span><span className="num">{formatarValorGrafico(totalFaturamento,"moeda")}</span></div>
             </div>
-          ) : <div className="py-8 text-center text-xs text-muted-foreground">Nenhum pagamento declarado no período.</div>
+          ) : <div className="py-8 text-center text-xs text-muted-foreground">Nenhum valor declarado no período.</div>
         ) : (
-          <div className="grid min-w-0 grid-cols-1 gap-2 sm:gap-4 sm:grid-cols-12 sm:items-center">
+          <div className={exibirRosca?"grid min-w-0 grid-cols-1 gap-2 sm:gap-4 sm:grid-cols-12 sm:items-center":"min-w-0 space-y-2"}>
             {/* Gráfico Donut Interativo (Bklit Style) */}
-            <div className="relative flex items-center justify-center sm:col-span-6">
+            {exibirRosca ? <div className="relative flex items-center justify-center sm:col-span-6">
               <svg
                 viewBox="0 0 200 200"
                 className="size-32 max-w-full sm:size-44 overflow-visible select-none" aria-hidden="true"
@@ -175,7 +143,7 @@ export function PieChartCard({
 
                   return (
                     <path
-                      key={`${fatia.nome}-${index}`}
+                      key={fatia.id}
                       d={path}
                       fill={fatia.cor}
                       className="motion-safe:transition-all motion-safe:duration-300"
@@ -195,7 +163,7 @@ export function PieChartCard({
                 <span className="num text-xs sm:text-sm font-semibold text-foreground truncate max-w-[120px]">
                   {activeItem
                     ? formatarMoeda(activeItem.total)
-                    : formatarMoeda(totalFaturamento)}
+                    : formatarValorGrafico(totalFaturamento,"moeda")}
                 </span>
                 <span className="num text-xs font-medium text-muted-foreground">
                   {activeItem
@@ -203,14 +171,14 @@ export function PieChartCard({
                     : "100%"}
                 </span>
               </div>
-            </div>
+            </div> : <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs"><span className="text-muted-foreground">Total declarado</span><strong className="num text-foreground">{formatarValorGrafico(totalFaturamento,"moeda")}</strong></div>}
 
             {/* Legenda Lateral Interativa com Links */}
-            <div className="flex min-w-0 flex-col gap-1 sm:col-span-6">
+            <div className={exibirRosca?"flex min-w-0 flex-col gap-1 sm:col-span-6":"flex min-w-0 flex-col gap-1"}>
               {fatias.map((item, index) => {
                 const isHovered = hoveredIndex === index;
                 const href =
-                  item.nome !== "Outros" && empresaId
+                  !item.agrupada && empresaId
                     ? (detalharItens?linkDetalheItensVendas(empresaId,periodo,drilldownParam,item.nome):linkDetalheVendas(empresaId, periodo, drilldownParam, item.nome))
                     : undefined;
 
@@ -245,21 +213,22 @@ export function PieChartCard({
                         {formatarPercentual(item.percentual, 1)}
                       </span>
                     </div>
+                    {!exibirRosca&&<div aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{width:`${item.percentual}%`,backgroundColor:item.cor}}/></div>}
                   </div>
                 );
 
                 return href ? (
-                  <Link prefetch={false} key={item.nome} href={href} className="rounded-md focus-visible:outline-2 focus-visible:outline-primary" onFocus={() => setHoveredIndex(index)} onBlur={() => setHoveredIndex(null)}>
+                  <Link prefetch={false} key={item.id} href={href} className="rounded-md focus-visible:outline-2 focus-visible:outline-primary" onFocus={() => setHoveredIndex(index)} onBlur={() => setHoveredIndex(null)}>
                     {content}
                   </Link>
                 ) : (
-                  <div key={item.nome}>{content}</div>
+                  <div key={item.id}>{content}</div>
                 );
               })}
             </div>
           </div>
         )}
-        {itens.length > 0 && <ChartDataTable titulo={titulo} colunas={["Categoria","Valor (R$)","Participação"]} totalLinhas={itens.length} obterLinha={i=>{const item=itens[i];const href=empresaId&&drilldownParam?(detalharItens?linkDetalheItensVendas(empresaId,periodo,drilldownParam,item.nome):linkDetalheVendas(empresaId,periodo,drilldownParam,item.nome)):undefined;return {id:String(i),cells:[href?<Link href={href} prefetch={false} className="inline-flex min-h-11 items-center text-primary underline">{item.nome}</Link>:item.nome,formatarMoeda(item.total),formatarPercentual(item.percentual,1)]};}}/>}
+        {itens.length > 0 && <ChartDataTable key={distribuicao.valida?"composicao":"liquida"} inicialmenteAberta={!distribuicao.valida} titulo={titulo} colunas={["Categoria","Valor (R$)","Participação no total líquido"]} totalLinhas={itens.length} obterLinha={i=>{const item=itens[i];const href=empresaId&&drilldownParam?(detalharItens?linkDetalheItensVendas(empresaId,periodo,drilldownParam,item.nome):linkDetalheVendas(empresaId,periodo,drilldownParam,item.nome)):undefined;return {id:String(i),cells:[href?<Link href={href} prefetch={false} className="inline-flex min-h-11 items-center text-primary underline">{item.nome}</Link>:item.nome,formatarValorGrafico(item.total,"moeda"),distribuicao.percentual(item.total)===null?"Indisponível":formatarPercentual(distribuicao.percentual(item.total),1)]};}}/>}
       </CardContent>
     </Card>
   );

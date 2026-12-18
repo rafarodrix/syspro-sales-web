@@ -94,7 +94,7 @@ export function VisaoFrequenciaClientes({
   const observacoes = `Frequência em ${relatorio.unidade}; meses sem compra incluídos. Média da carteira: ${formatarNumero(relatorio.media, 2)}; mediana: ${formatarNumero(relatorio.mediana, 2)}. Referência: ${relatorio.ativos} clientes identificados com data de compra válida, antes dos filtros. ${relatorio.comparar ? `Anterior: ${periodoAnterior}. Variação de frequência normalizada por 30 dias.` : "Comparativo indisponível."} Última compra observada nas janelas consultadas; dias sem compra até o final do período atual. Agrupamento estimado por empresa, nome e localização, sujeito a homônimos. Consumidor genérico excluído. — indica dado indisponível ou base anterior zero.`;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
       <ReportMetricStrip
         items={[
           {
@@ -203,7 +203,7 @@ export function VisaoFrequenciaClientes({
           {relatorio.registrosSemData} registros sem data válida; frequência parcial.
         </p>
       ) : null}
-      <ReportTable
+      <ReportTable preencherAltura
         data={itens}
         rowKey={(item) => item.chave ?? item.nome}
         label="clientes"

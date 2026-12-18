@@ -309,7 +309,7 @@ export function GlossarioRelatorio({
     <Dialog>
       <div className="no-print flex min-w-0 items-center">
         <DialogTrigger asChild>
-          <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8">
+          <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:min-h-8 any-pointer-coarse:min-h-11">
             <HelpCircle className="size-4 shrink-0" aria-hidden="true" />
             Ajuda e definições<span className="sr-only"> · {relatorioLabel}</span>
           </button>

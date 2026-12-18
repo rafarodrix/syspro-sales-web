@@ -1,5 +1,7 @@
 "use client";
 import { createContext, useContext } from "react";
 
-export const ReportFooterContext = createContext<HTMLElement | null>(null);
-export const useReportFooter = () => useContext(ReportFooterContext);
+type ReportFooterSlots = { help: HTMLElement | null; analysis: HTMLElement | null };
+
+export const ReportFooterContext = createContext<ReportFooterSlots | null>(null);
+export const useReportFooter = (slot: keyof ReportFooterSlots = "help") => useContext(ReportFooterContext)?.[slot] ?? null;

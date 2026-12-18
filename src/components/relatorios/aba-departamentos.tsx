@@ -1,3 +1,4 @@
+import { useReportViewPreference } from "./use-report-view-preference";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 import { ComparativoToggle } from "./comparativo-toggle";
 import { VisaoParticipantes } from "./visao-participantes";
@@ -54,7 +55,7 @@ export function AbaDepartamentos({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao, setVisao] = useState<"departamentos" | "sintetico" | "analitico" | "marcas">("sintetico");
+  const [visao,setVisao,escolherVisao] = useReportViewPreference("dimensao",["departamentos","sintetico","analitico","marcas"] as const,"sintetico");
   const [comparativo, setComparativo] = useState(false);
   const [selecionado, setSelecionado] = useState<{tipo:"departamento"|"marca";nome:string} | null>(null);
   const [itemSelecionado,setItemSelecionado] = useState<string|null>(null);
@@ -101,7 +102,7 @@ export function AbaDepartamentos({
         setSelecionado(null);
         setItemSelecionado(null);
         setComparativo(false);
-        setVisao(nova === "produtos" ? "sintetico" : nova);
+        escolherVisao(nova === "produtos" ? "sintetico" : nova);
       }}
     />
   );
@@ -118,7 +119,7 @@ export function AbaDepartamentos({
           if (nova === visao) return;
           setComparativo(false);
           setItemSelecionado(null);
-          setVisao(nova);
+          escolherVisao(nova);
         }}
       />}
       {comparavel && <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>}
@@ -129,7 +130,7 @@ export function AbaDepartamentos({
 
   return (
     <ReportVisaoProvider>
-    <div className="space-y-4">
+    <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       {barraVisao}
       {visao === "sintetico" ? <MetricsStrip itens={[{rotulo:"Produtos distintos",valor:formatarNumero(itensConsolidados.length,0),definicao:"Registros consolidados por identidade de produto e unidade, no escopo selecionado, antes da pesquisa."}]}/> : gruposAtivos.length > 0 ? <MetricsStrip itens={[{rotulo:visao === "marcas" ? "Marcas" : "Departamentos",valor:formatarNumero(gruposAtivos.length,0),definicao:"Grupos com registros no período, antes da pesquisa."},{rotulo:"Maior participação",valor:[...gruposAtivos].sort((a,b)=>b.faturamento-a.faturamento)[0].nome,detalhe:formatarPercentual(Math.max(...gruposAtivos.map(g=>g.percentual)),1)}]}/> : null}
       {visao !== "analitico" && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder={visao==="marcas"?"Marca":visao==="departamentos"?"Departamento":"Produto, código ou empresa"} temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
@@ -137,7 +138,7 @@ export function AbaDepartamentos({
       </DataFilterBar>}
 
       {visao === "analitico" && <>{itemSelecionado && <Button size="sm" variant="secondary" onClick={()=>setItemSelecionado(null)}>Produto selecionado ×</Button>}<VisaoParticipantes key={itemSelecionado??"todos"} detalhamentoDireto={Boolean(itemSelecionado)} vendas={vendasAnaliticas} empresaId={empresaId} contexto={contexto} busca={busca} onBuscaChange={onBuscaChange}/></>}
-      {visao === "marcas" && !comparar && <ReportTable caption="Marcas" preferenceId="departamentos-marcas" legacyPreferenceId="Marcas" data={marcas} rowKey={m=>m.nome} columns={[
+      {visao === "marcas" && !comparar && <ReportTable preencherAltura caption="Marcas" preferenceId="departamentos-marcas" legacyPreferenceId="Marcas" data={marcas} rowKey={m=>m.nome} columns={[
         {id:"marca",header:"Marca",kind:"name",value:m=>m.nome,cell:m=><button type="button" className="hover:underline" onClick={()=>abrir(m.nome,"marca")}>{m.nome}</button>},
         {id:"produtos",header:"Produtos",kind:"number",value:m=>m.quantidadeProdutosDistintos,cell:m=>formatarNumero(m.quantidadeProdutosDistintos,0)},
         {id:"pedidos",header:"Pedidos / NF",kind:"number",value:m=>m.pedidos,cell:m=>formatarNumero(m.pedidos,0)},
@@ -159,7 +160,7 @@ export function AbaDepartamentos({
 
       {!comparar && visao === "sintetico" ? (
         <>
-          <ReportTable
+          <ReportTable preencherAltura
             caption="Produtos vendidos — Sintético" preferenceId="departamentos-produtos" legacyPreferenceId="Produtos vendidos — Sintético"
             data={itensVisiveis}
             rowKey={(item) => item.chave}
@@ -216,7 +217,7 @@ export function AbaDepartamentos({
           />
         </>
       ) : !comparar && visao === "departamentos" ? (
-        <ReportTable
+        <ReportTable preencherAltura
           caption="Departamentos" preferenceId="departamentos-resumo" legacyPreferenceId="Departamentos"
               hiddenColumnIds={["quantidadeProdutosDistintos","taxaDesconto","coberturaCusto"]}
           data={deptosFiltrados}

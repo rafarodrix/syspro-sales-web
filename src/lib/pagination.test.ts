@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calcularPaginacao, OPCOES_PAGINACAO, paginarRegistros, tamanhoPaginaValido } from "./pagination";
+import { calcularPaginacao, seletorPaginaNecessario, OPCOES_PAGINACAO, paginarRegistros, tamanhoPaginaValido } from "./pagination";
 
 describe("paginação compartilhada", () => {
   const dados = Array.from({ length: 123 }, (_, i) => i + 1);
@@ -30,5 +30,18 @@ describe("limites do motor compartilhado", () => {
   });
   it("preserva tamanhos positivos personalizados", () => {
     expect(paginarRegistros([1, 2, 3, 4], 2, 3)).toMatchObject({ pagina: 2, tamanho: 3, inicio: 3, fim: 4, registros: [4] });
+  });
+});
+
+
+describe("controles de paginação", () => {
+  it("não oferece tamanhos que jamais mudariam o recorte", () => {
+    expect(seletorPaginaNecessario(0, [5, 15, 25])).toBe(false);
+    expect(seletorPaginaNecessario(3, [5, 15, 25])).toBe(false);
+    expect(seletorPaginaNecessario(5, [5, 15, 25])).toBe(false);
+    expect(seletorPaginaNecessario(6, [5, 15, 25])).toBe(true);
+    expect(seletorPaginaNecessario(26, [5, 15, 25])).toBe(true);
+    expect(seletorPaginaNecessario(3, [1, 5, 25])).toBe(true);
+    expect(seletorPaginaNecessario(3, [0, -1, NaN, 5])).toBe(false);
   });
 });

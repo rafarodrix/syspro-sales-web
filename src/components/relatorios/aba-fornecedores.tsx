@@ -1,5 +1,7 @@
 "use client";
 
+import { useReportViewPreference } from "./use-report-view-preference";
+
 import { prepararPesquisa } from "@/lib/global-search";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 
@@ -67,7 +69,7 @@ export function AbaFornecedores({
   rotuloPeriodoAnterior?: string;
 }) {
   const [comparativo, setComparativo] = useState(false);
-  const [visao, setVisao] = useState<VisaoFornecedor>("carteira");
+  const [visao,,setVisao] = useReportViewPreference<VisaoFornecedor>("dimensao",["carteira","itens","mix"],"carteira");
   const [busca, setBusca] = useState("");
 
   const { linhas, resumo } = useMemo(() => analisarFornecedores(vendas), [vendas]);
@@ -156,7 +158,7 @@ export function AbaFornecedores({
 
   return (
     <ReportVisaoProvider>
-      <div className="space-y-4">
+      <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
         <ReportBarraVisao controlesDireita={visao === "carteira" ? <ComparativoToggle ativo={comparativo} onChange={setComparativo}/>:null}>
           <ReportViewSelector
             view={visao}
@@ -174,11 +176,11 @@ export function AbaFornecedores({
           <VisaoComposicaoVendas vendas={vendas} visao="fornecedores" busca={busca} />
         </>}
         {visao === "carteira" ? (
-          <div className="space-y-3">
+          <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
             <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
               {null}
             </DataFilterBar>
-            {comparativo ? <VisaoComparativoDimensao dimensaoId="fornecedor" rotuloDimensao="Fornecedor" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={comparacaoDisponivel && !(vendasAnteriores.length>0 && anterior.resumo.fornecedoresAtivos===0)} rotuloPeriodoAnterior={rotuloPeriodoAnterior} metricas={["pedidos","ticket","lucro","margem"]}/> : <ReportTable
+            {comparativo ? <VisaoComparativoDimensao dimensaoId="fornecedor" rotuloDimensao="Fornecedor" itensAtuais={pares.atual.map(projetar)} itensAnteriores={pares.anterior.map(projetar)} comparacaoDisponivel={comparacaoDisponivel && !(vendasAnteriores.length>0 && anterior.resumo.fornecedoresAtivos===0)} rotuloPeriodoAnterior={rotuloPeriodoAnterior} metricas={["pedidos","ticket","lucro","margem"]}/> : <ReportTable preencherAltura
               label="carteira de fornecedores"
               caption="Carteira completa de fornecedores" preferenceId="fornecedores-carteira" legacyPreferenceId="Carteira completa de fornecedores"
               hiddenColumnIds={["custoAquisicao","vendaBruta","descontos","acrescimos","clientes"]}
@@ -340,11 +342,11 @@ export function AbaFornecedores({
         ) : null}
 
         {visao === "itens" ? (
-          <div className="space-y-3">
+          <div className="flex min-w-0 flex-col gap-3 lg:flex-1">
             <DataFilterBar busca={busca} onBuscaChange={setBusca} placeholder="Filtrar por produto, código ou fornecedor..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => setBusca("")}>
               {null}
             </DataFilterBar>
-            <ReportTable
+            <ReportTable preencherAltura
               label="itens por fornecedor"
               caption="Itens vendidos por fornecedor" preferenceId="fornecedores-itens" legacyPreferenceId="Itens vendidos por fornecedor"
               hiddenColumnIds={["custoAquisicao"]}

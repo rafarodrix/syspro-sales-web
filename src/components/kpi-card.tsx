@@ -6,7 +6,7 @@ import { MetricValue } from "@/components/analytics/metric-value";
 
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 
-import { Sparkline } from "@/components/analytics/grafico";
+import { Sparkline } from "@/components/analytics/sparkline";
 
 export interface KpiCardProps {
   titulo: string;
@@ -21,7 +21,7 @@ export interface KpiCardProps {
   destaque?: boolean;
   /** Discreto por padrão: o ícone acompanha o rótulo, não compete com o número. */
   icone?: React.ElementType;
-  sparklineData?: number[];
+  sparklineData?: readonly (number | null)[];
   rastreabilidade?: RastreabilidadeIndicador;
 }
 

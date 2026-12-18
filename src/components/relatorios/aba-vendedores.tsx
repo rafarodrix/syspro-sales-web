@@ -1,3 +1,4 @@
+import { useReportViewPreference } from "./use-report-view-preference";
 import { ComparativoToggle } from "./comparativo-toggle";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 import { analiseVendedores as calcularBaseComparativa } from "@/lib/vendas";
@@ -57,7 +58,7 @@ export function AbaVendedores({
 }: AbaVendedoresProps) {
   const [comparativo, setComparativo] = useState(false);
   const pares = useMemo(()=>comparativo ? filtrarParesComparativos(calcularBaseComparativa(vendas),vendedoresAnteriores,i=>i.chave??i.nome,i=>correspondePesquisaComparativa(busca,i.nome,i.empresaNome,i.principalProduto)) : {atual:[],anterior:[]},[comparativo,vendas,vendedoresAnteriores,busca]);
-  const [visao, setVisao] = useState<VisaoVendedores>("sintetico");
+  const [visao,setVisao,escolherVisao] = useReportViewPreference<VisaoVendedores>("dimensao",["sintetico","produtos","analitico","mix"],"sintetico");
   const [vendedoresSelecionados, setVendedoresSelecionados] = useState<
     string[]
   >([]);
@@ -82,7 +83,7 @@ export function AbaVendedores({
       ]}
       onViewChange={nova => {
         setComparativo(false);
-        setVisao(nova === "vendedores" ? "sintetico" : nova);
+        escolherVisao(nova === "vendedores" ? "sintetico" : nova);
       }}
     />
   );
@@ -97,7 +98,7 @@ export function AbaVendedores({
       onViewChange={nova => {
         setComparativo(false);
         if (nova === "analitico") setVendedoresSelecionados([]);
-        setVisao(nova);
+        escolherVisao(nova);
       }}
     />
   ) : null;
@@ -110,7 +111,7 @@ export function AbaVendedores({
 
   return (
     <ReportVisaoProvider>
-    <div className="space-y-4">
+    <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       {barraVisao}
       {(visao === "sintetico" || visao === "mix" || visao === "produtos" || visao === "analitico") && <DataFilterBar busca={busca} onBuscaChange={onBuscaChange} placeholder="Pesquisar..." temFiltrosAtivos={Boolean(busca.trim())} onLimpar={() => onBuscaChange("")}>
 
@@ -127,7 +128,7 @@ export function AbaVendedores({
         /> : visao === "sintetico" ? (
         <>
           {/* Tabela de Ranking Sintético */}
-          <ReportTable
+          <ReportTable preencherAltura
             caption="Resumo por vendedor" preferenceId="vendedores-resumo" legacyPreferenceId="Resumo por vendedor"
               hiddenColumnIds={["produtosDistintos","taxaDesconto","lucroBruto","coberturaCusto","principalProduto"]}
             data={vendedoresFiltrados}

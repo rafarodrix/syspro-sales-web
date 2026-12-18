@@ -24,7 +24,7 @@ export function ReportViewSelector<T extends string>({
 }: ReportViewSelectorProps<T>) {
   return (
     <section className="flex w-full min-w-0 max-w-full flex-wrap items-center sm:w-auto">
-      {options.length > 3 && <select aria-label={ariaLabel} value={view} onChange={event => { const option = options.find(item => item.value === event.target.value); if (option && option.value !== view) onViewChange(option.value); }} className="min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-sm lg:hidden">{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>}
+      {options.length > 3 && <select aria-label={ariaLabel} value={view} onChange={event => { const option = options.find(item => item.value === event.target.value); if (option && option.value !== view) onViewChange(option.value); }} className="min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-base lg:hidden">{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>}
       <div
         className={cn("w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted/50 p-0.5 sm:w-auto", options.length > 3 ? "hidden lg:flex" : "flex")}
         role="group"
@@ -39,7 +39,7 @@ export function ReportViewSelector<T extends string>({
               aria-pressed={active}
               variant={active ? "secondary" : "ghost"}
               className={cn(
-                "min-h-11 min-w-11 max-w-full flex-1 whitespace-normal gap-1.5 text-xs lg:min-h-8 sm:flex-none",
+                "min-h-11 min-w-11 max-w-full flex-1 whitespace-normal gap-1.5 text-xs lg:min-h-8 any-pointer-coarse:min-h-11 sm:flex-none",
                 active
                   ? "bg-background font-semibold text-foreground shadow-2xs"
                   : "text-muted-foreground hover:bg-background/60 hover:text-foreground",

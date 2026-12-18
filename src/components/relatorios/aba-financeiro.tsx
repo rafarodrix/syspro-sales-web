@@ -1,6 +1,7 @@
+import { useReportViewPreference } from "./use-report-view-preference";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { ReportTable } from "./report-table";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { CreditCard, FileText } from "lucide-react";
 import { VisaoComposicaoVendas } from "./visao-composicao-vendas";
 import type { VendaProduto } from "@/lib/syspro-api";
@@ -34,7 +35,7 @@ function TabelaFinanceira({
   dimensao: "pagamento" | "documento";
 }) {
   return (
-    <ReportTable
+    <ReportTable preencherAltura
       caption={rotulo}
       preferenceId={`financeiro-${dimensao}`}
       legacyPreferenceId={dimensao === "pagamento" ? "Forma de pagamento" : "Documento fiscal"}
@@ -121,7 +122,7 @@ function TabelaFinanceira({
 }
 
 export function AbaFinanceiro({ relatorioFinanceiro, vendas }: AbaFinanceiroProps) {
-  const [visao, setVisao] = useState<VisaoFinanceira>("pagamento");
+  const [visao,,setVisao] = useReportViewPreference<VisaoFinanceira>("dimensao",["pagamento","documento","mix"],"pagamento");
   const exibePagamentos = visao === "pagamento";
   const itens = useMemo(() => [...(exibePagamentos ? relatorioFinanceiro.formasPagamento : relatorioFinanceiro.modelosDocumento)].sort((a,b) => b.total-a.total), [exibePagamentos, relatorioFinanceiro]);
 
@@ -139,7 +140,7 @@ export function AbaFinanceiro({ relatorioFinanceiro, vendas }: AbaFinanceiroProp
 
   return (
     <ReportVisaoProvider>
-    <div className="space-y-4">
+    <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       <ReportBarraVisao>
         {seletorVisao}
         </ReportBarraVisao>

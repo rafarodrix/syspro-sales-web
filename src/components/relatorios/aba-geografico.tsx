@@ -1,3 +1,4 @@
+import { useReportViewPreference } from "./use-report-view-preference";
 import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/comparativo-dimensao";
 import { analiseGeografica, analiseUFs } from "@/lib/vendas";
 import { ComparativoToggle } from "./comparativo-toggle";
@@ -45,7 +46,7 @@ export function AbaGeografico({
   comparacaoDisponivel?: boolean;
   rotuloPeriodoAnterior?: string;
 }) {
-  const [visao, setVisao] = useState<"uf" | "cidade" | "analitico" | "mix">("uf");
+  const [visao,setVisao,escolherVisao] = useReportViewPreference("dimensao",["uf","cidade","analitico","mix"] as const,"uf");
   const [comparativo, setComparativo] = useState(false);
   const [uf, setUf] = useState<string | null>(null);
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
@@ -77,7 +78,7 @@ export function AbaGeografico({
           setComparativo(false);
           if (proximaVisao === "uf") setUf(null);
           if (proximaVisao === "analitico") setSelecionadas([]);
-          setVisao(proximaVisao);
+          escolherVisao(proximaVisao);
         }}
       />
   );
@@ -88,7 +89,7 @@ export function AbaGeografico({
 
   return (
     <ReportVisaoProvider>
-    <div className="space-y-4">
+    <div className="flex min-w-0 flex-col gap-4 lg:flex-1">
       {barraVisao}
 
       {visao === "mix" && <VisaoComposicaoVendas vendas={vendas} visao="geografico" busca={busca} />}
@@ -115,7 +116,7 @@ export function AbaGeografico({
           onVoltar={() => setVisao("cidade")}
         />
       ) : !comparativo && visao === "uf" ? (
-        <ReportTable
+        <ReportTable preencherAltura
           caption="Resumo por UF" preferenceId="geografico-uf" legacyPreferenceId="Resumo por UF"
               hiddenColumnIds={["frete","lucroBruto"]}
           data={ufsFiltradas}
@@ -224,7 +225,7 @@ export function AbaGeografico({
               {uf} ×
             </Button>
           ) : null}
-          <ReportTable
+          <ReportTable preencherAltura
             caption="Resumo por cidade" preferenceId="geografico-cidade" legacyPreferenceId="Resumo por cidade"
             hiddenColumnIds={["frete","lucroBruto"]}
             data={cidades}
