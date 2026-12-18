@@ -6,7 +6,7 @@ import { filtrarParesComparativos, correspondePesquisaComparativa } from "@/lib/
 import { ComparativoToggle } from "./comparativo-toggle";
 
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FeedbackState } from "@/components/feedback-state";
@@ -46,6 +46,7 @@ export function AbaMargens({
   onBuscaChange,
   situacaoInicial,
   usuarioId,
+  revisaoConsulta = 0,
 }: {
   empresaId: string;
   periodo: Periodo;
@@ -55,6 +56,7 @@ export function AbaMargens({
   situacaoInicial?: string;
   /** Compõe a chave do cache: dado de um usuário nunca é servido para outro. */
   usuarioId?: string;
+  revisaoConsulta?: number;
 }) {
   const reportContext = useReportContext();
   // Uma consulta por empresa + período + usuário. Mudar ordenação, curva ou
@@ -103,6 +105,13 @@ export function AbaMargens({
     return json;
   },[empresaId,inicioAnterior,fimAnterior]);
   const anterior = useConsulta<AnaliseMargens>({chave:chaveConsulta({relatorio:"margens",usuario:usuarioId,empresa:empresaId,inicial:inicioAnterior ?? "",final:fimAnterior ?? ""}),buscar:buscarAnterior,habilitado:Boolean(comparativo && empresaId && inicioAnterior && fimAnterior),usuarioId});
+  const ultimaRevisao = useRef(revisaoConsulta);
+  useEffect(()=>{
+    if(ultimaRevisao.current===revisaoConsulta)return;
+    ultimaRevisao.current=revisaoConsulta;
+    atualizar();
+    if(comparativo)anterior.atualizar();
+  },[revisaoConsulta,atualizar,comparativo,anterior.atualizar]);
   const [visao,,setVisao] = useReportViewPreference<VisaoMargem>("dimensao",["produto","faixa"],"produto");
   const [produtoChave, setProdutoChave] = useState<string | null>(null);
   const produtoSelecionado = dados?.itens.find(item => JSON.stringify([chave,item.empresaId,item.produtoId ?? item.codigo]) === produtoChave);

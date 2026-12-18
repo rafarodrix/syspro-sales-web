@@ -4,6 +4,7 @@ import { Inter } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { carregarAparencia } from "@/lib/appearance-server";
+import { SessionQueryProvider } from "@/components/session-query-provider";
 import { PwaRegistration } from "@/components/pwa-registration";
 import "./globals.css";
 
@@ -31,14 +32,14 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { usuarioId, aparencia } = await carregarAparencia();
+  const { usuarioId, escopoConsultas, aparencia } = await carregarAparencia();
   return (
     <html lang="pt-BR" data-palette={aparencia.paleta} data-base={aparencia.base} data-mode={aparencia.modo} className={aparencia.modo==="dark"?"dark":"light"} suppressHydrationWarning data-scroll-behavior="smooth">
       <head><script dangerouslySetInnerHTML={{__html:"(function(){var r=document.documentElement,m=r.dataset.mode,d=m==='dark'||(m==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);r.classList.toggle('dark',d);r.classList.toggle('light',!d);r.style.colorScheme=d?'dark':'light';})();"}} /></head>
       <body className={`min-h-dvh bg-background font-sans antialiased ${inter.variable}`}>
         <ThemeProvider key={usuarioId ?? "guest"} usuarioId={usuarioId} inicial={aparencia}>
           <PwaRegistration />
-          {children}
+          <SessionQueryProvider escopoInicial={escopoConsultas}>{children}</SessionQueryProvider>
           <Toaster richColors position="top-center" />
         </ThemeProvider>
       </body>

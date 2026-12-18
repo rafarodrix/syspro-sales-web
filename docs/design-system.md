@@ -168,7 +168,7 @@ Antes → depois medido:
 
 **Sem repetição de contexto.** O topo não repete empresa nem quantidade de itens (essas informações estão no seletor de empresa e no rodapé). Título de página vem do `PageHeader`; o `AnalysisQueryCard` foi removido.
 
-**Consulta compartilhada.** `buscarVendasApi` usa o QueryClient autenticado com chaves de `reportQueryKeys` por empresa e período (TTL 5 min, dedupe por chave). Navegar entre Vendas, Relatórios e Fornecedores com o mesmo recorte **não** rebate no Syspro. "Forçar atualização" invalida só aquela chave.
+**Consulta compartilhada.** O QueryClient vive no layout raiz, limitado à sessão e revisão de autorização. Dashboard, Oportunidades, Vendas e Relatórios resolvem o recorte no servidor e consomem a mesma chave de `reportQueryKeys` no cliente (TTL 5 min, dedupe por chave), sem serializar vendas no HTML/RSC. Navegação no mesmo recorte válido reaproveita o cache; a comparação tem identidade própria. Consultar o mesmo recorte força a atualização; mudar o recorte reutiliza uma entrada válida se existir. Margens usa apenas sua consulta específica. A atualização explícita invalida a chave solicitada.
 
 ---
 

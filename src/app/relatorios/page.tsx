@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavApp } from "@/components/nav-app";
 import { RelatoriosView } from "@/components/relatorios-view";
-import { resolveServerPageContext, carregarVendasContexto, type ServerPageContextResult } from "@/lib/server-page-context";
+import { resolveServerPageContext, type ServerPageContextResult } from "@/lib/server-page-context";
 
 export default async function RelatoriosPage({
   searchParams,
@@ -32,7 +32,7 @@ export default async function RelatoriosPage({
   });
 
   return (
-    <NavApp empresaSelecionada={ctx.empresaSelecionada}>
+    <NavApp empresaSelecionada={ctx.empresaSelecionada} periodoNavegacao={ctx.periodo}>
       <Suspense key={JSON.stringify([ctx.empresaSelecionada, ctx.abaParam, ctx.periodo, ctx.periodoAnterior, ctx.modoComparacao])} fallback={<section aria-busy="true" className="space-y-3"><p role="status" className="text-sm text-muted-foreground">Consultando dados da empresa selecionada...</p><Skeleton className="h-24" /><Skeleton className="h-64" /></section>}>
         <RelatoriosData ctx={ctx} params={params} />
       </Suspense>
@@ -40,11 +40,7 @@ export default async function RelatoriosPage({
   );
 }
 
-async function RelatoriosData({ ctx, params }: { ctx: ServerPageContextResult; params: { aba?: string; busca?: string; classe?: string; metrica?: string; margem?: string } }) {
-  if (params.aba !== "margens") {
-    const anterior = ctx.periodoAnterior;
-    ctx = { ...await carregarVendasContexto({ ...ctx, periodoAnterior: undefined }), periodoAnterior: anterior, comparacaoDisponivel: false };
-  }
+function RelatoriosData({ ctx, params }: { ctx: ServerPageContextResult; params: { aba?: string; busca?: string; classe?: string; metrica?: string; margem?: string } }) {
   return (
       <RelatoriosView
         key={`${ctx.empresaSelecionada ?? "sem-empresa"}-${ctx.abaParam ?? "default"}`}
@@ -58,14 +54,11 @@ async function RelatoriosData({ ctx, params }: { ctx: ServerPageContextResult; p
         empresaInicial={ctx.empresaSelecionada}
         abaInicial={ctx.abaParam}
         initialPeriod={ctx.periodo}
-        initialVendas={ctx.vendas}
         initialPeriodoAnterior={ctx.periodoAnterior}
         initialModoComparacao={ctx.modoComparacao}
         initialComparacaoPersonalizada={ctx.comparacaoPersonalizada}
-        initialVendasAnteriores={ctx.vendasAnteriores}
         initialComparacaoDisponivel={ctx.comparacaoDisponivel}
-        carregarComparacaoInicial={params.aba !== "margens" && !ctx.erroInicial && Boolean(ctx.empresaSelecionada && ctx.periodoAnterior)}
-        initialError={ctx.erroInicial}
+        carregarComparacaoInicial={params.aba !== "margens" && Boolean(ctx.empresaSelecionada && ctx.periodoAnterior)}
         userId={ctx.userId}
         buscaInicial={params.busca}
         classeInicial={params.classe}

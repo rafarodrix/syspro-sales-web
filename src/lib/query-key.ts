@@ -6,7 +6,12 @@ export function chaveConsulta(partes: Record<string, string | number | boolean |
     .join("&");
 }
 
-/** Preserve existing cache identity; QueryClient is scoped to the authenticated session. */
+/** A ordem de seleção das filiais não altera o universo da consulta. */
+export function normalizarEmpresaConsulta(empresaId:string):string {
+  return empresaId === "todas" ? empresaId : [...new Set(empresaId.split(",").map(id=>id.trim()).filter(Boolean))].sort().join(",");
+}
+
+/** QueryClient é isolado por sessão e revisão de autorização. */
 export const reportQueryKeys = {
   consulta: (usuarioId: string | null, chave: string) => ["consulta", usuarioId, chave] as const,
   pedidos: (empresaId: string, visao: "separacao" | "entregas", periodo: { inicial: string; final: string }) =>
@@ -14,7 +19,7 @@ export const reportQueryKeys = {
   visao360: (empresaId: string, periodo: { inicial: string; final: string }, dominio: string, alvoDias: number) =>
     ["visao360", empresaId, periodo.inicial, periodo.final, dominio, alvoDias] as const,
   vendas: (empresaId: string, periodo: { inicial: string; final: string }) =>
-    ["vendas", JSON.stringify([empresaId, periodo.inicial, periodo.final])] as const,
+    ["vendas", JSON.stringify([normalizarEmpresaConsulta(empresaId), periodo.inicial, periodo.final])] as const,
 };
 
 export const REPORT_QUERY_TTL_MS = 5 * 60_000;

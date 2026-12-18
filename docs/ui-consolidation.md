@@ -92,3 +92,23 @@ COREUX06/11/12/13: evolução diária com escala e datas coerentes, seleção ac
 - Preferência explícita de dimensão e detalhamento em ABC, Fornecedores, Clientes, Vendedores, Departamentos, Geográfico, Financeiro e Margens, além do agrupamento de Sazonalidade, por conta/relatório/campo, usando o mecanismo local existente. Valores inválidos retornam ao padrão, sem apagar preferências de colunas/favoritos. Navegação de drill-down é temporária; filtros explícitos de entrada têm precedência sobre a visão salva, sem substituí-la. Storage bloqueado mantém funcionamento na sessão. Sincronização entre dispositivos e homologação de isolamento continuam pendentes.
 - Aplicar o rodapé de paginação adaptativo às tabelas das visões principais de relatórios, inclusive comparativos, composição, detalhes principais, ABC/XYZ e Participantes. Tabelas secundárias em detalhes e outros contextos conservam seu próprio fluxo; agregados ficam junto aos dados. Remover seletor de métrica de Sazonalidade que não alimentava gráfico nem tabela. Verificar geometria de cada visão na validação final.
 - Sem alteração de fórmulas ou APIs. Regressões preparadas para restauração de dimensão/detalhamento e validação de IDs. Testes não executados.
+
+
+## COREUX — nova rodada: consultas e desempenho
+
+Base main `efd2f72`. O sintoma relatado é a consulta repetida na navegação. A inspeção encontrou dois caminhos concorrentes: carga de vendas no Server Component a cada visita e QueryClient recriado pelo AppShell de página/empresa. A solução reutiliza o TanStack Query 5, sem mudar TTL ou introduzir persistência de dados privados.
+
+| ID | Entrega | Aceite / situação |
+|---|---|---|
+| CACHE01 / COREUX09 | QueryClient no layout, com escopo de sessão/perfil/empresas/configuração | Implementado; testar revogação, configurações, logout e troca A→B→A |
+| CACHE02 / COREUX13 | Uma consulta de base por empresa + período (Dashboard, Oportunidades, Vendas e Relatórios) | Implementado; comparar contagem HTTP, chamadas ERP, bytes RSC e tempo no navegador |
+| CACHE03 / COREUX09 | Recorte aplicado preservado; chaves normalizadas; atualização explícita e Margens independente | Implementado; verificar comparação e erro de autorização |
+| CACHE04 / COREUX09 | Inventariar cache e invalidação de Compras/Kardex, Estoque, Financeiro, Entregas, Separação e ABC/XYZ | Pendente; não mesclar bases com semântica distinta nem invalidar indiscriminadamente |
+| COREUX06 | Temas, tokens e contraste | Pendente homologação |
+| COREUX07 | Paridade tabela, lista, PDF e XLSX | Pendente |
+| COREUX08 | Persistir preferências de visão no servidor (entre dispositivos) | Pendente |
+| COREUX12 | Teclado, toque, mobile/PWA | Pendente homologação |
+| COREUX13 | Medir desempenho real de consultas e cálculo analítico | Pendente medição; implementar a partir de evidências |
+| COREUX14 | Conciliação dos indicadores com Syspro | Pendente; aquisição e reposição permanecem distintos |
+
+Cache de servidor existente continua autorizado, limitado e com TTL próprios; nenhum novo banco/cache externo. O objetivo com a fixture de navegação é duas requisições de vendas (período atual + anterior) na primeira abertura e zero requisições adicionais ao alternar Dashboard → ABC → Clientes → Vendas → Oportunidades dentro da validade; atualização explícita do mesmo recorte deve consultar novamente. Isso é um **critério de teste, não uma medição realizada**. Preparados testes unitários de identidade, erros, normalização, reuso e regressão E2E. Validação consolidada, build, medição real e QA com ERP ainda não executados.

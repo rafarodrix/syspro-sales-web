@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { reportQueryKeys, reportQueryPolicy } from "@/lib/query-key";
+import { reportQueryKeys, reportQueryPolicy, normalizarEmpresaConsulta } from "@/lib/query-key";
 import { aguardarConsulta, invalidarConsulta } from "@/lib/consulta-compartilhada";
 import { ResumoVendas } from "@/lib/vendas";
 import type { Periodo } from "@/components/date-range-filter";
@@ -25,7 +25,7 @@ async function requisitarVendas(
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      empresaId,
+      empresaId: normalizarEmpresaConsulta(empresaId),
       dtInicial: periodo.inicial,
       dtFinal: periodo.final,
       forcarAtualizacao: opcoes?.forcarAtualizacao,

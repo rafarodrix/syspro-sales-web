@@ -1,5 +1,7 @@
 "use client";
 
+import { useVendasInicial } from "@/hooks/use-vendas-inicial";
+
 import { prepararPesquisa } from "@/lib/global-search";
 
 import { useEffect, useState, useMemo } from "react";
@@ -127,7 +129,15 @@ const abasComBusca = new Set([
   "geografico",
 ]);
 
-export function RelatoriosView({
+export function RelatoriosView(props: Props) {
+  const empresaId = resolverEmpresaSelecionada(props.empresaInicial,props.empresas);
+  const periodo = props.initialPeriod ?? periodoMesAtual();
+  const inicial = useVendasInicial(empresaId,periodo,props.abaInicial !== "margens" && props.initialVendas === undefined);
+  if (inicial.carregando) return <FeedbackState variant="loading" title="Consultando relatórios" />;
+  return <RelatoriosViewContent {...props} initialVendas={props.initialVendas ?? inicial.vendas} initialError={props.initialError ?? inicial.erro} carregarComparacaoInicial={props.carregarComparacaoInicial && !inicial.erro} />;
+}
+
+function RelatoriosViewContent({
   empresas,
   empresaInicial,
   abaInicial,
@@ -192,6 +202,7 @@ export function RelatoriosView({
     carregarComparacaoInicial && initialPeriodoAnterior && empresaId ? { empresaId, periodo: initialPeriodoAnterior } : undefined,
   );
   const [abaAtiva] = useState(abaInicial || "curva-abc");
+  const [revisaoMargens,setRevisaoMargens] = useState(0);
   const vendasClientes = useMemo(
     () => (abaAtiva === "clientes" ? normalizarClientes(vendas) : []),
     [vendas, abaAtiva],
@@ -713,12 +724,14 @@ export function RelatoriosView({
         modoComparacao,
         comparacaoPersonalizada,
       );
-      await consultarVendas({
-        empresaId,
-        periodo: proximoPeriodo,
-        periodoAnterior: abaAtiva === "margens" ? null : proximoAnterior,
-        forcarAtualizacao: true,
-      });
+      const mesmoRecorte = proximoPeriodo.inicial===periodoConsultado.inicial && proximoPeriodo.final===periodoConsultado.final;
+      const mesmaComparacao = modoComparacao===modoConsultado && proximoAnterior.inicial===periodoAnterior?.inicial && proximoAnterior.final===periodoAnterior?.final;
+      if (abaAtiva === "margens") {
+        // Margens é autoridade própria (inclui devoluções do Kardex); não carregar vendas brutas.
+        if (mesmoRecorte && mesmaComparacao) setRevisaoMargens(v=>v+1);
+      } else {
+        await consultarVendas({ empresaId, periodo: proximoPeriodo, periodoAnterior: proximoAnterior, forcarAtualizacao: mesmoRecorte && mesmaComparacao });
+      }
       setPeriodoAnterior(proximoAnterior);
       setPeriodoConsultado({ ...proximoPeriodo });
       setModoConsultado(modoComparacao);
@@ -740,7 +753,7 @@ export function RelatoriosView({
         `${window.location.pathname}?${params.toString()}`,
       );
 
-      toast.success("Dados de relatórios atualizados com sucesso!");
+      if(abaAtiva !== "margens")toast.success("Dados de relatórios atualizados com sucesso!");
     } catch (erro) {
       if (erro instanceof DOMException && erro.name === "AbortError") return;
       toast.error(
@@ -959,6 +972,7 @@ export function RelatoriosView({
 
                 {abaAtiva === "margens" && (
                   <AbaMargens
+                    revisaoConsulta={revisaoMargens}
                     periodoAnterior={periodoAnterior}
                     empresaId={empresaId}
                     periodo={periodoConsultado}

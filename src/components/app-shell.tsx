@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { ReportFooterContext } from "./report-footer-context";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { SessionQueryBoundary } from "@/components/session-query-provider";
 import Link from "next/link";
 import { InstitutionalLogo } from "@/components/institutional-logo";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -45,12 +45,14 @@ interface Empresa {
 const filaWorkspace = new PreferenceQueue();
 
 interface AppShellProps {
+  escopoConsultas: string;
   userId: string;
   workspaceInicial: { workspaceSidebarCollapsed: boolean; workspaceReportsExpanded: boolean };
   userName: string;
   userRole: string;
   empresas: Empresa[];
   empresaSelecionada?: string;
+  periodoNavegacao?: { inicial:string;final:string };
   children: React.ReactNode;
 }
 
@@ -71,25 +73,11 @@ function extrairIniciais(nome: string): string {
 }
 
 export function AppShell(props: AppShellProps) {
-  return <AuthenticatedShell key={JSON.stringify([props.userId, props.userRole, props.empresas.map(e => e.id).sort(), props.empresaSelecionada ?? null])} {...props} />;
-}
-
-function AuthenticatedShell(props: AppShellProps) {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }));
-  useEffect(() => {
-    const revogar = (event: StorageEvent) => {
-      if (!["syspro:session-revoked","syspro:session-changed"].includes(event.key ?? "") || !event.newValue) return;
-      void client.cancelQueries();
-      client.clear();
-      window.location.replace(event.key === "syspro:session-revoked" ? "/login" : "/");
-    };
-    window.addEventListener("storage", revogar);
-    return () => {
-      window.removeEventListener("storage", revogar);
-      void client.cancelQueries();
-    };
-  }, [client]);
-  return <QueryClientProvider client={client}><ReportFavoritesProvider userId={props.userId} role={props.userRole}><AppShellContent {...props}/></ReportFavoritesProvider></QueryClientProvider>;
+  return <SessionQueryBoundary escopo={props.escopoConsultas}>
+    <ReportFavoritesProvider userId={props.userId} role={props.userRole}>
+      <AppShellContent key={JSON.stringify([props.escopoConsultas,props.empresaSelecionada ?? null])} {...props}/>
+    </ReportFavoritesProvider>
+  </SessionQueryBoundary>;
 }
 
 function AppShellContent({
@@ -99,6 +87,7 @@ function AppShellContent({
   userRole,
   empresas,
   empresaSelecionada,
+  periodoNavegacao,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -196,7 +185,7 @@ function AppShellContent({
   const destinoInicial = rotaInicialPermitida(userRole);
 
   function criarLinkComEmpresa(href: string) {
-    return criarLinkNavegacao(href, { pathname, empresa: empresaSelecionada, searchParams });
+    return criarLinkNavegacao(href, { pathname, empresa: empresaSelecionada, searchParams, periodo:periodoNavegacao });
   }
 
   const linksGerais = itensGerais.filter(item => temPermissao(userRole, item.permissao))

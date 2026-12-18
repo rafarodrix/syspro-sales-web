@@ -84,14 +84,15 @@ export const iconeCentralRelatorios = BarChart3;
 const rotasOrigemPeriodo = new Set(["/dashboard", "/oportunidades", "/vendas", "/relatorios"]);
 const rotasDestinoPeriodo = new Set(["/dashboard", "/oportunidades", "/vendas", "/relatorios", "/relatorios/compras", "/relatorios/entregas", "/relatorios/separacao", "/financeiro/pagar", "/financeiro/receber"]);
 
-export function criarLinkNavegacao(href: string, contexto: { pathname: string; empresa?: string; searchParams: Pick<URLSearchParams, "get"> }): string {
+export function criarLinkNavegacao(href: string, contexto: { pathname: string; empresa?: string; searchParams: Pick<URLSearchParams, "get">; periodo?: { inicial:string;final:string } }): string {
   const [path, query] = href.split("?");
   const params = new URLSearchParams(query);
   if (contexto.empresa) params.set("empresa", contexto.empresa);
   if (rotasOrigemPeriodo.has(contexto.pathname) && rotasDestinoPeriodo.has(path)) {
     const get = (key: string) => contexto.searchParams.get(key);
     const inicial = get("periodoInicial"), final = get("periodoFinal");
-    if (inicial && final) { params.set("periodoInicial", inicial); params.set("periodoFinal", final); }
+    const periodo = inicial && final ? {inicial,final} : contexto.periodo;
+    if (periodo?.inicial && periodo.final) { params.set("periodoInicial", periodo.inicial); params.set("periodoFinal", periodo.final); }
     const comparacao = get("comparacao");
     if (comparacao) params.set("comparacao", comparacao);
     const ci = get("comparacaoInicial"), cf = get("comparacaoFinal");

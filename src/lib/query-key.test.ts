@@ -38,6 +38,8 @@ describe("contratos de chaves de relatórios",()=>{
     const periodo={inicial:"2026-12-01",final:"2026-12-17"};
     expect(reportQueryKeys.vendas("a",periodo)).toEqual(["vendas",JSON.stringify(["a",periodo.inicial,periodo.final])]);
     expect(reportQueryKeys.vendas("a",periodo)).not.toEqual(reportQueryKeys.vendas("b",periodo));
+    expect(reportQueryKeys.vendas("b,a,a",periodo)).toEqual(reportQueryKeys.vendas("a,b",periodo));
+    expect(reportQueryKeys.vendas("todas",periodo)).not.toEqual(reportQueryKeys.vendas("a,b",periodo));
     expect(reportQueryKeys.vendas("a",periodo)).not.toEqual(reportQueryKeys.vendas("a",{...periodo,final:"2026-12-18"}));
     expect(reportQueryKeys.consulta("a","margens")).not.toEqual(reportQueryKeys.consulta("b","margens"));
   });
