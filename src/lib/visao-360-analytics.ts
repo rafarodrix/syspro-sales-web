@@ -30,7 +30,13 @@ export function cobertura360(itens:ItemRelatorioCompras[],alvo:number):Barra360[
  return [...grupos].map(([rotulo,valor])=>({rotulo,valor}));
 }
 export function analises360(vendas:VendaProduto[],anteriores:VendaProduto[]|null,periodo:PeriodoAnalitico, compartilhado?: { produtos: readonly ProdutoConsolidado[]; faturamentoAtual: number; faturamentoAnterior?: number }) {
- const evolucao=analiseEvolucaoVendas(vendas,periodo).diario.map(i=>({data:i.periodo,receita:i.faturamento,lucro:coberturaRentabilidade(i.coberturaCusto,i.faturamentoComCusto)==="complete"?i.lucroBruto:null,margem:coberturaRentabilidade(i.coberturaCusto,i.faturamentoComCusto)==="complete"?i.margemBruta:null,cobertura:i.faturamentoComCusto>0?i.coberturaCusto:null}));
+ const evolucao=analiseEvolucaoVendas(vendas,periodo).diario.map(i=>{
+  const temCusto=Number.isFinite(i.faturamentoComCusto)&&i.faturamentoComCusto>0;
+  return {data:i.periodo,receita:i.faturamento,receitaCoberta:temCusto?i.faturamentoComCusto:null,
+   lucro:temCusto?i.lucroBruto:null,margem:temCusto?i.margemBruta:null,
+   cobertura:i.faturamento>0?i.coberturaCusto:null,
+   estadoCobertura:coberturaRentabilidade(i.coberturaCusto,i.faturamentoComCusto)};
+ });
  const produtos=rankearProdutosConsolidados(compartilhado?.produtos ?? consolidarProdutosVenda(vendas),Number.MAX_SAFE_INTEGER);
  const clientes=analiseClientes(vendas).itens;
  const diagnostico=anteriores===null?null:analiseContribuicaoVariacao(vendas,anteriores,"departamento",Number.MAX_SAFE_INTEGER);

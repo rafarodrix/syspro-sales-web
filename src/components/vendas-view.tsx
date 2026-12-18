@@ -32,6 +32,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { ReportTable, ReportTableFrame } from "./relatorios/report-table";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
+import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { FeedbackState } from "@/components/feedback-state";
 import { toast } from "sonner";
@@ -370,6 +371,8 @@ function VendasViewContent({
       ]}/>}
       {/* Tabela Principal de Vendas */}
       <section aria-label="Resultados de vendas" className="flex min-w-0 flex-col gap-3">
+          <ReportVisaoProvider>
+          {(!loading && !erro && vendas.length > 0) && <ReportBarraVisao><h2 className="titulo-secao">Notas fiscais emitidas</h2></ReportBarraVisao>}
           <div className="flex flex-col gap-2">
             {/* Barra de Busca e Filtros Combinados */}
             <DataFilterBar
@@ -665,6 +668,7 @@ function VendasViewContent({
               description="Selecione um período acima e clique em Consultar."
             />
           ) : null}
+          </ReportVisaoProvider>
       </section>
     </div>
   );

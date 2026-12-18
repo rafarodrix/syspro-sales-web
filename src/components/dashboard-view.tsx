@@ -787,7 +787,7 @@ function DashboardViewContent({
                 </span>
                 <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
                   <span className="tabular-nums font-semibold text-foreground text-sm">
-                    {destaques.melhorDia.data.split("-").reverse().join("/")}
+                    {formatarDataInputParaBR(destaques.melhorDia.data)}
                   </span>
                   <span className="num font-semibold text-foreground text-base">
                     {formatarMoeda(destaques.melhorDia.total)}
@@ -817,6 +817,19 @@ function DashboardViewContent({
                 </span>
               </div>
             ) : null}
+
+            {([
+              ["Vendedor com maior faturamento", destaques.topVendedor],
+              ["Departamento líder", destaques.topDepartamento],
+              ["Forma de pagamento predominante", destaques.topPagamento],
+            ] as const).map(([rotulo, item]) => item && <div key={rotulo} className="px-3 py-2.5">
+              <span className="text-xs font-medium text-muted-foreground">{rotulo}</span>
+              <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1">
+                <span className="min-w-0 flex-1 break-words text-sm font-medium">{item.nome}</span>
+                <span className="num text-sm font-semibold">{formatarMoeda(item.total)}</span>
+              </div>
+              {resumo.faturamento>0&&<span className="text-xs text-muted-foreground">{formatarPercentual(item.percentual,1)} do faturamento</span>}
+            </div>)}
 
             {!destaques.melhorDia && !destaques.maiorVenda && (
               <div className="py-8 text-center text-xs text-muted-foreground">

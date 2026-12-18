@@ -13,7 +13,7 @@ test("Dashboard: dados completos, foco, reflow e CSV analítico",async({page,bro
    const {dtInicial}=route.request().postDataJSON() as {dtInicial:string};
    const [ano,mes]=dtInicial.split("-");
    const vendas:VendaComEmpresa[]=Array.from({length:130},(_,i)=>({
-    empresa_codigo:"99998",empresa_id:empresaId,empresa_nome:"Fixture E2E Dashboard",nf_numero:String(i+1),cliente_nome:"Cliente "+i,cliente_cidade:"Cidade",cliente_uf:"MG",produto_id:String(i+1),produto_descricao:"Produto teste "+String(i+1).padStart(3,"0"),produto_departamento:"Departamento "+i%20,produto_un:"UN",produto_qtde:1,produto_vlr_item:100,produto_vlr_total_item:100,produto_vlr_icms_stb:0,produto_vlr_desconto:0,produto_vlr_frete:0,produto_vlr_custo_reposicao:60,vendedor_nome:"Vendedor",nf_dt_emissao:"01/"+mes+"/"+ano,nf_modelo:"55",nf_forma_pagto:"PIX"
+    empresa_codigo:"99998",empresa_id:empresaId,empresa_nome:"Fixture E2E Dashboard",nf_numero:String(i+1),cliente_nome:"Cliente "+i,cliente_cidade:"Cidade",cliente_uf:"MG",produto_id:String(i+1),produto_descricao:"Produto teste "+String(i+1).padStart(3,"0"),produto_departamento:"Departamento "+i%20,produto_un:"UN",produto_qtde:1,produto_vlr_item:100,produto_vlr_total_item:100,produto_vlr_icms_stb:0,produto_vlr_desconto:0,produto_vlr_frete:0,produto_vlr_custo_reposicao:i%2===0?60:0,vendedor_nome:"Vendedor",nf_dt_emissao:"01/"+mes+"/"+ano,nf_modelo:"55",nf_forma_pagto:"PIX"
    }));
    return route.fulfill({json:{vendas}});
   });
@@ -46,9 +46,16 @@ test("Dashboard: dados completos, foco, reflow e CSV analítico",async({page,bro
   await plot.click({position:{x:Math.floor(box.width*.99),y:Math.floor(box.height/2)}});
   await expect(pontos.last()).toBeFocused();
   await expect(page.locator("[data-chart-inspection]")).toContainText("17/12/2026");
+  for(const rotulo of ["Vendedor com maior faturamento","Departamento líder","Forma de pagamento predominante"])await expect(page.getByText(rotulo,{exact:true})).toBeVisible();
   const diagnostico=page.getByRole("heading",{name:"Diagnóstico avançado"}).locator("../..");
   const expandir=diagnostico.getByRole("button",{name:"Expandir",exact:true});
   if(await expandir.isVisible())await expandir.click();
+  const rentabilidade=page.getByRole("heading",{name:"Rentabilidade diária",exact:true}).locator("..");
+  await rentabilidade.getByText(/Dados do gráfico/).click();
+  const dadosRentabilidade=rentabilidade.getByRole("region",{name:"Rentabilidade diária",exact:true});
+  await expect(dadosRentabilidade.getByRole("columnheader",{name:"Lucro bruto coberto"})).toBeVisible();
+  await expect(dadosRentabilidade.locator("tbody tr").first()).toContainText("50,0%");
+  await expect(dadosRentabilidade.locator("tbody tr").first()).toContainText("R$ 2.600,00");
   const painel=page.getByRole("heading",{name:"Pareto de produtos",exact:true}).locator("..");
   const t=Date.now();
   await painel.locator("summary").click();
@@ -88,6 +95,8 @@ test("Dashboard: dados completos, foco, reflow e CSV analítico",async({page,bro
   const path=await download.path();if(!path)throw Error("CSV ausente");
   const conteudo=readFileSync(path,"utf8");
   expect(conteudo).toContain("Produto teste 130");
+  expect(conteudo).toContain("Lucro bruto coberto");
+  expect(conteudo).toContain("Vendedor com maior faturamento");
   expect(conteudo).toContain("Pareto de produtos — detalhes");
   expect(conteudo).toContain("2026-12-01 a 2026-12-17");
   await testInfo.attach("observacao-dashboard",{body:JSON.stringify({browserName,registros:130,tempoConsultaMs:tempoConsulta,tempoAberturaTabelaMs:tempoTabela,escopo:"observação E2E; não é INP"},null,2),contentType:"application/json"});

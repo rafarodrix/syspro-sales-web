@@ -573,6 +573,29 @@ export function situacaoSeparacao(pedido: PedidoSyspro): "concluidos" | "em-sepa
   return "pendentes";
 }
 
+/** O universo analítico inclui pedidos efetivados de balcão e entrega, inclusive
+ * cancelados; lançamentos são consultáveis separadamente. Orçamento não é pedido. */
+export function passaFiltroPedidoSeparacao(pedido: PedidoSyspro, atendimento: FiltroAtendimento, status: FiltroStatus): boolean {
+  if (tipoDocumento(pedido)!=="pedido" || !passaFiltroAtendimento(pedido,atendimento)) return false;
+  if (status==="lancamento") return passaFiltroStatus(pedido,status);
+  if (emLancamento(pedido)) return false;
+  if (status==="cancelado") return pedido.status==="CANCELADO" || pedido.status2==="DESISTENCIA";
+  if (status==="aberto" && (pedido.status==="CANCELADO" || pedido.status2==="DESISTENCIA")) return false;
+  return passaFiltroStatus(pedido,status);
+}
+export function pedidoEmOperacaoSeparacao(pedido: PedidoSyspro): boolean {
+  return passaFiltroPedidoSeparacao(pedido,"todos","todos") && pedido.status!=="CANCELADO" && pedido.status2!=="DESISTENCIA";
+}
+export function estadoLinhaSeparacao(pedido: PedidoSyspro): ReturnType<typeof situacaoSeparacao> | "cancelado" | "lancamento" {
+  if (pedido.status==="CANCELADO" || pedido.status2==="DESISTENCIA") return "cancelado";
+  if (emLancamento(pedido)) return "lancamento";
+  return situacaoSeparacao(pedido);
+}
+export const ROTULOS_SEPARACAO = {
+  pendentes:"Aguardando", "em-separacao":"Em separação", concluidos:"Separado",
+  "sem-registro":"Sem registro", cancelado:"Cancelado/desistência", lancamento:"Em lançamento",
+} as const;
+
 /** Indicadores da visão de separação calculados uma vez por recorte. */
 export function resumirOperacaoSeparacao(pedidos: readonly PedidoSyspro[]) {
   let pendentes=0, emSeparacao=0, concluidos=0, semRegistro=0;

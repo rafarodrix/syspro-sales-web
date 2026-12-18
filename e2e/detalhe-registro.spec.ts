@@ -25,6 +25,12 @@ test("Detalhe da nota: diálogo acessível, contexto e retorno de foco", async (
     // A entrada com recorte aplicado já consulta a base compartilhada. O teste
     // de detalhe aguarda a tabela, sem repetir a consulta nem depender do colapso mobile.
 
+    const barra=page.getByRole("region",{name:"Controles da visão",exact:true});
+    const acoes=barra.getByRole("button",{name:"Ações",exact:true});
+    if(await acoes.isVisible()) await acoes.click();
+    await expect(barra.getByRole("button",{name:"Exportar",exact:true})).toBeVisible();
+    const busca=page.getByRole("region",{name:"Busca e filtros dos resultados",exact:true});
+    await expect.poll(async()=>{const a=await barra.boundingBox(),b=await busca.boundingBox();return Boolean(a&&b&&a.y+a.height<=b.y+1);}).toBe(true);
     const tabela = page.getByRole("region", { name: "Notas fiscais emitidas", exact: true });
     const abrir = tabela.getByRole("button", { name: "Abrir detalhe", exact: true }).first();
     await expect(abrir).toBeVisible();
