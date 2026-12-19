@@ -43,6 +43,14 @@ describe("contratos de chaves de relatórios",()=>{
     expect(reportQueryKeys.vendas("a",periodo)).not.toEqual(reportQueryKeys.vendas("a",{...periodo,final:"2026-12-18"}));
     expect(reportQueryKeys.consulta("a","margens")).not.toEqual(reportQueryKeys.consulta("b","margens"));
   });
+  it("invalida somente a chave financeira ao mudar o dia civil, sem misturar categorias",()=>{
+    const periodo={inicial:"2026-12-01",final:"2026-12-18"};
+    const antes=reportQueryKeys.titulos("a",periodo,"receber","aberto","2026-12-18");
+    const depois=reportQueryKeys.titulos("a",periodo,"receber","aberto","2026-12-19");
+    expect(antes).not.toEqual(depois);
+    expect(antes).not.toEqual(reportQueryKeys.titulos("a",periodo,"pagar","aberto","2026-12-18"));
+    expect(reportQueryKeys.producao("a",periodo)).toEqual(["producao","a",periodo.inicial,periodo.final]);
+  });
   it("preserva TTL e não introduz retries automáticos",()=>{
     expect(reportQueryPolicy()).toEqual({staleTime:300000,gcTime:300000,retry:false});
     expect(reportQueryPolicy(1000)).toEqual({staleTime:1000,gcTime:300000,retry:false});
