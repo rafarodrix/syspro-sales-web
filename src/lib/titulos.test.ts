@@ -172,6 +172,15 @@ describe("títulos financeiros", () => {
     expect(tituloEmFaixaAging(semSaldo,"0 a 30 dias")).toBe(false);
   });
 
+  it("não interpreta datas impossíveis como vencimentos reais", () => {
+    const inexistente = normalizarTitulo(bruto({titulo_dt_vencimento:"2026-02-30"}), referencia);
+    expect(inexistente.vencimento).toBeNull();
+    expect(resumirTitulos([inexistente]).semVencimento).toBe(100);
+    const invalidaBr = normalizarTitulo(bruto({titulo_dt_baixa:"31/11/2026",titulo_dt_vencimento:"2026-11-30"}), referencia);
+    expect(invalidaBr.baixa).toBeNull();
+    expect(invalidaBr.situacao).toBe("aberto");
+  });
+
   it("aceita nome de participante de contas a receber", () => {
     const titulo = normalizarTitulo(bruto({ fornecedor_nome: undefined, cliente_nome: "CLIENTE B" }), referencia);
     expect(titulo.participante).toBe("CLIENTE B");
