@@ -46,3 +46,9 @@ Até esse contrato ser confirmado, não inferir parcela/lote por documento + ven
 - Validar formatos de moeda da API, eventuais registros negativos, juros/desconto e tolerâncias de centavos.
 - Conferir datas no fuso de São Paulo, faixas 0/30/60/90, uso conjunto de filtro por faixa e prazo, busca, formas, sessão, desktop/mobile e exportações.
 - Executar lint, typecheck, Vitest, build, Playwright e conciliação ERP antes do merge/deploy.
+
+### Ajustes adicionais da revisão
+- O atraso é avaliado com referência ao dia civil de `America/Sao_Paulo`, inclusive quando UTC já passou da meia-noite e o Brasil permanece no dia anterior; regressão incluída.
+- A ausência de `titulo_vlr_pago` não usa `valor_total` como substituto: valor original e valor efetivamente baixado não são equivalentes.
+- Registros abertos com saldo zero não aumentam a contagem de títulos vencidos ou as faixas de aging, mas continuam visíveis para conferência e sem classificação automática de quitação.
+- Faixas de vencimento são roláveis no celular, evitando estender verticalmente a tela por muitos botões.
