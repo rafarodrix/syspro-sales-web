@@ -1,5 +1,5 @@
 import type { VendaProduto } from "@/lib/syspro-api";
-import { custoTotalLinhaSyspro } from "@/lib/custo-venda-syspro";
+import { custoTotalLinhaSyspro, custoUnitarioLinhaSyspro } from "@/lib/custo-venda-syspro";
 
 export type ClasseCurvaABC = "A" | "B" | "C";
 
@@ -85,7 +85,7 @@ export function calcularMargemItem(
   venda: VendaProduto,
 ): MargemItem {
   const receita = valorLiquidoItem(venda);
-  const custoUnitario = valorNumericoOpcional(venda.produto_vlr_custo_reposicao);
+  const custoUnitario = custoUnitarioLinhaSyspro(venda, "reposicao");
   const custoTotal = custoTotalLinhaSyspro(venda, "reposicao");
   if (custoTotal === null) {
     return { receita, custoUnitario, custoTotal: null, lucro: null, margemPercentual: null };
