@@ -26,7 +26,7 @@
 - `obterTitulos` aceita um período válido superior a 366 dias; a rota `/api/financeiro/titulos` mantém autenticação, escopo por empresa e rate limit.
 - `obterProducao` rejeita esse mesmo período (HTTP lógico 400); datas inválidas não alcançam a integração.
 - A API financeira continua consultando por **emissão**, de modo adaptativo para respostas grandes. Janela longa permitida não implica consulta leve; medir e comunicar limites com dados de produção autorizados.
-- Cache não deve misturar empresa A e B nem categorias Pagar/Receber; revalidação de autorização ocorre em cada requisição.
+- Cache não deve misturar empresa A e B nem categorias Pagar/Receber; a chave financeira também usa o **dia civil de São Paulo**, para não manter classificação de vencimento anterior à meia-noite. Revalidação de autorização ocorre em cada requisição.
 - A data de vencimento determina aging; a baixa identifica **a linha**, nunca prova quitação integral da obrigação. Saldo zero sem baixa não é automaticamente título baixado.
 
 ## Critérios de aceite para custos
@@ -57,6 +57,11 @@ npm.cmd run engineering:validate:alignment
 ```
 
 O último comando inclui `engineering:validate:full` (lint, TypeScript, unitários, cobertura crítica, build, audit), auditoria UI, benchmarks, E2E, E2E Core e scorecard. Examinar o arquivo `.engineering-evidence/<HEAD>/alignment-summary.json` e as capturas. O Core não executa validação por simplesmente existir no lock.
+
+## REP05 — Testes adicionais de isolamento e virada do dia
+
+- Mesmo período e categoria consultados em empresas distintas não compartilham snapshot em cache; `empresa_codigo` de cada registro precisa corresponder à empresa autorizada.
+- Às 23h59 e às 00h01 de `America/Sao_Paulo`, uma obrigação com vencimento no dia anterior deve ser recarregada para passar de `aberto` para `vencido`. Teste com relógio controlado; não presume existência de conexão real.
 
 ## Estado da evidência
 
