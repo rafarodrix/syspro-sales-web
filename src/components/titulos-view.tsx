@@ -59,7 +59,7 @@ export function TitulosView({
       const json = await buscarTitulosApi(empresaId,efetivo,categoria,modo,{queryClient,signal:controller.signal,forcarAtualizacao:dados?.modo===modo && mesmoPeriodo(dados.periodo,efetivo)});
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setDados(json);
-      if (json.modo === "pagos") { setSomenteVencidos(false); setFaixa(null); }
+      if (json.modo === "pagos") { setPrazo("todos"); setFaixa(null); }
       setConsultado({inicial:normalizarDataIso(json.periodo.inicial),final:normalizarDataIso(json.periodo.final)});
       toast.success(`${json.itens.length} título(s) em ${titulo.toLowerCase()}.`);
     } catch (causa) {
@@ -75,20 +75,31 @@ export function TitulosView({
 
   const itens = useMemo(() => dados?.itens ?? [], [dados]);
   const aging = useMemo(() => faixasAging(itens), [itens]);
-  const [somenteVencidos, setSomenteVencidos] = useState(false);
+  const [prazo, setPrazo] = useState<"todos" | "vencidos" | "hoje" | "7dias" | "30dias" | "sem-data">("todos");
+  const [forma, setForma] = useState("todas");
   const [faixa, setFaixa] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
 
-  // Compromisso da semana: o número que o financeiro abre a tela para ver.
-  const proximos7 = useMemo(() => {
-    const limite = new Date();
-    limite.setUTCDate(limite.getUTCDate() + 7);
-    const iso = limite.toISOString().slice(0, 10);
-    const hojeIso = new Date().toISOString().slice(0, 10);
-    return itens
-      .filter((item) => item.situacao !== "baixado" && item.vencimento && item.vencimento >= hojeIso && item.vencimento <= iso)
-      .reduce((acc, item) => ({ valor: acc.valor + item.saldo, quantidade: acc.quantidade + 1 }), { valor: 0, quantidade: 0 });
-  }, [itens]);
+  const hojeIso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+  const adicionarDias = (dias: number) => {
+    const data = new Date(hojeIso + "T12:00:00Z");
+    data.setUTCDate(data.getUTCDate() + dias);
+    return data.toISOString().slice(0, 10);
+  };
+  const seteDias = adicionarDias(7);
+  const trintaDias = adicionarDias(30);
+  // Saldos dos registros emitidos no período consultado, não previsão integral de caixa.
+  const proximos7 = useMemo(() => itens.filter(item =>
+    item.situacao !== "baixado" && item.vencimento &&
+    item.vencimento >= hojeIso && item.vencimento <= seteDias,
+  ).reduce((acc, item) => ({valor: acc.valor + item.saldo, quantidade: acc.quantidade + 1}), {valor:0,quantidade:0}), [itens,hojeIso,seteDias]);
+  const proximos30 = useMemo(() => itens.filter(item =>
+    item.situacao !== "baixado" && item.vencimento &&
+    item.vencimento >= hojeIso && item.vencimento <= trintaDias,
+  ).reduce((total,item) => total + item.saldo,0), [itens,hojeIso,trintaDias]);
+  const formas = useMemo(() => [...new Set(itens.map(item => item.formaPagto).filter((valor): valor is string => Boolean(valor)))].sort((a,b) => a.localeCompare(b,"pt-BR")), [itens]);
 
   // Quem mais pesa no saldo em aberto.
   const topParticipantes = useMemo(() => {
