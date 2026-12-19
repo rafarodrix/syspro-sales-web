@@ -156,6 +156,15 @@ export function rotuloTituloFinanceiro(titulo: TituloNormalizado, hoje = diaCivi
   return titulo.valorPago > 0 ? `Parcial informado · ${prazo}` : prazo;
 }
 
+/** Totais das linhas filtradas: não são uma consolidação de obrigações únicas. */
+export function totaisRecorteTitulos(titulos: readonly TituloNormalizado[]) {
+  return titulos.reduce((total, titulo) => ({
+    valor: total.valor + titulo.valor,
+    baixado: total.baixado + titulo.valorPago,
+    saldo: total.saldo + titulo.saldo,
+  }), { valor: 0, baixado: 0, saldo: 0 });
+}
+
 export interface ResumoTitulos {
   quantidade: number;
   valorTotal: number;
