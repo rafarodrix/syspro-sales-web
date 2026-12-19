@@ -46,12 +46,13 @@ export function TitulosView({
   const [dados, setDados] = useState<RespostaTitulos | null>(null);
 
   const titulo = categoria === "pagar" ? "Contas a Pagar" : "Contas a Receber";
+  const periodoEfetivo = personalizado ? periodo : periodoPadraoTitulos();
 
   async function consultar(alvo: Periodo = periodo) {
     consultaAtiva.current?.abort();
     const controller = new AbortController();
     consultaAtiva.current = controller;
-    const efetivo = personalizado ? alvo : periodoPadraoTitulos();
+    const efetivo = personalizado ? alvo : periodoEfetivo;
     setLoading(true);
     setErro(null);
     setNaoAutorizada(false);
@@ -91,7 +92,7 @@ export function TitulosView({
   const trintaDias = adicionarDias(29);
   // Saldos dos registros emitidos no período consultado, não previsão integral de caixa.
   const proximos7 = useMemo(() => itens.filter(item =>
-    item.situacao !== "baixado" && item.vencimento &&
+    item.situacao !== "baixado" && item.saldo > 0 && item.vencimento &&
     item.vencimento >= hojeIso && item.vencimento <= seteDias,
   ).reduce((acc, item) => ({valor: acc.valor + item.saldo, quantidade: acc.quantidade + 1}), {valor:0,quantidade:0}), [itens,hojeIso,seteDias]);
   const proximos30 = useMemo(() => itens.filter(item =>
@@ -115,21 +116,21 @@ export function TitulosView({
     return itens.filter((item) => {
       if (forma !== "todas" && (forma === "sem-forma" ? Boolean(item.formaPagto) : item.formaPagto !== forma)) return false;
       if (dados?.modo !== "pagos") {
-        if (prazo === "vencidos" && item.situacao !== "vencido") return false;
-        if (prazo === "sem-data" && (item.situacao === "baixado" || item.vencimento)) return false;
+        if (prazo === "vencidos" && (item.situacao !== "vencido" || item.saldo <= 0)) return false;
+        if (prazo === "sem-data" && (item.situacao === "baixado" || item.saldo <= 0 || item.vencimento)) return false;
         if (prazo === "saldo-zero" && (item.situacao === "baixado" || item.saldo > 0)) return false;
-        if (prazo === "hoje" && (item.situacao === "baixado" || item.vencimento !== hojeIso)) return false;
-        if (prazo === "7dias" && (item.situacao === "baixado" || !item.vencimento || item.vencimento < hojeIso || item.vencimento > seteDias)) return false;
-        if (prazo === "30dias" && (item.situacao === "baixado" || !item.vencimento || item.vencimento < hojeIso || item.vencimento > trintaDias)) return false;
+        if (prazo === "hoje" && (item.situacao === "baixado" || item.saldo <= 0 || item.vencimento !== hojeIso)) return false;
+        if (prazo === "7dias" && (item.situacao === "baixado" || item.saldo <= 0 || !item.vencimento || item.vencimento < hojeIso || item.vencimento > seteDias)) return false;
+        if (prazo === "30dias" && (item.situacao === "baixado" || item.saldo <= 0 || !item.vencimento || item.vencimento < hojeIso || item.vencimento > trintaDias)) return false;
       }
       if (faixa) {
         const dias = item.diasAtraso;
         const emFaixa =
           faixa === "Sem vencimento"
-            ? item.situacao !== "baixado" && !item.vencimento
+            ? item.situacao !== "baixado" && item.saldo > 0 && !item.vencimento
             : faixa === "A vencer"
-            ? item.situacao === "aberto" && Boolean(item.vencimento)
-            : item.situacao === "vencido" &&
+            ? item.situacao === "aberto" && item.saldo > 0 && Boolean(item.vencimento)
+            : item.situacao === "vencido" && item.saldo > 0 &&
               (faixa === "0 a 30 dias" ? dias <= 30
                 : faixa === "31 a 60 dias" ? dias > 30 && dias <= 60
                   : faixa === "61 a 90 dias" ? dias > 60 && dias <= 90
@@ -228,7 +229,7 @@ export function TitulosView({
         </>} />
       </div>
 
-      {!loading && dados && (dados.modo !== modo || (personalizado && !mesmoPeriodo(dados.periodo,periodo))) && <p role="status" className="text-xs text-muted-foreground">Filtros alterados. Consulte para atualizar os resultados.</p>}
+      {!loading && dados && (dados.modo !== modo || !mesmoPeriodo(dados.periodo,periodoEfetivo)) && <p role="status" className="text-xs text-muted-foreground">Filtros alterados. Consulte para atualizar os resultados.</p>}
       {erro ? (
         <FeedbackState
           variant={naoAutorizada ? "unavailable" : "error"}
