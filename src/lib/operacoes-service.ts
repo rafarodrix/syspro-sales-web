@@ -1,6 +1,6 @@
 import { criarCacheSyspro, chaveConsultaSyspro } from "@/lib/syspro-cache-policy";
 import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa";
-import { erroPeriodo, normalizarDataIso } from "@/lib/periodo";
+import { erroPeriodo, erroPeriodoSemLimite, normalizarDataIso } from "@/lib/periodo";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 import { consultarProducao, consultarTitulosPagar, consultarTitulosReceber, SysproApiError } from "@/lib/syspro-api";
 import { normalizarTitulo, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
@@ -20,10 +20,11 @@ async function consultarAutorizado<T>(
   filtros: string[],
   consultar: typeof consultarProducao | typeof consultarTitulosPagar | typeof consultarTitulosReceber,
   normalizar: (bruto: unknown) => T,
+  validarPeriodo: (periodo: { inicial: string; final: string }) => string | null = erroPeriodo,
 ): Promise<Snapshot<T>> {
   const { empresa, signal, forcarAtualizacao } = opcoes;
   const janela = { inicial: normalizarDataIso(opcoes.dtInicial), final: normalizarDataIso(opcoes.dtFinal) };
-  const erro = erroPeriodo(janela);
+  const erro = validarPeriodo(janela);
   if (erro) throw new SysproApiError(erro, 400);
   const configuracao = resolverConfiguracaoSyspro(empresa);
   if (!configuracao.baseUrl) throw new SysproApiError("Origem Syspro não configurada.", 400);
@@ -41,7 +42,7 @@ async function consultarAutorizado<T>(
 }
 
 export function obterTitulos(opcoes: Consulta & { categoria: CategoriaTitulo }) {
-  return consultarAutorizado(financeiro, opcoes, [opcoes.categoria], opcoes.categoria === "pagar" ? consultarTitulosPagar : consultarTitulosReceber, normalizarTitulo);
+  return consultarAutorizado(financeiro, opcoes, [opcoes.categoria], opcoes.categoria === "pagar" ? consultarTitulosPagar : consultarTitulosReceber, normalizarTitulo, erroPeriodoSemLimite);
 }
 export function obterProducao(opcoes: Consulta) {
   return consultarAutorizado(producao, opcoes, [], consultarProducao, normalizarProducao);
