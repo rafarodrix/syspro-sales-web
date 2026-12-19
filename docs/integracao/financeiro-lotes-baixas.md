@@ -73,3 +73,9 @@ Até esse contrato ser confirmado, não inferir parcela/lote por documento + ven
 - Datas inválidas (como 30/02 ou 31/11) não são convertidas silenciosamente em outro dia; ficam sem data válida, exigindo conferência da origem na homologação.
 - Testes de consistência verificam somas e quantidades entre aging, filtros e projeções; também há casos de pagamento parcial, baixa, saldo zero e datas impossíveis.
 - **Pendente:** executar a suíte real e checar integração com API, UI desktop/mobile, séries de períodos, PDF/CSV/XLSX e amostras Mundial. Sem autorização para alegar validação ou merge.
+
+## Fechamento de interface pré-homologação
+- Os totais da tabela e do resumo local agora utilizam uma única função (`totaisRecorteTitulos`) para linhas filtradas. Em modo de baixas, destacam valores efetivamente informados como baixados; em modo aberto, destacam saldos pendentes, evitando um cartão de saldo zero irrelevante no modo de baixas.
+- Essa função **não** consolida títulos por documento: seu propósito é exclusivamente totalizar os registros retornados e filtrados. Testes incluem duas linhas do mesmo documento, uma aberta com pagamento parcial e outra com baixa registrada.
+- Os indicadores globais continuam referidos a todo o universo consultado; o resumo local é o recorte filtrado. Rótulos e números de documentos não afirmam quitação integral.
+- Gate de finalização: validar lint, TypeScript, testes, build, diferenças visuais desktop/mobile/PWA, estados de cache, dados reais e exportações; merge/deploy não realizados por esta rodada.
