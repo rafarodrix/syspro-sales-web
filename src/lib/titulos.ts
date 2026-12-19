@@ -88,16 +88,21 @@ function participante(registro: Record<string, unknown>): string {
   return "—";
 }
 
+/** Data civil financeira no fuso operacional, sem depender do formato de locale. */
+export function diaCivilFinanceiro(referencia = new Date()): string {
+  const partes = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(referencia);
+  const obter = (tipo: "year" | "month" | "day") =>
+    String(partes.find(parte => parte.type === tipo)?.value ?? "").padStart(tipo === "year" ? 4 : 2, "0");
+  return `${obter("year")}-${obter("month")}-${obter("day")}`;
+}
+
 function diferencaEmDias(vencimento: string | null, referencia: Date): number {
   if (!vencimento) return 0;
   const alvo = Date.parse(`${vencimento}T00:00:00Z`);
   if (Number.isNaN(alvo)) return 0;
-  // Dia civil da operação (Brasil): UTC pode já estar no dia seguinte à noite.
-  const partes = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(referencia);
-  const obter = (tipo: "year" | "month" | "day") => Number(partes.find(parte => parte.type === tipo)?.value);
-  const base = Date.UTC(obter("year"), obter("month") - 1, obter("day"));
+  const base = Date.parse(`${diaCivilFinanceiro(referencia)}T00:00:00Z`);
   return Math.round((base - alvo) / 86_400_000);
 }
 
