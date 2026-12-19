@@ -5,16 +5,14 @@ import { prepararPesquisa } from "@/lib/global-search";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { buscarTitulosApi, ErroRelatorioApi, mesmoPeriodo, type RespostaTitulos } from "@/lib/relatorios-client";
-import { periodoPadraoTitulos, normalizarDataIso, erroPeriodo } from "@/lib/periodo";
+import { periodoPadraoTitulos, normalizarDataIso } from "@/lib/periodo";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
-import { DateRangeFilter, periodoMesAtual, type Periodo } from "@/components/date-range-filter";
+import { DateRangeFilter, type Periodo } from "@/components/date-range-filter";
 import { FiltroRelatorio } from "@/components/relatorios/filtro-relatorio";
-import { FiltrosPopover } from "@/components/ui/filtros-popover";
-import { FiltrosAtivos, type FiltroAtivo } from "@/components/ui/filtros-ativos";
 import { FeedbackState } from "@/components/feedback-state";
 import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
 import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
@@ -38,8 +36,7 @@ export function TitulosView({
   const consultaAtiva = useRef<AbortController | null>(null);
   useEffect(() => () => consultaAtiva.current?.abort(), [empresaId, categoria]);
   const [modo, setModo] = useState<"aberto" | "pagos" | "todos">("aberto");
-  const [personalizado, setPersonalizado] = useState(Boolean(periodoInicial));
-  const [periodo, setPeriodo] = useState<Periodo>(() => periodoInicial ?? periodoMesAtual());
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoInicial ?? periodoPadraoTitulos());
   const [consultado, setConsultado] = useState<Periodo | null>(null);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -47,13 +44,12 @@ export function TitulosView({
   const [dados, setDados] = useState<RespostaTitulos | null>(null);
 
   const titulo = categoria === "pagar" ? "Contas a Pagar" : "Contas a Receber";
-  const periodoEfetivo = personalizado ? periodo : periodoPadraoTitulos();
 
   async function consultar(alvo: Periodo = periodo) {
     consultaAtiva.current?.abort();
     const controller = new AbortController();
     consultaAtiva.current = controller;
-    const efetivo = personalizado ? alvo : periodoEfetivo;
+    const efetivo = alvo;
     setLoading(true);
     setErro(null);
     setNaoAutorizada(false);
@@ -110,19 +106,6 @@ export function TitulosView({
 
   const totaisVisiveis = useMemo(() => totaisRecorteTitulos(itensVisiveis), [itensVisiveis]);
 
-  const limparFiltros = () => { setPrazo("todos"); setFaixa(null); setForma("todas"); };
-  const filtrosAtivos: FiltroAtivo[] = [
-    ...(prazo !== "todos" || faixa ? [{
-      rotulo:"Prazo",
-      valor: faixa ?? ({
-        vencidos:"Vencidos",hoje:"Hoje","7dias":"7 dias","30dias":"30 dias",
-        "sem-data":"Sem vencimento","saldo-zero":"Saldo zero","parcial":"Parcial",
-      } as Record<string,string>)[prazo] ?? prazo,
-      onRemover:() => { setPrazo("todos"); setFaixa(null); },
-    }] : []),
-    ...(forma !== "todas" ? [{rotulo:"Forma",valor:forma === "sem-forma" ? "Não informada" : forma,onRemover:() => setForma("todas")}] : []),
-  ];
-
   function exportar() {
     if (!itensVisiveis.length) {
       toast.error("Nada para exportar.");
@@ -176,44 +159,29 @@ export function TitulosView({
 
         <SearchToolbar recolherMobile filtros={<>
           <FiltroRelatorio
-            rotulo="Situação da consulta"
+            rotulo="Situação dos títulos"
             valor={modo}
             largura="w-full sm:w-36"
             opcoes={[
-              { valor: "aberto", rotulo: "Em aberto" },
-              { valor: "pagos", rotulo: "Baixas" },
-              { valor: "todos", rotulo: "Todos" },
+              { valor:"aberto", rotulo:"Em aberto" },
+              { valor:"pagos", rotulo:"Baixas" },
+              { valor:"todos", rotulo:"Todos" },
             ]}
-            onChange={(valor) => { setModo(valor as "aberto" | "pagos" | "todos"); setPrazo("todos"); setFaixa(null); setForma("todas"); }}
+            onChange={valor => { setModo(valor as "aberto" | "pagos" | "todos"); setPrazo("todos"); setFaixa(null); setForma("todas"); }}
           />
-          <FiltrosPopover rotulo={personalizado ? "Emissão: personalizado" : "Emissão: ±6 meses"} ativos={personalizado ? 1 : 0}>
-            <p className="text-xs font-medium text-muted-foreground">Período de emissão da API</p>
-            <FiltroRelatorio
-              rotulo="Janela de emissão"
-              valor={personalizado ? "personalizado" : "padrao"}
-              largura="w-full"
-              opcoes={[
-                {valor:"padrao",rotulo:"Janela padrão · ±6 meses"},
-                {valor:"personalizado",rotulo:"Escolher datas"},
-              ]}
-              onChange={valor => setPersonalizado(valor === "personalizado")}
-            />
-            {personalizado && <DateRangeFilter
-              value={periodo}
-              onChange={setPeriodo}
-              loading={loading}
-              compact
-              persistirCookie={false}
-            />}
-            <p className="text-xs text-muted-foreground">A consulta usa a data de emissão. Os vencimentos são analisados apenas dentro desse período.</p>
-          </FiltrosPopover>
-          <Button size="sm" type="button" className="min-h-11 sm:min-h-9" disabled={loading || (personalizado && Boolean(erroPeriodo(periodo)))} onClick={() => consultar()}>
-            {loading ? "Consultando..." : "Consultar"}
-          </Button>
+          <DateRangeFilter
+            value={periodo}
+            onChange={setPeriodo}
+            onConsultar={consultar}
+            loading={loading}
+            persistirCookie={false}
+            semLimiteDias
+            presetsExtras={[{ label: "±6 meses", value: periodoPadraoTitulos() }]}
+          />
         </>} />
       </div>
 
-      {!loading && dados && (dados.modo !== modo || !mesmoPeriodo(dados.periodo,periodoEfetivo)) && <p role="status" className="text-xs text-muted-foreground">Filtros alterados. Consulte para atualizar os resultados.</p>}
+      {!loading && dados && (dados.modo !== modo || !mesmoPeriodo(dados.periodo,periodo)) && <p role="status" aria-live="polite" className="text-xs font-medium text-atencao">Consulta desatualizada · Clique em Consultar para aplicar situação ou período. Os valores abaixo ainda são da consulta anterior.</p>}
       {erro ? (
         <FeedbackState
           variant={naoAutorizada ? "unavailable" : "error"}
@@ -267,56 +235,50 @@ export function TitulosView({
             ]}
           />
 
-          <p className="text-xs text-muted-foreground" title="Indicadores de vencimento são estimativas limitadas a títulos emitidos no período consultado. As baixas registradas, inclusive parciais, não comprovam quitação integral do documento.">Emissões consultadas · Projeção parcial · Baixa não comprova quitação.</p>
+          <p className="text-xs text-muted-foreground" title="A consulta filtra por emissão; vencimentos e baixas são analisados apenas nos registros retornados. Uma baixa não comprova a quitação do documento.">Projeção parcial dos títulos emitidos no período consultado.</p>
           <ReportBarraVisao><h2 className="titulo-secao">{dados.modo === "pagos" ? "Baixas registradas" : "Títulos e saldos"}</h2></ReportBarraVisao>
           <DataFilterBar
             busca={busca}
             onBuscaChange={setBusca}
             placeholder="Buscar participante, documento ou forma..."
+            temFiltrosAtivos={prazo !== "todos" || faixa !== null || forma !== "todas"}
+            onLimpar={() => { setPrazo("todos"); setFaixa(null); setForma("todas"); }}
           >
-            <FiltrosPopover
-              ativos={Number(prazo !== "todos" || faixa !== null) + Number(forma !== "todas")}
-              rotulo="Filtros"
-            >
-              {dados.modo !== "pagos" && <>
-                <p className="text-xs font-medium text-muted-foreground">Situação e vencimento</p>
-                <FiltroRelatorio
-                  rotulo="Situação e vencimento"
-                  valor={faixa ? "faixa:" + faixa : prazo}
-                  largura="w-full"
-                  opcoes={[
-                    {valor:"todos",rotulo:"Todos"},
-                    {valor:"vencidos",rotulo:"Vencidos"},
-                    {valor:"hoje",rotulo:"Vence hoje"},
-                    {valor:"7dias",rotulo:"Próximos 7 dias"},
-                    {valor:"30dias",rotulo:"Próximos 30 dias"},
-                    {valor:"sem-data",rotulo:"Sem vencimento"},
-                    {valor:"saldo-zero",rotulo:"Saldo zero sem baixa"},
-                    {valor:"parcial",rotulo:"Parcial informado"},
-                    ...aging.filter(item => item.quantidade > 0 || faixa === item.rotulo)
-                      .map(item => ({valor:"faixa:" + item.rotulo,rotulo:item.rotulo + " · " + formatarNumero(item.quantidade,0)})),
-                  ]}
-                  onChange={valor => {
-                    if (valor.startsWith("faixa:")) { setFaixa(valor.slice(6)); setPrazo("todos"); }
-                    else { setPrazo(valor as PrazoTitulo); setFaixa(null); }
-                  }}
-                />
-              </>}
-              <p className="text-xs font-medium text-muted-foreground">Forma</p>
-              <FiltroRelatorio
-                rotulo="Forma de pagamento ou baixa"
-                valor={forma}
-                largura="w-full"
-                opcoes={[
-                  {valor:"todas",rotulo:"Todas"},
-                  {valor:"sem-forma",rotulo:"Não informada"},
-                  ...formas.map(valor => ({valor,rotulo:valor})),
-                ]}
-                onChange={setForma}
-              />
-            </FiltrosPopover>
+            {dados.modo !== "pagos" && <FiltroRelatorio
+              rotulo="Situação e vencimento"
+              valor={faixa ? "faixa:" + faixa : prazo}
+              largura="w-full sm:w-44"
+              opcoes={[
+                {valor:"todos",rotulo:"Todos os prazos"},
+                {valor:"vencidos",rotulo:"Vencidos"},
+                {valor:"hoje",rotulo:"Vence hoje"},
+                {valor:"7dias",rotulo:"Próximos 7 dias"},
+                {valor:"30dias",rotulo:"Próximos 30 dias"},
+                {valor:"sem-data",rotulo:"Sem vencimento"},
+                {valor:"saldo-zero",rotulo:"Saldo zero sem baixa"},
+                {valor:"parcial",rotulo:"Parcial informado"},
+                ...aging.filter(item => item.quantidade > 0 || faixa === item.rotulo).map(item => ({
+                  valor:"faixa:" + item.rotulo,
+                  rotulo:item.rotulo + " · " + formatarNumero(item.quantidade,0),
+                })),
+              ]}
+              onChange={valor => {
+                if (valor.startsWith("faixa:")) { setFaixa(valor.slice(6)); setPrazo("todos"); }
+                else { setPrazo(valor as PrazoTitulo); setFaixa(null); }
+              }}
+            />}
+            <FiltroRelatorio
+              rotulo="Forma de pagamento ou baixa"
+              valor={forma}
+              largura="w-full sm:w-40"
+              opcoes={[
+                {valor:"todas",rotulo:"Todas as formas"},
+                {valor:"sem-forma",rotulo:"Não informada"},
+                ...formas.map(valor => ({valor,rotulo:valor})),
+              ]}
+              onChange={setForma}
+            />
           </DataFilterBar>
-          <FiltrosAtivos filtros={filtrosAtivos} onLimparTodos={limparFiltros} />
           <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
             {formatarNumero(itensVisiveis.length,0)} de {formatarNumero(itens.length,0)} registros
             {" · "}{dados.modo === "pagos" ? "Baixas" : "Saldo"}: <span className="font-semibold tabular-nums text-foreground">{formatarMoeda(dados.modo === "pagos" ? totaisVisiveis.baixado : totaisVisiveis.saldo)}</span>

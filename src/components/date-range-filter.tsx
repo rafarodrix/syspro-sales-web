@@ -89,6 +89,7 @@ export function DateRangeFilter({
   maximoDias,
   semLimiteDias = false,
   consultaDesabilitada = false,
+  presetsExtras = [],
 }: {
   value: Periodo;
   onChange: (periodo: Periodo) => void;
@@ -100,6 +101,8 @@ export function DateRangeFilter({
   maximoDias?: number;
   semLimiteDias?: boolean;
   consultaDesabilitada?: boolean;
+  /** Períodos próprios de um domínio, preservando o mesmo seletor e UX do Core. */
+  presetsExtras?: readonly { label: string; value: Periodo }[];
 }) {
   const id = useId();
   const pronto = useClientReady();
@@ -107,6 +110,7 @@ export function DateRangeFilter({
   const diasPeriodo = diasPeriodoInclusivo(value);
   const erro = erroBase ?? (maximoDias !== undefined && diasPeriodo > maximoDias ? `O período máximo é de ${maximoDias} dias.` : null);
   const presets: { label: string; value: Periodo }[] = [
+    ...presetsExtras,
     { label: "Hoje", value: periodoHoje() },
     { label: "Ontem", value: periodoOntem() },
     { label: "7 dias", value: periodoUltimos7Dias() },

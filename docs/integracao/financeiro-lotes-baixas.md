@@ -101,3 +101,22 @@ Repositório `rafarodrix/Engineering-Core`, revisão `c885e2bd0b19c4e4a251e54dd7
 - `profiles/web-first-product-design.md`: ações frequentes acessíveis, sem navegação/controles redundantes, conteúdo adaptativo, filtros aplicados visíveis, estados de consulta e companhia autorizada. Priorizar reflow e teclado em 320/390px.
 - `skills/engineering-quality/references/ui/design-system.md`: usar Drawer/dialog acessível existente, 44px como alvo ergonômico touch e foco visível; manter semântica de status sem cor isolada.
 - `knowledge/domains/finance/formulas.json` não define fórmulas canônicas financeiras; `knowledge/domains/finance/records.json` contém somente estudo candidato de fluxo de caixa. Portanto o Core **não** fornece catálogo próprio de filtros de Contas a Pagar/Receber. Filtros são responsabilidade do consumidor, com UI compartilhada e contrato Syspro.
+
+## Alinhamento da navegação de filtros às demais telas (19/12/2026)
+
+### Correção de UX solicitada após a revisão visual
+- Contas a Pagar e Contas a Receber adotam **exatamente o componente `DateRangeFilter` já usado em Vendas, Compras e Relatórios**, diretamente na barra superior (`SearchToolbar`). O seletor de período apresenta atalho, intervalo de datas e Consultar no mesmo local, sem drawer/painel lateral.
+- A janela inicial continua sendo `periodoPadraoTitulos()` (emissões nos seis meses anteriores e seis meses seguintes), para não esconder saldos de títulos emitidos antes do mês vigente. O usuário pode escolher `Este mês` e os outros atalhos diretamente no seletor comum. `semLimiteDias` preserva a janela financeira acima de 366 dias que as consultas comerciais limitam; backend mantém o escopo atual.
+- Os filtros locais **também não usam drawer**: busca global, Situação e vencimento (inclusive faixas de aging num único seletor) e Forma aparecem em linha; faixas redundantes e chips de filtros duplicados foram removidos.
+- O `DataFilterBar` mantém o campo de busca, limpeza interna do texto e botão Limpar apenas quando há filtros de prazo/forma aplicados. A limpeza dos filtros não altera o texto de busca, e a busca possui seu próprio botão X.
+- Mudanças de situação ou edição manual de datas requerem nova consulta; atalhos de data seguem o comportamento compartilhado do `DateRangeFilter`, que dispara a consulta de forma compatível com outras telas.
+- Nenhuma fórmula de título, aging, pagamento parcial, baixas ou projeções foi alterada nesta entrega; os totais da página continuam representando somente títulos emitidos na janela consultada.
+
+### Homologação pendente
+Verificar desktop 1366px, mobile 320/390px, teclado e focus, lista de atalhos e `Este mês`, intervalo financeiro maior que 366 dias, mudança de modo, pesquisa/seletores e exportações. Rodar lint, typecheck, Vitest, build e validação de alinhamento no SHA final antes do merge. Nenhum teste foi executado nesta sessão.
+
+### Revisão fina com o Engineering Core — complementos
+- O componente único `DateRangeFilter` ganhou a opção retrocompatível `presetsExtras`. O Financeiro oferece o atalho `±6 meses`, que identifica corretamente sua janela inicial, sem mostrar o rótulo genérico `Personalizado`. As demais rotas continuam com as opções atuais, sem alterá-las.
+- Um aviso textual de consulta **desatualizada** distingue explicitamente o filtro editado dos resultados ainda exibidos. Usa token semântico de atenção e `role=status`, sem depender somente da cor.
+- Contas a Pagar e Receber agora aceitam pela URL períodos financeiros válidos maiores que 366 dias com `erroPeriodoSemLimite`, em paridade com o seletor de datas da própria página; as consultas comerciais continuam com seu limite existente.
+- Conferência estática com `rafarodrix/Engineering-Core`: componentes compartilhados, estado de consulta explícito, touch targets, foco e temas; testes reais em navegador/CI ainda necessários. Não foi feita alteração nas fórmulas financeiras ou na classificação de baixa parcial.
