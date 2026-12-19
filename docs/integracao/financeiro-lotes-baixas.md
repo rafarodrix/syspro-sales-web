@@ -79,3 +79,25 @@ Até esse contrato ser confirmado, não inferir parcela/lote por documento + ven
 - Essa função **não** consolida títulos por documento: seu propósito é exclusivamente totalizar os registros retornados e filtrados. Testes incluem duas linhas do mesmo documento, uma aberta com pagamento parcial e outra com baixa registrada.
 - Os indicadores globais continuam referidos a todo o universo consultado; o resumo local é o recorte filtrado. Rótulos e números de documentos não afirmam quitação integral.
 - Gate de finalização: validar lint, TypeScript, testes, build, diferenças visuais desktop/mobile/PWA, estados de cache, dados reais e exportações; merge/deploy não realizados por esta rodada.
+
+## Refinamento visual do Financeiro conforme Engineering Core (19/12/2026)
+**Motivação:** tela de Contas a Receber/Pagar com redundância de seleção do período, duas representações concorrentes do vencimento (chips de aging + seletor de prazo), forma de pagamento sempre visível e parágrafos/diagnósticos excessivos.
+
+### Implementação UI no consumidor
+- Uma única barra de **consulta**: situação (Em aberto / Baixas / Todos), período de emissão recolhido em `FiltrosPopover` e botão Consultar. O painel de período diferencia janela padrão de ±6 meses e datas personalizadas; não replica o botão de consulta do seletor de datas. Alteração do período não consulta automaticamente; filtros aplicados são visíveis na meta e aviso de consulta desatualizada.
+- Uma barra de **exploração local**: Global Search sempre visível, um `FiltrosPopover` do Core para situação/prazo (inclusive faixas aging) e forma; chips `FiltrosAtivos` individualmente removíveis. Removida a faixa horizontal duplicada de aging e os seletores independentes que antes concorriam por espaço.
+- Limpar filtros avançados não apaga a busca textual. Faixas de aging mantêm os valores e contagens no seletor, evitando a apresentação simultânea de dois filtros de vencimento.
+- Contexto financeiro em uma nota curta com explicação no title. Indicadores e totais financeiros não mudam; valores globais continuam do universo da consulta por emissão. A linha de status apresenta somente contagem do recorte e saldo ou valor baixado.
+- Bloco repetido de diagnósticos (contagem e soma bruta das linhas) retirado da página. Ranking de maiores saldos por participante preservado em detalhe recolhível após a tabela.
+- Campos que a API não entrega não aparecem como filtros falsos (banco, centro de custo, parcela/lote, liquidação por data de baixa); expansão dependerá de contrato da API.
+
+### Homologação
+- Conferir UX de `FiltrosPopover` e `FiltroRelatorio` dentro do Drawer, inclusive foco/teclado, scroll mobile, temas e troca de empresa.
+- Verificar janela padrão e personalizada (inclusive datas inválidas), aviso de recorte não consultado, paginação/ordenação da tabela, chips de remoção, busca e exportação conforme filtros.
+- Rodar lint, TypeScript, Vitest, build e `engineering:validate:alignment`; o código foi alterado apenas no PR de UI, não homologado em navegador e não integrado à main.
+
+### Conferência com repositório oficial Engineering Core
+Repositório `rafarodrix/Engineering-Core`, revisão `c885e2bd0b19c4e4a251e54dd7ec13e14a37aa1f`:
+- `profiles/web-first-product-design.md`: ações frequentes acessíveis, sem navegação/controles redundantes, conteúdo adaptativo, filtros aplicados visíveis, estados de consulta e companhia autorizada. Priorizar reflow e teclado em 320/390px.
+- `skills/engineering-quality/references/ui/design-system.md`: usar Drawer/dialog acessível existente, 44px como alvo ergonômico touch e foco visível; manter semântica de status sem cor isolada.
+- `knowledge/domains/finance/formulas.json` não define fórmulas canônicas financeiras; `knowledge/domains/finance/records.json` contém somente estudo candidato de fluxo de caixa. Portanto o Core **não** fornece catálogo próprio de filtros de Contas a Pagar/Receber. Filtros são responsabilidade do consumidor, com UI compartilhada e contrato Syspro.
