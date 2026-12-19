@@ -142,6 +142,16 @@ export function normalizarTitulo(bruto: unknown, referencia = new Date()): Titul
   };
 }
 
+/** Rótulo operacional da linha: não deduz quitação de um número de documento. */
+export function rotuloTituloFinanceiro(titulo: TituloNormalizado, hoje = diaCivilFinanceiro()): string {
+  if (titulo.situacao === "baixado") return "Baixa registrada";
+  if (titulo.saldo <= 0) return "Saldo zero sem baixa";
+  const prazo = !titulo.vencimento ? "Sem vencimento"
+    : titulo.situacao === "vencido" ? `Vencido (${titulo.diasAtraso}d)`
+      : titulo.vencimento === hoje ? "Vence hoje" : "A vencer";
+  return titulo.valorPago > 0 ? `Parcial informado · ${prazo}` : prazo;
+}
+
 export interface ResumoTitulos {
   quantidade: number;
   valorTotal: number;
