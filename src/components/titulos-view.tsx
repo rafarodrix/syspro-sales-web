@@ -22,7 +22,7 @@ import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
 import { prepararArquivoCsv } from "@/lib/exportar-csv";
-import { faixasAging, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
+import { diaCivilFinanceiro, faixasAging, projetarSaldoVencimentos, rotuloTituloFinanceiro, totaisRecorteTitulos, tituloEmFaixaAging, tituloNoPrazo, type PrazoTitulo, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
 
 export function TitulosView({
   empresaId,
@@ -46,12 +46,13 @@ export function TitulosView({
   const [dados, setDados] = useState<RespostaTitulos | null>(null);
 
   const titulo = categoria === "pagar" ? "Contas a Pagar" : "Contas a Receber";
+  const periodoEfetivo = personalizado ? periodo : periodoPadraoTitulos();
 
   async function consultar(alvo: Periodo = periodo) {
     consultaAtiva.current?.abort();
     const controller = new AbortController();
     consultaAtiva.current = controller;
-    const efetivo = personalizado ? alvo : periodoPadraoTitulos();
+    const efetivo = personalizado ? alvo : periodoEfetivo;
     setLoading(true);
     setErro(null);
     setNaoAutorizada(false);
@@ -59,9 +60,9 @@ export function TitulosView({
       const json = await buscarTitulosApi(empresaId,efetivo,categoria,modo,{queryClient,signal:controller.signal,forcarAtualizacao:dados?.modo===modo && mesmoPeriodo(dados.periodo,efetivo)});
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setDados(json);
-      if (json.modo === "pagos") { setSomenteVencidos(false); setFaixa(null); }
+      if (json.modo === "pagos") { setPrazo("todos"); setFaixa(null); }
       setConsultado({inicial:normalizarDataIso(json.periodo.inicial),final:normalizarDataIso(json.periodo.final)});
-      toast.success(`${json.itens.length} título(s) em ${titulo.toLowerCase()}.`);
+      toast.success(`${json.itens.length} registro(s) consultado(s) em ${titulo.toLowerCase()}.`);
     } catch (causa) {
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setNaoAutorizada(causa instanceof ErroRelatorioApi && causa.rotaNaoAutorizada);
@@ -75,50 +76,38 @@ export function TitulosView({
 
   const itens = useMemo(() => dados?.itens ?? [], [dados]);
   const aging = useMemo(() => faixasAging(itens), [itens]);
-  const [somenteVencidos, setSomenteVencidos] = useState(false);
+  const [prazo, setPrazo] = useState<PrazoTitulo>("todos");
+  const [forma, setForma] = useState("todas");
   const [faixa, setFaixa] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
 
-  // Compromisso da semana: o número que o financeiro abre a tela para ver.
-  const proximos7 = useMemo(() => {
-    const limite = new Date();
-    limite.setUTCDate(limite.getUTCDate() + 7);
-    const iso = limite.toISOString().slice(0, 10);
-    const hojeIso = new Date().toISOString().slice(0, 10);
-    return itens
-      .filter((item) => item.situacao !== "baixado" && item.vencimento && item.vencimento >= hojeIso && item.vencimento <= iso)
-      .reduce((acc, item) => ({ valor: acc.valor + item.saldo, quantidade: acc.quantidade + 1 }), { valor: 0, quantidade: 0 });
-  }, [itens]);
+  const hojeIso = diaCivilFinanceiro();
+  // Projeção restrita ao conjunto consultado por emissão; base compartilhada.
+  const proximos7 = useMemo(() => projetarSaldoVencimentos(itens, hojeIso, 7), [itens, hojeIso]);
+  const proximos30 = useMemo(() => projetarSaldoVencimentos(itens, hojeIso, 30), [itens, hojeIso]);
+  const formas = useMemo(() => [...new Set(itens.map(item => item.formaPagto).filter((valor): valor is string => Boolean(valor)))].sort((a,b) => a.localeCompare(b,"pt-BR")), [itens]);
 
   // Quem mais pesa no saldo em aberto.
   const topParticipantes = useMemo(() => {
     const mapa = new Map<string, number>();
     for (const item of itens) {
-      if (item.situacao === "baixado") continue;
+      if (item.situacao === "baixado" || item.saldo <= 0) continue;
       mapa.set(item.participante, (mapa.get(item.participante) ?? 0) + item.saldo);
     }
-    return [...mapa.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    return [...mapa.entries()].filter(([,valor]) => valor > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
   }, [itens]);
 
   const itensVisiveis = useMemo(() => {
     const corresponde = prepararPesquisa(busca);
     return itens.filter((item) => {
-      if (somenteVencidos && item.situacao !== "vencido") return false;
-      if (faixa) {
-        const dias = item.diasAtraso;
-        const emFaixa =
-          faixa === "A vencer"
-            ? item.situacao === "aberto"
-            : item.situacao === "vencido" &&
-              (faixa === "0 a 30 dias" ? dias <= 30
-                : faixa === "31 a 60 dias" ? dias > 30 && dias <= 60
-                  : faixa === "61 a 90 dias" ? dias > 60 && dias <= 90
-                    : dias > 90);
-        if (!emFaixa) return false;
-      }
+      if (forma !== "todas" && (forma === "sem-forma" ? Boolean(item.formaPagto) : item.formaPagto !== forma)) return false;
+      if (dados?.modo !== "pagos" && !tituloNoPrazo(item, prazo, hojeIso)) return false;
+      if (faixa && !tituloEmFaixaAging(item, faixa)) return false;
       return corresponde([{valor:item.participante},{valor:item.numero,tipo:"codigo"},{valor:item.formaPagto}]);
     });
-  }, [busca, faixa, itens, somenteVencidos]);
+  }, [busca, faixa, itens, prazo, forma, dados?.modo, hojeIso]);
+
+  const totaisVisiveis = useMemo(() => totaisRecorteTitulos(itensVisiveis), [itensVisiveis]);
 
   function exportar() {
     if (!itensVisiveis.length) {
@@ -177,11 +166,11 @@ export function TitulosView({
             valor={modo}
             largura="w-52"
             opcoes={[
-              { valor: "aberto", rotulo: "Em aberto (vencidos + a vencer)" },
+              { valor: "aberto", rotulo: "Em aberto (inclusive sem vencimento)" },
               { valor: "pagos", rotulo: "Baixas registradas (inclusive parciais)" },
               { valor: "todos", rotulo: "Todos" },
             ]}
-            onChange={(valor) => setModo(valor as "aberto" | "pagos" | "todos")}
+            onChange={(valor) => { setModo(valor as "aberto" | "pagos" | "todos"); setPrazo("todos"); setFaixa(null); setForma("todas"); }}
           />
           <Button
             type="button"
@@ -208,7 +197,7 @@ export function TitulosView({
         </>} />
       </div>
 
-      {!loading && dados && (dados.modo !== modo || (personalizado && !mesmoPeriodo(dados.periodo,periodo))) && <p role="status" className="text-xs text-muted-foreground">Filtros alterados. Consulte para atualizar os resultados.</p>}
+      {!loading && dados && (dados.modo !== modo || !mesmoPeriodo(dados.periodo,periodoEfetivo)) && <p role="status" className="text-xs text-muted-foreground">Filtros alterados. Consulte para atualizar os resultados.</p>}
       {erro ? (
         <FeedbackState
           variant={naoAutorizada ? "unavailable" : "error"}
@@ -224,16 +213,16 @@ export function TitulosView({
         <>
           <MetricsStrip layout="relatorio"
             itens={dados.modo === "pagos" ? [
-              {rotulo: "Valor antes das baixas", valor: formatarMoeda(dados.resumo.valorTotal), definicao: "Soma do valor de cada registro de baixa antes da operação; não é o valor original de títulos únicos."},
-              {rotulo: "Valor recebido/pago", valor: formatarMoeda(dados.resumo.valorPago), definicao: "Soma do valor de baixa informado pelo Syspro; pode incluir haver, não equivale necessariamente à entrada de caixa."},
+              {rotulo: "Valores das linhas", valor: formatarMoeda(dados.resumo.valorTotal), definicao: "Soma do valor de cada registro de baixa antes da operação; não é o valor original de títulos únicos."},
+              {rotulo: "Valor das baixas", valor: formatarMoeda(dados.resumo.valorPago), definicao: "Soma do valor de baixa informado pelo Syspro; pode incluir haver, não equivale necessariamente à entrada de caixa."},
               {rotulo: "Baixas", valor: formatarNumero(dados.resumo.quantidade, 0), definicao: "Quantidade de registros de baixa; um título pode aparecer mais de uma vez."},
               {rotulo: "Participantes", valor: formatarNumero(dados.resumo.participantes, 0), definicao: "Participantes distintos no período consultado."},
             ] : [
               {
                 rotulo: "Vence em 7 dias",
                 valor: formatarMoeda(proximos7.valor),
-                detalhe: `${formatarNumero(proximos7.quantidade, 0)} título(s)`,
-                attention: proximos7.valor > 0,
+                detalhe: `${formatarNumero(proximos7.quantidade, 0)} registros · até 30 dias: ${formatarMoeda(proximos30.valor)}`,
+                attention: false,
                 definicao: "Saldo ainda aberto com vencimento entre hoje e os próximos 7 dias, apenas dos títulos emitidos no período consultado. Não é o fluxo de caixa completo.",
               },
               {
@@ -257,33 +246,34 @@ export function TitulosView({
                 detalhe: dados.resumo.proximoVencimento
                   ? `próximo ${formatarDataInputParaBR(dados.resumo.proximoVencimento)}`
                   : undefined,
-                definicao: "Saldo em aberto com vencimento hoje ou à frente.",
+                definicao: "Saldo em aberto com vencimento hoje ou à frente. Registros sem vencimento são apresentados separadamente.",
               },
             ]}
           />
 
+          <p className="text-xs leading-relaxed text-muted-foreground">Base: títulos emitidos no período consultado. A projeção considera apenas saldos desses registros, não todo o fluxo de caixa. Baixas parciais podem aparecer em linhas separadas e não comprovam quitação do documento.</p>
           <ReportBarraVisao><h2 className="titulo-secao">{dados.modo === "pagos" ? "Baixas de títulos emitidos no período" : "Saldos por vencimento dos títulos emitidos no período"}</h2></ReportBarraVisao>
-          {dados.modo !== "pagos" && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Faixas de vencimento">
+          {dados.modo !== "pagos" && aging.some(item => item.quantidade > 0) && <div className="flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Faixas de vencimento">
             <Button
               type="button"
               size="sm"
-              variant={faixa === null ? "secondary" : "ghost"}
-              aria-pressed={faixa === null}
-              className="min-h-11 sm:min-h-8 text-xs"
-              onClick={() => setFaixa(null)}
+              variant={faixa === null && prazo === "todos" ? "secondary" : "ghost"}
+              aria-pressed={faixa === null && prazo === "todos"}
+              className="min-h-11 shrink-0 sm:min-h-8 text-xs"
+              onClick={() => { setFaixa(null); setPrazo("todos"); }}
             >
               Todas as faixas
             </Button>
-            {aging.map((faixaItem) => (
+            {aging.filter(faixaItem => faixaItem.quantidade > 0 || faixa === faixaItem.rotulo).map((faixaItem) => (
               <Button
                 key={faixaItem.rotulo}
                 type="button"
                 size="sm"
                 variant={faixa === faixaItem.rotulo ? "secondary" : "ghost"}
                 aria-pressed={faixa === faixaItem.rotulo}
-                className="min-h-11 sm:min-h-8 gap-2 text-xs"
-                title={`${faixaItem.quantidade} título(s) · clique para filtrar a tabela`}
-                onClick={() => setFaixa((atual) => (atual === faixaItem.rotulo ? null : faixaItem.rotulo))}
+                className="min-h-11 shrink-0 sm:min-h-8 gap-2 text-xs"
+                title={`${faixaItem.quantidade} registro(s) · filtrar a tabela por ${faixaItem.rotulo}` }
+                onClick={() => { setPrazo("todos"); setFaixa((atual) => (atual === faixaItem.rotulo ? null : faixaItem.rotulo)); }}
               >
                 <span>{faixaItem.rotulo}</span>
                 <span className="font-mono font-bold">{formatarMoeda(faixaItem.valor)}</span>
@@ -294,26 +284,40 @@ export function TitulosView({
           <DataFilterBar
               busca={busca}
               onBuscaChange={setBusca}
-              placeholder="Buscar participante, título ou forma..."
-              temFiltrosAtivos={Boolean(busca) || somenteVencidos || faixa !== null}
-              onLimpar={() => {
-                setBusca("");
-                setSomenteVencidos(false);
-                setFaixa(null);
-              }}
+              placeholder="Buscar participante, documento ou forma..."
+              temFiltrosAtivos={prazo !== "todos" || forma !== "todas" || faixa !== null}
+              onLimpar={() => { setBusca(""); setPrazo("todos"); setForma("todas"); setFaixa(null); }}
             >
-              {dados.modo !== "pagos" && <Button
-                type="button"
-                size="sm"
-                variant={somenteVencidos ? "default" : "outline"}
-                className="min-h-11 text-xs sm:min-h-9 any-pointer-coarse:min-h-11"
-                aria-pressed={somenteVencidos}
-                onClick={() => setSomenteVencidos((atual) => !atual)}
-              >
-                Somente vencidos
-              </Button>}
+              {dados.modo !== "pagos" && <FiltroRelatorio
+                rotulo="Situação e vencimento"
+                valor={prazo}
+                largura="w-full sm:w-44"
+                opcoes={[
+                  {valor:"todos",rotulo:"Todos os prazos"},
+                  {valor:"vencidos",rotulo:"Vencidos"},
+                  {valor:"hoje",rotulo:"Vence hoje"},
+                  {valor:"7dias",rotulo:"Próximos 7 dias"},
+                  {valor:"30dias",rotulo:"Próximos 30 dias"},
+                  {valor:"sem-data",rotulo:"Sem vencimento"},
+                  {valor:"saldo-zero",rotulo:"Saldo zero sem baixa"},
+                  {valor:"parcial",rotulo:"Pagamento parcial informado"},
+                ]}
+                onChange={valor => { setPrazo(valor as PrazoTitulo); setFaixa(null); }}
+              />}
+              <FiltroRelatorio
+                rotulo="Forma de pagamento ou baixa"
+                valor={forma}
+                largura="w-full sm:w-44"
+                opcoes={[
+                  {valor:"todas",rotulo:"Todas as formas"},
+                  {valor:"sem-forma",rotulo:"Sem forma informada"},
+                  ...formas.map(valor => ({valor,rotulo:valor})),
+                ]}
+                onChange={setForma}
+              />
           </DataFilterBar>
 
+          <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(itensVisiveis.length,0)} de {formatarNumero(itens.length,0)} registros visíveis · {dados.modo === "pagos" ? "valor baixado no recorte" : "saldo aberto no recorte"}: <span className="font-semibold tabular-nums text-foreground">{formatarMoeda(dados.modo === "pagos" ? totaisVisiveis.baixado : totaisVisiveis.saldo)}</span>. Indicadores acima consideram o universo consultado, antes dos filtros locais.</p>
           <ReportTable<TituloNormalizado> listaDisponivel
             label="títulos"
             caption={`${titulo}: registros por data de emissão, com vencimentos e baixas exibidos separadamente`}
@@ -321,28 +325,25 @@ export function TitulosView({
             controlesTabela
             stickyFirst
             data={itensVisiveis}
+            ordenacaoInicial={dados.modo === "pagos" ? {id:"baixa",descending:true} : {id:"vencimento",descending:false}}
             rowKey={(item, index) => `${item.empresaCodigo}-${item.numero}-${item.vencimento ?? ""}-${item.baixa ?? "aberto"}-${index}`}
-            resumo={() => {
-              const total = itensVisiveis.reduce(
-                (acc, item) => ({
-                  valor: acc.valor + item.valor,
-                  pago: acc.pago + item.valorPago,
-                  saldo: acc.saldo + item.saldo,
-                }),
-                { valor: 0, pago: 0, saldo: 0 },
-              );
-              return {
-                label: `${formatarNumero(itensVisiveis.length, 0)} título(s)`,
-                itens: [
-                  { rotulo: "Valor", valor: formatarMoeda(total.valor) },
-                  { rotulo: "Pago", valor: formatarMoeda(total.pago) },
-                  { rotulo: "Saldo", valor: formatarMoeda(total.saldo) },
-                ],
-              };
-            }}
+            resumo={() => ({
+              label: `${formatarNumero(itensVisiveis.length, 0)} registro(s)`,
+              itens: dados.modo === "pagos"
+                ? [
+                    { rotulo: "Valor das linhas", valor: formatarMoeda(totaisVisiveis.valor) },
+                    { rotulo: "Valor baixado", valor: formatarMoeda(totaisVisiveis.baixado) },
+                  ]
+                : [
+                    { rotulo: "Saldo aberto", valor: formatarMoeda(totaisVisiveis.saldo) },
+                    { rotulo: "Valor baixado", valor: formatarMoeda(totaisVisiveis.baixado) },
+                    { rotulo: "Valor das linhas", valor: formatarMoeda(totaisVisiveis.valor) },
+                  ],
+            })}
             exportacao={{titulo,contexto:{empresaNome:dados.empresaNome,quantidadeEmpresas:1,periodo:dados.periodo}}}
-            exportObservacoes="Período de emissão. Uma baixa pode ser parcial e gerar várias linhas para o mesmo título. A projeção usa apenas saldos em aberto do recorte; sem identificador de lote/parcela não comprova quitação. Valores informados pelo Syspro."
+            exportObservacoes="Indicadores usam todo o universo consultado; tabela e rodapé usam os filtros locais. Período de emissão. Uma baixa pode ser parcial e gerar várias linhas para o mesmo título. A projeção usa apenas saldos em aberto do recorte; sem identificador de lote/parcela não comprova quitação. Valores informados pelo Syspro."
             exportExtras={[{id:"titulos-csv-completo",titulo:"CSV completo de títulos",descricao:"Campos específicos, todas as linhas filtradas",prepararArquivo:async()=>exportar()}]}
+            hiddenColumnIds={dados.modo === "pagos" ? ["emissao","forma","acrescimo","desconto"] : ["emissao","baixa","forma","acrescimo","desconto"]}
             columns={[
               {
                 id: "participante",
@@ -353,7 +354,7 @@ export function TitulosView({
               },
               {
                 id: "numero",
-                header: <>Título</>,
+                header: <>Documento</>,
                 kind: "name",
                 value: (item) => item.numero,
                 cell: (item) => <span className="font-mono text-xs">{item.numero}</span>,
@@ -387,18 +388,32 @@ export function TitulosView({
                 cell: (item) => <>{formatarMoeda(item.valor)}</>,
               },
               {
+                id: "acrescimo",
+                header: <>Acréscimos</>,
+                kind: "currency",
+                value: (item) => item.acrescimo,
+                cell: (item) => <>{formatarMoeda(item.acrescimo)}</>,
+              },
+              {
+                id: "desconto",
+                header: <>Descontos</>,
+                kind: "currency",
+                value: (item) => item.desconto,
+                cell: (item) => <>{formatarMoeda(item.desconto)}</>,
+              },
+              {
                 id: "pago",
-                header: <>Baixado</>,
+                header: <>Valor baixado</>,
                 kind: "currency",
                 value: (item) => item.valorPago,
                 cell: (item) => <>{formatarMoeda(item.valorPago)}</>,
               },
               {
                 id: "saldo",
-                header: <>Saldo</>,
+                header: <>Saldo aberto</>,
                 kind: "currency",
                 value: (item) => item.saldo,
-                cell: (item) => <span className="font-semibold">{formatarMoeda(item.saldo)}</span>,
+                cell: (item) => <span className="font-semibold tabular-nums">{formatarMoeda(item.saldo)}</span>,
               },
               {
                 id: "situacao",
@@ -415,7 +430,7 @@ export function TitulosView({
                           : "text-xs text-muted-foreground"
                     }
                   >
-                    {item.situacao === "baixado" ? "Baixa registrada" : item.situacao === "vencido" ? `Vencido (${item.diasAtraso}d)` : "A vencer"}
+                    {rotuloTituloFinanceiro(item, hojeIso)}
                   </span>
                 ),
               },
@@ -429,9 +444,10 @@ export function TitulosView({
             ]}
           />
 
+          {dados.modo !== "pagos" && dados.resumo.quantidadeSemVencimento > 0 && <p className="text-xs text-muted-foreground">{formatarNumero(dados.resumo.quantidadeSemVencimento,0)} registros sem vencimento representam {formatarMoeda(dados.resumo.semVencimento)} de saldo fora da projeção.</p>}
           {dados.modo !== "pagos" && <ReportDiagnostics tema="Universo consultado, antes dos filtros locais" metricas={[
-            {label:"Títulos",value:formatarNumero(dados.resumo.quantidade,0),detail:formatarNumero(dados.resumo.participantes,0)+" participante(s)",definicao:"Quantidade de títulos retornados para o período consultado."},
-            {label:"Valor dos registros",value:formatarMoeda(dados.resumo.valorTotal),detail:"baixas "+formatarMoeda(dados.resumo.valorPago),definicao:"Soma do valor de cada linha retornada; baixas parciais repetem o valor remanescente antes de cada baixa. Não representa o valor original de títulos únicos."},
+            {label:"Registros",value:formatarNumero(dados.resumo.quantidade,0),detail:formatarNumero(dados.resumo.participantes,0)+" participante(s)",definicao:"Quantidade de linhas retornadas; um mesmo documento pode aparecer mais de uma vez."},
+            {label:"Soma das linhas",value:formatarMoeda(dados.resumo.valorTotal),detail:"baixas "+formatarMoeda(dados.resumo.valorPago),definicao:"Soma do valor de cada linha retornada; baixas parciais repetem o valor remanescente antes de cada baixa. Não representa o valor original de títulos únicos."},
           ]}>
             {topParticipantes.length > 0 && <section className="space-y-2 border-t border-linha pt-3">
               <h3 className="titulo-secao">Maiores saldos em aberto</h3>
@@ -449,7 +465,7 @@ export function TitulosView({
             itens={[
               {
                 rotulo: "Universo",
-                valor: `${formatarNumero(dados.itens.length, 0)} título(s) · ${dados.empresaNome}`,
+                valor: `${formatarNumero(dados.itens.length, 0)} registro(s) · ${dados.empresaNome}`,
                 definicao: "Títulos devolvidos pela API de exportação para a empresa selecionada.",
               },
               {

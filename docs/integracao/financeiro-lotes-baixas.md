@@ -24,3 +24,58 @@ Confirmar, para **receber e pagar separadamente**:
 4. Validação com os documentos `045427` (baixa parcial e novo saldo), `045078` (múltiplas baixas), um título integralmente quitado, um estornado e exemplos equivalentes em contas **a pagar**. Conferir totais em dinheiro separadamente dos haveres e descontos.
 
 Até esse contrato ser confirmado, não inferir parcela/lote por documento + vencimento, não marcar documento como quitado apenas por `dt_baixa` e não divulgar previsão de caixa completa usando só a rota por emissão.
+
+## Revisão de interface e projeções (18/12/2026)
+
+### Alterações desta rodada
+- Normalização monetária: `932.90` preserva ponto decimal; `1.234,56` e `1,234.56` também passam a ser aceitos. Não converter silenciosamente moeda inválida em valor financeiro confirmado; a validação final deverá conferir o formato efetivo da API.
+- Aging: títulos abertos sem data de vencimento aparecem na faixa `Sem vencimento`; não entram em `A vencer` nem na projeção de 7/30 dias. Invariante: saldo aberto = vencido + a vencer + sem vencimento.
+- Contas a Pagar/Receber: filtros locais por prazo (vencidos, hoje, próximos 7/30 dias, sem vencimento) e forma de pagamento/baixa, preservando a consulta por **emissão** existente no backend.
+- Indicadores globais continuam relativos ao conjunto consultado; status informa quantos registros permanecem visíveis. Os totais do rodapé seguem os filtros locais.
+- Tabela premium compacta usa DataTable do Core, com valor, emissão, baixa, forma, desconto e acréscimo configuráveis no painel de colunas, sem descarte dessas informações na exportação.
+- Projeções são **saldos conhecidos nas emissões consultadas**, não previsões probabilísticas, compromissos garantidos nem movimentos bancários. Confrontar com os casos de baixa parcial antes de qualquer homologação.
+
+### Filtros futuros dependentes da API
+- Vencimento como filtro **de origem**, independente da emissão, com paginação e indexação.
+- Movimentos efetivos por data de baixa, com identificador da baixa, origem dinheiro/haver e estorno.
+- Parcela/lote, centro de custo, banco/carteira, vendedor, situação da conciliação, baixas parciais por título e agrupamento por obrigação.
+- Previsão de fluxo de caixa completa e probabilística somente depois que uma API de saldos por vencimento (incluindo emissões antigas) estiver disponível e o contrato de juros, abatimentos e estornos for homologado.
+
+### Validação obrigatória
+- Conferir títulos 045427 e 045078, outros pagos, vencidos e sem vencimento nas duas categorias.
+- Validar formatos de moeda da API, eventuais registros negativos, juros/desconto e tolerâncias de centavos.
+- Conferir datas no fuso de São Paulo, faixas 0/30/60/90, uso conjunto de filtro por faixa e prazo, busca, formas, sessão, desktop/mobile e exportações.
+- Executar lint, typecheck, Vitest, build, Playwright e conciliação ERP antes do merge/deploy.
+
+### Ajustes adicionais da revisão
+- O atraso é avaliado com referência ao dia civil de `America/Sao_Paulo`, inclusive quando UTC já passou da meia-noite e o Brasil permanece no dia anterior; regressão incluída.
+- A ausência de `titulo_vlr_pago` não usa `valor_total` como substituto: valor original e valor efetivamente baixado não são equivalentes.
+- Registros abertos com saldo zero não aumentam a contagem de títulos vencidos ou as faixas de aging, mas continuam visíveis para conferência e sem classificação automática de quitação.
+- Faixas de vencimento são roláveis no celular, evitando estender verticalmente a tela por muitos botões.
+
+## Refinamento incremental UI/UX — dados atuais (18/12/2026)
+- Prioridade: manter interface de Contas a Pagar/Receber compacta, sem introduzir campos sintéticos não observados ou criar componentes paralelos ao Engineering Core.
+- Filtros de situação/prazo incluem **pagamento parcial informado** (linha aberta com `titulo_vlr_pago > 0` e `saldo > 0`), saldos zerados sem baixa, vencidos, hoje e próximas janelas. Os rótulos informam tanto a existência de pagamento quanto vencimento, sem afirmar quitação da obrigação.
+- Chips de aging ocultam faixas sem registros, salvo a faixa ativa; a seleção de chips desativa o filtro conflitante de prazo. Os chips são roláveis no celular.
+- Tabela mantém participante, documento, vencimento, valor, baixado, saldo e situação para conferência; no modo de baixas apresenta a data de baixa por padrão. Acréscimos/descontos e outros detalhes seguem acessíveis por personalização.
+- Ordenação inicial: vencimento crescente para saldos em aberto e data de baixa decrescente para registros de baixa; preferências explícitas do usuário prevalecem.
+- Texto e contagem usam **registros/linhas**, não quantidade de obrigações únicas, pois a API não expõe chave estável da parcela. Total do filtro usa saldo das linhas visíveis, não substitui KPIs do universo consultado.
+- Linha com saldo zero sem evento de baixa continua visível para auditoria e é excluída das projeções e do aging positivo.
+- A troca do modo e do período efetivo sinaliza consulta desatualizada; alternar entre período padrão e personalizado não deve sugerir que o resultado anterior já representa o novo universo.
+- Sem novas dependências, mudança de schema ou consulta adicional; avaliar novas projeções e evolução de fontes somente quando a API oferecer saldos por vencimento e eventos de baixa com IDs.
+- **Gates pendentes:** lint, TypeScript, Vitest, build, visual desktop/mobile/PWA, exportações e conciliação real com o Syspro; nenhum merge nem deploy autorizado nesta rodada.
+
+## Refinamento de consistência pré-homologação (18/12/2026)
+- `titulos.ts` é a única fonte para **faixas de atraso, filtros por prazo e projeções**. A tela não replica condições de faixa 0/30/60/90 dias.
+- `tituloEmFaixaAging`: filtra a tabela com a mesma regra que classifica e soma `faixasAging`; títulos baixados e saldo zero não entram no aging, embora permaneçam disponíveis no universo consultado.
+- `tituloNoPrazo`: classifica vencidos, hoje, 7/30 dias, sem vencimento, saldo zero e pagamento parcial informado sem presumir quitação.
+- `projetarSaldoVencimentos`: apenas saldo positivo com vencimento no intervalo inclusivo `hoje..hoje+6/29 dias` das **emissões efetivamente consultadas**; exclui baixas e saldos zerados.
+- Datas inválidas (como 30/02 ou 31/11) não são convertidas silenciosamente em outro dia; ficam sem data válida, exigindo conferência da origem na homologação.
+- Testes de consistência verificam somas e quantidades entre aging, filtros e projeções; também há casos de pagamento parcial, baixa, saldo zero e datas impossíveis.
+- **Pendente:** executar a suíte real e checar integração com API, UI desktop/mobile, séries de períodos, PDF/CSV/XLSX e amostras Mundial. Sem autorização para alegar validação ou merge.
+
+## Fechamento de interface pré-homologação
+- Os totais da tabela e do resumo local agora utilizam uma única função (`totaisRecorteTitulos`) para linhas filtradas. Em modo de baixas, destacam valores efetivamente informados como baixados; em modo aberto, destacam saldos pendentes, evitando um cartão de saldo zero irrelevante no modo de baixas.
+- Essa função **não** consolida títulos por documento: seu propósito é exclusivamente totalizar os registros retornados e filtrados. Testes incluem duas linhas do mesmo documento, uma aberta com pagamento parcial e outra com baixa registrada.
+- Os indicadores globais continuam referidos a todo o universo consultado; o resumo local é o recorte filtrado. Rótulos e números de documentos não afirmam quitação integral.
+- Gate de finalização: validar lint, TypeScript, testes, build, diferenças visuais desktop/mobile/PWA, estados de cache, dados reais e exportações; merge/deploy não realizados por esta rodada.
