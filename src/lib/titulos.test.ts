@@ -61,6 +61,8 @@ describe("títulos financeiros", () => {
     }), referencia);
     expect(titulo.valor).toBeCloseTo(932.9);
     expect(titulo.saldo).toBeCloseTo(308.1);
+    expect(normalizarTitulo(bruto({titulo_valor:"1,234.56"}), referencia).valor).toBeCloseTo(1234.56);
+    expect(normalizarTitulo(bruto({titulo_valor:"1.234,56"}), referencia).valor).toBeCloseTo(1234.56);
   });
 
   it("separa saldo sem vencimento do previsto a vencer", () => {
