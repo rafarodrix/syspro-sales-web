@@ -46,6 +46,23 @@ describe("conciliação independente", () => {
   });
 });
 
+it("rejeita reconciliação de lucro de versões de fórmula distintas", () => {
+  const atual: import("./analytics-contract").EvidenciaMetrica = {
+    metricId: "lucroBruto", formulaVersion: METRICAS.lucroBruto.formulaVersion,
+    empresaId: "01", periodo: { inicial: "2026-12-01", final: "2026-12-18" },
+    timezone: "America/Sao_Paulo", filtroKey: "todas-linhas",
+    coverage: "complete", observation: observacao(190.01),
+  };
+  expect(METRICAS.lucroBruto.formulaVersion).toBe("2");
+  expect(conciliarMetrica(atual, { ...atual, observation: observacao(190.02) }).status).toBe("matched");
+  expect(conciliarMetrica(atual, { ...atual, formulaVersion: "1" }))
+    .toEqual({ status: "not-comparable", reason: "context" });
+  expect(conciliarMetrica(atual, { ...atual, coverage: "partial" }))
+    .toEqual({ status: "not-comparable", reason: "coverage" });
+  expect(conciliarMetrica(atual, { ...atual, timezone: "UTC" }))
+    .toEqual({ status: "not-comparable", reason: "context" });
+});
+
 it("defines explicit tolerances for every catalog metric",()=>{
  expect(Object.keys(TOLERANCIA_METRICA).sort()).toEqual(Object.keys(METRICAS).sort());
  expect(TOLERANCIA_METRICA.notas).toBe(0);

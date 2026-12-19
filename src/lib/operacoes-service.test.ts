@@ -24,6 +24,18 @@ describe("operações autorizadas", () => {
     await obterTitulos({ ...base, categoria: "pagar", empresa: { ...empresa, sysproToken: "novo" } });
     expect(mocks.pagar).toHaveBeenCalledTimes(2);
   });
+  it("isola a consulta financeira entre empresas distintas no mesmo período", async () => {
+    const primeira = await obterTitulos({ ...base, categoria: "pagar" });
+    const segunda = await obterTitulos({
+      ...base, categoria: "pagar",
+      empresa: { ...empresa, id: "b", empresaCodigo: "02", razaoSocial: "B" },
+    });
+    expect(primeira.itens).toHaveLength(1);
+    expect(segunda.itens).toHaveLength(1);
+    expect(mocks.pagar).toHaveBeenCalledTimes(2);
+    expect(primeira.itens[0].empresaCodigo).toBe("1");
+    expect(segunda.itens[0].empresaCodigo).toBe("2");
+  });
   it("normaliza títulos com vencimento antes de cachear", async () => {
     mocks.receber.mockResolvedValue([
       { empresa_codigo: "1", titulo_numero: "10", titulo_dt_vencimento: "2026-01-15", titulo_valor: 100, cliente_nome: "CLIENTE" },
@@ -32,6 +44,42 @@ describe("operações autorizadas", () => {
     expect(r.itens).toHaveLength(1);
     expect(r.itens[0].vencimento).toBe("2026-01-15");
     expect(r.itens[0].situacao).not.toBe("pago");
+  });
+  it("aceita período financeiro acima de 366 dias sem relaxar a janela de Produção", async () => {
+    const periodoLongo = { ...base, dtInicial: "2025-01-01", dtFinal: "2026-12-18" };
+    const titulos = await obterTitulos({ ...periodoLongo, categoria: "receber" });
+    expect(titulos.itens).toHaveLength(1);
+    expect(mocks.receber).toHaveBeenCalled();
+    // Producao permanece sujeita ao limite comercial de 366 dias.
+    await expect(obterProducao(periodoLongo)).rejects.toMatchObject({ status: 400 });
+    expect(mocks.producao).not.toHaveBeenCalled();
+  });
+  it("não consulta títulos com intervalo inválido, invertido ou data impossível", async () => {
+    for (const datas of [
+      { dtInicial: "2026-12-19", dtFinal: "2026-12-18" },
+      { dtInicial: "2026-02-30", dtFinal: "2026-03-01" },
+    ]) {
+      await expect(obterTitulos({ ...base, ...datas, categoria: "pagar" })).rejects.toMatchObject({ status: 400 });
+    }
+    expect(mocks.pagar).not.toHaveBeenCalled();
+  });
+  it("reconsulta vencimento ao atravessar a meia-noite de São Paulo", async () => {
+    mocks.receber.mockResolvedValue([
+      { empresa_codigo: "1", titulo_numero: "VIRADA", titulo_valor: 100,
+        titulo_dt_vencimento: "2026-12-18", cliente_nome: "A" },
+    ]);
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-19T02:59:00Z")); // 18/12 23:59
+      const antes = await obterTitulos({ ...base, categoria: "receber" });
+      expect(antes.itens[0].situacao).toBe("aberto");
+      vi.setSystemTime(new Date("2026-12-19T03:01:00Z")); // 19/12 00:01
+      const depois = await obterTitulos({ ...base, categoria: "receber" });
+      expect(depois.itens[0].situacao).toBe("vencido");
+      expect(mocks.receber).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("não devolve produção de empresa divergente nem cacheia falha", async () => {
     mocks.producao.mockResolvedValueOnce([{ empresa_codigo: "2" }]);

@@ -1,3 +1,5 @@
+import { numeroOpcionalSyspro } from "./numero-syspro";
+
 /**
  * Títulos financeiros (contas a pagar e a receber) da API de exportação do Syspro.
  *
@@ -42,21 +44,8 @@ function texto(valor: unknown): string {
 }
 
 function numero(valor: unknown): number {
-  if (typeof valor === "number") return Number.isFinite(valor) ? valor : 0;
-  const bruto = texto(valor);
-  if (!bruto) return 0;
-  // A API pode devolver 1234.56, 1.234,56 ou 1234,56.
-  // Não remover o ponto de 1234.56: ele representa casas decimais.
-  const limpo = bruto.replace(/\s/g, "");
-  const ultimaVirgula = limpo.lastIndexOf(",");
-  const ultimoPonto = limpo.lastIndexOf(".");
-  const normalizado = ultimaVirgula > ultimoPonto
-    ? limpo.replace(/\./g, "").replace(",", ".")
-    : ultimaVirgula >= 0
-      ? limpo.replace(/,/g, "")
-      : limpo;
-  const convertido = Number(normalizado);
-  return Number.isFinite(convertido) ? convertido : 0;
+  if (typeof valor !== "number" && typeof valor !== "string") return 0;
+  return numeroOpcionalSyspro(valor) ?? 0;
 }
 
 function dataIso(valor: unknown): string | null {

@@ -1,3 +1,5 @@
+import { diaCivilFinanceiro } from "./titulos";
+
 export function chaveConsulta(partes: Record<string, string | number | boolean | null | undefined>): string {
   return Object.entries(partes)
     .filter(([, valor]) => valor !== undefined && valor !== null && valor !== "")
@@ -18,7 +20,7 @@ export const reportQueryKeys = {
     ["pedidos", empresaId, visao, periodo.inicial, periodo.final] as const,
   compras: (empresaId: string, periodo: { inicial: string; final: string }) => ["compras", empresaId, periodo.inicial, periodo.final] as const,
   estoque: (empresaId: string, periodo: { inicial: string; final: string }, codigoAuxiliar: string) => ["estoque", empresaId, periodo.inicial, periodo.final, codigoAuxiliar.trim()] as const,
-  titulos: (empresaId: string, periodo: { inicial: string; final: string }, categoria: "pagar" | "receber", modo: "aberto" | "pagos" | "todos") => ["titulos", empresaId, periodo.inicial, periodo.final, categoria, modo] as const,
+  titulos: (empresaId: string, periodo: { inicial: string; final: string }, categoria: "pagar" | "receber", modo: "aberto" | "pagos" | "todos", diaLocal = diaCivilFinanceiro()) => ["titulos", empresaId, periodo.inicial, periodo.final, categoria, modo, diaLocal] as const,
   producao: (empresaId: string, periodo: { inicial: string; final: string }) => ["producao", empresaId, periodo.inicial, periodo.final] as const,
   vendas: (empresaId: string, periodo: { inicial: string; final: string }) =>
     ["vendas", JSON.stringify([normalizarEmpresaConsulta(empresaId), periodo.inicial, periodo.final])] as const,

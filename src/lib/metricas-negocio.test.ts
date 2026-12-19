@@ -38,6 +38,28 @@ describe("métricas compartilhadas de negócio", () => {
     expect(margem.custoInconsistente).toBeUndefined();
   });
 
+  it("mantém custo unitário e custo total coerentes em formato internacional", () => {
+    const venda = {
+      produto_qtde: "2.5", produto_vlr_total_liquido: 4000,
+      produto_vlr_custo_reposicao: "1,234.56",
+    } as VendaProduto;
+    const margem = calcularMargemItem(venda);
+    expect(margem.custoUnitario).toBeCloseTo(1234.56);
+    expect(margem.custoTotal).toBeCloseTo(3086.4);
+    expect(margem.lucro).toBeCloseTo(913.6);
+  });
+  it("concilia receita e CMV internacionais no mesmo padrão numérico", () => {
+    const item = {
+      produto_qtde: "2.5",
+      produto_vlr_total_liquido: "1,234.56",
+      produto_vlr_custo_reposicao: "123,45",
+    } as VendaProduto;
+    const calculo = calcularMargemItem(item);
+    expect(calculo.receita).toBeCloseTo(1234.56);
+    expect(calculo.custoUnitario).toBeCloseTo(123.45);
+    expect(calculo.custoTotal).toBeCloseTo(308.625);
+    expect(calculo.lucro).toBeCloseTo(925.935);
+  });
   it("mantém o custo quando preço e custo estão na mesma unidade", () => {
     const normal = {
       produto_un: "UNID",
