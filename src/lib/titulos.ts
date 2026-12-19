@@ -220,6 +220,54 @@ export function resumirTitulos(titulos: TituloNormalizado[]): ResumoTitulos {
   };
 }
 
+/** Critérios únicos de aging, projeção e filtros da tabela financeira. */
+export type PrazoTitulo = "todos" | "vencidos" | "hoje" | "7dias" | "30dias" | "sem-data" | "saldo-zero" | "parcial";
+
+export function adicionarDiasFinanceiros(hojeIso: string, dias: number): string {
+  const data = Date.parse(`${hojeIso}T12:00:00Z`);
+  if (!Number.isFinite(data) || !Number.isInteger(dias)) throw new Error("Data ou prazo inválido.");
+  return new Date(data + dias * 86_400_000).toISOString().slice(0, 10);
+}
+
+export function tituloEmFaixaAging(titulo: TituloNormalizado, faixa: string): boolean {
+  if (titulo.situacao === "baixado" || titulo.saldo <= 0) return false;
+  if (!titulo.vencimento) return faixa === "Sem vencimento";
+  if (titulo.situacao === "aberto") return faixa === "A vencer";
+  if (titulo.situacao !== "vencido") return false;
+  const dias = titulo.diasAtraso;
+  switch (faixa) {
+    case "0 a 30 dias": return dias <= 30;
+    case "31 a 60 dias": return dias > 30 && dias <= 60;
+    case "61 a 90 dias": return dias > 60 && dias <= 90;
+    case "acima de 90": return dias > 90;
+    default: return false;
+  }
+}
+
+/** Usar apenas em registros abertos da consulta por emissão. */
+export function tituloNoPrazo(titulo: TituloNormalizado, prazo: PrazoTitulo, hojeIso: string): boolean {
+  if (prazo === "todos") return true;
+  if (titulo.situacao === "baixado") return false;
+  if (prazo === "saldo-zero") return titulo.saldo <= 0;
+  if (titulo.saldo <= 0) return false;
+  if (prazo === "parcial") return titulo.valorPago > 0;
+  if (prazo === "sem-data") return titulo.vencimento === null;
+  if (prazo === "vencidos") return titulo.situacao === "vencido";
+  if (!titulo.vencimento) return false;
+  if (prazo === "hoje") return titulo.vencimento === hojeIso;
+  const dias = prazo === "7dias" ? 6 : 29;
+  return titulo.vencimento >= hojeIso && titulo.vencimento <= adicionarDiasFinanceiros(hojeIso, dias);
+}
+
+export function projetarSaldoVencimentos(titulos: readonly TituloNormalizado[], hojeIso: string, dias: 7 | 30): { valor: number; quantidade: number } {
+  const limite = adicionarDiasFinanceiros(hojeIso, dias - 1);
+  return titulos.reduce((total, titulo) => {
+    if (titulo.situacao === "baixado" || titulo.saldo <= 0 || !titulo.vencimento ||
+        titulo.vencimento < hojeIso || titulo.vencimento > limite) return total;
+    return { valor: total.valor + titulo.saldo, quantidade: total.quantidade + 1 };
+  }, { valor: 0, quantidade: 0 });
+}
+
 export interface FaixaAging {
   rotulo: string;
   valor: number;
@@ -238,16 +286,8 @@ export function faixasAging(titulos: TituloNormalizado[]): FaixaAging[] {
   ];
   for (const titulo of titulos) {
     if (titulo.situacao === "baixado" || titulo.saldo <= 0) continue;
-    const indice =
-      !titulo.vencimento ? 5 : titulo.situacao === "aberto"
-        ? 0
-        : titulo.diasAtraso <= 30
-          ? 1
-          : titulo.diasAtraso <= 60
-            ? 2
-            : titulo.diasAtraso <= 90
-              ? 3
-              : 4;
+    const indice = faixas.findIndex(faixa => tituloEmFaixaAging(titulo, faixa.rotulo));
+    if (indice < 0) continue;
     faixas[indice].valor += titulo.saldo;
     faixas[indice].quantidade += 1;
   }
