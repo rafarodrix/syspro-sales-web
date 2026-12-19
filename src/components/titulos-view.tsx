@@ -5,7 +5,7 @@ import { prepararPesquisa } from "@/lib/global-search";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { buscarTitulosApi, ErroRelatorioApi, mesmoPeriodo, type RespostaTitulos } from "@/lib/relatorios-client";
-import { periodoPadraoTitulos, normalizarDataIso } from "@/lib/periodo";
+import { periodoPadraoTitulos, normalizarDataIso, erroPeriodo } from "@/lib/periodo";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { ReportDiagnostics } from "@/components/relatorios/report-diagnostics";
@@ -111,7 +111,7 @@ export function TitulosView({
 
   const totaisVisiveis = useMemo(() => totaisRecorteTitulos(itensVisiveis), [itensVisiveis]);
 
-  const limparFiltros = () => { setBusca(""); setPrazo("todos"); setFaixa(null); setForma("todas"); };
+  const limparFiltros = () => { setPrazo("todos"); setFaixa(null); setForma("todas"); };
   const filtrosAtivos: FiltroAtivo[] = [
     ...(prazo !== "todos" || faixa ? [{
       rotulo:"Prazo",
@@ -204,9 +204,9 @@ export function TitulosView({
             loading={loading}
             compact
             persistirCookie={false}
-            semLimiteDias
+            consultaDesabilitada
           />}
-          <Button size="sm" type="button" className="min-h-11 sm:min-h-9" disabled={loading} onClick={() => consultar()}>
+          <Button size="sm" type="button" className="min-h-11 sm:min-h-9" disabled={loading || (personalizado && Boolean(erroPeriodo(periodo)))} onClick={() => consultar()}>
             {loading ? "Consultando..." : "Consultar"}
           </Button>
         </>} />
@@ -266,7 +266,7 @@ export function TitulosView({
             ]}
           />
 
-          <p className="text-xs text-muted-foreground" title="Projeção parcial baseada exclusivamente em títulos emitidos no período consultado; baixa registrada não comprova quitação integral.">Projeção parcial · Base por emissão · Baixas não significam quitação.</p>
+          <p className="text-xs text-muted-foreground" title="Indicadores de vencimento são estimativas limitadas a títulos emitidos no período consultado. As baixas registradas, inclusive parciais, não comprovam quitação integral do documento.">Emissões consultadas · Projeção parcial · Baixa não comprova quitação.</p>
           <ReportBarraVisao><h2 className="titulo-secao">{dados.modo === "pagos" ? "Baixas registradas" : "Títulos e saldos"}</h2></ReportBarraVisao>
           <DataFilterBar
             busca={busca}
