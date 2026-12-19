@@ -103,7 +103,8 @@ export function normalizarTitulo(bruto: unknown, referencia = new Date()): Titul
   const valor = numero(registro.titulo_valor ?? registro.valor);
   const acrescimo = numero(registro.titulo_acrescimo ?? registro.juros_multa);
   const desconto = numero(registro.titulo_desconto ?? registro.desconto);
-  const valorPago = numero(registro.titulo_vlr_pago ?? registro.valor_total);
+  // valor_total não é comprovante de baixa: nunca utilizá-lo como fallback de pagamento.
+  const valorPago = numero(registro.titulo_vlr_pago ?? registro.valor_pago);
   const baixa = dataIso(registro.titulo_dt_baixa ?? registro.data_pagamento);
   const vencimento = dataIso(registro.titulo_dt_vencimento ?? registro.data_vencimento);
   const diasAtraso = diferencaEmDias(vencimento, referencia);
