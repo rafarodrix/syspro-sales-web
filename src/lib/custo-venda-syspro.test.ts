@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { custoTotalLinhaSyspro } from "./custo-venda-syspro";
+import { custoTotalLinhaSyspro, custoUnitarioLinhaSyspro } from "./custo-venda-syspro";
 
 describe("custo unitário da API Syspro × quantidade da linha", () => {
   it("calcula reposição e aquisição sem confundi-las", () => {
@@ -17,6 +17,7 @@ describe("custo unitário da API Syspro × quantidade da linha", () => {
     const us = { produto_qtde: "2.5", produto_vlr_custo_reposicao: "1,234.56" };
     expect(custoTotalLinhaSyspro(br, "reposicao")).toBeCloseTo(3086.4, 2);
     expect(custoTotalLinhaSyspro(us, "reposicao")).toBeCloseTo(3086.4, 2);
+    expect(custoUnitarioLinhaSyspro(us, "reposicao")).toBeCloseTo(1234.56, 2);
   });
   it("não descarta venda com prejuízo apenas pelo preço", () => {
     expect(custoTotalLinhaSyspro({ produto_qtde: 2, produto_vlr_custo_reposicao: 400 }, "reposicao")).toBe(800);
