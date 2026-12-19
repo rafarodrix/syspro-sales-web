@@ -92,6 +92,17 @@ describe("títulos financeiros", () => {
     expect(aging.find(faixa => faixa.rotulo === "Sem vencimento")?.valor).toBeCloseTo(120.5);
   });
 
+  it("não conta como vencido um registro com saldo zero e sem baixa", () => {
+    const titulo = normalizarTitulo(bruto({
+      titulo_valor: 100, titulo_vlr_pago: 100,
+      titulo_dt_vencimento: "2026-09-01", titulo_dt_baixa: null,
+    }), referencia);
+    expect(titulo.situacao).toBe("vencido"); // Sem evento de baixa não afirma quitação.
+    expect(titulo.saldo).toBe(0);
+    expect(resumirTitulos([titulo]).quantidadeVencidos).toBe(0);
+    expect(faixasAging([titulo]).reduce((total, item) => total + item.quantidade, 0)).toBe(0);
+  });
+
   it("aceita nome de participante de contas a receber", () => {
     const titulo = normalizarTitulo(bruto({ fornecedor_nome: undefined, cliente_nome: "CLIENTE B" }), referencia);
     expect(titulo.participante).toBe("CLIENTE B");
