@@ -54,6 +54,27 @@ describe("títulos financeiros", () => {
     expect(titulo.saldo).toBe(75);
   });
 
+  it("preserva decimais vindos da API sem multiplicar por cem", () => {
+    const titulo = normalizarTitulo(bruto({
+      titulo_valor: "932.90", titulo_acrescimo: "10,50",
+      titulo_desconto: "2.40", titulo_vlr_pago: "632.90",
+    }), referencia);
+    expect(titulo.valor).toBeCloseTo(932.9);
+    expect(titulo.saldo).toBeCloseTo(308.1);
+  });
+
+  it("separa saldo sem vencimento do previsto a vencer", () => {
+    const titulos = [
+      normalizarTitulo(bruto({ titulo_dt_vencimento: null, titulo_valor: 70 }), referencia),
+      normalizarTitulo(bruto({ titulo_dt_vencimento: "2026-10-30", titulo_valor: 30 }), referencia),
+    ];
+    const resumo = resumirTitulos(titulos);
+    expect(resumo.emAberto).toBe(100);
+    expect(resumo.aVencer).toBe(30);
+    expect(resumo.semVencimento).toBe(70);
+    expect(resumo.quantidadeSemVencimento).toBe(1);
+  });
+
   it("aceita nome de participante de contas a receber", () => {
     const titulo = normalizarTitulo(bruto({ fornecedor_nome: undefined, cliente_nome: "CLIENTE B" }), referencia);
     expect(titulo.participante).toBe("CLIENTE B");
