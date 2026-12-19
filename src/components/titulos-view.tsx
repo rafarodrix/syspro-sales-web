@@ -22,7 +22,7 @@ import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
 import { prepararArquivoCsv } from "@/lib/exportar-csv";
-import { diaCivilFinanceiro, faixasAging, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
+import { diaCivilFinanceiro, faixasAging, rotuloTituloFinanceiro, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
 
 export function TitulosView({
   empresaId,
@@ -76,7 +76,7 @@ export function TitulosView({
 
   const itens = useMemo(() => dados?.itens ?? [], [dados]);
   const aging = useMemo(() => faixasAging(itens), [itens]);
-  const [prazo, setPrazo] = useState<"todos" | "vencidos" | "hoje" | "7dias" | "30dias" | "sem-data" | "saldo-zero">("todos");
+  const [prazo, setPrazo] = useState<"todos" | "vencidos" | "hoje" | "7dias" | "30dias" | "sem-data" | "saldo-zero" | "parcial">("todos");
   const [forma, setForma] = useState("todas");
   const [faixa, setFaixa] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
@@ -119,6 +119,7 @@ export function TitulosView({
         if (prazo === "vencidos" && (item.situacao !== "vencido" || item.saldo <= 0)) return false;
         if (prazo === "sem-data" && (item.situacao === "baixado" || item.saldo <= 0 || item.vencimento)) return false;
         if (prazo === "saldo-zero" && (item.situacao === "baixado" || item.saldo > 0)) return false;
+        if (prazo === "parcial" && (item.situacao === "baixado" || item.saldo <= 0 || item.valorPago <= 0)) return false;
         if (prazo === "hoje" && (item.situacao === "baixado" || item.saldo <= 0 || item.vencimento !== hojeIso)) return false;
         if (prazo === "7dias" && (item.situacao === "baixado" || item.saldo <= 0 || !item.vencimento || item.vencimento < hojeIso || item.vencimento > seteDias)) return false;
         if (prazo === "30dias" && (item.situacao === "baixado" || item.saldo <= 0 || !item.vencimento || item.vencimento < hojeIso || item.vencimento > trintaDias)) return false;
@@ -321,7 +322,7 @@ export function TitulosView({
               onLimpar={() => { setBusca(""); setPrazo("todos"); setForma("todas"); setFaixa(null); }}
             >
               {dados.modo !== "pagos" && <FiltroRelatorio
-                rotulo="Prazo de vencimento"
+                rotulo="Situação e vencimento"
                 valor={prazo}
                 largura="w-full sm:w-44"
                 opcoes={[
@@ -332,6 +333,7 @@ export function TitulosView({
                   {valor:"30dias",rotulo:"Próximos 30 dias"},
                   {valor:"sem-data",rotulo:"Sem vencimento"},
                   {valor:"saldo-zero",rotulo:"Saldo zero sem baixa"},
+                  {valor:"parcial",rotulo:"Pagamento parcial informado"},
                 ]}
                 onChange={valor => { setPrazo(valor as typeof prazo); setFaixa(null); }}
               />}
@@ -466,7 +468,7 @@ export function TitulosView({
                           : "text-xs text-muted-foreground"
                     }
                   >
-                    {item.situacao === "baixado" ? "Baixa registrada" : item.saldo <= 0 ? "Saldo zero sem baixa" : !item.vencimento ? "Sem vencimento" : item.situacao === "vencido" ? `Vencido (${item.diasAtraso}d)` : item.vencimento === hojeIso ? "Vence hoje" : "A vencer"}
+                    {rotuloTituloFinanceiro(item, hojeIso)}
                   </span>
                 ),
               },
