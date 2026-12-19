@@ -24,6 +24,18 @@ describe("operações autorizadas", () => {
     await obterTitulos({ ...base, categoria: "pagar", empresa: { ...empresa, sysproToken: "novo" } });
     expect(mocks.pagar).toHaveBeenCalledTimes(2);
   });
+  it("isola a consulta financeira entre empresas distintas no mesmo período", async () => {
+    const primeira = await obterTitulos({ ...base, categoria: "pagar" });
+    const segunda = await obterTitulos({
+      ...base, categoria: "pagar",
+      empresa: { ...empresa, id: "b", empresaCodigo: "02", razaoSocial: "B" },
+    });
+    expect(primeira.itens).toHaveLength(1);
+    expect(segunda.itens).toHaveLength(1);
+    expect(mocks.pagar).toHaveBeenCalledTimes(2);
+    expect(primeira.itens[0].empresaCodigo).toBe("1");
+    expect(segunda.itens[0].empresaCodigo).toBe("2");
+  });
   it("normaliza títulos com vencimento antes de cachear", async () => {
     mocks.receber.mockResolvedValue([
       { empresa_codigo: "1", titulo_numero: "10", titulo_dt_vencimento: "2026-01-15", titulo_valor: 100, cliente_nome: "CLIENTE" },
