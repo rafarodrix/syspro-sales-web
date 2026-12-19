@@ -48,9 +48,13 @@ function numero(valor: unknown): number {
   // A API pode devolver 1234.56, 1.234,56 ou 1234,56.
   // Não remover o ponto de 1234.56: ele representa casas decimais.
   const limpo = bruto.replace(/\s/g, "");
-  const normalizado = limpo.includes(",")
+  const ultimaVirgula = limpo.lastIndexOf(",");
+  const ultimoPonto = limpo.lastIndexOf(".");
+  const normalizado = ultimaVirgula > ultimoPonto
     ? limpo.replace(/\./g, "").replace(",", ".")
-    : limpo;
+    : ultimaVirgula >= 0
+      ? limpo.replace(/,/g, "")
+      : limpo;
   const convertido = Number(normalizado);
   return Number.isFinite(convertido) ? convertido : 0;
 }
