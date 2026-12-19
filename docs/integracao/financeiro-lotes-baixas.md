@@ -52,3 +52,15 @@ Até esse contrato ser confirmado, não inferir parcela/lote por documento + ven
 - A ausência de `titulo_vlr_pago` não usa `valor_total` como substituto: valor original e valor efetivamente baixado não são equivalentes.
 - Registros abertos com saldo zero não aumentam a contagem de títulos vencidos ou as faixas de aging, mas continuam visíveis para conferência e sem classificação automática de quitação.
 - Faixas de vencimento são roláveis no celular, evitando estender verticalmente a tela por muitos botões.
+
+## Refinamento incremental UI/UX — dados atuais (18/12/2026)
+- Prioridade: manter interface de Contas a Pagar/Receber compacta, sem introduzir campos sintéticos não observados ou criar componentes paralelos ao Engineering Core.
+- Filtros de situação/prazo incluem **pagamento parcial informado** (linha aberta com `titulo_vlr_pago > 0` e `saldo > 0`), saldos zerados sem baixa, vencidos, hoje e próximas janelas. Os rótulos informam tanto a existência de pagamento quanto vencimento, sem afirmar quitação da obrigação.
+- Chips de aging ocultam faixas sem registros, salvo a faixa ativa; a seleção de chips desativa o filtro conflitante de prazo. Os chips são roláveis no celular.
+- Tabela mantém participante, documento, vencimento, valor, baixado, saldo e situação para conferência; no modo de baixas apresenta a data de baixa por padrão. Acréscimos/descontos e outros detalhes seguem acessíveis por personalização.
+- Ordenação inicial: vencimento crescente para saldos em aberto e data de baixa decrescente para registros de baixa; preferências explícitas do usuário prevalecem.
+- Texto e contagem usam **registros/linhas**, não quantidade de obrigações únicas, pois a API não expõe chave estável da parcela. Total do filtro usa saldo das linhas visíveis, não substitui KPIs do universo consultado.
+- Linha com saldo zero sem evento de baixa continua visível para auditoria e é excluída das projeções e do aging positivo.
+- A troca do modo e do período efetivo sinaliza consulta desatualizada; alternar entre período padrão e personalizado não deve sugerir que o resultado anterior já representa o novo universo.
+- Sem novas dependências, mudança de schema ou consulta adicional; avaliar novas projeções e evolução de fontes somente quando a API oferecer saldos por vencimento e eventos de baixa com IDs.
+- **Gates pendentes:** lint, TypeScript, Vitest, build, visual desktop/mobile/PWA, exportações e conciliação real com o Syspro; nenhum merge nem deploy autorizado nesta rodada.
