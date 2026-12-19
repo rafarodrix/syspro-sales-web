@@ -33,6 +33,24 @@ describe("operações autorizadas", () => {
     expect(r.itens[0].vencimento).toBe("2026-01-15");
     expect(r.itens[0].situacao).not.toBe("pago");
   });
+  it("aceita período financeiro acima de 366 dias sem relaxar a janela de Produção", async () => {
+    const periodoLongo = { ...base, dtInicial: "2025-01-01", dtFinal: "2026-12-18" };
+    const titulos = await obterTitulos({ ...periodoLongo, categoria: "receber" });
+    expect(titulos.itens).toHaveLength(1);
+    expect(mocks.receber).toHaveBeenCalled();
+    // Producao permanece sujeita ao limite comercial de 366 dias.
+    await expect(obterProducao(periodoLongo)).rejects.toMatchObject({ status: 400 });
+    expect(mocks.producao).not.toHaveBeenCalled();
+  });
+  it("não consulta títulos com intervalo inválido, invertido ou data impossível", async () => {
+    for (const datas of [
+      { dtInicial: "2026-12-19", dtFinal: "2026-12-18" },
+      { dtInicial: "2026-02-30", dtFinal: "2026-03-01" },
+    ]) {
+      await expect(obterTitulos({ ...base, ...datas, categoria: "pagar" })).rejects.toMatchObject({ status: 400 });
+    }
+    expect(mocks.pagar).not.toHaveBeenCalled();
+  });
   it("não devolve produção de empresa divergente nem cacheia falha", async () => {
     mocks.producao.mockResolvedValueOnce([{ empresa_codigo: "2" }]);
     await expect(obterProducao(base)).rejects.toMatchObject({ status: 502 });
