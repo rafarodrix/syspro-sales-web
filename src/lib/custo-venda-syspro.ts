@@ -18,13 +18,19 @@ function numeroOpcional(valor: number | string | null | undefined): number | nul
   const numero = Number(normalizado);
   return Number.isFinite(numero) ? numero : null;
 }
+/** Leitura do custo unitário observado, compartilhada com a margem e o CMV.
+ * Um valor unitário não positivo pode ser observado, mas não é CMV válido.
+ */
+export function custoUnitarioLinhaSyspro(linha: LinhaCustoVenda, tipo: TipoCustoVenda): number | null {
+  const campo = tipo === "reposicao" ? linha.produto_vlr_custo_reposicao : linha.produto_vlr_custo_aquisicao;
+  return numeroOpcional(campo);
+}
 /** Mantém aquisição e reposição independentes, sem fallback ou corte por margem.
  * Não pressupõe fator de embalagem: para custos em outra unidade é necessário
  * contrato explícito da API, não inferência pelo preço de venda.
  */
 export function custoTotalLinhaSyspro(linha: LinhaCustoVenda, tipo: TipoCustoVenda): number | null {
-  const campo = tipo === "reposicao" ? linha.produto_vlr_custo_reposicao : linha.produto_vlr_custo_aquisicao;
-  const custo = numeroOpcional(campo);
+  const custo = custoUnitarioLinhaSyspro(linha, tipo);
   const quantidade = numeroOpcional(linha.produto_qtde);
   if (custo === null || custo <= 0 || quantidade === null || quantidade <= 0) return null;
   const total = custo * quantidade;
