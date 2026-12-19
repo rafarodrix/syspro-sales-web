@@ -22,7 +22,7 @@ import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
 import { prepararArquivoCsv } from "@/lib/exportar-csv";
-import { diaCivilFinanceiro, faixasAging, rotuloTituloFinanceiro, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
+import { diaCivilFinanceiro, faixasAging, projetarSaldoVencimentos, rotuloTituloFinanceiro, tituloEmFaixaAging, tituloNoPrazo, type PrazoTitulo, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
 
 export function TitulosView({
   empresaId,
@@ -76,29 +76,15 @@ export function TitulosView({
 
   const itens = useMemo(() => dados?.itens ?? [], [dados]);
   const aging = useMemo(() => faixasAging(itens), [itens]);
-  const [prazo, setPrazo] = useState<"todos" | "vencidos" | "hoje" | "7dias" | "30dias" | "sem-data" | "saldo-zero" | "parcial">("todos");
+  const [prazo, setPrazo] = useState<PrazoTitulo>("todos");
   const [forma, setForma] = useState("todas");
   const [faixa, setFaixa] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
 
   const hojeIso = diaCivilFinanceiro();
-  const adicionarDias = (dias: number) => {
-    const data = new Date(hojeIso + "T12:00:00Z");
-    data.setUTCDate(data.getUTCDate() + dias);
-    return data.toISOString().slice(0, 10);
-  };
-  // Inclui o dia de hoje: janelas de 7 e 30 dias civis.
-  const seteDias = adicionarDias(6);
-  const trintaDias = adicionarDias(29);
-  // Saldos dos registros emitidos no período consultado, não previsão integral de caixa.
-  const proximos7 = useMemo(() => itens.filter(item =>
-    item.situacao !== "baixado" && item.saldo > 0 && item.vencimento &&
-    item.vencimento >= hojeIso && item.vencimento <= seteDias,
-  ).reduce((acc, item) => ({valor: acc.valor + item.saldo, quantidade: acc.quantidade + 1}), {valor:0,quantidade:0}), [itens,hojeIso,seteDias]);
-  const proximos30 = useMemo(() => itens.filter(item =>
-    item.situacao !== "baixado" && item.vencimento &&
-    item.vencimento >= hojeIso && item.vencimento <= trintaDias,
-  ).reduce((total,item) => total + item.saldo,0), [itens,hojeIso,trintaDias]);
+  // Projeção restrita ao conjunto consultado por emissão; base compartilhada.
+  const proximos7 = useMemo(() => projetarSaldoVencimentos(itens, hojeIso, 7), [itens, hojeIso]);
+  const proximos30 = useMemo(() => projetarSaldoVencimentos(itens, hojeIso, 30), [itens, hojeIso]);
   const formas = useMemo(() => [...new Set(itens.map(item => item.formaPagto).filter((valor): valor is string => Boolean(valor)))].sort((a,b) => a.localeCompare(b,"pt-BR")), [itens]);
 
   // Quem mais pesa no saldo em aberto.
@@ -115,32 +101,11 @@ export function TitulosView({
     const corresponde = prepararPesquisa(busca);
     return itens.filter((item) => {
       if (forma !== "todas" && (forma === "sem-forma" ? Boolean(item.formaPagto) : item.formaPagto !== forma)) return false;
-      if (dados?.modo !== "pagos") {
-        if (prazo === "vencidos" && (item.situacao !== "vencido" || item.saldo <= 0)) return false;
-        if (prazo === "sem-data" && (item.situacao === "baixado" || item.saldo <= 0 || item.vencimento)) return false;
-        if (prazo === "saldo-zero" && (item.situacao === "baixado" || item.saldo > 0)) return false;
-        if (prazo === "parcial" && (item.situacao === "baixado" || item.saldo <= 0 || item.valorPago <= 0)) return false;
-        if (prazo === "hoje" && (item.situacao === "baixado" || item.saldo <= 0 || item.vencimento !== hojeIso)) return false;
-        if (prazo === "7dias" && (item.situacao === "baixado" || item.saldo <= 0 || !item.vencimento || item.vencimento < hojeIso || item.vencimento > seteDias)) return false;
-        if (prazo === "30dias" && (item.situacao === "baixado" || item.saldo <= 0 || !item.vencimento || item.vencimento < hojeIso || item.vencimento > trintaDias)) return false;
-      }
-      if (faixa) {
-        const dias = item.diasAtraso;
-        const emFaixa =
-          faixa === "Sem vencimento"
-            ? item.situacao !== "baixado" && item.saldo > 0 && !item.vencimento
-            : faixa === "A vencer"
-            ? item.situacao === "aberto" && item.saldo > 0 && Boolean(item.vencimento)
-            : item.situacao === "vencido" && item.saldo > 0 &&
-              (faixa === "0 a 30 dias" ? dias <= 30
-                : faixa === "31 a 60 dias" ? dias > 30 && dias <= 60
-                  : faixa === "61 a 90 dias" ? dias > 60 && dias <= 90
-                    : dias > 90);
-        if (!emFaixa) return false;
-      }
+      if (dados?.modo !== "pagos" && !tituloNoPrazo(item, prazo, hojeIso)) return false;
+      if (faixa && !tituloEmFaixaAging(item, faixa)) return false;
       return corresponde([{valor:item.participante},{valor:item.numero,tipo:"codigo"},{valor:item.formaPagto}]);
     });
-  }, [busca, faixa, itens, prazo, forma, dados?.modo, hojeIso, seteDias, trintaDias]);
+  }, [busca, faixa, itens, prazo, forma, dados?.modo, hojeIso]);
 
   function exportar() {
     if (!itensVisiveis.length) {
@@ -254,7 +219,7 @@ export function TitulosView({
               {
                 rotulo: "Vence em 7 dias",
                 valor: formatarMoeda(proximos7.valor),
-                detalhe: `${formatarNumero(proximos7.quantidade, 0)} registros · até 30 dias: ${formatarMoeda(proximos30)}`,
+                detalhe: `${formatarNumero(proximos7.quantidade, 0)} registros · até 30 dias: ${formatarMoeda(proximos30.valor)}`,
                 attention: false,
                 definicao: "Saldo ainda aberto com vencimento entre hoje e os próximos 7 dias, apenas dos títulos emitidos no período consultado. Não é o fluxo de caixa completo.",
               },
@@ -335,7 +300,7 @@ export function TitulosView({
                   {valor:"saldo-zero",rotulo:"Saldo zero sem baixa"},
                   {valor:"parcial",rotulo:"Pagamento parcial informado"},
                 ]}
-                onChange={valor => { setPrazo(valor as typeof prazo); setFaixa(null); }}
+                onChange={valor => { setPrazo(valor as PrazoTitulo); setFaixa(null); }}
               />}
               <FiltroRelatorio
                 rotulo="Forma de pagamento ou baixa"
