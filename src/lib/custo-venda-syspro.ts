@@ -8,7 +8,13 @@ export interface LinhaCustoVenda {
 function numeroOpcional(valor: number | string | null | undefined): number | null {
   if (valor === null || valor === undefined || String(valor).trim() === "") return null;
   const texto = String(valor).trim().replace(/\s/g, "");
-  const normalizado = texto.includes(",") ? texto.replace(/\./g, "").replace(",", ".") : texto;
+  // Respeita o último separador decimal para valores PT-BR ou en-US,
+  // sem inferir unidade, embalagem, quantidade ou custo pelo preço.
+  const ultimaVirgula = texto.lastIndexOf(",");
+  const ultimoPonto = texto.lastIndexOf(".");
+  const normalizado = ultimaVirgula > ultimoPonto
+    ? texto.replace(/\./g, "").replace(",", ".")
+    : ultimaVirgula >= 0 ? texto.replace(/,/g, "") : texto;
   const numero = Number(normalizado);
   return Number.isFinite(numero) ? numero : null;
 }
