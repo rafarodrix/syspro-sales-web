@@ -14,6 +14,8 @@ import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
 import { DateRangeFilter, periodoMesAtual, type Periodo } from "@/components/date-range-filter";
 import { FiltroRelatorio } from "@/components/relatorios/filtro-relatorio";
+import { FiltrosPopover } from "@/components/ui/filtros-popover";
+import { FiltrosAtivos, type FiltroAtivo } from "@/components/ui/filtros-ativos";
 import { FeedbackState } from "@/components/feedback-state";
 import { StatusRelatorio } from "@/components/relatorios/ui/status-relatorio";
 import { ReportBarraVisao, ReportVisaoProvider } from "./relatorios/report-barra";
@@ -109,6 +111,19 @@ export function TitulosView({
 
   const totaisVisiveis = useMemo(() => totaisRecorteTitulos(itensVisiveis), [itensVisiveis]);
 
+  const limparFiltros = () => { setBusca(""); setPrazo("todos"); setFaixa(null); setForma("todas"); };
+  const filtrosAtivos: FiltroAtivo[] = [
+    ...(prazo !== "todos" || faixa ? [{
+      rotulo:"Prazo",
+      valor: faixa ?? ({
+        vencidos:"Vencidos",hoje:"Hoje","7dias":"7 dias","30dias":"30 dias",
+        "sem-data":"Sem vencimento","saldo-zero":"Saldo zero","parcial":"Parcial",
+      } as Record<string,string>)[prazo] ?? prazo,
+      onRemover:() => { setPrazo("todos"); setFaixa(null); },
+    }] : []),
+    ...(forma !== "todas" ? [{rotulo:"Forma",valor:forma === "sem-forma" ? "Não informada" : forma,onRemover:() => setForma("todas")}] : []),
+  ];
+
   function exportar() {
     if (!itensVisiveis.length) {
       toast.error("Nada para exportar.");
@@ -162,38 +177,38 @@ export function TitulosView({
 
         <SearchToolbar recolherMobile filtros={<>
           <FiltroRelatorio
-            rotulo="Situação dos títulos"
+            rotulo="Situação da consulta"
             valor={modo}
-            largura="w-52"
+            largura="w-full sm:w-36"
             opcoes={[
-              { valor: "aberto", rotulo: "Em aberto (inclusive sem vencimento)" },
-              { valor: "pagos", rotulo: "Baixas registradas (inclusive parciais)" },
+              { valor: "aberto", rotulo: "Em aberto" },
+              { valor: "pagos", rotulo: "Baixas" },
               { valor: "todos", rotulo: "Todos" },
             ]}
             onChange={(valor) => { setModo(valor as "aberto" | "pagos" | "todos"); setPrazo("todos"); setFaixa(null); setForma("todas"); }}
           />
-          <Button
-            type="button"
-            size="sm"
-            variant={personalizado ? "secondary" : "outline"}
-            className="min-h-11 sm:min-h-9 text-xs"
-            aria-pressed={personalizado}
-            onClick={() => setPersonalizado((atual) => !atual)}
-          >
-            {personalizado ? "Período personalizado" : "Escolher período"}
+          <FiltroRelatorio
+            rotulo="Período de emissão"
+            valor={personalizado ? "personalizado" : "padrao"}
+            largura="w-full sm:w-44"
+            opcoes={[
+              {valor:"padrao",rotulo:"Emissões · ±6 meses"},
+              {valor:"personalizado",rotulo:"Definir datas"},
+            ]}
+            onChange={valor => setPersonalizado(valor === "personalizado")}
+          />
+          {personalizado && <DateRangeFilter
+            value={periodo}
+            onChange={setPeriodo}
+            onConsultar={consultar}
+            loading={loading}
+            compact
+            persistirCookie={false}
+            semLimiteDias
+          />}
+          <Button size="sm" type="button" className="min-h-11 sm:min-h-9" disabled={loading} onClick={() => consultar()}>
+            {loading ? "Consultando..." : "Consultar"}
           </Button>
-          {personalizado ? (
-            <DateRangeFilter
-              value={periodo}
-              onChange={setPeriodo}
-              onConsultar={consultar}
-              loading={loading}
-            />
-          ) : (
-            <Button size="sm" type="button" className="min-h-11 sm:min-h-9" disabled={loading} onClick={() => consultar()}>
-              {loading ? "Consultando..." : "Consultar"}
-            </Button>
-          )}
         </>} />
       </div>
 
@@ -251,73 +266,60 @@ export function TitulosView({
             ]}
           />
 
-          <p className="text-xs leading-relaxed text-muted-foreground">Base: títulos emitidos no período consultado. A projeção considera apenas saldos desses registros, não todo o fluxo de caixa. Baixas parciais podem aparecer em linhas separadas e não comprovam quitação do documento.</p>
-          <ReportBarraVisao><h2 className="titulo-secao">{dados.modo === "pagos" ? "Baixas de títulos emitidos no período" : "Saldos por vencimento dos títulos emitidos no período"}</h2></ReportBarraVisao>
-          {dados.modo !== "pagos" && aging.some(item => item.quantidade > 0) && <div className="flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Faixas de vencimento">
-            <Button
-              type="button"
-              size="sm"
-              variant={faixa === null && prazo === "todos" ? "secondary" : "ghost"}
-              aria-pressed={faixa === null && prazo === "todos"}
-              className="min-h-11 shrink-0 sm:min-h-8 text-xs"
-              onClick={() => { setFaixa(null); setPrazo("todos"); }}
-            >
-              Todas as faixas
-            </Button>
-            {aging.filter(faixaItem => faixaItem.quantidade > 0 || faixa === faixaItem.rotulo).map((faixaItem) => (
-              <Button
-                key={faixaItem.rotulo}
-                type="button"
-                size="sm"
-                variant={faixa === faixaItem.rotulo ? "secondary" : "ghost"}
-                aria-pressed={faixa === faixaItem.rotulo}
-                className="min-h-11 shrink-0 sm:min-h-8 gap-2 text-xs"
-                title={`${faixaItem.quantidade} registro(s) · filtrar a tabela por ${faixaItem.rotulo}` }
-                onClick={() => { setPrazo("todos"); setFaixa((atual) => (atual === faixaItem.rotulo ? null : faixaItem.rotulo)); }}
-              >
-                <span>{faixaItem.rotulo}</span>
-                <span className="font-mono font-bold">{formatarMoeda(faixaItem.valor)}</span>
-              </Button>
-            ))}
-          </div>}
-
+          <p className="text-xs text-muted-foreground" title="Projeção parcial baseada exclusivamente em títulos emitidos no período consultado; baixa registrada não comprova quitação integral.">Projeção parcial · Base por emissão · Baixas não significam quitação.</p>
+          <ReportBarraVisao><h2 className="titulo-secao">{dados.modo === "pagos" ? "Baixas registradas" : "Títulos e saldos"}</h2></ReportBarraVisao>
           <DataFilterBar
-              busca={busca}
-              onBuscaChange={setBusca}
-              placeholder="Buscar participante, documento ou forma..."
-              temFiltrosAtivos={prazo !== "todos" || forma !== "todas" || faixa !== null}
-              onLimpar={() => { setBusca(""); setPrazo("todos"); setForma("todas"); setFaixa(null); }}
+            busca={busca}
+            onBuscaChange={setBusca}
+            placeholder="Buscar participante, documento ou forma..."
+          >
+            <FiltrosPopover
+              ativos={Number(prazo !== "todos" || faixa !== null) + Number(forma !== "todas")}
+              rotulo="Filtros"
             >
-              {dados.modo !== "pagos" && <FiltroRelatorio
-                rotulo="Situação e vencimento"
-                valor={prazo}
-                largura="w-full sm:w-44"
-                opcoes={[
-                  {valor:"todos",rotulo:"Todos os prazos"},
-                  {valor:"vencidos",rotulo:"Vencidos"},
-                  {valor:"hoje",rotulo:"Vence hoje"},
-                  {valor:"7dias",rotulo:"Próximos 7 dias"},
-                  {valor:"30dias",rotulo:"Próximos 30 dias"},
-                  {valor:"sem-data",rotulo:"Sem vencimento"},
-                  {valor:"saldo-zero",rotulo:"Saldo zero sem baixa"},
-                  {valor:"parcial",rotulo:"Pagamento parcial informado"},
-                ]}
-                onChange={valor => { setPrazo(valor as PrazoTitulo); setFaixa(null); }}
-              />}
+              {dados.modo !== "pagos" && <>
+                <p className="text-xs font-medium text-muted-foreground">Situação e vencimento</p>
+                <FiltroRelatorio
+                  rotulo="Situação e vencimento"
+                  valor={faixa ? "faixa:" + faixa : prazo}
+                  largura="w-full"
+                  opcoes={[
+                    {valor:"todos",rotulo:"Todos"},
+                    {valor:"vencidos",rotulo:"Vencidos"},
+                    {valor:"hoje",rotulo:"Vence hoje"},
+                    {valor:"7dias",rotulo:"Próximos 7 dias"},
+                    {valor:"30dias",rotulo:"Próximos 30 dias"},
+                    {valor:"sem-data",rotulo:"Sem vencimento"},
+                    {valor:"saldo-zero",rotulo:"Saldo zero sem baixa"},
+                    {valor:"parcial",rotulo:"Parcial informado"},
+                    ...aging.filter(item => item.quantidade > 0 || faixa === item.rotulo)
+                      .map(item => ({valor:"faixa:" + item.rotulo,rotulo:item.rotulo + " · " + formatarNumero(item.quantidade,0)})),
+                  ]}
+                  onChange={valor => {
+                    if (valor.startsWith("faixa:")) { setFaixa(valor.slice(6)); setPrazo("todos"); }
+                    else { setPrazo(valor as PrazoTitulo); setFaixa(null); }
+                  }}
+                />
+              </>}
+              <p className="text-xs font-medium text-muted-foreground">Forma</p>
               <FiltroRelatorio
                 rotulo="Forma de pagamento ou baixa"
                 valor={forma}
-                largura="w-full sm:w-44"
+                largura="w-full"
                 opcoes={[
-                  {valor:"todas",rotulo:"Todas as formas"},
-                  {valor:"sem-forma",rotulo:"Sem forma informada"},
+                  {valor:"todas",rotulo:"Todas"},
+                  {valor:"sem-forma",rotulo:"Não informada"},
                   ...formas.map(valor => ({valor,rotulo:valor})),
                 ]}
                 onChange={setForma}
               />
+            </FiltrosPopover>
           </DataFilterBar>
-
-          <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(itensVisiveis.length,0)} de {formatarNumero(itens.length,0)} registros visíveis · {dados.modo === "pagos" ? "valor baixado no recorte" : "saldo aberto no recorte"}: <span className="font-semibold tabular-nums text-foreground">{formatarMoeda(dados.modo === "pagos" ? totaisVisiveis.baixado : totaisVisiveis.saldo)}</span>. Indicadores acima consideram o universo consultado, antes dos filtros locais.</p>
+          <FiltrosAtivos filtros={filtrosAtivos} onLimparTodos={limparFiltros} />
+          <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+            {formatarNumero(itensVisiveis.length,0)} de {formatarNumero(itens.length,0)} registros
+            {" · "}{dados.modo === "pagos" ? "Baixas" : "Saldo"}: <span className="font-semibold tabular-nums text-foreground">{formatarMoeda(dados.modo === "pagos" ? totaisVisiveis.baixado : totaisVisiveis.saldo)}</span>
+          </p>
           <ReportTable<TituloNormalizado> listaDisponivel
             label="títulos"
             caption={`${titulo}: registros por data de emissão, com vencimentos e baixas exibidos separadamente`}
