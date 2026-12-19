@@ -61,7 +61,7 @@ export function TitulosView({
       setDados(json);
       if (json.modo === "pagos") { setPrazo("todos"); setFaixa(null); }
       setConsultado({inicial:normalizarDataIso(json.periodo.inicial),final:normalizarDataIso(json.periodo.final)});
-      toast.success(`${json.itens.length} título(s) em ${titulo.toLowerCase()}.`);
+      toast.success(`${json.itens.length} registro(s) consultado(s) em ${titulo.toLowerCase()}.`);
     } catch (causa) {
       if (controller.signal.aborted || consultaAtiva.current !== controller) return;
       setNaoAutorizada(causa instanceof ErroRelatorioApi && causa.rotaNaoAutorizada);
@@ -201,7 +201,7 @@ export function TitulosView({
               { valor: "pagos", rotulo: "Baixas registradas (inclusive parciais)" },
               { valor: "todos", rotulo: "Todos" },
             ]}
-            onChange={(valor) => setModo(valor as "aberto" | "pagos" | "todos")}
+            onChange={(valor) => { setModo(valor as "aberto" | "pagos" | "todos"); setPrazo("todos"); setFaixa(null); setForma("todas"); }}
           />
           <Button
             type="button"
@@ -295,7 +295,7 @@ export function TitulosView({
             >
               Todas as faixas
             </Button>
-            {aging.map((faixaItem) => (
+            {aging.filter(faixaItem => faixaItem.quantidade > 0 || faixa === faixaItem.rotulo).map((faixaItem) => (
               <Button
                 key={faixaItem.rotulo}
                 type="button"
@@ -303,7 +303,7 @@ export function TitulosView({
                 variant={faixa === faixaItem.rotulo ? "secondary" : "ghost"}
                 aria-pressed={faixa === faixaItem.rotulo}
                 className="min-h-11 shrink-0 sm:min-h-8 gap-2 text-xs"
-                title={`${faixaItem.quantidade} título(s) · clique para filtrar a tabela`}
+                title={`${faixaItem.quantidade} registro(s) · filtrar a tabela por ${faixaItem.rotulo}` }
                 onClick={() => { setPrazo("todos"); setFaixa((atual) => (atual === faixaItem.rotulo ? null : faixaItem.rotulo)); }}
               >
                 <span>{faixaItem.rotulo}</span>
@@ -347,7 +347,7 @@ export function TitulosView({
               />
           </DataFilterBar>
 
-          <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(itensVisiveis.length,0)} de {formatarNumero(itens.length,0)} registros visíveis. Os indicadores acima representam o universo consultado, antes dos filtros locais.</p>
+          <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(itensVisiveis.length,0)} de {formatarNumero(itens.length,0)} registros visíveis · saldo no recorte: <span className="font-semibold tabular-nums text-foreground">{formatarMoeda(itensVisiveis.reduce((total,item) => total + item.saldo,0))}</span>. Indicadores acima consideram o universo consultado, antes dos filtros locais.</p>
           <ReportTable<TituloNormalizado> listaDisponivel
             label="títulos"
             caption={`${titulo}: registros por data de emissão, com vencimentos e baixas exibidos separadamente`}
@@ -355,6 +355,7 @@ export function TitulosView({
             controlesTabela
             stickyFirst
             data={itensVisiveis}
+            ordenacaoInicial={dados.modo === "pagos" ? {id:"baixa",descending:true} : {id:"vencimento",descending:false}}
             rowKey={(item, index) => `${item.empresaCodigo}-${item.numero}-${item.vencimento ?? ""}-${item.baixa ?? "aberto"}-${index}`}
             resumo={() => {
               const total = itensVisiveis.reduce(
@@ -368,7 +369,7 @@ export function TitulosView({
               return {
                 label: `${formatarNumero(itensVisiveis.length, 0)} registro(s)`,
                 itens: [
-                  { rotulo: "Valor", valor: formatarMoeda(total.valor) },
+                  { rotulo: "Valor das linhas", valor: formatarMoeda(total.valor) },
                   { rotulo: "Baixas", valor: formatarMoeda(total.pago) },
                   { rotulo: "Saldo", valor: formatarMoeda(total.saldo) },
                 ],
@@ -388,7 +389,7 @@ export function TitulosView({
               },
               {
                 id: "numero",
-                header: <>Título</>,
+                header: <>Documento</>,
                 kind: "name",
                 value: (item) => item.numero,
                 cell: (item) => <span className="font-mono text-xs">{item.numero}</span>,
@@ -437,17 +438,17 @@ export function TitulosView({
               },
               {
                 id: "pago",
-                header: <>Baixado</>,
+                header: <>Valor baixado</>,
                 kind: "currency",
                 value: (item) => item.valorPago,
                 cell: (item) => <>{formatarMoeda(item.valorPago)}</>,
               },
               {
                 id: "saldo",
-                header: <>Saldo</>,
+                header: <>Saldo aberto</>,
                 kind: "currency",
                 value: (item) => item.saldo,
-                cell: (item) => <span className="font-semibold">{formatarMoeda(item.saldo)}</span>,
+                cell: (item) => <span className="font-semibold tabular-nums">{formatarMoeda(item.saldo)}</span>,
               },
               {
                 id: "situacao",
@@ -464,7 +465,7 @@ export function TitulosView({
                           : "text-xs text-muted-foreground"
                     }
                   >
-                    {item.situacao === "baixado" ? "Baixa registrada" : item.saldo <= 0 ? "Saldo zero sem baixa" : !item.vencimento ? "Sem vencimento" : item.situacao === "vencido" ? `Vencido (${item.diasAtraso}d)` : "A vencer"}
+                    {item.situacao === "baixado" ? "Baixa registrada" : item.saldo <= 0 ? "Saldo zero sem baixa" : !item.vencimento ? "Sem vencimento" : item.situacao === "vencido" ? `Vencido (${item.diasAtraso}d)` : item.vencimento === hojeIso ? "Vence hoje" : "A vencer"}
                   </span>
                 ),
               },
