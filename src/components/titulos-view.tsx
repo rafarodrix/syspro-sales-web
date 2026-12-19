@@ -125,8 +125,10 @@ export function TitulosView({
       if (faixa) {
         const dias = item.diasAtraso;
         const emFaixa =
-          faixa === "A vencer"
-            ? item.situacao === "aberto"
+          faixa === "Sem vencimento"
+            ? item.situacao !== "baixado" && !item.vencimento
+            : faixa === "A vencer"
+            ? item.situacao === "aberto" && Boolean(item.vencimento)
             : item.situacao === "vencido" &&
               (faixa === "0 a 30 dias" ? dias <= 30
                 : faixa === "31 a 60 dias" ? dias > 30 && dias <= 60
@@ -289,7 +291,7 @@ export function TitulosView({
               variant={faixa === null ? "secondary" : "ghost"}
               aria-pressed={faixa === null}
               className="min-h-11 sm:min-h-8 text-xs"
-              onClick={() => setFaixa(null)}
+              onClick={() => { setFaixa(null); setPrazo("todos"); }}
             >
               Todas as faixas
             </Button>
@@ -302,7 +304,7 @@ export function TitulosView({
                 aria-pressed={faixa === faixaItem.rotulo}
                 className="min-h-11 sm:min-h-8 gap-2 text-xs"
                 title={`${faixaItem.quantidade} título(s) · clique para filtrar a tabela`}
-                onClick={() => setFaixa((atual) => (atual === faixaItem.rotulo ? null : faixaItem.rotulo))}
+                onClick={() => { setPrazo("todos"); setFaixa((atual) => (atual === faixaItem.rotulo ? null : faixaItem.rotulo)); }}
               >
                 <span>{faixaItem.rotulo}</span>
                 <span className="font-mono font-bold">{formatarMoeda(faixaItem.valor)}</span>
