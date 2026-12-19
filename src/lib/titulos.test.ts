@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diaCivilFinanceiro, faixasAging, normalizarTitulo, resumirTitulos, rotuloTituloFinanceiro } from "@/lib/titulos";
+import { adicionarDiasFinanceiros, diaCivilFinanceiro, faixasAging, normalizarTitulo, projetarSaldoVencimentos, resumirTitulos, rotuloTituloFinanceiro, tituloEmFaixaAging, tituloNoPrazo } from "@/lib/titulos";
 
 const referencia = new Date("2026-10-21T12:00:00Z");
 
@@ -131,6 +131,45 @@ describe("títulos financeiros", () => {
       titulo_dt_baixa: "2026-10-02", titulo_vlr_pago: 30,
     }), referencia);
     expect(rotuloTituloFinanceiro(baixado)).toBe("Baixa registrada");
+  });
+
+  it("usa a mesma classificação entre aging, filtro e total projetado", () => {
+    const hoje = "2026-12-18";
+    const referencia = new Date("2026-12-18T12:00:00Z");
+    const itens = [
+      normalizarTitulo(bruto({titulo_numero:"A",titulo_dt_vencimento:"2026-12-17",titulo_valor:100}),referencia),
+      normalizarTitulo(bruto({titulo_numero:"B",titulo_dt_vencimento:"2026-12-18",titulo_valor:150,titulo_vlr_pago:50}),referencia),
+      normalizarTitulo(bruto({titulo_numero:"C",titulo_dt_vencimento:"2026-12-24",titulo_valor:200}),referencia),
+      normalizarTitulo(bruto({titulo_numero:"D",titulo_dt_vencimento:"2026-12-25",titulo_valor:300}),referencia),
+      normalizarTitulo(bruto({titulo_numero:"E",titulo_dt_vencimento:null,titulo_valor:40}),referencia),
+      normalizarTitulo(bruto({titulo_numero:"F",titulo_dt_vencimento:"2026-12-20",titulo_valor:50,titulo_vlr_pago:50}),referencia),
+      normalizarTitulo(bruto({titulo_numero:"G",titulo_dt_vencimento:"2026-12-19",titulo_valor:75,titulo_dt_baixa:"2026-12-18",titulo_vlr_pago:75}),referencia),
+    ];
+    expect(adicionarDiasFinanceiros(hoje,6)).toBe("2026-12-24");
+    expect(projetarSaldoVencimentos(itens,hoje,7)).toEqual({valor:300,quantidade:2});
+    expect(projetarSaldoVencimentos(itens,hoje,30)).toEqual({valor:600,quantidade:3});
+    const filtrados = itens.filter(item => tituloNoPrazo(item,"7dias",hoje));
+    expect(filtrados.map(item => item.numero)).toEqual(["B","C"]);
+    expect(filtrados.reduce((s,item)=>s+item.saldo,0)).toBe(300);
+    const aging = faixasAging(itens);
+    for (const faixa of aging) {
+      const recorte = itens.filter(item => tituloEmFaixaAging(item,faixa.rotulo));
+      expect(recorte.reduce((s,item)=>s+item.saldo,0)).toBe(faixa.valor);
+      expect(recorte.length).toBe(faixa.quantidade);
+    }
+    expect(itens.filter(item => tituloNoPrazo(item,"parcial",hoje)).map(item=>item.numero)).toEqual(["B"]);
+    expect(itens.filter(item => tituloNoPrazo(item,"saldo-zero",hoje)).map(item=>item.numero)).toEqual(["F"]);
+  });
+
+  it("não mistura vencimentos sem data e saldos zerados no aging", () => {
+    const hoje = "2026-12-18";
+    const ref = new Date("2026-12-18T12:00:00Z");
+    const semData = normalizarTitulo(bruto({titulo_dt_vencimento:null,titulo_valor:90}),ref);
+    const semSaldo = normalizarTitulo(bruto({titulo_valor:40,titulo_vlr_pago:40}),ref);
+    expect(tituloNoPrazo(semData,"sem-data",hoje)).toBe(true);
+    expect(tituloEmFaixaAging(semData,"Sem vencimento")).toBe(true);
+    expect(tituloNoPrazo(semSaldo,"vencidos",hoje)).toBe(false);
+    expect(tituloEmFaixaAging(semSaldo,"0 a 30 dias")).toBe(false);
   });
 
   it("aceita nome de participante de contas a receber", () => {
