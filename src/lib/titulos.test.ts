@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diaCivilFinanceiro, faixasAging, normalizarTitulo, resumirTitulos } from "@/lib/titulos";
+import { diaCivilFinanceiro, faixasAging, normalizarTitulo, resumirTitulos, rotuloTituloFinanceiro } from "@/lib/titulos";
 
 const referencia = new Date("2026-10-21T12:00:00Z");
 
@@ -118,6 +118,19 @@ describe("títulos financeiros", () => {
     const vencido = normalizarTitulo(bruto({ titulo_dt_vencimento: "2026-12-17" }), noite);
     expect(vencido.situacao).toBe("vencido");
     expect(vencido.diasAtraso).toBe(1);
+  });
+
+  it("mostra pagamento parcial sem afirmar quitação ou ocultar o vencimento", () => {
+    const titulo = normalizarTitulo(bruto({
+      titulo_valor: 100, titulo_vlr_pago: 30, titulo_dt_vencimento: "2026-10-01",
+      titulo_dt_baixa: null,
+    }), referencia);
+    expect(titulo.saldo).toBe(70);
+    expect(rotuloTituloFinanceiro(titulo, "2026-10-21")).toBe("Parcial informado · Vencido (20d)");
+    const baixado = normalizarTitulo(bruto({
+      titulo_dt_baixa: "2026-10-02", titulo_vlr_pago: 30,
+    }), referencia);
+    expect(rotuloTituloFinanceiro(baixado)).toBe("Baixa registrada");
   });
 
   it("aceita nome de participante de contas a receber", () => {
