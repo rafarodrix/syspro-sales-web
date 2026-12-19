@@ -1,5 +1,6 @@
 import type { VendaProduto } from "@/lib/syspro-api";
 import { custoTotalLinhaSyspro, custoUnitarioLinhaSyspro } from "@/lib/custo-venda-syspro";
+import { numeroOpcionalSyspro } from "@/lib/numero-syspro";
 
 export type ClasseCurvaABC = "A" | "B" | "C";
 
@@ -15,14 +16,7 @@ export interface VariacaoMetrica {
 }
 
 export function paraNumero(valor: number | string | null | undefined): number {
-  if (valor == null || valor === "") return 0;
-  if (typeof valor === "number") return Number.isFinite(valor) ? valor : 0;
-  const texto = String(valor).trim().replace(/\s/g, "");
-  const normalizado = texto.includes(",")
-    ? texto.replace(/\./g, "").replace(",", ".")
-    : texto;
-  const numero = Number(normalizado);
-  return Number.isFinite(numero) ? numero : 0;
+  return numeroOpcionalSyspro(valor) ?? 0;
 }
 
 export function valorBrutoItem(venda: VendaProduto): number {
@@ -58,14 +52,7 @@ export function valorLiquidoItem(venda: VendaProduto): number {
 export function valorNumericoOpcional(
   valor: number | string | null | undefined,
 ): number | null {
-  if (valor === undefined || valor === null || String(valor).trim() === "") return null;
-  if (typeof valor === "number") return Number.isFinite(valor) ? valor : null;
-  const texto = valor.trim().replace(/\s/g, "");
-  const normalizado = texto.includes(",")
-    ? texto.replace(/\./g, "").replace(",", ".")
-    : texto;
-  const numero = Number(normalizado);
-  return Number.isFinite(numero) ? numero : null;
+  return numeroOpcionalSyspro(valor);
 }
 
 export interface MargemItem {
