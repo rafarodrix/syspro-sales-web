@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { faixasAging, normalizarTitulo, resumirTitulos } from "@/lib/titulos";
 
-const referencia = new Date("2026-10-21T00:00:00Z");
+const referencia = new Date("2026-10-21T12:00:00Z");
 
 function bruto(campos: Record<string, unknown> = {}) {
   return {
@@ -107,6 +107,16 @@ describe("títulos financeiros", () => {
     const titulo = normalizarTitulo(bruto({ titulo_valor: 100, titulo_vlr_pago: undefined, valor_total: 100 }), referencia);
     expect(titulo.valorPago).toBe(0);
     expect(titulo.saldo).toBe(100);
+  });
+
+  it("usa o dia civil de São Paulo ao classificar vencimento", () => {
+    const noite = new Date("2026-12-19T00:30:00Z"); // 18/12 às 21h30 em São Paulo
+    const titulo = normalizarTitulo(bruto({ titulo_dt_vencimento: "2026-12-18" }), noite);
+    expect(titulo.situacao).toBe("aberto");
+    expect(titulo.diasAtraso).toBe(0);
+    const vencido = normalizarTitulo(bruto({ titulo_dt_vencimento: "2026-12-17" }), noite);
+    expect(vencido.situacao).toBe("vencido");
+    expect(vencido.diasAtraso).toBe(1);
   });
 
   it("aceita nome de participante de contas a receber", () => {
