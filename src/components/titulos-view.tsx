@@ -114,7 +114,14 @@ export function TitulosView({
   const itensVisiveis = useMemo(() => {
     const corresponde = prepararPesquisa(busca);
     return itens.filter((item) => {
-      if (somenteVencidos && item.situacao !== "vencido") return false;
+      if (forma !== "todas" && (forma === "sem-forma" ? Boolean(item.formaPagto) : item.formaPagto !== forma)) return false;
+      if (dados?.modo !== "pagos") {
+        if (prazo === "vencidos" && item.situacao !== "vencido") return false;
+        if (prazo === "sem-data" && (item.situacao === "baixado" || item.vencimento)) return false;
+        if (prazo === "hoje" && (item.situacao === "baixado" || item.vencimento !== hojeIso)) return false;
+        if (prazo === "7dias" && (item.situacao === "baixado" || !item.vencimento || item.vencimento < hojeIso || item.vencimento > seteDias)) return false;
+        if (prazo === "30dias" && (item.situacao === "baixado" || !item.vencimento || item.vencimento < hojeIso || item.vencimento > trintaDias)) return false;
+      }
       if (faixa) {
         const dias = item.diasAtraso;
         const emFaixa =
@@ -129,7 +136,7 @@ export function TitulosView({
       }
       return corresponde([{valor:item.participante},{valor:item.numero,tipo:"codigo"},{valor:item.formaPagto}]);
     });
-  }, [busca, faixa, itens, somenteVencidos]);
+  }, [busca, faixa, itens, prazo, forma, dados?.modo, hojeIso, seteDias, trintaDias]);
 
   function exportar() {
     if (!itensVisiveis.length) {
@@ -243,8 +250,8 @@ export function TitulosView({
               {
                 rotulo: "Vence em 7 dias",
                 valor: formatarMoeda(proximos7.valor),
-                detalhe: `${formatarNumero(proximos7.quantidade, 0)} título(s)`,
-                attention: proximos7.valor > 0,
+                detalhe: `${formatarNumero(proximos7.quantidade, 0)} registros · até 30 dias: ${formatarMoeda(proximos30)}`,
+                attention: false,
                 definicao: "Saldo ainda aberto com vencimento entre hoje e os próximos 7 dias, apenas dos títulos emitidos no período consultado. Não é o fluxo de caixa completo.",
               },
               {
@@ -268,11 +275,12 @@ export function TitulosView({
                 detalhe: dados.resumo.proximoVencimento
                   ? `próximo ${formatarDataInputParaBR(dados.resumo.proximoVencimento)}`
                   : undefined,
-                definicao: "Saldo em aberto com vencimento hoje ou à frente.",
+                definicao: "Saldo em aberto com vencimento hoje ou à frente. Registros sem vencimento são apresentados separadamente.",
               },
             ]}
           />
 
+          <p className="text-xs leading-relaxed text-muted-foreground">Base: títulos emitidos no período consultado. A projeção considera apenas saldos desses registros, não todo o fluxo de caixa. Baixas parciais podem aparecer em linhas separadas e não comprovam quitação do documento.</p>
           <ReportBarraVisao><h2 className="titulo-secao">{dados.modo === "pagos" ? "Baixas de títulos emitidos no período" : "Saldos por vencimento dos títulos emitidos no período"}</h2></ReportBarraVisao>
           {dados.modo !== "pagos" && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Faixas de vencimento">
             <Button
