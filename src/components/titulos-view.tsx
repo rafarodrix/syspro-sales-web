@@ -187,25 +187,27 @@ export function TitulosView({
             ]}
             onChange={(valor) => { setModo(valor as "aberto" | "pagos" | "todos"); setPrazo("todos"); setFaixa(null); setForma("todas"); }}
           />
-          <FiltroRelatorio
-            rotulo="Período de emissão"
-            valor={personalizado ? "personalizado" : "padrao"}
-            largura="w-full sm:w-44"
-            opcoes={[
-              {valor:"padrao",rotulo:"Emissões · ±6 meses"},
-              {valor:"personalizado",rotulo:"Definir datas"},
-            ]}
-            onChange={valor => setPersonalizado(valor === "personalizado")}
-          />
-          {personalizado && <DateRangeFilter
-            value={periodo}
-            onChange={setPeriodo}
-            onConsultar={consultar}
-            loading={loading}
-            compact
-            persistirCookie={false}
-            consultaDesabilitada
-          />}
+          <FiltrosPopover rotulo={personalizado ? "Emissão: personalizado" : "Emissão: ±6 meses"} ativos={personalizado ? 1 : 0}>
+            <p className="text-xs font-medium text-muted-foreground">Período de emissão da API</p>
+            <FiltroRelatorio
+              rotulo="Janela de emissão"
+              valor={personalizado ? "personalizado" : "padrao"}
+              largura="w-full"
+              opcoes={[
+                {valor:"padrao",rotulo:"Janela padrão · ±6 meses"},
+                {valor:"personalizado",rotulo:"Escolher datas"},
+              ]}
+              onChange={valor => setPersonalizado(valor === "personalizado")}
+            />
+            {personalizado && <DateRangeFilter
+              value={periodo}
+              onChange={setPeriodo}
+              loading={loading}
+              compact
+              persistirCookie={false}
+            />}
+            <p className="text-xs text-muted-foreground">A consulta usa a data de emissão. Os vencimentos são analisados apenas dentro desse período.</p>
+          </FiltrosPopover>
           <Button size="sm" type="button" className="min-h-11 sm:min-h-9" disabled={loading || (personalizado && Boolean(erroPeriodo(periodo)))} onClick={() => consultar()}>
             {loading ? "Consultando..." : "Consultar"}
           </Button>
