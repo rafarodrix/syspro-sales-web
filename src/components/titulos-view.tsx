@@ -22,7 +22,7 @@ import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
 import { prepararArquivoCsv } from "@/lib/exportar-csv";
-import { faixasAging, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
+import { diaCivilFinanceiro, faixasAging, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
 
 export function TitulosView({
   empresaId,
@@ -80,9 +80,7 @@ export function TitulosView({
   const [faixa, setFaixa] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
 
-  const hojeIso = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(new Date());
+  const hojeIso = diaCivilFinanceiro();
   const adicionarDias = (dias: number) => {
     const data = new Date(hojeIso + "T12:00:00Z");
     data.setUTCDate(data.getUTCDate() + dias);
