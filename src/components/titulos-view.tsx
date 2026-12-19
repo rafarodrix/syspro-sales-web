@@ -315,7 +315,7 @@ export function TitulosView({
               />
           </DataFilterBar>
 
-          <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(itensVisiveis.length,0)} de {formatarNumero(itens.length,0)} registros visíveis · saldo no recorte: <span className="font-semibold tabular-nums text-foreground">{formatarMoeda(itensVisiveis.reduce((total,item) => total + item.saldo,0))}</span>. Indicadores acima consideram o universo consultado, antes dos filtros locais.</p>
+          <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(itensVisiveis.length,0)} de {formatarNumero(itens.length,0)} registros visíveis · {dados.modo === "pagos" ? "valor baixado no recorte" : "saldo aberto no recorte"}: <span className="font-semibold tabular-nums text-foreground">{formatarMoeda(itensVisiveis.reduce((total,item) => total + (dados.modo === "pagos" ? item.valorPago : item.saldo),0))}</span>. Indicadores acima consideram o universo consultado, antes dos filtros locais.</p>
           <ReportTable<TituloNormalizado> listaDisponivel
             label="títulos"
             caption={`${titulo}: registros por data de emissão, com vencimentos e baixas exibidos separadamente`}
@@ -336,11 +336,16 @@ export function TitulosView({
               );
               return {
                 label: `${formatarNumero(itensVisiveis.length, 0)} registro(s)`,
-                itens: [
-                  { rotulo: "Valor das linhas", valor: formatarMoeda(total.valor) },
-                  { rotulo: "Baixas", valor: formatarMoeda(total.pago) },
-                  { rotulo: "Saldo", valor: formatarMoeda(total.saldo) },
-                ],
+                itens: dados.modo === "pagos"
+                  ? [
+                      { rotulo: "Valor das linhas", valor: formatarMoeda(total.valor) },
+                      { rotulo: "Valor baixado", valor: formatarMoeda(total.pago) },
+                    ]
+                  : [
+                      { rotulo: "Saldo aberto", valor: formatarMoeda(total.saldo) },
+                      { rotulo: "Valor baixado", valor: formatarMoeda(total.pago) },
+                      { rotulo: "Valor das linhas", valor: formatarMoeda(total.valor) },
+                    ],
               };
             }}
             exportacao={{titulo,contexto:{empresaNome:dados.empresaNome,quantidadeEmpresas:1,periodo:dados.periodo}}}
