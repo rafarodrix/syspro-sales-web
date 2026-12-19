@@ -176,11 +176,12 @@ export function TitulosView({
             loading={loading}
             persistirCookie={false}
             semLimiteDias
+            presetsExtras={[{ label: "±6 meses", value: periodoPadraoTitulos() }]}
           />
         </>} />
       </div>
 
-      {!loading && dados && (dados.modo !== modo || !mesmoPeriodo(dados.periodo,periodo)) && <p role="status" className="text-xs text-muted-foreground">Filtros alterados. Consulte para atualizar os resultados.</p>}
+      {!loading && dados && (dados.modo !== modo || !mesmoPeriodo(dados.periodo,periodo)) && <p role="status" aria-live="polite" className="text-xs font-medium text-atencao">Consulta desatualizada · Clique em Consultar para aplicar situação ou período. Os valores abaixo ainda são da consulta anterior.</p>}
       {erro ? (
         <FeedbackState
           variant={naoAutorizada ? "unavailable" : "error"}
