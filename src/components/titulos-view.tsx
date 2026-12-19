@@ -88,8 +88,9 @@ export function TitulosView({
     data.setUTCDate(data.getUTCDate() + dias);
     return data.toISOString().slice(0, 10);
   };
-  const seteDias = adicionarDias(7);
-  const trintaDias = adicionarDias(30);
+  // Inclui o dia de hoje: janelas de 7 e 30 dias civis.
+  const seteDias = adicionarDias(6);
+  const trintaDias = adicionarDias(29);
   // Saldos dos registros emitidos no período consultado, não previsão integral de caixa.
   const proximos7 = useMemo(() => itens.filter(item =>
     item.situacao !== "baixado" && item.vencimento &&
@@ -284,13 +285,13 @@ export function TitulosView({
 
           <p className="text-xs leading-relaxed text-muted-foreground">Base: títulos emitidos no período consultado. A projeção considera apenas saldos desses registros, não todo o fluxo de caixa. Baixas parciais podem aparecer em linhas separadas e não comprovam quitação do documento.</p>
           <ReportBarraVisao><h2 className="titulo-secao">{dados.modo === "pagos" ? "Baixas de títulos emitidos no período" : "Saldos por vencimento dos títulos emitidos no período"}</h2></ReportBarraVisao>
-          {dados.modo !== "pagos" && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Faixas de vencimento">
+          {dados.modo !== "pagos" && <div className="flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Faixas de vencimento">
             <Button
               type="button"
               size="sm"
               variant={faixa === null ? "secondary" : "ghost"}
               aria-pressed={faixa === null}
-              className="min-h-11 sm:min-h-8 text-xs"
+              className="min-h-11 shrink-0 sm:min-h-8 text-xs"
               onClick={() => { setFaixa(null); setPrazo("todos"); }}
             >
               Todas as faixas
@@ -302,7 +303,7 @@ export function TitulosView({
                 size="sm"
                 variant={faixa === faixaItem.rotulo ? "secondary" : "ghost"}
                 aria-pressed={faixa === faixaItem.rotulo}
-                className="min-h-11 sm:min-h-8 gap-2 text-xs"
+                className="min-h-11 shrink-0 sm:min-h-8 gap-2 text-xs"
                 title={`${faixaItem.quantidade} título(s) · clique para filtrar a tabela`}
                 onClick={() => { setPrazo("todos"); setFaixa((atual) => (atual === faixaItem.rotulo ? null : faixaItem.rotulo)); }}
               >
