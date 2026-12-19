@@ -167,6 +167,7 @@ export function resumirTitulos(titulos: TituloNormalizado[]): ResumoTitulos {
     participantes.add(titulo.participante);
     if (titulo.situacao === "baixado") continue;
     emAberto += titulo.saldo;
+    if (titulo.saldo <= 0) continue;
     if (!titulo.vencimento) {
       semVencimento += titulo.saldo;
       quantidadeSemVencimento++;
@@ -215,7 +216,7 @@ export function faixasAging(titulos: TituloNormalizado[]): FaixaAging[] {
     { rotulo: "Sem vencimento", valor: 0, quantidade: 0 },
   ];
   for (const titulo of titulos) {
-    if (titulo.situacao === "baixado") continue;
+    if (titulo.situacao === "baixado" || titulo.saldo <= 0) continue;
     const indice =
       !titulo.vencimento ? 5 : titulo.situacao === "aberto"
         ? 0
