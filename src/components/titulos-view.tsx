@@ -244,8 +244,8 @@ export function TitulosView({
         <>
           <MetricsStrip layout="relatorio"
             itens={dados.modo === "pagos" ? [
-              {rotulo: "Valor antes das baixas", valor: formatarMoeda(dados.resumo.valorTotal), definicao: "Soma do valor de cada registro de baixa antes da operação; não é o valor original de títulos únicos."},
-              {rotulo: "Valor recebido/pago", valor: formatarMoeda(dados.resumo.valorPago), definicao: "Soma do valor de baixa informado pelo Syspro; pode incluir haver, não equivale necessariamente à entrada de caixa."},
+              {rotulo: "Valores das linhas", valor: formatarMoeda(dados.resumo.valorTotal), definicao: "Soma do valor de cada registro de baixa antes da operação; não é o valor original de títulos únicos."},
+              {rotulo: "Valor das baixas", valor: formatarMoeda(dados.resumo.valorPago), definicao: "Soma do valor de baixa informado pelo Syspro; pode incluir haver, não equivale necessariamente à entrada de caixa."},
               {rotulo: "Baixas", valor: formatarNumero(dados.resumo.quantidade, 0), definicao: "Quantidade de registros de baixa; um título pode aparecer mais de uma vez."},
               {rotulo: "Participantes", valor: formatarNumero(dados.resumo.participantes, 0), definicao: "Participantes distintos no período consultado."},
             ] : [
@@ -284,12 +284,12 @@ export function TitulosView({
 
           <p className="text-xs leading-relaxed text-muted-foreground">Base: títulos emitidos no período consultado. A projeção considera apenas saldos desses registros, não todo o fluxo de caixa. Baixas parciais podem aparecer em linhas separadas e não comprovam quitação do documento.</p>
           <ReportBarraVisao><h2 className="titulo-secao">{dados.modo === "pagos" ? "Baixas de títulos emitidos no período" : "Saldos por vencimento dos títulos emitidos no período"}</h2></ReportBarraVisao>
-          {dados.modo !== "pagos" && <div className="flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Faixas de vencimento">
+          {dados.modo !== "pagos" && aging.some(item => item.quantidade > 0) && <div className="flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Faixas de vencimento">
             <Button
               type="button"
               size="sm"
-              variant={faixa === null ? "secondary" : "ghost"}
-              aria-pressed={faixa === null}
+              variant={faixa === null && prazo === "todos" ? "secondary" : "ghost"}
+              aria-pressed={faixa === null && prazo === "todos"}
               className="min-h-11 shrink-0 sm:min-h-8 text-xs"
               onClick={() => { setFaixa(null); setPrazo("todos"); }}
             >
@@ -378,7 +378,7 @@ export function TitulosView({
             exportacao={{titulo,contexto:{empresaNome:dados.empresaNome,quantidadeEmpresas:1,periodo:dados.periodo}}}
             exportObservacoes="Indicadores usam todo o universo consultado; tabela e rodapé usam os filtros locais. Período de emissão. Uma baixa pode ser parcial e gerar várias linhas para o mesmo título. A projeção usa apenas saldos em aberto do recorte; sem identificador de lote/parcela não comprova quitação. Valores informados pelo Syspro."
             exportExtras={[{id:"titulos-csv-completo",titulo:"CSV completo de títulos",descricao:"Campos específicos, todas as linhas filtradas",prepararArquivo:async()=>exportar()}]}
-            hiddenColumnIds={["emissao","baixa","forma","acrescimo","desconto"]}
+            hiddenColumnIds={dados.modo === "pagos" ? ["emissao","forma","acrescimo","desconto"] : ["emissao","baixa","forma","acrescimo","desconto"]}
             columns={[
               {
                 id: "participante",
@@ -481,7 +481,7 @@ export function TitulosView({
 
           {dados.modo !== "pagos" && dados.resumo.quantidadeSemVencimento > 0 && <p className="text-xs text-muted-foreground">{formatarNumero(dados.resumo.quantidadeSemVencimento,0)} registros sem vencimento representam {formatarMoeda(dados.resumo.semVencimento)} de saldo fora da projeção.</p>}
           {dados.modo !== "pagos" && <ReportDiagnostics tema="Universo consultado, antes dos filtros locais" metricas={[
-            {label:"Títulos",value:formatarNumero(dados.resumo.quantidade,0),detail:formatarNumero(dados.resumo.participantes,0)+" participante(s)",definicao:"Quantidade de títulos retornados para o período consultado."},
+            {label:"Registros",value:formatarNumero(dados.resumo.quantidade,0),detail:formatarNumero(dados.resumo.participantes,0)+" participante(s)",definicao:"Quantidade de títulos retornados para o período consultado."},
             {label:"Valor dos registros",value:formatarMoeda(dados.resumo.valorTotal),detail:"baixas "+formatarMoeda(dados.resumo.valorPago),definicao:"Soma do valor de cada linha retornada; baixas parciais repetem o valor remanescente antes de cada baixa. Não representa o valor original de títulos únicos."},
           ]}>
             {topParticipantes.length > 0 && <section className="space-y-2 border-t border-linha pt-3">
@@ -500,7 +500,7 @@ export function TitulosView({
             itens={[
               {
                 rotulo: "Universo",
-                valor: `${formatarNumero(dados.itens.length, 0)} título(s) · ${dados.empresaNome}`,
+                valor: `${formatarNumero(dados.itens.length, 0)} registro(s) · ${dados.empresaNome}`,
                 definicao: "Títulos devolvidos pela API de exportação para a empresa selecionada.",
               },
               {
