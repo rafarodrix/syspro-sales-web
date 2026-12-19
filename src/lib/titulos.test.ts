@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adicionarDiasFinanceiros, diaCivilFinanceiro, faixasAging, normalizarTitulo, projetarSaldoVencimentos, resumirTitulos, rotuloTituloFinanceiro, tituloEmFaixaAging, tituloNoPrazo } from "@/lib/titulos";
+import { adicionarDiasFinanceiros, diaCivilFinanceiro, faixasAging, normalizarTitulo, projetarSaldoVencimentos, resumirTitulos, rotuloTituloFinanceiro, totaisRecorteTitulos, tituloEmFaixaAging, tituloNoPrazo } from "@/lib/titulos";
 
 const referencia = new Date("2026-10-21T12:00:00Z");
 
@@ -159,6 +159,17 @@ describe("títulos financeiros", () => {
     }
     expect(itens.filter(item => tituloNoPrazo(item,"parcial",hoje)).map(item=>item.numero)).toEqual(["B"]);
     expect(itens.filter(item => tituloNoPrazo(item,"saldo-zero",hoje)).map(item=>item.numero)).toEqual(["F"]);
+  });
+
+  it("resumo filtrado distingue baixas de saldos abertos sem deduplicar documentos", () => {
+    const itens = [
+      normalizarTitulo(bruto({ titulo_numero: "X", titulo_valor: 100, titulo_vlr_pago: 40, titulo_dt_baixa: null }), referencia),
+      normalizarTitulo(bruto({ titulo_numero: "X", titulo_valor: 60, titulo_vlr_pago: 60, titulo_dt_baixa: "2026-10-10" }), referencia),
+    ];
+    const totais = totaisRecorteTitulos(itens);
+    expect(totais).toEqual({ valor: 160, baixado: 100, saldo: 60 });
+    expect(totaisRecorteTitulos(itens.filter(item => item.situacao === "baixado"))).toEqual({ valor: 60, baixado: 60, saldo: 0 });
+    expect(totaisRecorteTitulos([])).toEqual({ valor: 0, baixado: 0, saldo: 0 });
   });
 
   it("não mistura vencimentos sem data e saldos zerados no aging", () => {
