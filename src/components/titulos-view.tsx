@@ -368,7 +368,7 @@ export function TitulosView({
                 label: `${formatarNumero(itensVisiveis.length, 0)} título(s)`,
                 itens: [
                   { rotulo: "Valor", valor: formatarMoeda(total.valor) },
-                  { rotulo: "Pago", valor: formatarMoeda(total.pago) },
+                  { rotulo: "Baixas", valor: formatarMoeda(total.pago) },
                   { rotulo: "Saldo", valor: formatarMoeda(total.saldo) },
                 ],
               };
@@ -376,7 +376,7 @@ export function TitulosView({
             exportacao={{titulo,contexto:{empresaNome:dados.empresaNome,quantidadeEmpresas:1,periodo:dados.periodo}}}
             exportObservacoes="Indicadores usam todo o universo consultado; tabela e rodapé usam os filtros locais. Período de emissão. Uma baixa pode ser parcial e gerar várias linhas para o mesmo título. A projeção usa apenas saldos em aberto do recorte; sem identificador de lote/parcela não comprova quitação. Valores informados pelo Syspro."
             exportExtras={[{id:"titulos-csv-completo",titulo:"CSV completo de títulos",descricao:"Campos específicos, todas as linhas filtradas",prepararArquivo:async()=>exportar()}]}
-            hiddenColumnIds={["emissao","baixa","forma","valor"]}
+            hiddenColumnIds={["emissao","baixa","forma","valor","acrescimo","desconto"]}
             columns={[
               {
                 id: "participante",
@@ -419,6 +419,20 @@ export function TitulosView({
                 kind: "currency",
                 value: (item) => item.valor,
                 cell: (item) => <>{formatarMoeda(item.valor)}</>,
+              },
+              {
+                id: "acrescimo",
+                header: <>Acréscimos</>,
+                kind: "currency",
+                value: (item) => item.acrescimo,
+                cell: (item) => <>{formatarMoeda(item.acrescimo)}</>,
+              },
+              {
+                id: "desconto",
+                header: <>Descontos</>,
+                kind: "currency",
+                value: (item) => item.desconto,
+                cell: (item) => <>{formatarMoeda(item.desconto)}</>,
               },
               {
                 id: "pago",
