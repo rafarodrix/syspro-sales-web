@@ -41,7 +41,7 @@ describe("títulos financeiros", () => {
       bruto({ titulo_dt_baixa: "2026-10-02", titulo_vlr_pago: 100 }),
       referencia,
     );
-    expect(pago.situacao).toBe("pago");
+    expect(pago.situacao).toBe("baixado");
     expect(pago.saldo).toBe(0);
     expect(pago.diasAtraso).toBe(0);
   });
@@ -75,5 +75,32 @@ describe("títulos financeiros", () => {
     expect(resumo.quantidadeVencidos).toBe(1);
     expect(resumo.atrasoMedioDias).toBe(20);
     expect(resumo.proximoVencimento).toBe("2026-11-10");
+  });
+
+  it("não elimina saldo em aberto quando há baixa parcial do mesmo documento", () => {
+    const referenciaDez = new Date("2026-12-18T12:00:00Z");
+    const baixado = normalizarTitulo(bruto({
+      titulo_numero: "045427", titulo_valor: 932.9, titulo_vlr_pago: 632.9,
+      titulo_dt_baixa: "2026-12-17", titulo_dt_vencimento: "2026-12-09",
+    }), referenciaDez);
+    const pendente = normalizarTitulo(bruto({
+      titulo_numero: "045427", titulo_valor: 300, titulo_vlr_pago: 0,
+      titulo_dt_vencimento: "2026-12-09",
+    }), referenciaDez);
+    const resumo = resumirTitulos([baixado, pendente]);
+    expect(baixado.situacao).toBe("baixado");
+    expect(pendente.situacao).toBe("vencido");
+    expect(resumo.emAberto).toBe(300);
+    expect(resumo.valorPago).toBe(632.9);
+  });
+
+  it("soma os eventos de baixa sem deduzir quitação do documento", () => {
+    const primeiro = normalizarTitulo(bruto({ titulo_numero: "045078", titulo_valor: 2772.49, titulo_vlr_pago: 700, titulo_dt_baixa: "2026-12-01" }), referencia);
+    const segundo = normalizarTitulo(bruto({ titulo_numero: "045078", titulo_valor: 2072.49, titulo_vlr_pago: 1100, titulo_dt_baixa: "2026-12-08" }), referencia);
+    const resumo = resumirTitulos([primeiro, segundo]);
+    expect(resumo.quantidade).toBe(2);
+    expect(resumo.valorPago).toBe(1800);
+    expect(resumo.valorTotal).toBeCloseTo(4844.98);
+    expect(resumo.emAberto).toBe(0); // a amostra não contém o saldo; não prova quitação
   });
 });

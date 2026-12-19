@@ -16,7 +16,7 @@
 
 export type CategoriaTitulo = "pagar" | "receber";
 
-export type SituacaoTitulo = "pago" | "aberto" | "vencido";
+export type SituacaoTitulo = "baixado" | "aberto" | "vencido";
 
 export interface TituloNormalizado {
   empresaCodigo: string;
@@ -101,7 +101,7 @@ export function normalizarTitulo(bruto: unknown, referencia = new Date()): Titul
   const vencimento = dataIso(registro.titulo_dt_vencimento ?? registro.data_vencimento);
   const diasAtraso = diferencaEmDias(vencimento, referencia);
 
-  const situacao: SituacaoTitulo = baixa ? "pago" : diasAtraso > 0 ? "vencido" : "aberto";
+  const situacao: SituacaoTitulo = baixa ? "baixado" : diasAtraso > 0 ? "vencido" : "aberto";
   const totalDevido = valor + acrescimo - desconto;
   const saldo = baixa ? 0 : Math.max(0, totalDevido - valorPago);
 
@@ -120,7 +120,7 @@ export function normalizarTitulo(bruto: unknown, referencia = new Date()): Titul
     saldo,
     formaPagto: texto(registro.titulo_forma_pagto ?? registro.forma_pagto_liquidacao) || null,
     situacao,
-    diasAtraso: situacao === "pago" ? 0 : Math.max(0, diasAtraso),
+    diasAtraso: situacao === "baixado" ? 0 : Math.max(0, diasAtraso),
   };
 }
 
@@ -153,7 +153,7 @@ export function resumirTitulos(titulos: TituloNormalizado[]): ResumoTitulos {
     valorTotal += titulo.valor;
     valorPago += titulo.valorPago;
     participantes.add(titulo.participante);
-    if (titulo.situacao === "pago") continue;
+    if (titulo.situacao === "baixado") continue;
     emAberto += titulo.saldo;
     if (titulo.situacao === "vencido") {
       vencido += titulo.saldo;
@@ -197,7 +197,7 @@ export function faixasAging(titulos: TituloNormalizado[]): FaixaAging[] {
     { rotulo: "acima de 90", valor: 0, quantidade: 0 },
   ];
   for (const titulo of titulos) {
-    if (titulo.situacao === "pago") continue;
+    if (titulo.situacao === "baixado") continue;
     const indice =
       titulo.situacao === "aberto"
         ? 0

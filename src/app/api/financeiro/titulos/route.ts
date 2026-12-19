@@ -100,9 +100,9 @@ export async function POST(request: NextRequest) {
     const todos = resultado.itens;
     const itens =
       modo === "aberto"
-        ? todos.filter((item) => item.situacao !== "pago")
+        ? todos.filter((item) => item.situacao !== "baixado")
         : modo === "pagos"
-          ? todos.filter((item) => item.situacao === "pago")
+          ? todos.filter((item) => item.situacao === "baixado")
           : todos;
     const resumo = resumirTitulos(itens);
 
