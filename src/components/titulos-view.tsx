@@ -314,25 +314,37 @@ export function TitulosView({
               busca={busca}
               onBuscaChange={setBusca}
               placeholder="Buscar participante, título ou forma..."
-              temFiltrosAtivos={Boolean(busca) || somenteVencidos || faixa !== null}
-              onLimpar={() => {
-                setBusca("");
-                setSomenteVencidos(false);
-                setFaixa(null);
-              }}
+              temFiltrosAtivos={Boolean(busca.trim()) || prazo !== "todos" || forma !== "todas" || faixa !== null}
+              onLimpar={() => { setBusca(""); setPrazo("todos"); setForma("todas"); setFaixa(null); }}
             >
-              {dados.modo !== "pagos" && <Button
-                type="button"
-                size="sm"
-                variant={somenteVencidos ? "default" : "outline"}
-                className="min-h-11 text-xs sm:min-h-9 any-pointer-coarse:min-h-11"
-                aria-pressed={somenteVencidos}
-                onClick={() => setSomenteVencidos((atual) => !atual)}
-              >
-                Somente vencidos
-              </Button>}
+              {dados.modo !== "pagos" && <FiltroRelatorio
+                rotulo="Prazo de vencimento"
+                valor={prazo}
+                largura="w-full sm:w-44"
+                opcoes={[
+                  {valor:"todos",rotulo:"Todos os prazos"},
+                  {valor:"vencidos",rotulo:"Vencidos"},
+                  {valor:"hoje",rotulo:"Vence hoje"},
+                  {valor:"7dias",rotulo:"Próximos 7 dias"},
+                  {valor:"30dias",rotulo:"Próximos 30 dias"},
+                  {valor:"sem-data",rotulo:"Sem vencimento"},
+                ]}
+                onChange={valor => { setPrazo(valor as typeof prazo); setFaixa(null); }}
+              />}
+              <FiltroRelatorio
+                rotulo="Forma de pagamento ou baixa"
+                valor={forma}
+                largura="w-full sm:w-44"
+                opcoes={[
+                  {valor:"todas",rotulo:"Todas as formas"},
+                  {valor:"sem-forma",rotulo:"Sem forma informada"},
+                  ...formas.map(valor => ({valor,rotulo:valor})),
+                ]}
+                onChange={setForma}
+              />
           </DataFilterBar>
 
+          <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(itensVisiveis.length,0)} de {formatarNumero(itens.length,0)} registros visíveis. Os indicadores acima representam o universo consultado, antes dos filtros locais.</p>
           <ReportTable<TituloNormalizado> listaDisponivel
             label="títulos"
             caption={`${titulo}: registros por data de emissão, com vencimentos e baixas exibidos separadamente`}
@@ -360,8 +372,9 @@ export function TitulosView({
               };
             }}
             exportacao={{titulo,contexto:{empresaNome:dados.empresaNome,quantidadeEmpresas:1,periodo:dados.periodo}}}
-            exportObservacoes="Período de emissão. Uma baixa pode ser parcial e gerar várias linhas para o mesmo título. A projeção usa apenas saldos em aberto do recorte; sem identificador de lote/parcela não comprova quitação. Valores informados pelo Syspro."
+            exportObservacoes="Indicadores usam todo o universo consultado; tabela e rodapé usam os filtros locais. Período de emissão. Uma baixa pode ser parcial e gerar várias linhas para o mesmo título. A projeção usa apenas saldos em aberto do recorte; sem identificador de lote/parcela não comprova quitação. Valores informados pelo Syspro."
             exportExtras={[{id:"titulos-csv-completo",titulo:"CSV completo de títulos",descricao:"Campos específicos, todas as linhas filtradas",prepararArquivo:async()=>exportar()}]}
+            hiddenColumnIds={["emissao","baixa","forma","valor"]}
             columns={[
               {
                 id: "participante",
@@ -448,6 +461,7 @@ export function TitulosView({
             ]}
           />
 
+          {dados.modo !== "pagos" && dados.resumo.quantidadeSemVencimento > 0 && <p className="text-xs text-muted-foreground">{formatarNumero(dados.resumo.quantidadeSemVencimento,0)} registros sem vencimento representam {formatarMoeda(dados.resumo.semVencimento)} de saldo fora da projeção.</p>}
           {dados.modo !== "pagos" && <ReportDiagnostics tema="Universo consultado, antes dos filtros locais" metricas={[
             {label:"Títulos",value:formatarNumero(dados.resumo.quantidade,0),detail:formatarNumero(dados.resumo.participantes,0)+" participante(s)",definicao:"Quantidade de títulos retornados para o período consultado."},
             {label:"Valor dos registros",value:formatarMoeda(dados.resumo.valorTotal),detail:"baixas "+formatarMoeda(dados.resumo.valorPago),definicao:"Soma do valor de cada linha retornada; baixas parciais repetem o valor remanescente antes de cada baixa. Não representa o valor original de títulos únicos."},
