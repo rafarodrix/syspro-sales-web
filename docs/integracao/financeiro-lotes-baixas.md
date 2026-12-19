@@ -24,3 +24,25 @@ Confirmar, para **receber e pagar separadamente**:
 4. Validação com os documentos `045427` (baixa parcial e novo saldo), `045078` (múltiplas baixas), um título integralmente quitado, um estornado e exemplos equivalentes em contas **a pagar**. Conferir totais em dinheiro separadamente dos haveres e descontos.
 
 Até esse contrato ser confirmado, não inferir parcela/lote por documento + vencimento, não marcar documento como quitado apenas por `dt_baixa` e não divulgar previsão de caixa completa usando só a rota por emissão.
+
+## Revisão de interface e projeções (18/12/2026)
+
+### Alterações desta rodada
+- Normalização monetária: `932.90` preserva ponto decimal; `1.234,56` e `1,234.56` também passam a ser aceitos. Não converter silenciosamente moeda inválida em valor financeiro confirmado; a validação final deverá conferir o formato efetivo da API.
+- Aging: títulos abertos sem data de vencimento aparecem na faixa `Sem vencimento`; não entram em `A vencer` nem na projeção de 7/30 dias. Invariante: saldo aberto = vencido + a vencer + sem vencimento.
+- Contas a Pagar/Receber: filtros locais por prazo (vencidos, hoje, próximos 7/30 dias, sem vencimento) e forma de pagamento/baixa, preservando a consulta por **emissão** existente no backend.
+- Indicadores globais continuam relativos ao conjunto consultado; status informa quantos registros permanecem visíveis. Os totais do rodapé seguem os filtros locais.
+- Tabela premium compacta usa DataTable do Core, com valor, emissão, baixa, forma, desconto e acréscimo configuráveis no painel de colunas, sem descarte dessas informações na exportação.
+- Projeções são **saldos conhecidos nas emissões consultadas**, não previsões probabilísticas, compromissos garantidos nem movimentos bancários. Confrontar com os casos de baixa parcial antes de qualquer homologação.
+
+### Filtros futuros dependentes da API
+- Vencimento como filtro **de origem**, independente da emissão, com paginação e indexação.
+- Movimentos efetivos por data de baixa, com identificador da baixa, origem dinheiro/haver e estorno.
+- Parcela/lote, centro de custo, banco/carteira, vendedor, situação da conciliação, baixas parciais por título e agrupamento por obrigação.
+- Previsão de fluxo de caixa completa e probabilística somente depois que uma API de saldos por vencimento (incluindo emissões antigas) estiver disponível e o contrato de juros, abatimentos e estornos for homologado.
+
+### Validação obrigatória
+- Conferir títulos 045427 e 045078, outros pagos, vencidos e sem vencimento nas duas categorias.
+- Validar formatos de moeda da API, eventuais registros negativos, juros/desconto e tolerâncias de centavos.
+- Conferir datas no fuso de São Paulo, faixas 0/30/60/90, uso conjunto de filtro por faixa e prazo, busca, formas, sessão, desktop/mobile e exportações.
+- Executar lint, typecheck, Vitest, build, Playwright e conciliação ERP antes do merge/deploy.
