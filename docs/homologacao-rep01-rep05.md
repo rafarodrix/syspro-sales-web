@@ -66,3 +66,12 @@ O último comando inclui `engineering:validate:full` (lint, TypeScript, unitári
 ## Estado da evidência
 
 Mudanças e regressões **registradas no código, ainda não executadas nesta sessão**. Não afirmar testes aprovados, paridade real, merge, deploy ou conformidade visual a partir de análise estática. A revisão de UI do PR #44 permanece independente, com necessidade de reconciliação de base antes de eventuais merges.
+
+## Revisão complementar de estabilização — REP02/REP03/REP05
+
+- Centralizado o parser numérico em `src/lib/numero-syspro.ts`. Receitas comerciais, custo unitário, CMV e títulos financeiros utilizam a mesma interpretação PT-BR/en-US; ausência continua distinta de zero observado. Os testes de margem agora conciliam receita, custo total e lucro no formato `1,234.56`.
+- A chave do TanStack Query para títulos incorpora o dia civil de São Paulo. Isso complementa a identidade diária do cache do serviço: consultar novamente na virada do dia deve refazer a consulta, em vez de reaproveitar por até 30 segundos a classificação anterior. Produção e outras chaves permanecem inalteradas.
+- `src/app/api/financeiro/titulos/route.test.ts` verifica o endpoint com período financeiro longo, autorização, empresa única, ausência de acesso e pagamento parcial com saldo remanescente. Os testes usam respostas sintéticas e mocks; não são prova de integração real.
+- `src/lib/query-key.test.ts` protege a segregação da chave financeira por dia e categoria. `src/lib/numero-syspro.test.ts` protege formatos numéricos e ausência.
+- **Limite conhecido:** strings com um único separador e três casas podem ser ambíguas entre milhar e decimal (ex.: `1,234`). Sem contrato explícito da origem, não inferir separador de milhar com base no preço ou magnitude. Confirmar representação real da API e quantidades de unidade especial na homologação.
+- Esta rodada não integra nem altera o PR #44, que trata exclusivamente do filtro visual do Financeiro. A validação final deve considerar a revisão exata do PR #45 e, após qualquer conciliação de branches, repetir os gates no novo SHA.
