@@ -114,3 +114,9 @@ Repositório `rafarodrix/Engineering-Core`, revisão `c885e2bd0b19c4e4a251e54dd7
 
 ### Homologação pendente
 Verificar desktop 1366px, mobile 320/390px, teclado e focus, lista de atalhos e `Este mês`, intervalo financeiro maior que 366 dias, mudança de modo, pesquisa/seletores e exportações. Rodar lint, typecheck, Vitest, build e validação de alinhamento no SHA final antes do merge. Nenhum teste foi executado nesta sessão.
+
+### Revisão fina com o Engineering Core — complementos
+- O componente único `DateRangeFilter` ganhou a opção retrocompatível `presetsExtras`. O Financeiro oferece o atalho `±6 meses`, que identifica corretamente sua janela inicial, sem mostrar o rótulo genérico `Personalizado`. As demais rotas continuam com as opções atuais, sem alterá-las.
+- Um aviso textual de consulta **desatualizada** distingue explicitamente o filtro editado dos resultados ainda exibidos. Usa token semântico de atenção e `role=status`, sem depender somente da cor.
+- Contas a Pagar e Receber agora aceitam pela URL períodos financeiros válidos maiores que 366 dias com `erroPeriodoSemLimite`, em paridade com o seletor de datas da própria página; as consultas comerciais continuam com seu limite existente.
+- Conferência estática com `rafarodrix/Engineering-Core`: componentes compartilhados, estado de consulta explícito, touch targets, foco e temas; testes reais em navegador/CI ainda necessários. Não foi feita alteração nas fórmulas financeiras ou na classificação de baixa parcial.
