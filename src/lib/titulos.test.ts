@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizarTitulo, resumirTitulos } from "@/lib/titulos";
+import { faixasAging, normalizarTitulo, resumirTitulos } from "@/lib/titulos";
 
 const referencia = new Date("2026-10-21T00:00:00Z");
 
@@ -73,6 +73,21 @@ describe("títulos financeiros", () => {
     expect(resumo.aVencer).toBe(30);
     expect(resumo.semVencimento).toBe(70);
     expect(resumo.quantidadeSemVencimento).toBe(1);
+  });
+
+  it("mantém consistência dos saldos distribuídos entre aging e sem vencimento", () => {
+    const titulos = [
+      normalizarTitulo(bruto({titulo_valor:"120.50",titulo_dt_vencimento:null}), referencia),
+      normalizarTitulo(bruto({titulo_valor:200,titulo_dt_vencimento:"2026-11-10"}), referencia),
+      normalizarTitulo(bruto({titulo_valor:80,titulo_dt_vencimento:"2026-09-01",titulo_vlr_pago:30}), referencia),
+      normalizarTitulo(bruto({titulo_valor:50,titulo_dt_baixa:"2026-10-15",titulo_vlr_pago:50}), referencia),
+    ];
+    const resumo = resumirTitulos(titulos);
+    const aging = faixasAging(titulos);
+    expect(resumo.emAberto).toBeCloseTo(370.5);
+    expect(resumo.vencido + resumo.aVencer + resumo.semVencimento).toBeCloseTo(resumo.emAberto);
+    expect(aging.reduce((total, faixa) => total + faixa.valor, 0)).toBeCloseTo(resumo.emAberto);
+    expect(aging.find(faixa => faixa.rotulo === "Sem vencimento")?.valor).toBeCloseTo(120.5);
   });
 
   it("aceita nome de participante de contas a receber", () => {
