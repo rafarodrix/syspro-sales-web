@@ -63,6 +63,24 @@ describe("operações autorizadas", () => {
     }
     expect(mocks.pagar).not.toHaveBeenCalled();
   });
+  it("reconsulta vencimento ao atravessar a meia-noite de São Paulo", async () => {
+    mocks.receber.mockResolvedValue([
+      { empresa_codigo: "1", titulo_numero: "VIRADA", titulo_valor: 100,
+        titulo_dt_vencimento: "2026-12-18", cliente_nome: "A" },
+    ]);
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-19T02:59:00Z")); // 18/12 23:59
+      const antes = await obterTitulos({ ...base, categoria: "receber" });
+      expect(antes.itens[0].situacao).toBe("aberto");
+      vi.setSystemTime(new Date("2026-12-19T03:01:00Z")); // 19/12 00:01
+      const depois = await obterTitulos({ ...base, categoria: "receber" });
+      expect(depois.itens[0].situacao).toBe("vencido");
+      expect(mocks.receber).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("não devolve produção de empresa divergente nem cacheia falha", async () => {
     mocks.producao.mockResolvedValueOnce([{ empresa_codigo: "2" }]);
     await expect(obterProducao(base)).rejects.toMatchObject({ status: 502 });
