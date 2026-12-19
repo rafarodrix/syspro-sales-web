@@ -95,3 +95,9 @@ Até esse contrato ser confirmado, não inferir parcela/lote por documento + ven
 - Conferir UX de `FiltrosPopover` e `FiltroRelatorio` dentro do Drawer, inclusive foco/teclado, scroll mobile, temas e troca de empresa.
 - Verificar janela padrão e personalizada (inclusive datas inválidas), aviso de recorte não consultado, paginação/ordenação da tabela, chips de remoção, busca e exportação conforme filtros.
 - Rodar lint, TypeScript, Vitest, build e `engineering:validate:alignment`; o código foi alterado apenas no PR de UI, não homologado em navegador e não integrado à main.
+
+### Conferência com repositório oficial Engineering Core
+Repositório `rafarodrix/Engineering-Core`, revisão `c885e2bd0b19c4e4a251e54dd7ec13e14a37aa1f`:
+- `profiles/web-first-product-design.md`: ações frequentes acessíveis, sem navegação/controles redundantes, conteúdo adaptativo, filtros aplicados visíveis, estados de consulta e companhia autorizada. Priorizar reflow e teclado em 320/390px.
+- `skills/engineering-quality/references/ui/design-system.md`: usar Drawer/dialog acessível existente, 44px como alvo ergonômico touch e foco visível; manter semântica de status sem cor isolada.
+- `knowledge/domains/finance/formulas.json` não define fórmulas canônicas financeiras; `knowledge/domains/finance/records.json` contém somente estudo candidato de fluxo de caixa. Portanto o Core **não** fornece catálogo próprio de filtros de Contas a Pagar/Receber. Filtros são responsabilidade do consumidor, com UI compartilhada e contrato Syspro.
