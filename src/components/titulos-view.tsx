@@ -105,7 +105,7 @@ export function TitulosView({
   const topParticipantes = useMemo(() => {
     const mapa = new Map<string, number>();
     for (const item of itens) {
-      if (item.situacao === "baixado") continue;
+      if (item.situacao === "baixado" || item.saldo <= 0) continue;
       mapa.set(item.participante, (mapa.get(item.participante) ?? 0) + item.saldo);
     }
     return [...mapa.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -365,7 +365,7 @@ export function TitulosView({
                 { valor: 0, pago: 0, saldo: 0 },
               );
               return {
-                label: `${formatarNumero(itensVisiveis.length, 0)} título(s)`,
+                label: `${formatarNumero(itensVisiveis.length, 0)} registro(s)`,
                 itens: [
                   { rotulo: "Valor", valor: formatarMoeda(total.valor) },
                   { rotulo: "Baixas", valor: formatarMoeda(total.pago) },
@@ -463,7 +463,7 @@ export function TitulosView({
                           : "text-xs text-muted-foreground"
                     }
                   >
-                    {item.situacao === "baixado" ? "Baixa registrada" : item.situacao === "vencido" ? `Vencido (${item.diasAtraso}d)` : "A vencer"}
+                    {item.situacao === "baixado" ? "Baixa registrada" : item.saldo <= 0 ? "Saldo zero sem baixa" : !item.vencimento ? "Sem vencimento" : item.situacao === "vencido" ? `Vencido (${item.diasAtraso}d)` : "A vencer"}
                   </span>
                 ),
               },
