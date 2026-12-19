@@ -64,3 +64,12 @@ Até esse contrato ser confirmado, não inferir parcela/lote por documento + ven
 - A troca do modo e do período efetivo sinaliza consulta desatualizada; alternar entre período padrão e personalizado não deve sugerir que o resultado anterior já representa o novo universo.
 - Sem novas dependências, mudança de schema ou consulta adicional; avaliar novas projeções e evolução de fontes somente quando a API oferecer saldos por vencimento e eventos de baixa com IDs.
 - **Gates pendentes:** lint, TypeScript, Vitest, build, visual desktop/mobile/PWA, exportações e conciliação real com o Syspro; nenhum merge nem deploy autorizado nesta rodada.
+
+## Refinamento de consistência pré-homologação (18/12/2026)
+- `titulos.ts` é a única fonte para **faixas de atraso, filtros por prazo e projeções**. A tela não replica condições de faixa 0/30/60/90 dias.
+- `tituloEmFaixaAging`: filtra a tabela com a mesma regra que classifica e soma `faixasAging`; títulos baixados e saldo zero não entram no aging, embora permaneçam disponíveis no universo consultado.
+- `tituloNoPrazo`: classifica vencidos, hoje, 7/30 dias, sem vencimento, saldo zero e pagamento parcial informado sem presumir quitação.
+- `projetarSaldoVencimentos`: apenas saldo positivo com vencimento no intervalo inclusivo `hoje..hoje+6/29 dias` das **emissões efetivamente consultadas**; exclui baixas e saldos zerados.
+- Datas inválidas (como 30/02 ou 31/11) não são convertidas silenciosamente em outro dia; ficam sem data válida, exigindo conferência da origem na homologação.
+- Testes de consistência verificam somas e quantidades entre aging, filtros e projeções; também há casos de pagamento parcial, baixa, saldo zero e datas impossíveis.
+- **Pendente:** executar a suíte real e checar integração com API, UI desktop/mobile, séries de períodos, PDF/CSV/XLSX e amostras Mundial. Sem autorização para alegar validação ou merge.
