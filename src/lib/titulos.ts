@@ -92,7 +92,12 @@ function diferencaEmDias(vencimento: string | null, referencia: Date): number {
   if (!vencimento) return 0;
   const alvo = Date.parse(`${vencimento}T00:00:00Z`);
   if (Number.isNaN(alvo)) return 0;
-  const base = Date.UTC(referencia.getUTCFullYear(), referencia.getUTCMonth(), referencia.getUTCDate());
+  // Dia civil da operação (Brasil): UTC pode já estar no dia seguinte à noite.
+  const partes = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(referencia);
+  const obter = (tipo: "year" | "month" | "day") => Number(partes.find(parte => parte.type === tipo)?.value);
+  const base = Date.UTC(obter("year"), obter("month") - 1, obter("day"));
   return Math.round((base - alvo) / 86_400_000);
 }
 
