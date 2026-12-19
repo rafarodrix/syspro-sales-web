@@ -1,6 +1,6 @@
 import { NavApp } from "@/components/nav-app";
 import { TitulosView } from "@/components/titulos-view";
-import { erroPeriodo } from "@/lib/periodo";
+import { erroPeriodoSemLimite } from "@/lib/periodo";
 import { requireAuth } from "@/lib/server-auth";
 
 export default async function ContasPagarPage({
@@ -16,7 +16,7 @@ export default async function ContasPagarPage({
 
   return (
     <NavApp empresaSelecionada={empresaSelecionada}>
-      <TitulosView key={empresaSelecionada} empresaId={empresaSelecionada} categoria="pagar" periodoInicial={erroPeriodo(periodo) ? undefined : periodo} />
+      <TitulosView key={empresaSelecionada} empresaId={empresaSelecionada} categoria="pagar" periodoInicial={erroPeriodoSemLimite(periodo) ? undefined : periodo} />
     </NavApp>
   );
 }
