@@ -22,7 +22,7 @@ import { SearchToolbar } from "@/components/ui/search-toolbar";
 import { formatarDataInputParaBR } from "@/lib/vendas";
 import { formatarMoeda, formatarNumero } from "@/lib/formatters";
 import { prepararArquivoCsv } from "@/lib/exportar-csv";
-import { diaCivilFinanceiro, faixasAging, projetarSaldoVencimentos, rotuloTituloFinanceiro, tituloEmFaixaAging, tituloNoPrazo, type PrazoTitulo, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
+import { diaCivilFinanceiro, faixasAging, projetarSaldoVencimentos, rotuloTituloFinanceiro, totaisRecorteTitulos, tituloEmFaixaAging, tituloNoPrazo, type PrazoTitulo, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
 
 export function TitulosView({
   empresaId,
@@ -106,6 +106,8 @@ export function TitulosView({
       return corresponde([{valor:item.participante},{valor:item.numero,tipo:"codigo"},{valor:item.formaPagto}]);
     });
   }, [busca, faixa, itens, prazo, forma, dados?.modo, hojeIso]);
+
+  const totaisVisiveis = useMemo(() => totaisRecorteTitulos(itensVisiveis), [itensVisiveis]);
 
   function exportar() {
     if (!itensVisiveis.length) {
@@ -315,7 +317,7 @@ export function TitulosView({
               />
           </DataFilterBar>
 
-          <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(itensVisiveis.length,0)} de {formatarNumero(itens.length,0)} registros visíveis · {dados.modo === "pagos" ? "valor baixado no recorte" : "saldo aberto no recorte"}: <span className="font-semibold tabular-nums text-foreground">{formatarMoeda(itensVisiveis.reduce((total,item) => total + (dados.modo === "pagos" ? item.valorPago : item.saldo),0))}</span>. Indicadores acima consideram o universo consultado, antes dos filtros locais.</p>
+          <p role="status" aria-live="polite" className="text-xs text-muted-foreground">{formatarNumero(itensVisiveis.length,0)} de {formatarNumero(itens.length,0)} registros visíveis · {dados.modo === "pagos" ? "valor baixado no recorte" : "saldo aberto no recorte"}: <span className="font-semibold tabular-nums text-foreground">{formatarMoeda(dados.modo === "pagos" ? totaisVisiveis.baixado : totaisVisiveis.saldo)}</span>. Indicadores acima consideram o universo consultado, antes dos filtros locais.</p>
           <ReportTable<TituloNormalizado> listaDisponivel
             label="títulos"
             caption={`${titulo}: registros por data de emissão, com vencimentos e baixas exibidos separadamente`}
@@ -325,29 +327,19 @@ export function TitulosView({
             data={itensVisiveis}
             ordenacaoInicial={dados.modo === "pagos" ? {id:"baixa",descending:true} : {id:"vencimento",descending:false}}
             rowKey={(item, index) => `${item.empresaCodigo}-${item.numero}-${item.vencimento ?? ""}-${item.baixa ?? "aberto"}-${index}`}
-            resumo={() => {
-              const total = itensVisiveis.reduce(
-                (acc, item) => ({
-                  valor: acc.valor + item.valor,
-                  pago: acc.pago + item.valorPago,
-                  saldo: acc.saldo + item.saldo,
-                }),
-                { valor: 0, pago: 0, saldo: 0 },
-              );
-              return {
-                label: `${formatarNumero(itensVisiveis.length, 0)} registro(s)`,
-                itens: dados.modo === "pagos"
-                  ? [
-                      { rotulo: "Valor das linhas", valor: formatarMoeda(total.valor) },
-                      { rotulo: "Valor baixado", valor: formatarMoeda(total.pago) },
-                    ]
-                  : [
-                      { rotulo: "Saldo aberto", valor: formatarMoeda(total.saldo) },
-                      { rotulo: "Valor baixado", valor: formatarMoeda(total.pago) },
-                      { rotulo: "Valor das linhas", valor: formatarMoeda(total.valor) },
-                    ],
-              };
-            }}
+            resumo={() => ({
+              label: `${formatarNumero(itensVisiveis.length, 0)} registro(s)`,
+              itens: dados.modo === "pagos"
+                ? [
+                    { rotulo: "Valor das linhas", valor: formatarMoeda(totaisVisiveis.valor) },
+                    { rotulo: "Valor baixado", valor: formatarMoeda(totaisVisiveis.baixado) },
+                  ]
+                : [
+                    { rotulo: "Saldo aberto", valor: formatarMoeda(totaisVisiveis.saldo) },
+                    { rotulo: "Valor baixado", valor: formatarMoeda(totaisVisiveis.baixado) },
+                    { rotulo: "Valor das linhas", valor: formatarMoeda(totaisVisiveis.valor) },
+                  ],
+            })}
             exportacao={{titulo,contexto:{empresaNome:dados.empresaNome,quantidadeEmpresas:1,periodo:dados.periodo}}}
             exportObservacoes="Indicadores usam todo o universo consultado; tabela e rodapé usam os filtros locais. Período de emissão. Uma baixa pode ser parcial e gerar várias linhas para o mesmo título. A projeção usa apenas saldos em aberto do recorte; sem identificador de lote/parcela não comprova quitação. Valores informados pelo Syspro."
             exportExtras={[{id:"titulos-csv-completo",titulo:"CSV completo de títulos",descricao:"Campos específicos, todas as linhas filtradas",prepararArquivo:async()=>exportar()}]}
