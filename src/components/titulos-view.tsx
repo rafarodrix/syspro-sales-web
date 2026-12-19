@@ -8,7 +8,6 @@ import { buscarTitulosApi, ErroRelatorioApi, mesmoPeriodo, type RespostaTitulos 
 import { periodoPadraoTitulos, normalizarDataIso, erroPeriodo } from "@/lib/periodo";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
-import { ReportDiagnostics } from "@/components/relatorios/report-diagnostics";
 import { MetricsStrip } from "@/components/analytics/metrics-strip";
 import { DataFilterBar } from "@/components/data-filter-bar";
 import { Button } from "@/components/ui/button";
@@ -449,13 +448,12 @@ export function TitulosView({
           />
 
           {dados.modo !== "pagos" && dados.resumo.quantidadeSemVencimento > 0 && <p className="text-xs text-muted-foreground">{formatarNumero(dados.resumo.quantidadeSemVencimento,0)} registros sem vencimento representam {formatarMoeda(dados.resumo.semVencimento)} de saldo fora da projeção.</p>}
-          {dados.modo !== "pagos" && <ReportDiagnostics tema="Universo consultado, antes dos filtros locais" metricas={[
-            {label:"Registros",value:formatarNumero(dados.resumo.quantidade,0),detail:formatarNumero(dados.resumo.participantes,0)+" participante(s)",definicao:"Quantidade de linhas retornadas; um mesmo documento pode aparecer mais de uma vez."},
-            {label:"Soma das linhas",value:formatarMoeda(dados.resumo.valorTotal),detail:"baixas "+formatarMoeda(dados.resumo.valorPago),definicao:"Soma do valor de cada linha retornada; baixas parciais repetem o valor remanescente antes de cada baixa. Não representa o valor original de títulos únicos."},
-          ]}>
-            {topParticipantes.length > 0 && <section className="space-y-2 border-t border-linha pt-3">
-              <h3 className="titulo-secao">Maiores saldos em aberto</h3>
-              <ul className="divide-y divide-linha">
+          {dados.modo !== "pagos" && topParticipantes.length > 0 && (
+            <details className="border-t border-linha pt-2">
+              <summary className="w-fit cursor-pointer rounded-md py-1 text-xs font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary">
+                Maiores saldos por participante
+              </summary>
+              <ul className="mt-2 divide-y divide-linha">
                 {topParticipantes.map(([nome, valor]) => (
                   <li key={nome} className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 py-2 text-sm">
                     <span className="min-w-0 break-words">{nome}</span>
@@ -463,8 +461,8 @@ export function TitulosView({
                   </li>
                 ))}
               </ul>
-            </section>}
-          </ReportDiagnostics>}
+            </details>
+          )}
           <StatusRelatorio
             itens={[
               {
