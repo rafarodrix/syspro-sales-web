@@ -3,7 +3,7 @@ import { consultarSysproAdaptativamente } from "@/lib/syspro-consulta-adaptativa
 import { erroPeriodo, erroPeriodoSemLimite, normalizarDataIso } from "@/lib/periodo";
 import { mesmaEmpresaCodigo } from "@/lib/empresa-codigo";
 import { consultarProducao, consultarTitulosPagar, consultarTitulosReceber, SysproApiError } from "@/lib/syspro-api";
-import { normalizarTitulo, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
+import { diaCivilFinanceiro, normalizarTitulo, type CategoriaTitulo, type TituloNormalizado } from "@/lib/titulos";
 import { normalizarProducao, type ProducaoNormalizada } from "@/lib/producao";
 import type { EmpresaInfo } from "@/lib/sales-service";
 import { resolverConfiguracaoSyspro } from "@/lib/config-syspro";
@@ -42,7 +42,7 @@ async function consultarAutorizado<T>(
 }
 
 export function obterTitulos(opcoes: Consulta & { categoria: CategoriaTitulo }) {
-  return consultarAutorizado(financeiro, opcoes, [opcoes.categoria], opcoes.categoria === "pagar" ? consultarTitulosPagar : consultarTitulosReceber, normalizarTitulo, erroPeriodoSemLimite);
+  return consultarAutorizado(financeiro, opcoes, [opcoes.categoria, diaCivilFinanceiro()], opcoes.categoria === "pagar" ? consultarTitulosPagar : consultarTitulosReceber, normalizarTitulo, erroPeriodoSemLimite);
 }
 export function obterProducao(opcoes: Consulta) {
   return consultarAutorizado(producao, opcoes, [], consultarProducao, normalizarProducao);
