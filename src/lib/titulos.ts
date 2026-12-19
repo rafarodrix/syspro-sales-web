@@ -62,11 +62,15 @@ function numero(valor: unknown): number {
 function dataIso(valor: unknown): string | null {
   const bruto = texto(valor);
   if (!bruto) return null;
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(bruto);
-  if (match) return `${match[1]}-${match[2]}-${match[3]}`;
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(bruto);
   const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(bruto);
-  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
-  return null;
+  const ano = Number(match?.[1] ?? br?.[3]);
+  const mes = Number(match?.[2] ?? br?.[2]);
+  const dia = Number(match?.[3] ?? br?.[1]);
+  if (!Number.isInteger(ano) || !Number.isInteger(mes) || !Number.isInteger(dia)) return null;
+  const data = new Date(Date.UTC(ano, mes - 1, dia));
+  if (data.getUTCFullYear() !== ano || data.getUTCMonth() !== mes - 1 || data.getUTCDate() !== dia) return null;
+  return `${String(ano).padStart(4,"0")}-${String(mes).padStart(2,"0")}-${String(dia).padStart(2,"0")}`;
 }
 
 function participante(registro: Record<string, unknown>): string {
