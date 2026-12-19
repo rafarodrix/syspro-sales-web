@@ -75,7 +75,7 @@ export function TitulosView({
 
   const itens = useMemo(() => dados?.itens ?? [], [dados]);
   const aging = useMemo(() => faixasAging(itens), [itens]);
-  const [prazo, setPrazo] = useState<"todos" | "vencidos" | "hoje" | "7dias" | "30dias" | "sem-data">("todos");
+  const [prazo, setPrazo] = useState<"todos" | "vencidos" | "hoje" | "7dias" | "30dias" | "sem-data" | "saldo-zero">("todos");
   const [forma, setForma] = useState("todas");
   const [faixa, setFaixa] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
@@ -117,6 +117,7 @@ export function TitulosView({
       if (dados?.modo !== "pagos") {
         if (prazo === "vencidos" && item.situacao !== "vencido") return false;
         if (prazo === "sem-data" && (item.situacao === "baixado" || item.vencimento)) return false;
+        if (prazo === "saldo-zero" && (item.situacao === "baixado" || item.saldo > 0)) return false;
         if (prazo === "hoje" && (item.situacao === "baixado" || item.vencimento !== hojeIso)) return false;
         if (prazo === "7dias" && (item.situacao === "baixado" || !item.vencimento || item.vencimento < hojeIso || item.vencimento > seteDias)) return false;
         if (prazo === "30dias" && (item.situacao === "baixado" || !item.vencimento || item.vencimento < hojeIso || item.vencimento > trintaDias)) return false;
@@ -329,6 +330,7 @@ export function TitulosView({
                   {valor:"7dias",rotulo:"Próximos 7 dias"},
                   {valor:"30dias",rotulo:"Próximos 30 dias"},
                   {valor:"sem-data",rotulo:"Sem vencimento"},
+                  {valor:"saldo-zero",rotulo:"Saldo zero sem baixa"},
                 ]}
                 onChange={valor => { setPrazo(valor as typeof prazo); setFaixa(null); }}
               />}
