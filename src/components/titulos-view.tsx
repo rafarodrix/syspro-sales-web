@@ -315,7 +315,7 @@ export function TitulosView({
               busca={busca}
               onBuscaChange={setBusca}
               placeholder="Buscar participante, título ou forma..."
-              temFiltrosAtivos={Boolean(busca.trim()) || prazo !== "todos" || forma !== "todas" || faixa !== null}
+              temFiltrosAtivos={prazo !== "todos" || forma !== "todas" || faixa !== null}
               onLimpar={() => { setBusca(""); setPrazo("todos"); setForma("todas"); setFaixa(null); }}
             >
               {dados.modo !== "pagos" && <FiltroRelatorio
@@ -375,7 +375,7 @@ export function TitulosView({
             exportacao={{titulo,contexto:{empresaNome:dados.empresaNome,quantidadeEmpresas:1,periodo:dados.periodo}}}
             exportObservacoes="Indicadores usam todo o universo consultado; tabela e rodapé usam os filtros locais. Período de emissão. Uma baixa pode ser parcial e gerar várias linhas para o mesmo título. A projeção usa apenas saldos em aberto do recorte; sem identificador de lote/parcela não comprova quitação. Valores informados pelo Syspro."
             exportExtras={[{id:"titulos-csv-completo",titulo:"CSV completo de títulos",descricao:"Campos específicos, todas as linhas filtradas",prepararArquivo:async()=>exportar()}]}
-            hiddenColumnIds={["emissao","baixa","forma","valor","acrescimo","desconto"]}
+            hiddenColumnIds={["emissao","baixa","forma","acrescimo","desconto"]}
             columns={[
               {
                 id: "participante",
