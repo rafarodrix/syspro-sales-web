@@ -108,7 +108,7 @@ export function TitulosView({
       if (item.situacao === "baixado" || item.saldo <= 0) continue;
       mapa.set(item.participante, (mapa.get(item.participante) ?? 0) + item.saldo);
     }
-    return [...mapa.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    return [...mapa.entries()].filter(([,valor]) => valor > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
   }, [itens]);
 
   const itensVisiveis = useMemo(() => {
@@ -198,7 +198,7 @@ export function TitulosView({
             valor={modo}
             largura="w-52"
             opcoes={[
-              { valor: "aberto", rotulo: "Em aberto (vencidos + a vencer)" },
+              { valor: "aberto", rotulo: "Em aberto (inclusive sem vencimento)" },
               { valor: "pagos", rotulo: "Baixas registradas (inclusive parciais)" },
               { valor: "todos", rotulo: "Todos" },
             ]}
@@ -316,7 +316,7 @@ export function TitulosView({
           <DataFilterBar
               busca={busca}
               onBuscaChange={setBusca}
-              placeholder="Buscar participante, título ou forma..."
+              placeholder="Buscar participante, documento ou forma..."
               temFiltrosAtivos={prazo !== "todos" || forma !== "todas" || faixa !== null}
               onLimpar={() => { setBusca(""); setPrazo("todos"); setForma("todas"); setFaixa(null); }}
             >
@@ -482,8 +482,8 @@ export function TitulosView({
 
           {dados.modo !== "pagos" && dados.resumo.quantidadeSemVencimento > 0 && <p className="text-xs text-muted-foreground">{formatarNumero(dados.resumo.quantidadeSemVencimento,0)} registros sem vencimento representam {formatarMoeda(dados.resumo.semVencimento)} de saldo fora da projeção.</p>}
           {dados.modo !== "pagos" && <ReportDiagnostics tema="Universo consultado, antes dos filtros locais" metricas={[
-            {label:"Registros",value:formatarNumero(dados.resumo.quantidade,0),detail:formatarNumero(dados.resumo.participantes,0)+" participante(s)",definicao:"Quantidade de títulos retornados para o período consultado."},
-            {label:"Valor dos registros",value:formatarMoeda(dados.resumo.valorTotal),detail:"baixas "+formatarMoeda(dados.resumo.valorPago),definicao:"Soma do valor de cada linha retornada; baixas parciais repetem o valor remanescente antes de cada baixa. Não representa o valor original de títulos únicos."},
+            {label:"Registros",value:formatarNumero(dados.resumo.quantidade,0),detail:formatarNumero(dados.resumo.participantes,0)+" participante(s)",definicao:"Quantidade de linhas retornadas; um mesmo documento pode aparecer mais de uma vez."},
+            {label:"Soma das linhas",value:formatarMoeda(dados.resumo.valorTotal),detail:"baixas "+formatarMoeda(dados.resumo.valorPago),definicao:"Soma do valor de cada linha retornada; baixas parciais repetem o valor remanescente antes de cada baixa. Não representa o valor original de títulos únicos."},
           ]}>
             {topParticipantes.length > 0 && <section className="space-y-2 border-t border-linha pt-3">
               <h3 className="titulo-secao">Maiores saldos em aberto</h3>
