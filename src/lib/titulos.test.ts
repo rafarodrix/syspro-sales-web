@@ -103,6 +103,12 @@ describe("títulos financeiros", () => {
     expect(faixasAging([titulo]).reduce((total, item) => total + item.quantidade, 0)).toBe(0);
   });
 
+  it("não confunde valor total com pagamento na ausência de titulo_vlr_pago", () => {
+    const titulo = normalizarTitulo(bruto({ titulo_valor: 100, titulo_vlr_pago: undefined, valor_total: 100 }), referencia);
+    expect(titulo.valorPago).toBe(0);
+    expect(titulo.saldo).toBe(100);
+  });
+
   it("aceita nome de participante de contas a receber", () => {
     const titulo = normalizarTitulo(bruto({ fornecedor_nome: undefined, cliente_nome: "CLIENTE B" }), referencia);
     expect(titulo.participante).toBe("CLIENTE B");
