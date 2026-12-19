@@ -45,11 +45,14 @@ function numero(valor: unknown): number {
   if (typeof valor === "number") return Number.isFinite(valor) ? valor : 0;
   const bruto = texto(valor);
   if (!bruto) return 0;
-  const normalizado = bruto.replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
+  // A API pode devolver 1234.56, 1.234,56 ou 1234,56.
+  // Não remover o ponto de 1234.56: ele representa casas decimais.
+  const limpo = bruto.replace(/\s/g, "");
+  const normalizado = limpo.includes(",")
+    ? limpo.replace(/\./g, "").replace(",", ".")
+    : limpo;
   const convertido = Number(normalizado);
-  if (Number.isFinite(convertido)) return convertido;
-  const alternativo = Number(bruto);
-  return Number.isFinite(alternativo) ? alternativo : 0;
+  return Number.isFinite(convertido) ? convertido : 0;
 }
 
 function dataIso(valor: unknown): string | null {
@@ -131,6 +134,9 @@ export interface ResumoTitulos {
   emAberto: number;
   vencido: number;
   aVencer: number;
+  /** Saldo sem vencimento não deve ser contado como previsão de vencimento. */
+  semVencimento: number;
+  quantidadeSemVencimento: number;
   quantidadeVencidos: number;
   participantes: number;
   /** Dias médios de atraso dos títulos vencidos. */
@@ -144,6 +150,8 @@ export function resumirTitulos(titulos: TituloNormalizado[]): ResumoTitulos {
   let emAberto = 0;
   let vencido = 0;
   let aVencer = 0;
+  let semVencimento = 0;
+  let quantidadeSemVencimento = 0;
   let quantidadeVencidos = 0;
   let somaAtraso = 0;
   const participantes = new Set<string>();
@@ -155,7 +163,10 @@ export function resumirTitulos(titulos: TituloNormalizado[]): ResumoTitulos {
     participantes.add(titulo.participante);
     if (titulo.situacao === "baixado") continue;
     emAberto += titulo.saldo;
-    if (titulo.situacao === "vencido") {
+    if (!titulo.vencimento) {
+      semVencimento += titulo.saldo;
+      quantidadeSemVencimento++;
+    } else if (titulo.situacao === "vencido") {
       vencido += titulo.saldo;
       quantidadeVencidos += 1;
       somaAtraso += titulo.diasAtraso * titulo.saldo;
@@ -174,6 +185,8 @@ export function resumirTitulos(titulos: TituloNormalizado[]): ResumoTitulos {
     emAberto,
     vencido,
     aVencer,
+    semVencimento,
+    quantidadeSemVencimento,
     quantidadeVencidos,
     participantes: participantes.size,
     atrasoMedioDias: vencido > 0 ? somaAtraso / vencido : 0,
@@ -195,11 +208,12 @@ export function faixasAging(titulos: TituloNormalizado[]): FaixaAging[] {
     { rotulo: "31 a 60 dias", valor: 0, quantidade: 0 },
     { rotulo: "61 a 90 dias", valor: 0, quantidade: 0 },
     { rotulo: "acima de 90", valor: 0, quantidade: 0 },
+    { rotulo: "Sem vencimento", valor: 0, quantidade: 0 },
   ];
   for (const titulo of titulos) {
     if (titulo.situacao === "baixado") continue;
     const indice =
-      titulo.situacao === "aberto"
+      !titulo.vencimento ? 5 : titulo.situacao === "aberto"
         ? 0
         : titulo.diasAtraso <= 30
           ? 1
